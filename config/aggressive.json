@@ -1,0 +1,51 @@
+{
+  "redex": {
+    "passes": [
+      "DeoptfuscatorPass",
+      "ReBindRefsPass",
+      "ResultPropagationPass",
+      "BridgeSynthInlinePass",
+      "FinalInlinePassV2",
+      "DelSuperPass",
+      "CommonSubexpressionEliminationPass",
+      "MethodInlinePass",
+      "PeepholePass",
+      "ConstantPropagationPass",
+      "LocalDcePass",
+      "DedupBlocksPass",
+      "UpCodeMotionPass",
+      "CommonSubexpressionEliminationPass",
+      "RegAllocPass",
+      "CopyPropagationPass",
+      "LocalDcePass",
+      "ReduceGotosPass"
+    ]
+  },
+  "inliner": {
+    "throws": true,
+    "multiple_callers": true,
+    "blocklist": []
+  },
+  "RegAllocPass": {
+    "live_range_splitting": false
+  },
+  "CopyPropagationPass": {
+    "eliminate_const_literals": false
+  },
+  "PeepholePass": {
+    "disabled_peepholes": [
+      "Replace_PutGet",
+      "Replace_PutGetWide",
+      "Replace_PutGetObject",
+      "Replace_PutGetShort",
+      "Replace_PutGetChar",
+      "Replace_PutGetByte",
+      "Replace_PutGetBoolean"
+    ]
+  },
+  "debug_info_kind": "no_custom_symbolication",
+  "ir_type_checker": {
+    "run_after_each_pass": true,
+    "verify_moves": true
+  }
+}

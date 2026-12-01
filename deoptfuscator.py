@@ -1,34 +1,189 @@
- #!/usr/bin/env python3
-import sys
+#!/usr/bin/env python3
+"""Deoptfuscator v2: undo counter-based control-flow obfuscation in an APK.
+
+    deoptfuscator.py app.apk                    -> app_deobfuscated.apk
+    deoptfuscator.py app.apk -o out.apk
+    deoptfuscator.py app.apk --config config/aggressive.json
+
+The dex files of the APK are run through `redex-all` with the
+DeoptfuscatorPass (see redex-pass/), then put back into a copy of the APK,
+which is zipaligned and signed with the bundled debug key. Resources and
+the manifest are copied unchanged.
+"""
+
+import argparse
+import json
 import os
-sys.path.insert(0, 'deobfuscator')
-import deobfuscator
+import re
+import shutil
+import subprocess
 import sys
-#from os.path import getsize
+import tempfile
+import zipfile
 
-if len(sys.argv) != 2:
-    print("Insufficient arguments")
-    sys.exit()
-apk_name = sys.argv[1]
-outpath = "de"+sys.argv[1]
-tmp = outpath.split("/")[-1]
-outpath = outpath.replace(tmp, "")
-os.system("rm -rf .apk .std* .profile meta")
-os.system("java -jar $TOOLS/apktool.jar d -r -s " + apk_name  + " -o .apk")
-dex_li = [a for a in os.listdir(".apk") if a.endswith(".dex") and a.startswith("classes")]
-os.mkdir(".apk/const")
-#os.makedirs(outpath, exist_ok=True)
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DEX_RE = re.compile(r"classes\d*\.dex")
+SIGNATURE_RE = re.compile(
+    r"META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC)|SIG-[^/]+)", re.IGNORECASE)
 
-for dex in dex_li:
-	deobfuscator.main(".apk/"+dex)
-	os.system("$TOOLS/redex-all -c $TOOLS/default.config .apk/const/const.dex -o .apk/const")
-	print("$TOOLS/redex-all .apk/const/const.dex -o .apk/const")
-	os.system("mv .apk/const/classes.dex .apk/"+dex)
 
-apk_name = apk_name.replace(".apk", "_deobfuscated.apk")
-apk_name = os.path.basename(apk_name)
-os.system("java -jar $TOOLS/apktool.jar b ./.apk -o " + apk_name)
+class Error(Exception):
+    pass
 
-os.system("zipalign -f -v 4 " + apk_name + " " + apk_name.replace(".apk", "_align.apk"))
-os.system("apksigner sign --ks deoptfuscator.keystore --ks-pass pass:123456 " + apk_name.replace(".apk", "_align.apk"))
-os.system("rm -rf " + apk_name)
+
+def find_tool(name, override=None):
+    path = override or shutil.which(name)
+    if not path:
+        raise Error(f"'{name}' not found. Install it or put it on PATH "
+                    "(the Docker image ships all tools).")
+    return path
+
+
+def run(cmd, verbose):
+    if verbose:
+        print("$ " + " ".join(cmd), file=sys.stderr)
+    proc = subprocess.run(cmd, capture_output=not verbose, text=True)
+    if proc.returncode != 0:
+        detail = "" if verbose else "\n" + (proc.stderr or proc.stdout)[-4000:]
+        raise Error(f"{os.path.basename(cmd[0])} failed "
+                    f"(exit {proc.returncode}){detail}")
+
+
+def dex_sort_key(name):
+    number = name[len("classes"):-len(".dex")]
+    return int(number) if number else 1
+
+
+def extract_dex(apk, workdir):
+    indir = os.path.join(workdir, "in")
+    os.makedirs(indir)
+    with zipfile.ZipFile(apk) as zf:
+        names = sorted((n for n in zf.namelist() if DEX_RE.fullmatch(n)),
+                       key=dex_sort_key)
+        if not names:
+            raise Error(f"{apk} contains no classes*.dex")
+        for name in names:
+            with open(os.path.join(indir, name), "wb") as f:
+                f.write(zf.read(name))
+    return [os.path.join(indir, n) for n in names]
+
+
+def run_redex(redex, config, keep_rules, dex_paths, workdir, verbose):
+    # No --apkdir: the keep rules already keep every class, so redex does not
+    # need the manifest (which obfuscators often mangle).
+    outdir = os.path.join(workdir, "out")
+    os.makedirs(outdir)
+    run([redex, "--config", config, "--proguard-config", keep_rules,
+         "--outdir", outdir] + dex_paths, verbose)
+    out = sorted((n for n in os.listdir(outdir) if DEX_RE.fullmatch(n)),
+                 key=dex_sort_key)
+    if not out:
+        raise Error("redex-all produced no dex files")
+    return outdir, out
+
+
+def repack(apk, outdir, dex_names, unsigned_apk):
+    """Copy `apk` without its dex files and signature, adding the new dex."""
+    with zipfile.ZipFile(apk) as src, \
+            zipfile.ZipFile(unsigned_apk, "w") as dst:
+        for info in src.infolist():
+            if DEX_RE.fullmatch(info.filename) or \
+                    SIGNATURE_RE.fullmatch(info.filename):
+                continue
+            # Keep each entry's compression: resources.arsc and native
+            # libraries must often stay stored.
+            dst.writestr(info, src.read(info.filename))
+        for name in dex_names:
+            dst.write(os.path.join(outdir, name), name,
+                      compress_type=zipfile.ZIP_DEFLATED)
+
+
+def default_output(apk):
+    base = os.path.basename(apk)
+    stem = base[:-4] if base.lower().endswith(".apk") else base
+    return os.path.join(os.getcwd(), stem + "_deobfuscated.apk")
+
+
+def print_report(outdir):
+    path = os.path.join(outdir, "meta", "deoptfuscator-report.json")
+    if not os.path.exists(path):
+        return
+    with open(path) as f:
+        report = json.load(f)
+    print(f"      opaque predicates resolved: "
+          f"{report.get('parity_tests_resolved', 0)}, counter fields "
+          f"removed: {len(report.get('removed_fields', []))}, kept: "
+          f"{len(report.get('kept_candidates', []))}")
+    print(f"      reads replaced: {report.get('reads_replaced', 0)}, "
+          f"writes removed: {report.get('writes_removed', 0)}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Undo counter-based control-flow obfuscation in an APK.")
+    parser.add_argument("apk", help="obfuscated APK")
+    parser.add_argument("-o", "--output",
+                        help="output APK (default: <name>_deobfuscated.apk)")
+    parser.add_argument("-c", "--config",
+                        default=os.path.join(ROOT, "config", "default.json"),
+                        help="redex config (default: config/default.json)")
+    parser.add_argument("-k", "--keep-rules",
+                        default=os.path.join(ROOT, "config", "keep-all.pro"),
+                        help="ProGuard keep rules for redex "
+                             "(default: config/keep-all.pro, keeps everything)")
+    parser.add_argument("--redex", default=os.environ.get("REDEX"),
+                        help="path to redex-all (default: $REDEX or PATH)")
+    parser.add_argument("--keystore",
+                        default=os.path.join(ROOT, "deoptfuscator.keystore"))
+    parser.add_argument("--ks-pass", default="pass:123456",
+                        help="apksigner --ks-pass value")
+    parser.add_argument("--no-sign", action="store_true",
+                        help="skip zipalign and apksigner")
+    parser.add_argument("--keep-workdir", action="store_true",
+                        help="keep the temporary directory for debugging")
+    parser.add_argument("-v", "--verbose", action="store_true")
+    args = parser.parse_args(argv)
+
+    try:
+        redex = find_tool("redex-all", args.redex)
+        if not args.no_sign:
+            zipalign = find_tool("zipalign")
+            apksigner = find_tool("apksigner")
+        output = os.path.abspath(args.output or default_output(args.apk))
+
+        workdir = tempfile.mkdtemp(prefix="deoptfuscator-")
+        try:
+            dex_paths = extract_dex(args.apk, workdir)
+            print(f"[1/3] redex: {len(dex_paths)} dex file(s)")
+            outdir, dex_names = run_redex(redex, args.config,
+                                          args.keep_rules, dex_paths,
+                                          workdir, args.verbose)
+            print_report(outdir)
+
+            print("[2/3] repacking")
+            unsigned = os.path.join(workdir, "unsigned.apk")
+            repack(args.apk, outdir, dex_names, unsigned)
+            if args.no_sign:
+                shutil.copyfile(unsigned, output)
+            else:
+                print("[3/3] zipalign + apksigner")
+                aligned = os.path.join(workdir, "aligned.apk")
+                run([zipalign, "-f", "-p", "4", unsigned, aligned],
+                    args.verbose)
+                run([apksigner, "sign", "--ks", args.keystore, "--ks-pass",
+                     args.ks_pass, "--out", output, aligned], args.verbose)
+        finally:
+            if args.keep_workdir:
+                print(f"workdir kept: {workdir}")
+            else:
+                shutil.rmtree(workdir, ignore_errors=True)
+    except (Error, OSError, zipfile.BadZipFile) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+
+    print(f"done: {output}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
