@@ -170,8 +170,10 @@ def main(argv=None):
                 aligned = os.path.join(workdir, "aligned.apk")
                 run([zipalign, "-f", "-p", "4", unsigned, aligned],
                     args.verbose)
+                # v4 signing would leave an extra .idsig file next to the APK.
                 run([apksigner, "sign", "--ks", args.keystore, "--ks-pass",
-                     args.ks_pass, "--out", output, aligned], args.verbose)
+                     args.ks_pass, "--v4-signing-enabled", "false",
+                     "--out", output, aligned], args.verbose)
         finally:
             if args.keep_workdir:
                 print(f"workdir kept: {workdir}")
