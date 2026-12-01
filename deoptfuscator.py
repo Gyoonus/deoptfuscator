@@ -32,7 +32,10 @@ class Error(Exception):
 
 
 def find_tool(name, override=None):
-    path = override or shutil.which(name)
+    # The release tarball ships redex-all in bin/ next to this script.
+    bundled = os.path.join(ROOT, "bin", name)
+    path = override or shutil.which(name) or (
+        bundled if os.access(bundled, os.X_OK) else None)
     if not path:
         raise Error(f"'{name}' not found. Install it or put it on PATH "
                     "(the Docker image ships all tools).")

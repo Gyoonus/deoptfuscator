@@ -1,6 +1,6 @@
 name: release
 
-# Push a tag such as v2.0.0 to publish the Docker image to GHCR and a GitHub
+# Push a tag such as v2 or v2.1 to publish the Docker image to GHCR and a GitHub
 # Release with a Linux x86_64 tarball.
 on:
   push:
@@ -56,18 +56,20 @@ jobs:
 
       - name: Package tarball
         run: |
-          name="deoptfuscator-${GITHUB_REF_NAME}-linux-x86_64"
-          mkdir -p "dist/$name/bin"
           id=$(docker create deoptfuscator:release)
-          docker cp "$id:/usr/local/bin/redex-all" "dist/$name/bin/redex-all"
+          docker cp "$id:/usr/local/bin/redex-all" redex-all
           docker rm "$id"
-          cp -r deoptfuscator.py deoptfuscator.keystore config LICENSE \
-            README.md "dist/$name/"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          scripts/package_release.sh redex-all "$GITHUB_REF_NAME" dist
 
-      - name: Create release
+      # The release may already exist if it was created on the web; then only
+      # (re)upload the tarball.
+      - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz \
-            --title "Deoptfuscator $GITHUB_REF_NAME" --generate-notes
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.tar.gz \
+              --title "Deoptfuscator $GITHUB_REF_NAME" --generate-notes
+          fi
