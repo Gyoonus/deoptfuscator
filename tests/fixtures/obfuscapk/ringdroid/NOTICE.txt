@@ -1,0 +1,7 @@
+original.apk was built from https://github.com/google/ringdroid at commit 955039d67252ea7aea5a36933e8ee30110f5ec92
+(Apache-2.0) by scripts/make_fixtures.sh (build: manual). For "manual"
+builds, references to Build.VERSION_CODES.N/N_MR1 were replaced by their
+constant values 24/25 so the sources compile against the API 23 SDK.
+obfuscated.apk is original.apk modified with Obfuscapk (ArithmeticBranch,
+Goto, Reorder, Rebuild, NewAlignment, NewSignature) and re-signed.
+Both APKs are test fixtures for static analysis only.

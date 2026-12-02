@@ -1,0 +1,58 @@
+{
+  "app": "ringdroid",
+  "repository": "https://github.com/google/ringdroid",
+  "commit": "955039d67252ea7aea5a36933e8ee30110f5ec92",
+  "license": "Apache-2.0",
+  "obfuscators": [
+    "ArithmeticBranch",
+    "Goto",
+    "Reorder"
+  ],
+  "metrics": {
+    "original": {
+      "instructions": 9424,
+      "methods": 433,
+      "switches": 10,
+      "opaque_branches": 0,
+      "counter_updates": 0,
+      "branches": 394,
+      "method_size_mean": 21.8,
+      "method_size_median": 5,
+      "method_size_max": 469
+    },
+    "obfuscated": {
+      "instructions": 32231,
+      "methods": 433,
+      "switches": 10,
+      "opaque_branches": 0,
+      "counter_updates": 0,
+      "branches": 592,
+      "method_size_mean": 74.4,
+      "method_size_median": 30,
+      "method_size_max": 1369
+    },
+    "v2-original": {
+      "instructions": 9062,
+      "methods": 433,
+      "switches": 10,
+      "opaque_branches": 0,
+      "counter_updates": 0,
+      "branches": 388,
+      "method_size_mean": 20.9,
+      "method_size_median": 5,
+      "method_size_max": 363
+    },
+    "v2-obfuscated": {
+      "instructions": 9064,
+      "methods": 433,
+      "switches": 10,
+      "opaque_branches": 0,
+      "counter_updates": 0,
+      "branches": 388,
+      "method_size_mean": 20.9,
+      "method_size_median": 5,
+      "method_size_max": 362
+    }
+  },
+  "counter_predicates_resolved": 0
+}

@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows
 - `scripts/sandbox/`: scripts for an isolated KVM analysis VM whose egress is
   limited to `api.anthropic.com` (not yet run; see its README).
 - `RELEASE_NOTES_v2.md`; README badges for CI and the latest release.
+- `scripts/make_fixtures.sh`: builds open-source apps at pinned commits,
+  obfuscates them with Obfuscapk's control-flow obfuscators and records
+  metrics. Adds the ringdroid fixture (Apache-2.0); four Gradle-based apps
+  are listed but not yet built. `test_golden.py` covers these fixtures.
+- `tests/dexmetrics.py`: branch count and method size (mean, median, max).
 
 ### Changed
 - Release workflow: can be run by hand for an existing tag

@@ -85,6 +85,11 @@ python3 tests/test_golden.py
   `tests/dexmetrics.py` (static `dexdump` disassembly; nothing is executed).
 - Expected: all opaque branches and counter updates removed, no methods lost
   with the default config, outputs signed.
+- Also runs v2 on the Obfuscapk fixtures in `tests/fixtures/obfuscapk/`
+  (open-source apps; see `tests/fixtures/README.md`). It checks them against
+  the metrics recorded in each `expected.json`.
+- Regenerate those fixtures with `scripts/make_fixtures.sh`: first
+  `--fetch` (network), then without it (offline).
 - Inside the image: `docker run --rm --entrypoint python3 deoptfuscator
   /opt/deoptfuscator/tests/test_golden.py`
 
