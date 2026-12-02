@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- `CLAUDE.md` with the project's scope of work, build and test notes.
+- `scripts/sandbox/`: scripts for an isolated KVM analysis VM whose egress is
+  limited to `api.anthropic.com` (not yet run; see its README).
+- `RELEASE_NOTES_v2.md`; README badges for CI and the latest release.
+
+### Changed
+- Release workflow: can be run by hand for an existing tag
+  (`workflow_dispatch`), lowercases the GHCR image name, uses
+  `RELEASE_NOTES_<tag>.md` for new releases when present.
+
+## [v2] - 2026-12-01
+
+A re-implementation; the command line and output are new.
+
+### Changed
+- **Reimplemented as a Redex pass.** `DeoptfuscatorPass` replaces the ART
+  (Android 9) based analysis tools and the dex byte patcher of v1. It is
+  compiled into `redex-all`, built from source at the commit in
+  `REDEX_COMMIT`.
+- **Rewrites are proven safe instead of assumed.** v1 replaced counter reads
+  with their initial values on the assumption that both sides of every
+  opaque branch are equivalent; they are not (the junk side differs, e.g. it
+  divides by zero). v2 proves with a whole-program parity analysis that every
+  write keeps each counter's initial parity, that branches only test parity,
+  and that no read precedes initialization. Fields it cannot prove are left
+  alone and reported.
+- New driver (`deoptfuscator.py`): swaps the dex files in a copy of the APK,
+  then zipaligns and signs it; no apktool. Options for the Redex config, keep
+  rules, keystore, `--no-sign` and `--keep-workdir`.
+- Results on the obfuscated 2buntu app: opaque branches 585 → 0 (v1 left
+  56), instructions 19,940 → 7,345 (v1: 13,406).
+
+### Added
+- Dockerfile (multi-stage: Redex build, then a runtime image with the driver,
+  zipalign, apksigner and dexdump).
+- Golden test (`tests/test_golden.py`) on the 2buntu fixture, comparing v2
+  with v1's 2020 output via `tests/dexmetrics.py`.
+- Redex configs `config/default.json` (method bodies only) and
+  `config/aggressive.json`, and keep-everything rules `config/keep-all.pro`.
+- Per-run report `meta/deoptfuscator-report.json` (removed fields, kept
+  candidates with reasons).
+- `scripts/build_redex.sh`, `scripts/package_release.sh`, CI and release
+  workflows. The release ships a Linux x86_64 tarball (built on Ubuntu 24.04).
+
+### Removed
+- The AOSP ART source tree, prebuilt 32-bit ART libraries and analysis
+  binaries (`android/`), and with them the AOSP build and i386 runtime
+  requirements.
+- Git LFS: no large binaries are stored in the repository any more.
+- The prebuilt `redex-all`, the bundled apktool and `launch.sh`.
+
+## [v1] - 2022-06-16
+
+The ART-based implementation described in "Deoptfuscator: Defeating Advanced
+Control-flow Obfuscation Using Android Runtime (ART)", IEEE Access 10 (2022),
+and shown at BlackHat Arsenal USA 2020. Kept at tag `v1`; its Git LFS
+objects are no longer downloadable.
+
+[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2...HEAD
+[v2]: https://github.com/Gyoonus/deoptfuscator/compare/v1...v2
+[v1]: https://github.com/Gyoonus/deoptfuscator/tree/v1
