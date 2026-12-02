@@ -1,0 +1,12 @@
+{
+  "methods (>= 5 blocks on either side)": 300,
+  "block count changed": 293,
+  "blocks obfuscated": 8492,
+  "blocks v2": 1698,
+  "median theta": 0.143,
+  "theta >= 0.6": "14/300",
+  "theta >= 0.7": "14/300",
+  "theta >= 0.8": "12/300",
+  "theta >= 0.9": "9/300",
+  "theta >= 1.0": "7/300"
+}

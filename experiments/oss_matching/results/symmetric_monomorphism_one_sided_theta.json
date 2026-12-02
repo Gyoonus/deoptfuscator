@@ -1,0 +1,57 @@
+{
+  "uil_version": "1.9.3",
+  "tau": 0.8,
+  "symmetric": true,
+  "induced": false,
+  "one_sided_theta": true,
+  "runs": [
+    {
+      "theta": 0.6,
+      "eligible_refs": 140,
+      "anchored": 29,
+      "theta_pass": 28,
+      "pair_sim": 0.038,
+      "top1": 0,
+      "detected": 5,
+      "control_eligible": 201,
+      "control_fp": 0,
+      "pairs": 148628,
+      "filtered": 51439,
+      "timeouts": 36,
+      "target": "obfuscated",
+      "seconds": 234.7
+    },
+    {
+      "theta": 0.6,
+      "eligible_refs": 140,
+      "anchored": 28,
+      "theta_pass": 28,
+      "pair_sim": 0.159,
+      "top1": 2,
+      "detected": 11,
+      "control_eligible": 201,
+      "control_fp": 0,
+      "pairs": 148628,
+      "filtered": 77777,
+      "timeouts": 2,
+      "target": "v1",
+      "seconds": 57.7
+    },
+    {
+      "theta": 0.6,
+      "eligible_refs": 140,
+      "anchored": 28,
+      "theta_pass": 28,
+      "pair_sim": 0.352,
+      "top1": 6,
+      "detected": 48,
+      "control_eligible": 201,
+      "control_fp": 3,
+      "pairs": 146449,
+      "filtered": 115386,
+      "timeouts": 2,
+      "target": "v2",
+      "seconds": 23.0
+    }
+  ]
+}
