@@ -11,12 +11,16 @@ Disassembles every classes*.dex with `dexdump -d` and counts:
                    predicates
   counter_updates  `rem-int ... 128`, the step that updates the
                    counter fields
+  branches         conditional branches (if-*)
+  method_size_mean / method_size_median / method_size_max
+                   instructions per method with code
 
 Usage: dexmetrics.py APK_OR_DEX [APK_OR_DEX ...]   (prints JSON)
 """
 
 import json
 import os
+import statistics
 import re
 import subprocess
 import sys
@@ -85,15 +89,20 @@ def opaque_branches(body):
 
 def measure(path):
     totals = dict(instructions=0, methods=0, switches=0, opaque_branches=0,
-                  counter_updates=0)
+                  counter_updates=0, branches=0)
+    sizes = []
     with tempfile.TemporaryDirectory() as tmpdir:
         for dex in dex_files(path, tmpdir):
             for _, body in method_bodies(dex):
                 totals["methods"] += 1
+                size = 0
                 for op, args in body:
                     if op in PAYLOADS:
                         continue
                     totals["instructions"] += 1
+                    size += 1
+                    if op.startswith("if-"):
+                        totals["branches"] += 1
                     if op in ("packed-switch", "sparse-switch"):
                         totals["switches"] += 1
                     if op.startswith("rem-int"):
@@ -101,6 +110,10 @@ def measure(path):
                         if m and m.group(2) == "128":
                             totals["counter_updates"] += 1
                 totals["opaque_branches"] += opaque_branches(body)
+                sizes.append(size)
+    totals["method_size_mean"] = round(statistics.mean(sizes), 1) if sizes else 0
+    totals["method_size_median"] = statistics.median(sizes) if sizes else 0
+    totals["method_size_max"] = max(sizes) if sizes else 0
     return totals
 
 

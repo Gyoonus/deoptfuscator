@@ -1,0 +1,12 @@
+# Open-source Android apps used for the Obfuscapk fixtures.
+# name	repository	commit	license	build
+# build: "manual" = aapt + javac + dx against the API 23 android.jar (only for
+#        apps without library dependencies); "gradle" = ./gradlew assembleDebug
+#        (needs ANDROID_HOME and network access to Google Maven).
+# Licenses were checked in the checked-out sources (LICENSE / README.txt /
+# file headers) at these commits.
+ringdroid	https://github.com/google/ringdroid	955039d67252ea7aea5a36933e8ee30110f5ec92	Apache-2.0	manual
+connectbot	https://github.com/connectbot/connectbot	16d54eabe8c87f999aa167ef9b97aedbca3c3aec	Apache-2.0	gradle
+sunflower	https://github.com/android/sunflower	2a357a31551bb53f3fe80382a9ce6d30bcc8b960	Apache-2.0	gradle
+uamp	https://github.com/android/uamp	9498d991ab84b708e2130b6217483d4cccd4bbfd	Apache-2.0	gradle
+architecture-samples	https://github.com/android/architecture-samples	ee66e1526b84c026615df032c705842b7d2a521f	Apache-2.0	gradle

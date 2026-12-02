@@ -1,0 +1,81 @@
+# Test fixtures
+
+All fixtures are used for static analysis only: they are rewritten by
+Deoptfuscator and disassembled with `dexdump`, never executed.
+
+## `2buntu/`: counter-based control-flow obfuscation
+
+| File | What it is |
+|---|---|
+| `obfuscated.apk` | The 2buntu Android app (`com.nsr.story`, version 1.1.7), protected with counter-based control-flow obfuscation |
+| `v1-deobfuscated.apk` | Output of Deoptfuscator v1 (ART-based) for that APK, 2020-04-06 |
+
+- Source: provided by the maintainer from the 2020 Deoptfuscator
+  experiments.
+- License of the 2buntu app: **TODO**. Not recorded. Confirm the upstream
+  repository and its license, and that redistributing these two APKs is
+  allowed.
+- Used by `GoldenTest` in [../test_golden.py](../test_golden.py).
+
+## `obfuscapk/`: Obfuscapk control-flow obfuscation
+
+Made by [scripts/make_fixtures.sh](../../scripts/make_fixtures.sh) from the
+apps listed in [scripts/fixtures/apps.tsv](../../scripts/fixtures/apps.tsv).
+Each app is built from source at a pinned commit, obfuscated with
+[Obfuscapk](https://github.com/ClaudiuGeorgiu/Obfuscapk) (MIT; checked out at
+`8ac7cf4`), and processed with v2. Obfuscators used:
+
+- control flow: `ArithmeticBranch`, `Goto`, `Reorder`;
+- needed for a valid APK: `Rebuild`, `NewAlignment`, `NewSignature`.
+
+Each fixture directory holds:
+- `original.apk` and `obfuscated.apk`;
+- `expected.json`: metrics recorded when the fixture was made, the baseline
+  for `ObfuscapkFixturesTest`;
+- `LICENSE` and `NOTICE.txt`: the upstream license text, and where the APKs
+  come from and how they were changed.
+
+| App | Repository | Commit | License (checked in) | Build | Status |
+|---|---|---|---|---|---|
+| ringdroid | [google/ringdroid](https://github.com/google/ringdroid) | `955039d6` | Apache-2.0 (`README.txt`; header in every source file; no LICENSE file upstream) | manual | **done**, committed |
+| connectbot | [connectbot/connectbot](https://github.com/connectbot/connectbot) | `16d54eab` | Apache-2.0 (`LICENSE`) | gradle | **not built** |
+| sunflower | [android/sunflower](https://github.com/android/sunflower) | `2a357a31` | Apache-2.0 (`LICENSE`; artwork under `ASSETS_LICENSE`, not reviewed) | gradle | **not built** |
+| uamp | [android/uamp](https://github.com/android/uamp) | `9498d991` | Apache-2.0 (`LICENSE`) | gradle | **not built** |
+| architecture-samples | [android/architecture-samples](https://github.com/android/architecture-samples) | `ee66e152` | Apache-2.0 (`LICENSE`) | gradle | **not built** |
+
+Full commit hashes are in `apps.tsv`.
+
+### How far this got
+
+- **Done.** All five repositories were cloned at the pinned commits and
+  their licenses checked. ringdroid was built, obfuscated, deobfuscated and
+  measured; its fixture and the comparison table are committed
+  ([obfuscapk/RESULTS.md](obfuscapk/RESULTS.md)).
+- **Not done.** The four Gradle-based apps were not built: their builds need
+  the Android SDK (`ANDROID_HOME`) and dependencies from Google Maven, which
+  were not available where the fixtures were made. `make_fixtures.sh` marks
+  them "not built"; rerun it where a Gradle build works.
+- **TODO for the Gradle apps:**
+  - pick the APK variant per app (connectbot has build flavors);
+  - review sunflower's `ASSETS_LICENSE` before committing its APKs.
+- **ringdroid build details.** It has no library dependencies, so it is
+  built with aapt, javac and dx against the API 23 `android.jar` (Ubuntu
+  package `android-sdk-platform-23`). Two references to
+  `Build.VERSION_CODES.N` / `N_MR1`, constants missing from that SDK, are
+  replaced by their values 24 / 25. javac inlines these constants anyway.
+
+### Notes
+
+- Obfuscapk inserts random constants, so regenerating a fixture changes its
+  APKs and `expected.json`. Regenerate and commit them together.
+- Obfuscapk's control-flow obfuscators use local constants and gotos, not
+  static counter fields. Redex's standard passes (constant propagation,
+  dead code elimination, goto cleanup) remove them, and
+  `DeoptfuscatorPass` resolves no predicates here ("counter predicates" is 0
+  in the results). These fixtures guard v2's cleanup pipeline. The
+  counter-based technique is covered by `2buntu/`.
+- With Python ≥ 3.12, Obfuscapk's pinned Yapsy 1.12.2 needs `imp` and
+  `distutils`. `make_fixtures.sh` adds minimal shims for exactly what it
+  uses (`scripts/fixtures/compat/`), plus a placeholder for
+  `BundleDecompiler`. Obfuscapk only checks that it exists; it is needed for
+  `.aab` inputs only.
