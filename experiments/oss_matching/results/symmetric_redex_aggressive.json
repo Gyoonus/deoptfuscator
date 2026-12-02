@@ -1,0 +1,58 @@
+{
+  "uil_version": "1.9.3",
+  "tau": 0.8,
+  "symmetric": true,
+  "redex_config": "aggressive.json",
+  "induced": true,
+  "one_sided_theta": false,
+  "runs": [
+    {
+      "theta": 0.6,
+      "eligible_refs": 140,
+      "anchored": 29,
+      "theta_pass": 6,
+      "pair_sim": 0.0,
+      "top1": 0,
+      "detected": 4,
+      "control_eligible": 199,
+      "control_fp": 0,
+      "pairs": 147754,
+      "filtered": 122761,
+      "timeouts": 0,
+      "target": "obfuscated",
+      "seconds": 13.6
+    },
+    {
+      "theta": 0.6,
+      "eligible_refs": 140,
+      "anchored": 28,
+      "theta_pass": 10,
+      "pair_sim": 0.067,
+      "top1": 2,
+      "detected": 9,
+      "control_eligible": 199,
+      "control_fp": 0,
+      "pairs": 147754,
+      "filtered": 105355,
+      "timeouts": 0,
+      "target": "v1",
+      "seconds": 9.5
+    },
+    {
+      "theta": 0.6,
+      "eligible_refs": 140,
+      "anchored": 28,
+      "theta_pass": 18,
+      "pair_sim": 0.248,
+      "top1": 5,
+      "detected": 45,
+      "control_eligible": 199,
+      "control_fp": 2,
+      "pairs": 126327,
+      "filtered": 106241,
+      "timeouts": 0,
+      "target": "v2",
+      "seconds": 4.2
+    }
+  ]
+}

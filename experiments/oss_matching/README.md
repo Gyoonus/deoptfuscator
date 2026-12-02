@@ -106,18 +106,49 @@ blocks break the subgraph isomorphism and the inserted counter arithmetic
 dilutes the opcode LCS. The obfuscation defeats every stage of the method, not
 only the θ filter; deobfuscation restores the graphs themselves.
 
+### 4. Optimizing the reference like the app's optimizer helps
+
+The library inside the app was optimized by the app's ProGuard-family
+optimizer before it was obfuscated, so the reference should be too. With
+`--ref-proguard proguard-library.pro`, UIL (and gson) are first optimized with
+ProGuard 6.2.2 against the API 23 `android.jar` (public API kept, the Android
+SDK's `proguard-android-optimize.txt` optimization filter, 5 passes), then
+compiled with dx and normalized with Redex as before
+([results/symmetric_proguard.json](results/symmetric_proguard.json),
+[+ extensions](results/symmetric_proguard_monomorphism_one_sided_theta.json)):
+
+| θ = 0.6, target v2 | Redex only | ProGuard + Redex |
+|---|---|---|
+| θ pass (anchored) | 18/28 | **21/27** |
+| pair sim | 0.242 | **0.367** |
+| top-1 | 5/28 | **7/27** |
+| detected | 44/140 (31%) | **48/134 (36%)** |
+| control FP | 2/201 | 2/193 |
+| + monomorphism + one-sided θ: detected / pair sim / top-1 | 48/140 / 0.352 / 6 | **50/134 / 0.433 / 8** |
+
+The obfuscated app stays at 5/134 whatever the reference preparation; v1 rises
+to 10/134. Normalizing the reference with Redex's inlining config instead
+(`--redex-config config/aggressive.json`,
+[results](results/symmetric_redex_aggressive.json)) barely changes anything
+(45/140), because Deoptfuscator's keep-everything rules stop Redex from
+inlining and removing library-internal methods.
+
 ## Findings
 
 - Counter-based control-flow obfuscation effectively disables CFG-matching
-  OSS detection (≈ 4% of UIL methods found).
+  OSS detection (≈ 4% of UIL methods found), whatever the matcher settings or
+  reference preparation.
 - Deoptfuscator v2 restores it about 9× (44/140 at θ = 0.6) with few false
   positives (≤ 2/201 gson methods), and beats the v1 output (8/140).
-- The remaining gap is not control-flow obfuscation: the app's UIL was built
-  by another toolchain and optimized by the obfuscator (inlining makes target
-  methods larger, e.g. 5 vs. 52 blocks), and exact (induced) isomorphism fails
-  on single-edge differences even at equal block counts. This points to
-  tolerant, inlining-aware graph matching as the next step: the
-  "obfuscation-resilient OSS detection" the thesis listed as future work.
+- Preparing the reference the way the app's optimizer prepared the embedded
+  copy (ProGuard, then Redex) raises the anchored pair similarity by half
+  (0.242 → 0.367) and detection to 36%.
+- The remaining gap is not control-flow obfuscation: inlining by the app's
+  optimizer still makes some target methods much larger (e.g. 5 vs. 52
+  blocks), and exact (induced) isomorphism fails on single-edge differences
+  even at equal block counts. This points to tolerant, inlining-aware graph
+  matching as the next step: the "obfuscation-resilient OSS detection" the
+  thesis listed as future work.
 
 ## Limitations
 
@@ -129,12 +160,14 @@ listed above.
 ## Running
 
 ```sh
-sudo apt-get install dalvik-exchange
+sudo apt-get install dalvik-exchange proguard android-sdk-platform-23
 pip install networkx androguard
 export REDEX=/path/to/redex-all            # built by scripts/build_redex.sh
 python3 experiments/oss_matching/run_uil.py --symmetric --out sym.json
 python3 experiments/oss_matching/run_uil.py --symmetric --non-induced \
     --one-sided-theta --thetas 0.6 --out sym_ext.json
+python3 experiments/oss_matching/run_uil.py --symmetric \
+    --ref-proguard experiments/oss_matching/proguard-library.pro --out pg.json
 python3 deoptfuscator.py tests/fixtures/2buntu/obfuscated.apk -o v2.apk --no-sign
 python3 experiments/oss_matching/block_inflation.py \
     tests/fixtures/2buntu/obfuscated.apk v2.apk

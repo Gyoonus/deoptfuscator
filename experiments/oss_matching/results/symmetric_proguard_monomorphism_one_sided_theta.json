@@ -1,0 +1,60 @@
+{
+  "uil_version": "1.9.3",
+  "tau": 0.8,
+  "symmetric": true,
+  "redex_config": "default.json",
+  "ref_proguard": "proguard-library.pro",
+  "ref_keep_rules": null,
+  "induced": false,
+  "one_sided_theta": true,
+  "runs": [
+    {
+      "theta": 0.6,
+      "eligible_refs": 134,
+      "anchored": 28,
+      "theta_pass": 27,
+      "pair_sim": 0.039,
+      "top1": 0,
+      "detected": 5,
+      "control_eligible": 193,
+      "control_fp": 0,
+      "pairs": 142510,
+      "filtered": 50253,
+      "timeouts": 38,
+      "target": "obfuscated",
+      "seconds": 243.8
+    },
+    {
+      "theta": 0.6,
+      "eligible_refs": 134,
+      "anchored": 27,
+      "theta_pass": 27,
+      "pair_sim": 0.188,
+      "top1": 3,
+      "detected": 13,
+      "control_eligible": 193,
+      "control_fp": 0,
+      "pairs": 142510,
+      "filtered": 76092,
+      "timeouts": 4,
+      "target": "v1",
+      "seconds": 66.1
+    },
+    {
+      "theta": 0.6,
+      "eligible_refs": 134,
+      "anchored": 27,
+      "theta_pass": 27,
+      "pair_sim": 0.433,
+      "top1": 8,
+      "detected": 50,
+      "control_eligible": 193,
+      "control_fp": 3,
+      "pairs": 140642,
+      "filtered": 111593,
+      "timeouts": 1,
+      "target": "v2",
+      "seconds": 28.2
+    }
+  ]
+}

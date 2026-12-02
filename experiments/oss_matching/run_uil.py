@@ -82,22 +82,38 @@ def fetch_jar(cache, group, artifact, version):
     return path
 
 
-def jar_to_dex(jar, workdir):
-    out = os.path.join(workdir, os.path.basename(jar)[:-4] + ".dex")
-    if not os.path.exists(out):
-        subprocess.run(["dalvik-exchange", "--dex", "--output=" + out, jar],
-                       check=True, capture_output=True)
+ANDROID_JAR = "/usr/lib/android-sdk/platforms/android-23/android.jar"
+
+
+def proguard(jar, workdir, rules):
+    """Optimize a library jar with ProGuard (as an app's optimizer would)."""
+    out = os.path.join(workdir, os.path.basename(jar)[:-4] + "-pg.jar")
+    subprocess.run(["proguard", "@" + rules, "-injars", jar, "-outjars", out,
+                    "-libraryjars", ANDROID_JAR], check=True,
+                   capture_output=True)
     return out
 
 
-def normalize(dex, workdir, tag):
+def jar_to_dex(jar, workdir):
+    out = os.path.join(workdir, os.path.basename(jar)[:-4] + ".dex")
+    if not os.path.exists(out):
+        # ProGuard output can carry stale local-variable tables, which dx
+        # rejects; locals are debug info only and do not affect the CFG.
+        flags = ["--no-locals"] if jar.endswith("-pg.jar") else []
+        subprocess.run(["dalvik-exchange", "--dex", *flags, "--output=" + out,
+                        jar], check=True, capture_output=True)
+    return out
+
+
+def normalize(dex, workdir, tag, config):
     """Run a dex through the v2 Redex pipeline (no signing)."""
     apk = os.path.join(workdir, f"{tag}-in.zip")
     out = os.path.join(workdir, f"{tag}-norm.zip")
     with zipfile.ZipFile(apk, "w") as z:
         z.write(dex, "classes.dex")
     subprocess.run([sys.executable, os.path.join(ROOT, "deoptfuscator.py"),
-                    apk, "-o", out, "--no-sign"], check=True,
+                    apk, "-o", out, "--no-sign", "--config", config],
+                   check=True,
                    capture_output=True)
     return read_dex(out)
 
@@ -174,6 +190,15 @@ def main():
     ap.add_argument("--thetas", default="0.6,0.8,1.0")
     ap.add_argument("--tau", type=float, default=0.8)
     ap.add_argument("--time-limit", type=float, default=0.5)
+    ap.add_argument("--redex-config",
+                    default=os.path.join(ROOT, "config", "default.json"),
+                    help="Redex config for v2 and for --symmetric "
+                         "normalization (e.g. config/aggressive.json, which "
+                         "also inlines)")
+    ap.add_argument("--ref-proguard",
+                    help="optimize the reference jars with ProGuard first, "
+                         "e.g. experiments/oss_matching/proguard-library.pro "
+                         "(needs proguard and android-sdk-platform-23)")
     ap.add_argument("--symmetric", action="store_true",
                     help="also normalize the reference libraries with Redex")
     ap.add_argument("--non-induced", action="store_true",
@@ -190,11 +215,18 @@ def main():
     os.makedirs(args.cache, exist_ok=True)
     work = tempfile.mkdtemp(prefix="oss-matching-")
 
-    uil_dex = jar_to_dex(fetch_jar(args.cache, *UIL, args.uil_version), work)
-    gson_dex = jar_to_dex(fetch_jar(args.cache, *GSON), work)
+    uil_jar = fetch_jar(args.cache, *UIL, args.uil_version)
+    gson_jar = fetch_jar(args.cache, *GSON)
+    if args.ref_proguard:
+        uil_jar = proguard(uil_jar, work, args.ref_proguard)
+        gson_jar = proguard(gson_jar, work, args.ref_proguard)
+    uil_dex = jar_to_dex(uil_jar, work)
+    gson_dex = jar_to_dex(gson_jar, work)
     if args.symmetric:
-        refs = cfgmatch.load_methods(normalize(uil_dex, work, "uil"))
-        control = cfgmatch.load_methods(normalize(gson_dex, work, "gson"))
+        refs = cfgmatch.load_methods(
+            normalize(uil_dex, work, "uil", args.redex_config))
+        control = cfgmatch.load_methods(
+            normalize(gson_dex, work, "gson", args.redex_config))
     else:
         refs = cfgmatch.load_methods(read_dex(uil_dex))
         control = cfgmatch.load_methods(read_dex(gson_dex))
@@ -202,7 +234,8 @@ def main():
     v2_apk = os.path.join(work, "v2.apk")
     subprocess.run([sys.executable, os.path.join(ROOT, "deoptfuscator.py"),
                     os.path.join(FIXTURES, "obfuscated.apk"), "-o", v2_apk,
-                    "--no-sign"], check=True, capture_output=True)
+                    "--no-sign", "--config", args.redex_config], check=True,
+                   capture_output=True)
     targets = {
         "obfuscated": os.path.join(FIXTURES, "obfuscated.apk"),
         "v1": os.path.join(FIXTURES, "v1-deobfuscated.apk"),
@@ -211,6 +244,9 @@ def main():
 
     results = {"uil_version": args.uil_version, "tau": args.tau,
                "symmetric": args.symmetric,
+               "redex_config": os.path.basename(args.redex_config),
+               "ref_proguard": args.ref_proguard and
+               os.path.basename(args.ref_proguard),
                "induced": not args.non_induced,
                "one_sided_theta": args.one_sided_theta, "runs": []}
     for name, path in targets.items():
