@@ -18,13 +18,13 @@
       "pair_sim": 0.146,
       "top1": 3,
       "detected": 8,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 117533,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 115810,
       "timeouts": 0,
       "target": "obfuscated",
-      "seconds": 5.0
+      "seconds": 4.4
     },
     {
       "theta": 0.8,
@@ -34,13 +34,13 @@
       "pair_sim": 0.132,
       "top1": 3,
       "detected": 8,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 131627,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 130218,
       "timeouts": 0,
       "target": "obfuscated",
-      "seconds": 1.4
+      "seconds": 1.6
     },
     {
       "theta": 1.0,
@@ -50,13 +50,13 @@
       "pair_sim": 0.072,
       "top1": 1,
       "detected": 4,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 140462,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 139441,
       "timeouts": 0,
       "target": "obfuscated",
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "theta": 0.6,
@@ -66,13 +66,13 @@
       "pair_sim": 0.273,
       "top1": 4,
       "detected": 13,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 102384,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 101786,
       "timeouts": 0,
       "target": "v1",
-      "seconds": 5.9
+      "seconds": 5.2
     },
     {
       "theta": 0.8,
@@ -82,13 +82,13 @@
       "pair_sim": 0.148,
       "top1": 3,
       "detected": 9,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 122130,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 121432,
       "timeouts": 0,
       "target": "v1",
-      "seconds": 1.4
+      "seconds": 1.7
     },
     {
       "theta": 1.0,
@@ -98,10 +98,10 @@
       "pair_sim": 0.085,
       "top1": 1,
       "detected": 5,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 135929,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 135128,
       "timeouts": 0,
       "target": "v1",
       "seconds": 0.5
@@ -114,13 +114,13 @@
       "pair_sim": 0.61,
       "top1": 10,
       "detected": 57,
-      "control_eligible": 193,
       "control_fp": 2,
-      "pairs": 140642,
-      "filtered": 121701,
+      "control_eligible": 191,
+      "pairs": 139768,
+      "filtered": 121186,
       "timeouts": 0,
       "target": "v2",
-      "seconds": 3.9
+      "seconds": 4.2
     },
     {
       "theta": 0.8,
@@ -130,29 +130,29 @@
       "pair_sim": 0.478,
       "top1": 9,
       "detected": 53,
-      "control_eligible": 193,
       "control_fp": 2,
-      "pairs": 140642,
-      "filtered": 130558,
+      "control_eligible": 191,
+      "pairs": 139768,
+      "filtered": 129953,
       "timeouts": 0,
       "target": "v2",
-      "seconds": 1.0
+      "seconds": 1.2
     },
     {
       "theta": 1.0,
       "eligible_refs": 134,
       "anchored": 27,
       "theta_pass": 9,
-      "pair_sim": 0.296,
+      "pair_sim": 0.295,
       "top1": 6,
       "detected": 37,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 140936,
-      "filtered": 137565,
+      "control_eligible": 191,
+      "pairs": 140062,
+      "filtered": 136844,
       "timeouts": 0,
       "target": "v2",
-      "seconds": 0.3
+      "seconds": 0.4
     }
   ]
 }

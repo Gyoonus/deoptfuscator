@@ -63,7 +63,11 @@ class Method:
 
 
 def load_methods(dex_bytes):
-    """All methods with code in a dex file, as `Method` objects."""
+    """All methods with code in a dex file, as `Method` objects.
+
+    Switch and array payloads (androguard: "*-payload") are data, not code:
+    they are skipped, and so are the blocks that hold nothing else and the
+    isolated `nop` blocks that only align them."""
     dex = DEX(dex_bytes)
     methods = []
     for m in dex.get_encoded_methods():
@@ -78,12 +82,7 @@ def load_methods(dex_bytes):
             ops = []
             for ins in bb.get_instructions():
                 name = ins.get_name()
-                # TODO: meant to skip switch / array payloads, but androguard
-                #       names them "*-payload": this drops the real
-                #       fill-array-data instruction instead and keeps payload
-                #       blocks as isolated nodes. Fix it and rerun every
-                #       result in results/ together, so they stay comparable.
-                if name.endswith("-data"):
+                if name.endswith("-payload"):
                     continue
                 ops.append(name)
                 if name.startswith("const-string"):
@@ -94,6 +93,9 @@ def load_methods(dex_bytes):
                 j = index.get(id(child[2]))
                 if j is not None:
                     graph.add_edge(i, j)
+        graph.remove_nodes_from([
+            v for v, ops in graph.nodes(data="ops")
+            if not ops or (graph.degree(v) == 0 and set(ops) == {"nop"})])
         name = f"{m.get_class_name()}->{m.get_name()}{m.get_descriptor()}"
         methods.append(Method(name, graph, frozenset(strings)))
     return methods

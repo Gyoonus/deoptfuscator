@@ -15,16 +15,16 @@
       "eligible_refs": 134,
       "anchored": 27,
       "theta_pass": 21,
-      "pair_sim": 0.561,
-      "top1": 8,
-      "detected": 46,
-      "control_eligible": 193,
+      "pair_sim": 0.563,
+      "top1": 9,
+      "detected": 47,
       "control_fp": 2,
-      "pairs": 141651,
-      "filtered": 122505,
+      "control_eligible": 191,
+      "pairs": 140777,
+      "filtered": 121990,
       "timeouts": 0,
       "target": "v2",
-      "seconds": 3.3
+      "seconds": 4.1
     }
   ]
 }

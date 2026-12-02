@@ -67,7 +67,7 @@ vs. the v2 output ([results/block_inflation.json](results/block_inflation.json))
 |---|---|
 | methods with ≥ 5 blocks | 300 |
 | block count changed | 293 |
-| basic blocks, obfuscated → v2 | 8,492 → 1,698 |
+| basic blocks, obfuscated → v2 | 8,264 → 1,685 |
 | median θ | 0.143 |
 | methods passing θ ≥ 0.6 / 0.8 / 1.0 | 14 / 12 / 7 of 300 |
 
@@ -80,17 +80,17 @@ Symmetric mode ([results/symmetric.json](results/symmetric.json)):
 
 | θ | target | θ pass | pair sim | top-1 | detected | control FP |
 |---|---|---|---|---|---|---|
-| 0.6 | obfuscated | 6/29 | 0.000 | 0/29 | 5/140 | 0/201 |
-| 0.6 | v1 (2020) | 10/28 | 0.063 | 2/28 | 8/140 | 0/201 |
-| 0.6 | **v2** | **18/28** | **0.242** | **5/28** | **44/140** | 2/201 |
-| 0.8 | obfuscated | 5/29 | 0.000 | 0/29 | 5/140 | 0/201 |
-| 0.8 | **v2** | 15/28 | 0.218 | 5/28 | **44/140** | 2/201 |
-| 1.0 | obfuscated | 3/29 | 0.000 | 0/29 | 3/140 | 0/201 |
-| 1.0 | **v2** | 10/28 | 0.162 | 4/28 | **32/140** | 0/201 |
+| 0.6 | obfuscated | 6/29 | 0.000 | 0/29 | 5/140 | 0/199 |
+| 0.6 | v1 (2020) | 10/28 | 0.063 | 2/28 | 8/140 | 0/199 |
+| 0.6 | **v2** | **18/28** | **0.243** | **5/28** | **44/140** | 2/199 |
+| 0.8 | obfuscated | 5/29 | 0.000 | 0/29 | 5/140 | 0/199 |
+| 0.8 | **v2** | 15/28 | 0.219 | 5/28 | **44/140** | 2/199 |
+| 1.0 | obfuscated | 3/29 | 0.000 | 0/29 | 3/140 | 0/199 |
+| 1.0 | **v2** | 10/28 | 0.163 | 4/28 | **32/140** | 0/199 |
 
 Without symmetric normalization ([results/asymmetric.json](results/asymmetric.json))
-the trend is the same at a lower level: 6/154 detected on the obfuscated app,
-25/154 on v2 (θ = 0.6).
+the trend is the same at a lower level: 6/153 detected on the obfuscated app,
+25/153 on v2 (θ = 0.6).
 
 ### 3. Relaxing the thesis' filters does not rescue the obfuscated app
 
@@ -100,9 +100,9 @@ the trend is the same at a lower level: 6/154 detected on the obfuscated app,
 
 | variant | obfuscated | v1 | v2 | control FP (v2) |
 |---|---|---|---|---|
-| thesis | 5/140 | 8/140 | 44/140 | 2/201 |
-| + monomorphism | 5/140 | 8/140 | 44/140 | 2/201 |
-| + monomorphism + one-sided θ | **5/140** | 11/140 | **48/140** | 3/201 |
+| thesis | 5/140 | 8/140 | 44/140 | 2/199 |
+| + monomorphism | 5/140 | 8/140 | 44/140 | 2/199 |
+| + monomorphism + one-sided θ | **5/140** | 11/140 | **48/140** | 3/199 |
 
 With the one-sided θ every anchored pair passes the size filter, yet the
 obfuscated app still yields 5/140 (anchored pair similarity 0.04): the inserted
@@ -124,11 +124,11 @@ compiled with dx and normalized with Redex as before
 | θ = 0.6, target v2 | Redex only | ProGuard + Redex |
 |---|---|---|
 | θ pass (anchored) | 18/28 | **21/27** |
-| pair sim | 0.242 | **0.367** |
+| pair sim | 0.243 | **0.367** |
 | top-1 | 5/28 | **7/27** |
 | detected | 44/140 (31%) | **48/134 (36%)** |
-| control FP | 2/201 | 2/193 |
-| + monomorphism + one-sided θ: detected / pair sim / top-1 | 48/140 / 0.352 / 6 | **50/134 / 0.433 / 8** |
+| control FP | 2/199 | 2/191 |
+| + monomorphism + one-sided θ: detected / pair sim / top-1 | 48/140 / 0.353 / 6 | **50/134 / 0.433 / 8** |
 
 The obfuscated app stays at 5/134 whatever the reference preparation; v1 rises
 to 10/134. Normalizing the reference with Redex's inlining config instead
@@ -165,7 +165,7 @@ Trimble, IJCAI 2017):
 The common subgraph may be disconnected. Requiring it to be connected
 (`--mcs-connected`) loses exception handlers: they have no normal edges, so
 about half of the UIL methods have a separate handler component. With the
-requirement, v2 detection falls from 57/134 to 46/134
+requirement, v2 detection falls from 57/134 to 47/134
 ([results](results/symmetric_proguard_mcs_connected.json)).
 
 θ = 0.6, reference prepared with ProGuard + Redex as in section 4
@@ -174,15 +174,15 @@ requirement, v2 detection falls from 57/134 to 46/134
 
 | matcher | target | pair sim | top-1 | detected | control FP |
 |---|---|---|---|---|---|
-| thesis (VF2) | obfuscated | 0.000 | 0/28 | 5/134 | 0/193 |
-| MCS | obfuscated | 0.146 | 3/28 | 8/134 | 0/193 |
-| MCS + one-sided θ | obfuscated | 0.483 | 3/28 | 8/134 | 1/193 |
-| thesis (VF2) | v1 | 0.100 | 3/27 | 10/134 | 0/193 |
-| MCS + one-sided θ | v1 | 0.594 | 4/27 | 18/134 | 1/193 |
-| thesis (VF2) | v2 | 0.367 | 7/27 | 48/134 | 2/193 |
-| VF2 + monomorphism + one-sided θ | v2 | 0.433 | 8/27 | 50/134 | 3/193 |
-| MCS | **v2** | 0.610 | 10/27 | 57/134 | 2/193 |
-| MCS + one-sided θ | **v2** | **0.743** | **11/27** | **60/134 (45%)** | 3/193 |
+| thesis (VF2) | obfuscated | 0.000 | 0/28 | 5/134 | 0/191 |
+| MCS | obfuscated | 0.146 | 3/28 | 8/134 | 0/191 |
+| MCS + one-sided θ | obfuscated | 0.483 | 3/28 | 8/134 | 1/191 |
+| thesis (VF2) | v1 | 0.100 | 3/27 | 10/134 | 0/191 |
+| MCS + one-sided θ | v1 | 0.593 | 4/27 | 18/134 | 1/191 |
+| thesis (VF2) | v2 | 0.367 | 7/27 | 48/134 | 2/191 |
+| VF2 + monomorphism + one-sided θ | v2 | 0.433 | 8/27 | 50/134 | 3/191 |
+| MCS | **v2** | 0.610 | 10/27 | 57/134 | 2/191 |
+| MCS + one-sided θ | **v2** | **0.743** | **11/27** | **60/134 (45%)** | 3/191 |
 
 [anchored_pairs.py](anchored_pairs.py) lists every anchored pair under each
 matcher ([results/anchored_pairs_v2.json](results/anchored_pairs_v2.json)).
@@ -191,13 +191,13 @@ On v2:
 - **MCS rescues near-isomorphic pairs.** Three pairs go from 0 with VF2 to
   ≥ 0.8:
   - 24 blocks / 30 edges vs. 24 / 29;
-  - 13 / 18 vs. 13 / 18 (same counts, different shape);
+  - 12 / 18 vs. 12 / 18 (same counts, different shape);
   - 12 / 16 vs. 15 / 20.
 - **The one-sided θ recovers part of the inlined pairs**, but not to τ:
   - 5 vs. 52 blocks: 0.56;
-  - 7 vs. 26 blocks: 0.68.
+  - 7 vs. 25 blocks: 0.68.
 - **Pairs whose target is much larger stay low:**
-  - `LoadAndDisplayImageTask.run()`, 26 vs. 65 blocks: 0.35;
+  - `LoadAndDisplayImageTask.run()`, 26 vs. 65 blocks: 0.37;
   - `tryLoadBitmap()`, 30 vs. 47 blocks: 0.26.
 
 **Does tolerant matching make deobfuscation unnecessary?** No. On the
@@ -211,8 +211,8 @@ in the results file):
 | 0.9 | 0 / 2 / 0 | 2 / 5 / 0 | 8 / 44 / 2 |
 | 0.8 | 3 / 8 / 1 | 4 / 18 / 1 | 11 / 60 / 3 |
 | 0.7 | 5 / 20 / 2 | 6 / 38 / 4 | 15 / 75 / 3 |
-| 0.6 | 7 / 38 / 8 | 12 / 69 / 17 | 20 / 93 / 16 |
-| 0.5 | 12 / 68 / 31 | 18 / 99 / 56 | 21 / 112 / 60 |
+| 0.6 | 7 / 37 / 7 | 12 / 69 / 17 | 20 / 93 / 15 |
+| 0.5 | 12 / 67 / 30 | 18 / 99 / 56 | 21 / 112 / 58 |
 
 From τ = 0.7 down, a stricter τ on v2 beats every row of the obfuscated app:
 more top-1 matches and more detections, with no more false positives.
@@ -220,12 +220,11 @@ more top-1 matches and more detections, with no more false positives.
 | obfuscated app | v2 |
 |---|---|
 | τ = 0.7: 5 / 20 / 2 | τ = 0.9: 8 / 44 / 2 |
-| τ = 0.6: 7 / 38 / 8 | τ = 0.7: 15 / 75 / 3 |
-| τ = 0.5: 12 / 68 / 31 | τ = 0.6: 20 / 93 / 16 |
+| τ = 0.6: 7 / 37 / 7 | τ = 0.7: 15 / 75 / 3 |
+| τ = 0.5: 12 / 67 / 30 | τ = 0.6: 20 / 93 / 15 |
 
-Searching down to τ = 0.5 hits the time limit more often (obfuscated 180
-pairs, v1 69, v2 24; none when searching only for τ = 0.8), so the rows below
-0.8 are lower bounds.
+Some pairs hit the 0.5 s limit (obfuscated app 181, v1 80, v2 25). Their
+similarity is then the best found so far, a lower bound.
 
 ## Findings
 
@@ -233,20 +232,20 @@ pairs, v1 69, v2 24; none when searching only for τ = 0.8), so the rows below
   OSS detection (4–6% of UIL methods found), whatever the matcher settings or
   reference preparation.
 - Deoptfuscator v2 restores it about 9× (44/140 at θ = 0.6) with few false
-  positives (≤ 2/201 gson methods), and beats the v1 output (8/140).
+  positives (≤ 2/199 gson methods), and beats the v1 output (8/140).
 - Preparing the reference the way the app's optimizer prepared the embedded
   copy (ProGuard, then Redex) raises the anchored pair similarity by half
-  (0.242 → 0.367) and detection to 36%.
+  (0.243 → 0.367) and detection to 36%.
 - Exact (induced) isomorphism also fails on single-edge differences, even at
   equal block counts. Maximum common subgraph matching tolerates them. With a
   one-sided θ, it raises v2 detection to 60/134 (45%) and top-1 to 11/27, at
-  3/193 false positives.
+  3/191 false positives.
 - Tolerant matching does not replace deobfuscation. On the obfuscated app it
   finds 8/134 at τ = 0.8. Lowering τ adds detections only with false
   positives. From τ = 0.7 down, a stricter τ on v2 does better on top-1,
   detections and false positives at once.
 - The remaining gap on v2 is targets much larger than their reference
-  (26 vs. 65 blocks scores 0.35), as when the app's optimizer inlines
+  (26 vs. 65 blocks scores 0.37), as when the app's optimizer inlines
   callees. TODO: confirm inlining per pair. If it holds, the next step is
   inlining-aware matching that compares a reference method together with
   its callees.
@@ -258,12 +257,12 @@ anchoring favors methods that log. The obfuscated app is the only commercial
 sample available. The re-implementation differs from the original tool as
 listed above.
 
-**TODO:** CFG extraction (`cfgmatch.load_methods`) means to skip switch and
-array payloads, but androguard names them `*-payload`. It drops the real
-`fill-array-data` instruction instead and keeps each payload as an isolated
-block, in methods with a switch or an array initializer. This affects every
-matcher and both sides equally. All results here were produced with it.
-Fix it and rerun every result together.
+CFG extraction skips switch and array payloads (data, not code) and the
+`nop` blocks that only align them. Results committed before this was fixed
+(commit `09a0278` and earlier) counted each payload as an isolated block and
+dropped the `fill-array-data` instruction. The fix changes 35 methods in
+the ProGuard-prepared UIL and gson and the v2 app, for example. All results
+here were rerun after the fix.
 
 ## Running
 

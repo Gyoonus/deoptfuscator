@@ -3,8 +3,12 @@
   "tau": 0.8,
   "symmetric": true,
   "redex_config": "aggressive.json",
+  "ref_proguard": null,
   "induced": false,
   "one_sided_theta": true,
+  "mcs": false,
+  "mcs_connected": false,
+  "time_limit": 0.5,
   "runs": [
     {
       "theta": 0.6,
@@ -14,13 +18,13 @@
       "pair_sim": 0.038,
       "top1": 0,
       "detected": 5,
-      "control_eligible": 199,
       "control_fp": 0,
-      "pairs": 147754,
-      "filtered": 51038,
-      "timeouts": 38,
+      "control_eligible": 197,
+      "pairs": 146880,
+      "filtered": 50976,
+      "timeouts": 35,
       "target": "obfuscated",
-      "seconds": 206.1
+      "seconds": 233.7
     },
     {
       "theta": 0.6,
@@ -30,29 +34,29 @@
       "pair_sim": 0.165,
       "top1": 2,
       "detected": 10,
-      "control_eligible": 199,
       "control_fp": 0,
-      "pairs": 147754,
-      "filtered": 77245,
-      "timeouts": 2,
+      "control_eligible": 197,
+      "pairs": 146880,
+      "filtered": 77015,
+      "timeouts": 3,
       "target": "v1",
-      "seconds": 58.5
+      "seconds": 66.2
     },
     {
       "theta": 0.6,
       "eligible_refs": 140,
       "anchored": 28,
       "theta_pass": 28,
-      "pair_sim": 0.36,
+      "pair_sim": 0.361,
       "top1": 6,
       "detected": 49,
-      "control_eligible": 199,
       "control_fp": 3,
-      "pairs": 126067,
-      "filtered": 95702,
+      "control_eligible": 197,
+      "pairs": 125307,
+      "filtered": 95500,
       "timeouts": 1,
       "target": "v2",
-      "seconds": 23.1
+      "seconds": 25.3
     }
   ]
 }

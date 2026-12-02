@@ -173,7 +173,7 @@
   "vf2": 0.0,
   "vf2x": 0.0,
   "mcs": 0.0,
-  "mcs1": 0.35
+  "mcs1": 0.371
  },
  {
   "reference": "Lcom/nostra13/universalimageloader/core/assist/deque/LinkedBlockingDeque;->toString()Ljava/lang/String;",
@@ -199,14 +199,14 @@
  },
  {
   "reference": "Lcom/nostra13/universalimageloader/core/decode/BaseImageDecoder;->defineExifOrientation(Ljava/lang/String;)Lcom/nostra13/universalimageloader/core/decode/BaseImageDecoder$ExifInfo;",
-  "ref_blocks": 13,
+  "ref_blocks": 12,
   "ref_edges": 18,
-  "target_blocks": 13,
+  "target_blocks": 12,
   "target_edges": 18,
   "vf2": 0.0,
   "vf2x": 0.0,
-  "mcs": 0.816,
-  "mcs1": 0.816
+  "mcs": 0.801,
+  "mcs1": 0.801
  },
  {
   "reference": "Lcom/nostra13/universalimageloader/core/decode/BaseImageDecoder;->defineImageSizeAndRotation(Ljava/io/InputStream; Lcom/nostra13/universalimageloader/core/decode/ImageDecodingInfo;)Lcom/nostra13/universalimageloader/core/decode/BaseImageDecoder$ImageFileInfo;",
@@ -223,7 +223,7 @@
   "reference": "Lcom/nostra13/universalimageloader/core/download/BaseImageDownloader;->getStreamFromContent(Ljava/lang/String; Ljava/lang/Object;)Ljava/io/InputStream;",
   "ref_blocks": 7,
   "ref_edges": 8,
-  "target_blocks": 26,
+  "target_blocks": 25,
   "target_edges": 27,
   "vf2": 0.0,
   "vf2x": 0.0,

@@ -19,20 +19,20 @@
       "top1": 3,
       "detected": 8,
       "control_fp": 1,
-      "control_eligible": 193,
-      "pairs": 142510,
-      "filtered": 50253,
-      "timeouts": 180,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 50266,
+      "timeouts": 181,
       "by_tau": {
         "0.5": {
           "top1": 12,
-          "detected": 68,
-          "control_fp": 31
+          "detected": 67,
+          "control_fp": 30
         },
         "0.6": {
           "top1": 7,
-          "detected": 38,
-          "control_fp": 8
+          "detected": 37,
+          "control_fp": 7
         },
         "0.7": {
           "top1": 5,
@@ -51,21 +51,21 @@
         }
       },
       "target": "obfuscated",
-      "seconds": 149.3
+      "seconds": 150.1
     },
     {
       "theta": 0.6,
       "eligible_refs": 134,
       "anchored": 27,
       "theta_pass": 27,
-      "pair_sim": 0.594,
+      "pair_sim": 0.593,
       "top1": 4,
       "detected": 18,
       "control_fp": 1,
-      "control_eligible": 193,
-      "pairs": 142510,
-      "filtered": 76092,
-      "timeouts": 69,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 75886,
+      "timeouts": 80,
       "by_tau": {
         "0.5": {
           "top1": 18,
@@ -94,7 +94,7 @@
         }
       },
       "target": "v1",
-      "seconds": 66.0
+      "seconds": 75.7
     },
     {
       "theta": 0.6,
@@ -105,20 +105,20 @@
       "top1": 11,
       "detected": 60,
       "control_fp": 3,
-      "control_eligible": 193,
-      "pairs": 140642,
-      "filtered": 111593,
-      "timeouts": 24,
+      "control_eligible": 191,
+      "pairs": 139768,
+      "filtered": 111286,
+      "timeouts": 25,
       "by_tau": {
         "0.5": {
           "top1": 21,
           "detected": 112,
-          "control_fp": 60
+          "control_fp": 58
         },
         "0.6": {
           "top1": 20,
           "detected": 93,
-          "control_fp": 16
+          "control_fp": 15
         },
         "0.7": {
           "top1": 15,
@@ -137,7 +137,7 @@
         }
       },
       "target": "v2",
-      "seconds": 25.5
+      "seconds": 27.4
     }
   ]
 }

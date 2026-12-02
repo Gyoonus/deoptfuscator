@@ -4,9 +4,11 @@
   "symmetric": true,
   "redex_config": "default.json",
   "ref_proguard": "proguard-library.pro",
-  "ref_keep_rules": null,
   "induced": true,
   "one_sided_theta": false,
+  "mcs": false,
+  "mcs_connected": false,
+  "time_limit": 0.5,
   "runs": [
     {
       "theta": 0.6,
@@ -16,13 +18,13 @@
       "pair_sim": 0.0,
       "top1": 0,
       "detected": 5,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 117533,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 115810,
       "timeouts": 0,
       "target": "obfuscated",
-      "seconds": 16.3
+      "seconds": 16.2
     },
     {
       "theta": 0.8,
@@ -32,13 +34,13 @@
       "pair_sim": 0.0,
       "top1": 0,
       "detected": 5,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 131627,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 130218,
       "timeouts": 0,
       "target": "obfuscated",
-      "seconds": 5.9
+      "seconds": 6.2
     },
     {
       "theta": 1.0,
@@ -48,13 +50,13 @@
       "pair_sim": 0.0,
       "top1": 0,
       "detected": 3,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 140462,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 139441,
       "timeouts": 0,
       "target": "obfuscated",
-      "seconds": 0.4
+      "seconds": 0.5
     },
     {
       "theta": 0.6,
@@ -64,13 +66,13 @@
       "pair_sim": 0.1,
       "top1": 3,
       "detected": 10,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 102384,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 101786,
       "timeouts": 0,
       "target": "v1",
-      "seconds": 10.3
+      "seconds": 10.0
     },
     {
       "theta": 0.8,
@@ -80,13 +82,13 @@
       "pair_sim": 0.066,
       "top1": 2,
       "detected": 8,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 122130,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 121432,
       "timeouts": 0,
       "target": "v1",
-      "seconds": 4.2
+      "seconds": 4.5
     },
     {
       "theta": 1.0,
@@ -96,13 +98,13 @@
       "pair_sim": 0.035,
       "top1": 1,
       "detected": 5,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 142510,
-      "filtered": 135929,
+      "control_eligible": 191,
+      "pairs": 141636,
+      "filtered": 135128,
       "timeouts": 0,
       "target": "v1",
-      "seconds": 1.0
+      "seconds": 1.1
     },
     {
       "theta": 0.6,
@@ -112,13 +114,13 @@
       "pair_sim": 0.367,
       "top1": 7,
       "detected": 48,
-      "control_eligible": 193,
       "control_fp": 2,
-      "pairs": 140642,
-      "filtered": 121701,
+      "control_eligible": 191,
+      "pairs": 139768,
+      "filtered": 121186,
       "timeouts": 0,
       "target": "v2",
-      "seconds": 4.7
+      "seconds": 5.1
     },
     {
       "theta": 0.8,
@@ -128,13 +130,13 @@
       "pair_sim": 0.303,
       "top1": 6,
       "detected": 47,
-      "control_eligible": 193,
       "control_fp": 2,
-      "pairs": 140642,
-      "filtered": 130558,
+      "control_eligible": 191,
+      "pairs": 139768,
+      "filtered": 129953,
       "timeouts": 0,
       "target": "v2",
-      "seconds": 1.7
+      "seconds": 2.1
     },
     {
       "theta": 1.0,
@@ -144,13 +146,13 @@
       "pair_sim": 0.208,
       "top1": 4,
       "detected": 31,
-      "control_eligible": 193,
       "control_fp": 0,
-      "pairs": 140936,
-      "filtered": 137565,
+      "control_eligible": 191,
+      "pairs": 140062,
+      "filtered": 136844,
       "timeouts": 0,
       "target": "v2",
-      "seconds": 0.4
+      "seconds": 0.5
     }
   ]
 }
