@@ -48,13 +48,13 @@ parity-preserving arithmetic, and the inserted branches test the parity of the
 result:
 
 ```smali
-# <clinit>: a = 1 (odd), b = 0 (even)
-sget v1, Lo/AuX;->ॱˎ:I        # a, always odd
+# <clinit>: a = 0 (even), b = 1 (odd)
+sget v1, Lo/AuX;->ॱˎ:I        # a, always even
 add-int/lit8 v1, v1, 0xf
 rem-int/lit16 v2, v1, 0x80
-sput v2, Lo/AuX;->ॱˋ:I        # b = (a + 15) % 128, always even
+sput v2, Lo/AuX;->ॱˋ:I        # b = (a + 15) % 128, always odd
 rem-int/lit8 v1, v1, 0x2
-if-nez v1, :cond_22           # (a + 15) is always even: never taken
+if-nez v1, :cond_22           # (a + 15) is always odd: always taken
 ```
 
 Only one side of each branch is the original code; the other side is junk
