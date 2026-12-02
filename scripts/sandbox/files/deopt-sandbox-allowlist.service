@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Deoptfuscator sandbox egress allowlist
+Requires=deopt-sandbox-firewall.service
+After=deopt-sandbox-firewall.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/deopt-sandbox-refresh-allowlist

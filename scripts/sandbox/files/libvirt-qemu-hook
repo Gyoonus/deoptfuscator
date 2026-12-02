@@ -1,0 +1,15 @@
+#!/bin/sh
+# libvirt QEMU hook (installed as /etc/libvirt/hooks/qemu by setup-host.sh).
+# Refuses to start the analysis VM when its egress firewall is not loaded,
+# so the VM can never run on libvirt's default, unrestricted NAT.
+# libvirt calls: qemu <guest> <operation> <sub-operation> <extra>
+# shellcheck source=/dev/null
+. /etc/deopt-sandbox/sandbox.conf
+[ "$1" = "$VM_NAME" ] || exit 0
+if [ "$2" = "prepare" ]; then
+	if ! nft list set inet deopt_sandbox allow_v4 >/dev/null 2>&1; then
+		echo "deopt-sandbox: egress firewall not loaded; refusing to start $VM_NAME" >&2
+		exit 1
+	fi
+fi
+exit 0

@@ -1,0 +1,15 @@
+[Unit]
+Description=Deoptfuscator analysis sandbox egress firewall
+Wants=network-pre.target
+Before=network-pre.target libvirtd.service
+After=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/deopt-sandbox/nftables.nft
+ExecStartPost=-/usr/local/sbin/deopt-sandbox-refresh-allowlist
+ExecStop=/usr/sbin/nft delete table inet deopt_sandbox
+
+[Install]
+WantedBy=multi-user.target
