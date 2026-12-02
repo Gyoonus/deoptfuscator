@@ -34,7 +34,6 @@ androguard. Run from the repository root:
 
 import argparse
 import hashlib
-import io
 import json
 import os
 import subprocess
@@ -146,42 +145,51 @@ def anchors(refs, targets):
 
 
 def evaluate(refs, control, targets, theta, tau, time_limit, induced=True,
-             one_sided_theta=False):
+             one_sided_theta=False, mcs=False, mcs_connected=False,
+             taus=()):
     cfg = cfgmatch.Config(theta=theta, time_limit=time_limit, induced=induced,
-                          one_sided_theta=one_sided_theta)
+                          one_sided_theta=one_sided_theta, mcs=mcs,
+                          mcs_connected=mcs_connected)
     stats = cfgmatch.Stats()
     anchor = anchors(refs, targets)
+    taus = sorted(set(taus) | {tau})
+    floor = taus[0]  # best matches below every threshold are not needed
+    by_tau = {t: {"top1": 0, "detected": 0, "control_fp": 0} for t in taus}
     eligible = [i for i, m in enumerate(refs) if cfgmatch.eligible(m, cfg)]
     anchored = [i for i in eligible if i in anchor]
-    pair_sims, theta_pass, top1, detected = [], 0, 0, 0
+    pair_sims, theta_pass = [], 0
     for i in eligible:
-        sim, best = cfgmatch.best_match(refs[i], targets, cfg, stats)
-        if sim >= tau:
-            detected += 1
+        sim, best = cfgmatch.best_match(refs[i], targets, cfg, stats, floor)
+        is_anchor = i in anchor and best is targets[anchor[i]]
+        for t in taus:
+            if sim >= t:
+                by_tau[t]["detected"] += 1
+                by_tau[t]["top1"] += is_anchor
         if i in anchor:
-            t = targets[anchor[i]]
-            if cfgmatch.size_ok(refs[i], t, cfg):
+            target = targets[anchor[i]]
+            if cfgmatch.size_ok(refs[i], target, cfg):
                 theta_pass += 1
-            pair_sims.append(cfgmatch.method_similarity(refs[i], t, cfg))
-            if best is t and sim >= tau:
-                top1 += 1
+            pair_sims.append(cfgmatch.method_similarity(refs[i], target, cfg))
     control_eligible = [m for m in control if cfgmatch.eligible(m, cfg)]
-    control_fp = sum(1 for m in control_eligible
-                     if cfgmatch.best_match(m, targets, cfg, stats)[0] >= tau)
-    return {
+    for m in control_eligible:
+        sim = cfgmatch.best_match(m, targets, cfg, stats, floor)[0]
+        for t in taus:
+            by_tau[t]["control_fp"] += sim >= t
+    result = {
         "theta": theta,
         "eligible_refs": len(eligible),
         "anchored": len(anchored),
         "theta_pass": theta_pass,
         "pair_sim": round(sum(pair_sims) / len(pair_sims), 3) if pair_sims else None,
-        "top1": top1,
-        "detected": detected,
+        **by_tau[tau],
         "control_eligible": len(control_eligible),
-        "control_fp": control_fp,
         "pairs": stats.pairs,
         "filtered": stats.filtered,
         "timeouts": stats.timeouts,
     }
+    if len(taus) > 1:
+        result["by_tau"] = {str(t): v for t, v in by_tau.items()}
+    return result
 
 
 def main():
@@ -189,6 +197,9 @@ def main():
     ap.add_argument("--uil-version", default="1.9.3")
     ap.add_argument("--thetas", default="0.6,0.8,1.0")
     ap.add_argument("--tau", type=float, default=0.8)
+    ap.add_argument("--taus", default="",
+                    help="also report top1/detected/control_fp at these "
+                         "comma-separated thresholds")
     ap.add_argument("--time-limit", type=float, default=0.5)
     ap.add_argument("--redex-config",
                     default=os.path.join(ROOT, "config", "default.json"),
@@ -207,6 +218,14 @@ def main():
     ap.add_argument("--one-sided-theta", action="store_true",
                     help="extension: allow targets larger than the reference "
                          "(inlining)")
+    ap.add_argument("--mcs", action="store_true",
+                    help="extension: maximum-weight common subgraph instead "
+                         "of subgraph isomorphism")
+    ap.add_argument("--mcs-connected", action="store_true",
+                    help="with --mcs: require the common subgraph to be "
+                         "connected")
+    ap.add_argument("--targets", default="obfuscated,v1,v2",
+                    help="comma-separated subset of obfuscated,v1,v2")
     ap.add_argument("--cache", default=os.path.join(tempfile.gettempdir(),
                                                     "oss-matching-cache"))
     ap.add_argument("--out")
@@ -248,14 +267,19 @@ def main():
                "ref_proguard": args.ref_proguard and
                os.path.basename(args.ref_proguard),
                "induced": not args.non_induced,
-               "one_sided_theta": args.one_sided_theta, "runs": []}
-    for name, path in targets.items():
+               "one_sided_theta": args.one_sided_theta, "mcs": args.mcs,
+               "mcs_connected": args.mcs_connected,
+               "time_limit": args.time_limit, "runs": []}
+    for name in args.targets.split(","):
+        path = targets[name]
         methods = cfgmatch.load_methods(read_dex(path))
         for theta in (float(t) for t in args.thetas.split(",")):
             start = time.time()
             r = evaluate(refs, control, methods, theta, args.tau,
                          args.time_limit, induced=not args.non_induced,
-                         one_sided_theta=args.one_sided_theta)
+                         one_sided_theta=args.one_sided_theta, mcs=args.mcs,
+                         mcs_connected=args.mcs_connected,
+                         taus=[float(t) for t in args.taus.split(",") if t])
             r.update(target=name, seconds=round(time.time() - start, 1))
             results["runs"].append(r)
             print(json.dumps(r), flush=True)

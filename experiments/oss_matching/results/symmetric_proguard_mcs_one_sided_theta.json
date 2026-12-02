@@ -1,0 +1,143 @@
+{
+  "uil_version": "1.9.3",
+  "tau": 0.8,
+  "symmetric": true,
+  "redex_config": "default.json",
+  "ref_proguard": "proguard-library.pro",
+  "induced": true,
+  "one_sided_theta": true,
+  "mcs": true,
+  "mcs_connected": false,
+  "time_limit": 0.5,
+  "runs": [
+    {
+      "theta": 0.6,
+      "eligible_refs": 134,
+      "anchored": 28,
+      "theta_pass": 27,
+      "pair_sim": 0.483,
+      "top1": 3,
+      "detected": 8,
+      "control_fp": 1,
+      "control_eligible": 193,
+      "pairs": 142510,
+      "filtered": 50253,
+      "timeouts": 180,
+      "by_tau": {
+        "0.5": {
+          "top1": 12,
+          "detected": 68,
+          "control_fp": 31
+        },
+        "0.6": {
+          "top1": 7,
+          "detected": 38,
+          "control_fp": 8
+        },
+        "0.7": {
+          "top1": 5,
+          "detected": 20,
+          "control_fp": 2
+        },
+        "0.8": {
+          "top1": 3,
+          "detected": 8,
+          "control_fp": 1
+        },
+        "0.9": {
+          "top1": 0,
+          "detected": 2,
+          "control_fp": 0
+        }
+      },
+      "target": "obfuscated",
+      "seconds": 149.3
+    },
+    {
+      "theta": 0.6,
+      "eligible_refs": 134,
+      "anchored": 27,
+      "theta_pass": 27,
+      "pair_sim": 0.594,
+      "top1": 4,
+      "detected": 18,
+      "control_fp": 1,
+      "control_eligible": 193,
+      "pairs": 142510,
+      "filtered": 76092,
+      "timeouts": 69,
+      "by_tau": {
+        "0.5": {
+          "top1": 18,
+          "detected": 99,
+          "control_fp": 56
+        },
+        "0.6": {
+          "top1": 12,
+          "detected": 69,
+          "control_fp": 17
+        },
+        "0.7": {
+          "top1": 6,
+          "detected": 38,
+          "control_fp": 4
+        },
+        "0.8": {
+          "top1": 4,
+          "detected": 18,
+          "control_fp": 1
+        },
+        "0.9": {
+          "top1": 2,
+          "detected": 5,
+          "control_fp": 0
+        }
+      },
+      "target": "v1",
+      "seconds": 66.0
+    },
+    {
+      "theta": 0.6,
+      "eligible_refs": 134,
+      "anchored": 27,
+      "theta_pass": 27,
+      "pair_sim": 0.743,
+      "top1": 11,
+      "detected": 60,
+      "control_fp": 3,
+      "control_eligible": 193,
+      "pairs": 140642,
+      "filtered": 111593,
+      "timeouts": 24,
+      "by_tau": {
+        "0.5": {
+          "top1": 21,
+          "detected": 112,
+          "control_fp": 60
+        },
+        "0.6": {
+          "top1": 20,
+          "detected": 93,
+          "control_fp": 16
+        },
+        "0.7": {
+          "top1": 15,
+          "detected": 75,
+          "control_fp": 3
+        },
+        "0.8": {
+          "top1": 11,
+          "detected": 60,
+          "control_fp": 3
+        },
+        "0.9": {
+          "top1": 8,
+          "detected": 44,
+          "control_fp": 2
+        }
+      },
+      "target": "v2",
+      "seconds": 25.5
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "uil_version": "1.9.3",
+  "tau": 0.8,
+  "symmetric": true,
+  "redex_config": "default.json",
+  "ref_proguard": "proguard-library.pro",
+  "induced": true,
+  "one_sided_theta": false,
+  "mcs": true,
+  "mcs_connected": true,
+  "time_limit": 0.5,
+  "runs": [
+    {
+      "theta": 0.6,
+      "eligible_refs": 134,
+      "anchored": 27,
+      "theta_pass": 21,
+      "pair_sim": 0.561,
+      "top1": 8,
+      "detected": 46,
+      "control_eligible": 193,
+      "control_fp": 2,
+      "pairs": 141651,
+      "filtered": 122505,
+      "timeouts": 0,
+      "target": "v2",
+      "seconds": 3.3
+    }
+  ]
+}
