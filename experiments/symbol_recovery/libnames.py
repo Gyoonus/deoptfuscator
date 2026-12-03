@@ -614,6 +614,34 @@ def write_mapping(mp, libs, path):
                             f"{t.name}  # {mp.meth_how[key]}\n")
 
 
+def merged(mp, r, t):
+    """True if app class `t` implements more of the app's own interfaces than
+    reference class `r` implements library interfaces: the app's build
+    merged another class into it (its name then fits only some of its
+    members)."""
+    ri = sum(mp.ref.is_app(i) for i in mp.ref.p.classes[r].interfaces)
+    ti = sum(mp.tgt.is_app(i) for i in mp.tgt.p.classes[t].interfaces)
+    return ti > ri
+
+
+def write_pairs(mp, libs, path):
+    """The same mapping as JSON, keyed by reference descriptor, with the app
+    descriptor and the evidence (input of llmnames.py)."""
+    keep = [r for r in mp.cls if lib_of(libs, r) != CONTROL]
+    out = {
+        "classes": {r: {"app": mp.cls[r], "how": mp.cls_how[r],
+                        "merged": merged(mp, r, mp.cls[r])}
+                    for r in sorted(keep)},
+        "methods": {r: {"app": t.key, "how": mp.meth_how[r]}
+                    for r, t in sorted(mp.meth.items())
+                    if r.split("->")[0] in keep},
+        "fields": {r: {"app": t} for r, t in sorted(mp.fld.items())
+                   if r.split("->")[0] in keep},
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=1, ensure_ascii=False)
+
+
 # --------------------------------------------------------------------------
 
 
@@ -706,6 +734,8 @@ def main():
         if args.mapping_dir:
             write_mapping(mp, libs, os.path.join(
                 args.mapping_dir, f"libnames_{name}.mapping.txt"))
+            write_pairs(mp, libs, os.path.join(
+                args.mapping_dir, f"libnames_{name}.pairs.json"))
     with open(args.out, "w") as f:
         json.dump(result, f, indent=2, ensure_ascii=False)
 

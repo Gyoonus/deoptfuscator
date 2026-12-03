@@ -12,7 +12,7 @@ library code in it by matching it against the library's published build.
 | 1 | [keys.py](keys.py) | Which keys does the control-flow obfuscation fake, and does v2 remove them? |
 | 2 | [keys.py](keys.py) | Which real keys are left in v2, and for how many methods? |
 | 3 | [libnames.py](libnames.py) | How much of the embedded library gets its original names back? |
-| 4 | - | Names for the remaining code from a model (TODO: not done) |
+| 4 | [llmnames.py](llmnames.py) | Can a model name the code, and do v2 and step 3 help it? (prepared, not run: TODO) |
 
 [apkinfo.py](apkinfo.py) is the shared static model: classes, methods,
 fields and per-method references parsed with androguard, resolved against
@@ -162,9 +162,10 @@ Ground truth comes from what renaming keeps:
 
 None of these checks is used by the matcher.
 
-Results: [results/libnames.json](results/libnames.json), and ProGuard-style
+Results: [results/libnames.json](results/libnames.json), ProGuard-style
 mappings `results/libnames_<variant>.mapping.txt` (original → obfuscated,
-with the evidence for each line).
+with the evidence for each line), and the same mappings as JSON,
+`results/libnames_<variant>.pairs.json` (the input of step 4).
 
 | | obfuscated | v1 | v2 |
 |---|---|---|---|
@@ -213,7 +214,18 @@ three, marked as non-exact matches in `methods_with_loose_types`:
 - **unused parameters removed:**
   `getStreamFromNetwork(String, Object)` became `(String)`. Not handled;
 - **inlining:** `put` absorbed `putLast`, and `ImageLoaderEngine.<init>`
-  absorbed the two factory calls. Not handled.
+  absorbed the two factory calls. Not handled;
+- **classes merged:** `o.ˊ` holds `StorageUtils`' two static methods, and
+  also implements `FileNameGenerator` (`o.ˏ`, the type of
+  `BaseDiscCache.fileNameGenerator`) with
+  `String.valueOf(uri.hashCode())`, which is the code of UIL's
+  `HashCodeFileNameGenerator.generate`. It also has a static field that
+  `<clinit>` sets to one of two nested implementations, chosen by
+  `SDK_INT`; which class that came from is not known (TODO). Step 3 names
+  `o.ˊ` `StorageUtils` and maps its two `StorageUtils` methods. The
+  `.pairs.json` files mark it `"merged"`, because it implements more of the
+  app's interfaces than its reference class does. It is the only mapped
+  class that does. Found while checking step 4's prompts.
 
 Which tool in the app's build made these changes is not known (TODO).
 
@@ -228,6 +240,81 @@ These are kept here because the checks above found them:
 | `putFirst` took `put` (identical CFGs) | kept names | seeds must be mutually unique |
 | `IoUtils` named from its re-nested inner type | class anchors | no nesting evidence |
 | one-block `add` matched a 12-block method with similarity 1.0 | kept names | tie-break normalized by the larger CFG |
+
+## Step 4: names from a model ([llmnames.py](llmnames.py))
+
+**Status: prepared, not run.** The prompts and the test set are ready and
+checked. No model has been asked yet, so there are no results (TODO: run
+it with an API key and add the results here).
+
+The library code that step 3 named is the test set: its original names are
+known, so a model's proposals can be scored. Each request shows one class
+family (an app class and the classes nested in it) as smali-like bytecode.
+Its classes, methods and fields carry ids (`c1`, `m1`, `f1`, ...), and the
+model gives the original name for each id. Answers are JSON (structured
+outputs). The same identifiers are asked about in three conditions:
+
+| Condition | Code shown |
+|---|---|
+| obfuscated | the obfuscated app |
+| v2 | the app after Deoptfuscator v2 |
+| v2+context | v2, with step 3's names substituted for the other mapped families; the family under test keeps its obfuscated names |
+
+Obfuscated against v2 measures what removing the opaque predicates does for
+the model. v2 against v2+context measures what step 3's names add.
+
+Scoring, per identifier: exact match (ignoring case) and sub-token F1
+(camelCase split), as in DeGuard and code2vec. ProGuard's suffixes on
+reference names (`open$4a3fe704`) are stripped. Not scored:
+
+- constructors;
+- names renaming kept (overrides);
+- synthetic names (`access$...`, `this$0`);
+- anonymous classes;
+- merged classes (`o.ˊ`, above). Their names are also not substituted in
+  v2+context, but their mapped methods are scored.
+
+With `--name-rest`, the 33 families that contain no mapped class (the app's
+own code and the other libraries in it) are named too, with the full
+context. Those proposals are stored but cannot be scored.
+
+The prepared run (`--dry-run` writes the prompts without calling the API):
+
+| | obfuscated | v2 | v2+context | rest |
+|---|---|---|---|---|
+| requests (one per family) | 29 | 29 | 29 | 33 |
+| scored classes / methods / fields | 36 / 73 / 69 | 36 / 73 / 69 | 36 / 73 / 69 | - |
+| prompt characters | 565,007 | 290,952 | 321,112 | 164,073 |
+
+For the same families, v2's prompts are about half the size of the
+obfuscated ones: the counter updates, opaque branches and dead code that v2
+and Redex remove. All four conditions together come to about 450K input
+tokens. At $4 / $20 per million input / output tokens that is about $9;
+the 3 characters per token and the 3,000 output tokens per request behind
+that estimate are guesses.
+
+The prompts were checked for two defects found while writing them: every
+branch target is the offset of an instruction in the same method (5,816
+branches), and line breaks in string constants are escaped, so each
+instruction is on one line.
+
+What a run does:
+
+- Requests go to the Claude API with the key in `ANTHROPIC_API_KEY`. They
+  send the fixture's code (the app and UIL, as bytecode) to that API. The
+  model only reads it; nothing is executed.
+- Server-side refusal fallbacks are on. Refusals and incomplete answers are
+  counted in `problems`; HTTP and connection errors are not cached, so a
+  rerun retries them.
+- Answers are cached in `--cache-dir` (keyed by model, effort, system prompt
+  and prompt), so an interrupted run resumes without paying twice.
+
+UIL is a widely used open-source library, so the model has probably seen
+its source. Scores on it are then an upper bound for code the model has
+not seen. v2+context also shows the package
+(`com.nostra13.universalimageloader`), which makes recall easier still. A
+test set the model cannot know, such as an app written after its training
+data and obfuscated by the maintainer, is not available yet (TODO).
 
 ## Limitations
 
@@ -244,6 +331,8 @@ These are kept here because the checks above found them:
   Maven jar). The mappings show these reference names as they are.
 - CFG matching has a 0.5 s limit per method pair, so on a much slower
   machine the seeds, and everything after them, can differ.
+- Step 4's test set is public library code (see above), and its scores
+  come from one model at one effort.
 
 ## Reproduce
 
@@ -272,3 +361,12 @@ python3 libnames.py --cache JAR_CACHE \
 
 `libnames.py` downloads the two Maven jars into `JAR_CACHE` when they are
 not there. It takes about 40 s on 4 cores.
+
+Step 4 also needs the Python package anthropic, and an API key in
+`ANTHROPIC_API_KEY` unless `--dry-run` is given:
+
+```sh
+python3 llmnames.py --apk obfuscated=../../tests/fixtures/2buntu/obfuscated.apk \
+    --apk v2=v2.apk --pairs results/libnames_v2.pairs.json --model MODEL \
+    --name-rest --cache-dir llm-cache --out results/llmnames.json [--dry-run]
+```

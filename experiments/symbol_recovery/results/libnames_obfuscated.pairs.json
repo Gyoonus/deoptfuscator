@@ -1,0 +1,167 @@
+{
+ "classes": {
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;": {
+   "app": "Lo/IF;",
+   "how": "cfg-votes",
+   "merged": false
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/MemoryCache;": {
+   "app": "Lo/ᐝ;",
+   "how": "interface",
+   "merged": false
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;": {
+   "app": "Lo/ॱॱ;",
+   "how": "cfg-votes",
+   "merged": false
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions$Builder;": {
+   "app": "Lo/Aux$If;",
+   "how": "descriptor-types",
+   "merged": false
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions;": {
+   "app": "Lo/Aux;",
+   "how": "descriptor-types",
+   "merged": false
+  },
+  "Lcom/nostra13/universalimageloader/core/ImageLoader;": {
+   "app": "Lo/ʻ;",
+   "how": "cfg-votes",
+   "merged": false
+  },
+  "Lcom/nostra13/universalimageloader/utils/StorageUtils;": {
+   "app": "Lo/ˊ;",
+   "how": "cfg-votes",
+   "merged": true
+  }
+ },
+ "methods": {
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;-><init>(Ljava/io/InputStream;Ljava/nio/charset/Charset;)V": {
+   "app": "Lo/IF;-><init>(Ljava/io/FileInputStream;Ljava/nio/charset/Charset;)V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;-><init>(Ljava/io/InputStream;Ljava/nio/charset/Charset;B)V": {
+   "app": "Lo/IF;-><init>(Ljava/io/FileInputStream;Ljava/nio/charset/Charset;B)V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;->close()V": {
+   "app": "Lo/IF;->close()V",
+   "how": "cfg"
+  },
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;->fillBuf()V": {
+   "app": "Lo/IF;->ˏ()V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;->readLine()Ljava/lang/String;": {
+   "app": "Lo/IF;->ˎ()Ljava/lang/String;",
+   "how": "cfg"
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;-><init>(I)V": {
+   "app": "Lo/ॱॱ;-><init>(I)V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;->get(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "app": "Lo/ॱॱ;->ˋ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "how": "cfg"
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;->keys()Ljava/util/Collection;": {
+   "app": "Lo/ॱॱ;->ˏ()Ljava/util/Collection;",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;->put(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+   "app": "Lo/ॱॱ;->ˏ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "how": "descriptor+context"
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;->remove(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "app": "Lo/ॱॱ;->ॱ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "how": "cfg"
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;->toString()Ljava/lang/String;": {
+   "app": "Lo/ॱॱ;->toString()Ljava/lang/String;",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;->trimToSize(I)V": {
+   "app": "Lo/ॱॱ;->ˏ(I)V",
+   "how": "cfg"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions$Builder;-><init>()V": {
+   "app": "Lo/Aux$If;-><init>()V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions;-><init>(Lcom/nostra13/universalimageloader/core/DisplayImageOptions$Builder;)V": {
+   "app": "Lo/Aux;-><init>(Lo/Aux$If;)V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions;-><init>(Lcom/nostra13/universalimageloader/core/DisplayImageOptions$Builder;B)V": {
+   "app": "Lo/Aux;-><init>(Lo/Aux$If;B)V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/core/ImageLoader;-><clinit>()V": {
+   "app": "Lo/ʻ;-><clinit>()V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/core/ImageLoader;-><init>()V": {
+   "app": "Lo/ʻ;-><init>()V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/core/ImageLoader;->defineHandler(Lcom/nostra13/universalimageloader/core/DisplayImageOptions;)Landroid/os/Handler;": {
+   "app": "Lo/ʻ;->ˏ(Lo/Aux;)Landroid/os/Handler;",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/core/ImageLoader;->getInstance()Lcom/nostra13/universalimageloader/core/ImageLoader;": {
+   "app": "Lo/ʻ;->ˊ()Lo/ʻ;",
+   "how": "cfg"
+  },
+  "Lcom/nostra13/universalimageloader/utils/StorageUtils;-><init>()V": {
+   "app": "Lo/ˊ;-><init>()V",
+   "how": "descriptor"
+  },
+  "Lcom/nostra13/universalimageloader/utils/StorageUtils;->getCacheDirectory(Landroid/content/Context;Z)Ljava/io/File;": {
+   "app": "Lo/ˊ;->ˏ(Landroid/content/Context;Z)Ljava/io/File;",
+   "how": "cfg"
+  },
+  "Lcom/nostra13/universalimageloader/utils/StorageUtils;->getExternalCacheDir(Landroid/content/Context;)Ljava/io/File;": {
+   "app": "Lo/ˊ;->ˏ(Landroid/content/Context;)Ljava/io/File;",
+   "how": "descriptor+cfg"
+  }
+ },
+ "fields": {
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;->buf:[B": {
+   "app": "Lo/IF;->ˏ:[B"
+  },
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;->charset:Ljava/nio/charset/Charset;": {
+   "app": "Lo/IF;->ˊ:Ljava/nio/charset/Charset;"
+  },
+  "Lcom/nostra13/universalimageloader/cache/disc/impl/ext/StrictLineReader;->in:Ljava/io/InputStream;": {
+   "app": "Lo/IF;->ॱ:Ljava/io/FileInputStream;"
+  },
+  "Lcom/nostra13/universalimageloader/cache/memory/impl/LruMemoryCache;->map:Ljava/util/LinkedHashMap;": {
+   "app": "Lo/ॱॱ;->ˏ:Ljava/util/LinkedHashMap;"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions$Builder;->decodingOptions:Landroid/graphics/BitmapFactory$Options;": {
+   "app": "Lo/Aux$If;->ˏॱ:Landroid/graphics/BitmapFactory$Options;"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions$Builder;->extraForDownloader:Ljava/lang/Object;": {
+   "app": "Lo/Aux$If;->ˊॱ:Ljava/lang/Object;"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions$Builder;->handler:Landroid/os/Handler;": {
+   "app": "Lo/Aux$If;->ॱˎ:Landroid/os/Handler;"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions;->decodingOptions:Landroid/graphics/BitmapFactory$Options;": {
+   "app": "Lo/Aux;->ͺ:Landroid/graphics/BitmapFactory$Options;"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions;->extraForDownloader:Ljava/lang/Object;": {
+   "app": "Lo/Aux;->ˋॱ:Ljava/lang/Object;"
+  },
+  "Lcom/nostra13/universalimageloader/core/DisplayImageOptions;->handler:Landroid/os/Handler;": {
+   "app": "Lo/Aux;->ʻॱ:Landroid/os/Handler;"
+  },
+  "Lcom/nostra13/universalimageloader/core/ImageLoader;->TAG:Ljava/lang/String;": {
+   "app": "Lo/ʻ;->ˊ:Ljava/lang/String;"
+  },
+  "Lcom/nostra13/universalimageloader/core/ImageLoader;->instance:Lcom/nostra13/universalimageloader/core/ImageLoader;": {
+   "app": "Lo/ʻ;->ॱ:Lo/ʻ;"
+  }
+ }
+}
