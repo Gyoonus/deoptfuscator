@@ -1,0 +1,6 @@
+#!/bin/sh
+# Placeholder for BundleDecompiler. Obfuscapk checks that it exists even when
+# the input is an .apk, but only runs it for .aab bundles, which
+# make_fixtures.sh never passes. Fail loudly if that ever changes.
+echo "BundleDecompiler is not installed (.aab inputs are not supported here)" >&2
+exit 1

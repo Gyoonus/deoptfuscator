@@ -1,0 +1,105 @@
+# CLAUDE.md
+
+Guidance for Claude (and other contributors) working in this repository.
+
+## Project
+
+Deoptfuscator v2 removes a specific Android control-flow obfuscation
+technique: opaque predicates driven by `private static int` counter fields.
+It is a [Redex](https://github.com/facebook/redex) pass,
+`DeoptfuscatorPass` ([redex-pass/](redex-pass/)), that rewrites a counter only
+after proving, with a parity (mod 2) analysis over the whole program, that the
+rewrite preserves the app's behaviour. Redex's constant propagation and dead
+code elimination then fold the predicates.
+
+The original ART-based implementation described in the IEEE Access 2022 paper
+is kept at tag `v1`. Do not reintroduce its dependencies (AOSP build, prebuilt
+ART libraries, Git LFS).
+
+| Path | Contents |
+|---|---|
+| `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
+| `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs |
+| `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball) |
+| `tests/` | `dexmetrics.py`, `test_golden.py`, fixtures |
+| `REDEX_COMMIT` | Pinned Redex commit |
+
+## Scope of work
+
+Work on:
+
+- the code in this repository;
+- Android apps whose licenses allow it and that the maintainer obfuscated
+  themselves (test fixtures and evaluation data);
+- static analysis of publicly available malware samples, **only inside the
+  isolated analysis VM** described in [scripts/sandbox/](scripts/sandbox/).
+
+Rules:
+
+- Do not execute any APK, on a device, an emulator or the host. Analysis is
+  static only, including for malware samples inside the VM.
+- Do not handle malware samples anywhere except inside the isolated analysis
+  VM.
+- Do not work on anything related to the maintainer's employer (KT): its
+  systems, code or data.
+- Do not connect to external hosts during a task. Installing required packages
+  and tools, and downloading open-source app sources, is fine, but do it
+  before starting a task step, not in the middle of one.
+- Do not guess when unsure. Leave a `TODO` that says what is unknown.
+- Do not name the commercial obfuscator whose output the 2buntu fixture comes
+  from in public files of this repository; describe the technique instead.
+- Do not commit secrets (keystores other than the bundled debug key, API
+  keys, tokens).
+
+## Build
+
+Redex is built from source at the commit in `REDEX_COMMIT`, with the pass
+copied in:
+
+```sh
+# Dependencies (Ubuntu 22.04 or later): see the Dockerfile for the full list.
+scripts/build_redex.sh [SRC_DIR] [BUILD_DIR]   # default build/redex-src, build/redex-build
+export REDEX=$PWD/build/redex-build/redex-all
+```
+
+- The first build compiles all of Redex (about an hour on 4 cores).
+- After changing files in `redex-pass/`, re-running the script only
+  recompiles the pass and relinks (seconds).
+- Redex adds every `opt/*` directory to the include path, so the pass
+  directory must exist before the first configure; the script and the
+  Dockerfile take care of this.
+
+Docker builds the same thing: `docker build -t deoptfuscator .`
+
+## Test
+
+```sh
+python3 tests/test_golden.py
+```
+
+- Needs `redex-all` (on `PATH` or `$REDEX`), `zipalign`, `apksigner` and
+  `dexdump`.
+- Runs v2 with both configs on `tests/fixtures/2buntu/obfuscated.apk` and
+  compares it with the obfuscated input and with v1's 2020 output, using
+  `tests/dexmetrics.py` (static `dexdump` disassembly; nothing is executed).
+- Expected: all opaque branches and counter updates removed, no methods lost
+  with the default config, outputs signed.
+- Also runs v2 on the Obfuscapk fixtures in `tests/fixtures/obfuscapk/`
+  (open-source apps; see `tests/fixtures/README.md`). It checks them against
+  the metrics recorded in each `expected.json`.
+- Regenerate those fixtures with `scripts/make_fixtures.sh`: first
+  `--fetch` (network), then without it (offline).
+- Inside the image: `docker run --rm --entrypoint python3 deoptfuscator
+  /opt/deoptfuscator/tests/test_golden.py`
+
+When changing the pass, also check its report (`--keep-workdir`, then
+`out/meta/deoptfuscator-report.json`): every removed field must be justified,
+and kept candidates must have a reason.
+
+## Conventions
+
+- Commit messages: imperative subject, wrapped body explaining why.
+- Keep the README's results table in sync with `tests/test_golden.py`.
+- The DeoptfuscatorPass must stay sound: never rewrite a field the analysis
+  cannot prove safe. Prefer leaving a predicate in place over guessing.

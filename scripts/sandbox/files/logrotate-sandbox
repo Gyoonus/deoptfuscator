@@ -1,0 +1,29 @@
+# Deoptfuscator analysis sandbox: keep firewall and session logs for 30 days.
+# Rendered by setup-host.sh to /etc/logrotate.d/deopt-sandbox.
+@LOG_DIR@/firewall.log {
+	daily
+	rotate 30
+	maxage 30
+	dateext
+	missingok
+	notifempty
+	compress
+	delaycompress
+	create 0640 syslog adm
+	sharedscripts
+	postrotate
+		/usr/lib/rsyslog/rsyslog-rotate
+	endscript
+}
+
+@LOG_DIR@/sessions.log {
+	daily
+	rotate 30
+	maxage 30
+	dateext
+	missingok
+	notifempty
+	compress
+	delaycompress
+	create 0640 root adm
+}

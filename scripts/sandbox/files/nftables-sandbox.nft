@@ -1,0 +1,58 @@
+#!/usr/sbin/nft -f
+# Egress policy for the Deoptfuscator analysis VM (libvirt network @NET_NAME@,
+# bridge @BRIDGE@). Rendered by setup-host.sh to /etc/deopt-sandbox/nftables.nft.
+#
+# - From the VM, only new TCP connections to port 443 of the addresses of
+#   @ALLOWED_HOST@ are forwarded. Everything else is dropped and logged with
+#   the prefix "sbx-drop" (collected into @LOG_DIR@/firewall.log by rsyslog).
+# - From the VM to the host, only DNS and DHCP (served by libvirt's dnsmasq,
+#   which only resolves @ALLOWED_HOST@) are accepted.
+# - Into the VM, only replies to its own connections are forwarded. The host
+#   itself can still open SSH connections to the VM (output is not filtered).
+#
+# The allow sets start empty (fail closed) and are filled by
+# deopt-sandbox-refresh-allowlist. A drop in this table is final even though
+# libvirt's own rules accept the VM's traffic.
+
+table inet deopt_sandbox
+delete table inet deopt_sandbox
+
+table inet deopt_sandbox {
+	set allow_v4 {
+		type ipv4_addr
+		comment "addresses of @ALLOWED_HOST@"
+	}
+
+	set allow_v6 {
+		type ipv6_addr
+		comment "addresses of @ALLOWED_HOST@"
+	}
+
+	chain forward {
+		type filter hook forward priority filter - 10; policy accept;
+
+		# VM -> outside
+		iifname "@BRIDGE@" ct state established,related accept
+		iifname "@BRIDGE@" ct state invalid counter drop
+		iifname "@BRIDGE@" ip daddr @allow_v4 tcp dport 443 ct state new accept
+		iifname "@BRIDGE@" ip6 daddr @allow_v6 tcp dport 443 ct state new accept
+		iifname "@BRIDGE@" limit rate 20/second burst 100 packets log prefix "sbx-drop out: " level warn
+		iifname "@BRIDGE@" counter drop
+
+		# outside -> VM: replies only
+		oifname "@BRIDGE@" ct state established,related accept
+		oifname "@BRIDGE@" limit rate 20/second burst 100 packets log prefix "sbx-drop in: " level warn
+		oifname "@BRIDGE@" counter drop
+	}
+
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+
+		iifname != "@BRIDGE@" accept
+		ct state established,related accept
+		udp dport { 53, 67 } accept
+		tcp dport 53 accept
+		limit rate 20/second burst 100 packets log prefix "sbx-drop host: " level warn
+		counter drop
+	}
+}

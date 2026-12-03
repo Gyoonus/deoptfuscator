@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Deoptfuscator sandbox egress allowlist every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

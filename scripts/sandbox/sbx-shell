@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Open a recorded SSH session into the analysis VM.
+#
+#   sudo scripts/sandbox/sbx-shell [ssh arguments...]
+#
+# The terminal session is recorded with script(1) into LOG_DIR/sessions/ and,
+# when it ends, appended to LOG_DIR/sessions.log (kept 30 days by logrotate).
+# SSH runs as the invoking user (SUDO_USER), with that user's key.
+set -euo pipefail
+
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+require_root
+load_config
+
+operator="${SUDO_USER:-root}"
+ip="$(virsh -q domifaddr "${VM_NAME}" --source lease | awk '{print $4}' | cut -d/ -f1 | head -n1)"
+[ -n "${ip}" ] || die "no DHCP lease for ${VM_NAME}; is it running? (virsh list)"
+
+id="$(date -u +%Y%m%dT%H%M%SZ)-${operator}-$$"
+rec="${LOG_DIR}/sessions/${id}.typescript"
+started="$(date -u +%FT%TZ)"
+
+finish() {
+	local ended
+	ended="$(date -u +%FT%TZ)"
+	{
+		flock 9
+		{
+			echo "===== session ${id} operator=${operator} vm=${VM_NAME} ip=${ip} start=${started} end=${ended}"
+			cat "${rec}" 2>/dev/null || echo "(no recording)"
+			echo "===== end of session ${id}"
+		} >>"${LOG_DIR}/sessions.log"
+	} 9>>"${LOG_DIR}/sessions.lock"
+	rm -f "${rec}"
+}
+trap finish EXIT
+
+ssh_cmd=(sudo -u "${operator}" ssh -o StrictHostKeyChecking=accept-new "${VM_USER}@${ip}" "$@")
+script -q -f --log-out "${rec}" --command "$(printf '%q ' "${ssh_cmd[@]}")"

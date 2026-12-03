@@ -1,10 +1,19 @@
 name: release
 
-# Push a tag such as v2 or v2.1 to publish the Docker image to GHCR and a GitHub
-# Release with a Linux x86_64 tarball.
+# Publishes a release for a tag such as v2 or v2.1: the Docker image to GHCR
+# (ghcr.io/<owner>/<repo>:<tag> and :latest) and a Linux x86_64 tarball on
+# the GitHub Release. Runs when such a tag is pushed, or by hand for an
+# existing tag (Actions > release > Run workflow), e.g. when the release was
+# created on the web while Actions could not run. The workflow file comes from
+# the branch it is run from; the source that is built comes from the tag.
 on:
   push:
     tags: ["v2*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, e.g. v2"
+        required: true
 
 permissions:
   contents: write
@@ -14,8 +23,16 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      # GHCR repository names must be lowercase; the owner here is not.
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -24,14 +41,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=ref,event=tag
-            type=raw,value=latest
 
       - name: Build image
         uses: docker/build-push-action@v6
@@ -49,9 +58,9 @@ jobs:
 
       - name: Push image
         run: |
-          for tag in $(echo "${{ steps.meta.outputs.tags }}"); do
-            docker tag deoptfuscator:release "$tag"
-            docker push "$tag"
+          for tag in "$TAG" latest; do
+            docker tag deoptfuscator:release "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
           done
 
       - name: Package tarball
@@ -59,17 +68,22 @@ jobs:
           id=$(docker create deoptfuscator:release)
           docker cp "$id:/usr/local/bin/redex-all" redex-all
           docker rm "$id"
-          scripts/package_release.sh redex-all "$GITHUB_REF_NAME" dist
+          scripts/package_release.sh redex-all "$TAG" dist
 
-      # The release may already exist if it was created on the web; then only
-      # (re)upload the tarball.
+      # If the release already exists (e.g. created on the web), only
+      # (re)upload the tarball and leave its notes alone. Otherwise create it,
+      # with RELEASE_NOTES_<tag>.md as the notes when that file exists.
       - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz --clobber
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.tar.gz --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.tar.gz \
-              --title "Deoptfuscator $GITHUB_REF_NAME" --generate-notes
+            notes=(--generate-notes)
+            if [ -f "RELEASE_NOTES_${TAG}.md" ]; then
+              notes=(--notes-file "RELEASE_NOTES_${TAG}.md")
+            fi
+            gh release create "$TAG" dist/*.tar.gz \
+              --title "Deoptfuscator $TAG" "${notes[@]}"
           fi
