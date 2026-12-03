@@ -248,7 +248,13 @@ similarity is then the best found so far, a lower bound.
   (26 vs. 65 blocks scores 0.37), as when the app's optimizer inlines
   callees. TODO: confirm inlining per pair. If it holds, the next step is
   inlining-aware matching that compares a reference method together with
-  its callees.
+  its callees. ([../symbol_recovery](../symbol_recovery/README.md) found two
+  inlined calls, in `ImageLoaderEngine.<init>` and
+  `LinkedBlockingDeque.put`, but not among these pairs.)
+- Detection leads to names: [../symbol_recovery](../symbol_recovery/README.md)
+  uses these matches as seeds, propagates them through descriptors and
+  class relations, and names 147 UIL methods in v2 against 22 in the
+  obfuscated app, with no gson names.
 
 ## Limitations
 

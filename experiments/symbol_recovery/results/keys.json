@@ -1,0 +1,359 @@
+{
+  "counter_fields": 146,
+  "variants": {
+    "obfuscated": {
+      "methods_with_code": 437,
+      "methods_with_platform_key": 311,
+      "methods_with_any_key": 321,
+      "methods_touching_counter_fields": 327,
+      "edges": {
+        "app_calls": 365,
+        "app_fields": 1620,
+        "platform_calls": 1031,
+        "platform_fields": 54,
+        "platform_types": 247,
+        "strings": 268,
+        "resources": 19,
+        "counter_fields": 654
+      },
+      "method_pairs_sharing_a_field": {
+        "counter": 3182,
+        "other": 1841
+      }
+    },
+    "v1": {
+      "methods_with_code": 437,
+      "methods_with_platform_key": 311,
+      "methods_with_any_key": 321,
+      "methods_touching_counter_fields": 327,
+      "edges": {
+        "app_calls": 363,
+        "app_fields": 1615,
+        "platform_calls": 1031,
+        "platform_fields": 54,
+        "platform_types": 245,
+        "strings": 267,
+        "resources": 20,
+        "counter_fields": 654
+      },
+      "method_pairs_sharing_a_field": {
+        "counter": 3182,
+        "other": 1829
+      }
+    },
+    "redex-only": {
+      "methods_with_code": 437,
+      "methods_with_platform_key": 325,
+      "methods_with_any_key": 332,
+      "methods_touching_counter_fields": 327,
+      "edges": {
+        "app_calls": 363,
+        "app_fields": 1615,
+        "platform_calls": 1098,
+        "platform_fields": 54,
+        "platform_types": 381,
+        "strings": 417,
+        "resources": 20,
+        "counter_fields": 654
+      },
+      "method_pairs_sharing_a_field": {
+        "counter": 3182,
+        "other": 1829
+      }
+    },
+    "v2": {
+      "methods_with_code": 437,
+      "methods_with_platform_key": 289,
+      "methods_with_any_key": 310,
+      "methods_touching_counter_fields": 0,
+      "edges": {
+        "app_calls": 363,
+        "app_fields": 961,
+        "platform_calls": 961,
+        "platform_fields": 54,
+        "platform_types": 247,
+        "strings": 267,
+        "resources": 20,
+        "counter_fields": 0
+      },
+      "method_pairs_sharing_a_field": {
+        "other": 1829
+      }
+    }
+  },
+  "fake_keys": {
+    "v1": {
+      "removed_edges": {
+        "app_calls": 33,
+        "app_fields": 16,
+        "platform_calls": 0,
+        "platform_fields": 0,
+        "platform_types": 2,
+        "strings": 1,
+        "resources": 0
+      },
+      "added_edges": {
+        "app_calls": 31,
+        "app_fields": 11,
+        "platform_calls": 0,
+        "platform_fields": 0,
+        "platform_types": 0,
+        "strings": 0,
+        "resources": 1
+      },
+      "methods_losing_some_key": 26,
+      "methods_losing_all_platform_keys": 0,
+      "examples_losing_all_platform_keys": [],
+      "most_common_fake_platform_calls": [],
+      "most_common_fake_strings": [
+        [
+          "cacheMaxSize argument must be positive number",
+          1
+        ]
+      ]
+    },
+    "redex-only": {
+      "removed_edges": {
+        "app_calls": 2,
+        "app_fields": 5,
+        "platform_calls": 70,
+        "platform_fields": 0,
+        "platform_types": 0,
+        "strings": 1,
+        "resources": 0
+      },
+      "added_edges": {
+        "app_calls": 0,
+        "app_fields": 0,
+        "platform_calls": 137,
+        "platform_fields": 0,
+        "platform_types": 134,
+        "strings": 150,
+        "resources": 1
+      },
+      "methods_losing_some_key": 71,
+      "methods_losing_all_platform_keys": 0,
+      "examples_losing_all_platform_keys": [],
+      "most_common_fake_platform_calls": [
+        [
+          "Ljava/lang/Object;->hashCode()I",
+          70
+        ]
+      ],
+      "most_common_fake_strings": [
+        [
+          "cacheMaxSize argument must be positive number",
+          1
+        ]
+      ]
+    },
+    "v2": {
+      "removed_edges": {
+        "app_calls": 2,
+        "app_fields": 659,
+        "platform_calls": 70,
+        "platform_fields": 0,
+        "platform_types": 0,
+        "strings": 1,
+        "resources": 0
+      },
+      "added_edges": {
+        "app_calls": 0,
+        "app_fields": 0,
+        "platform_calls": 0,
+        "platform_fields": 0,
+        "platform_types": 0,
+        "strings": 0,
+        "resources": 1
+      },
+      "methods_losing_some_key": 71,
+      "methods_losing_all_platform_keys": 22,
+      "examples_losing_all_platform_keys": [
+        {
+          "method": "Lo/AUx;->available()I",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/AuX$2;->run()V",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/CON$if;-><clinit>()V",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/ʼ$If;->ˊ(Lo/ʼ$If;)Ljava/util/concurrent/ThreadPoolExecutor;",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/ʼ$If;->ॱˊ(Lo/ʼ$If;)Lo/Aux;",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/ʼ$If;->ᐝ(Lo/ʼ$If;)Lo/ॱॱ;",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/ʿ;->ˎ(Ljava/lang/String;[Ljava/lang/Object;)V",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/ˈ$2;-><clinit>()V",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/ˋॱ$ॱ;-><clinit>()V",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        },
+        {
+          "method": "Lo/ˋᐝ;->ˋ(Lo/ˋᐝ;)Landroid/graphics/Typeface;",
+          "fake_platform_keys": [
+            "Ljava/lang/Object;->hashCode()I"
+          ]
+        }
+      ],
+      "most_common_fake_platform_calls": [
+        [
+          "Ljava/lang/Object;->hashCode()I",
+          70
+        ]
+      ],
+      "most_common_fake_strings": [
+        [
+          "cacheMaxSize argument must be positive number",
+          1
+        ]
+      ]
+    }
+  },
+  "name_keys_v2": {
+    "classes": 96,
+    "component_classes": {
+      "Lcom/nsr/story/ArticleListActivity;": "activity",
+      "Lcom/twobuntu/service/BootReceiver;": "receiver",
+      "Lo/ˊᐝ;": "activity",
+      "Lo/ˋˊ;": "activity",
+      "Lo/ˋˋ;": "activity",
+      "Lo/ˎˏ;": "service",
+      "Lo/ˏˏ;": "provider"
+    },
+    "classes_by_platform_supertype": {
+      "with platform supertype": 44,
+      "plain": 52
+    },
+    "methods_excluding_constructors": 295,
+    "methods_overriding_platform": 103,
+    "overrides_by_platform_class": [
+      [
+        "Landroid/app/Fragment;",
+        10
+      ],
+      [
+        "Ljava/io/Writer;",
+        10
+      ],
+      [
+        "Ljava/io/InputStream;",
+        9
+      ],
+      [
+        "Landroid/content/ContentProvider;",
+        7
+      ],
+      [
+        "Ljava/util/AbstractCollection;",
+        7
+      ],
+      [
+        "Ljava/util/concurrent/BlockingQueue;",
+        7
+      ],
+      [
+        "Ljava/lang/Runnable;",
+        6
+      ],
+      [
+        "Landroid/app/Activity;",
+        6
+      ],
+      [
+        "Ljava/util/AbstractQueue;",
+        5
+      ],
+      [
+        "Ljava/io/FilterOutputStream;",
+        4
+      ],
+      [
+        "Ljava/util/Queue;",
+        4
+      ],
+      [
+        "Ljava/io/Closeable;",
+        3
+      ],
+      [
+        "Landroid/app/LoaderManager$LoaderCallbacks;",
+        3
+      ],
+      [
+        "Ljava/lang/Object;",
+        3
+      ],
+      [
+        "Ljava/util/Iterator;",
+        3
+      ]
+    ],
+    "other_long_ascii_method_names": [
+      "Lo/CON$if;->valueOf(Ljava/lang/String;)Lo/CON$if;",
+      "Lo/CON$if;->values()[Lo/CON$if;",
+      "Lo/Con;->values$5154797e()[I",
+      "Lo/aUX;->values$5b93ecac()[I",
+      "Lo/con;->values$4ff44003()[I",
+      "Lo/ˊॱ;->valueOf(Ljava/lang/String;)Lo/ˊॱ;",
+      "Lo/ˊॱ;->values()[Lo/ˊॱ;",
+      "Lo/ˋॱ$ॱ;->values$36d69f19()[I",
+      "Lo/ͺ;->readObject(Ljava/io/ObjectInputStream;)V",
+      "Lo/ͺ;->writeObject(Ljava/io/ObjectOutputStream;)V"
+    ]
+  },
+  "key_coverage_v2": {
+    "methods": 464,
+    "override": 103,
+    "platform_api": 289,
+    "strings": 91,
+    "resources": 14,
+    "class_is_component": 32,
+    "class_has_platform_supertype": 257,
+    "no_key_at_all": 96
+  },
+  "key_coverage_obfuscated": {
+    "methods": 464,
+    "override": 103,
+    "platform_api": 311,
+    "strings": 91,
+    "resources": 13,
+    "class_is_component": 32,
+    "class_has_platform_supertype": 257,
+    "no_key_at_all": 88
+  }
+}

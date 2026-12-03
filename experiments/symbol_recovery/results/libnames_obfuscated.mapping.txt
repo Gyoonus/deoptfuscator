@@ -1,0 +1,41 @@
+com.nostra13.universalimageloader.cache.disc.impl.ext.StrictLineReader -> o.IF:  # cfg-votes
+    byte[] buf -> ˏ
+    java.nio.charset.Charset charset -> ˊ
+    java.io.InputStream in -> ॱ
+    void <init>(java.io.InputStream,java.nio.charset.Charset) -> <init>  # descriptor
+    void <init>(java.io.InputStream,java.nio.charset.Charset,byte) -> <init>  # descriptor
+    void close() -> close  # cfg
+    void fillBuf() -> ˏ  # descriptor
+    java.lang.String readLine() -> ˎ  # cfg
+com.nostra13.universalimageloader.cache.memory.MemoryCache -> o.ᐝ:  # interface
+com.nostra13.universalimageloader.cache.memory.impl.LruMemoryCache -> o.ॱॱ:  # cfg-votes
+    java.util.LinkedHashMap map -> ˏ
+    void <init>(int) -> <init>  # descriptor
+    android.graphics.Bitmap get(java.lang.String) -> ˋ  # cfg
+    java.util.Collection keys() -> ˏ  # descriptor
+    boolean put(java.lang.String,android.graphics.Bitmap) -> ˏ  # descriptor+context
+    android.graphics.Bitmap remove(java.lang.String) -> ॱ  # cfg
+    java.lang.String toString() -> toString  # descriptor
+    void trimToSize(int) -> ˏ  # cfg
+com.nostra13.universalimageloader.core.DisplayImageOptions$Builder -> o.Aux$If:  # descriptor-types
+    android.graphics.BitmapFactory$Options decodingOptions -> ˏॱ
+    java.lang.Object extraForDownloader -> ˊॱ
+    android.os.Handler handler -> ॱˎ
+    void <init>() -> <init>  # descriptor
+com.nostra13.universalimageloader.core.DisplayImageOptions -> o.Aux:  # descriptor-types
+    android.graphics.BitmapFactory$Options decodingOptions -> ͺ
+    java.lang.Object extraForDownloader -> ˋॱ
+    android.os.Handler handler -> ʻॱ
+    void <init>(com.nostra13.universalimageloader.core.DisplayImageOptions$Builder) -> <init>  # descriptor
+    void <init>(com.nostra13.universalimageloader.core.DisplayImageOptions$Builder,byte) -> <init>  # descriptor
+com.nostra13.universalimageloader.core.ImageLoader -> o.ʻ:  # cfg-votes
+    java.lang.String TAG -> ˊ
+    com.nostra13.universalimageloader.core.ImageLoader instance -> ॱ
+    void <clinit>() -> <clinit>  # descriptor
+    void <init>() -> <init>  # descriptor
+    android.os.Handler defineHandler(com.nostra13.universalimageloader.core.DisplayImageOptions) -> ˏ  # descriptor
+    com.nostra13.universalimageloader.core.ImageLoader getInstance() -> ˊ  # cfg
+com.nostra13.universalimageloader.utils.StorageUtils -> o.ˊ:  # cfg-votes
+    void <init>() -> <init>  # descriptor
+    java.io.File getCacheDirectory(android.content.Context,boolean) -> ˏ  # cfg
+    java.io.File getExternalCacheDir(android.content.Context) -> ˏ  # descriptor+cfg

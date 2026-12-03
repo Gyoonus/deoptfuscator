@@ -1,0 +1,6596 @@
+{
+ "Lcom/nsr/story/ArticleListActivity;": {
+  "component": "activity",
+  "platform_supertypes": [
+   "Landroid/app/Activity;",
+   "Landroid/view/ContextThemeWrapper;",
+   "Landroid/view/LayoutInflater$Factory2;",
+   "Landroid/view/Window$Callback;",
+   "Landroid/view/KeyEvent$Callback;",
+   "Landroid/view/View$OnCreateContextMenuListener;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/content/ContextWrapper;",
+   "Landroid/view/LayoutInflater$Factory;",
+   "Landroid/content/ComponentCallbacks;",
+   "Landroid/content/Context;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Activity;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreate(Landroid/os/Bundle;)V": {
+    "override": "Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V",
+    "platform_calls": [
+     "Landroid/app/Activity;->findViewById(I)Landroid/view/View;",
+     "Landroid/app/Activity;->getFragmentManager()Landroid/app/FragmentManager;",
+     "Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V",
+     "Landroid/app/Activity;->setContentView(I)V",
+     "Landroid/app/FragmentManager;->findFragmentById(I)Landroid/app/Fragment;",
+     "Landroid/app/ListFragment;->getListView()Landroid/widget/ListView;",
+     "Landroid/content/Context;->startService(Landroid/content/Intent;)Landroid/content/ComponentName;",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V",
+     "Landroid/content/Intent;->putExtra(Ljava/lang/String;Z)Landroid/content/Intent;",
+     "Landroid/widget/AbsListView;->setChoiceMode(I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/Intent;"
+    ],
+    "strings": [],
+    "resource_types": [
+     "id",
+     "layout"
+    ]
+   },
+   "ॱ(J)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Activity;->getFragmentManager()Landroid/app/FragmentManager;",
+     "Landroid/app/Fragment;->setArguments(Landroid/os/Bundle;)V",
+     "Landroid/app/FragmentManager;->beginTransaction()Landroid/app/FragmentTransaction;",
+     "Landroid/app/FragmentTransaction;->commit()I",
+     "Landroid/app/FragmentTransaction;->replace(ILandroid/app/Fragment;)Landroid/app/FragmentTransaction;",
+     "Landroid/content/Context;->startActivity(Landroid/content/Intent;)V",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V",
+     "Landroid/content/Intent;->putExtra(Ljava/lang/String;J)Landroid/content/Intent;",
+     "Landroid/os/BaseBundle;->putLong(Ljava/lang/String;J)V",
+     "Landroid/os/Bundle;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/Intent;",
+     "Landroid/os/Bundle;"
+    ],
+    "strings": [
+     "article_id"
+    ],
+    "resource_types": [
+     "id"
+    ]
+   }
+  }
+ },
+ "Lcom/twobuntu/service/BootReceiver;": {
+  "component": "receiver",
+  "platform_supertypes": [
+   "Landroid/content/BroadcastReceiver;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/BroadcastReceiver;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onReceive(Landroid/content/Context;Landroid/content/Intent;)V": {
+    "override": "Landroid/content/BroadcastReceiver;->onReceive(Landroid/content/Context;Landroid/content/Intent;)V",
+    "platform_calls": [
+     "Landroid/content/Context;->startService(Landroid/content/Intent;)Landroid/content/ComponentName;",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/Intent;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/AUX;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/FilterInputStream;",
+   "Ljava/io/InputStream;",
+   "Ljava/io/Closeable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/io/InputStream;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/FilterInputStream;-><init>(Ljava/io/InputStream;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "skip(J)J": {
+    "override": "Ljava/io/FilterInputStream;->skip(J)J",
+    "platform_calls": [
+     "Ljava/io/InputStream;->read()I",
+     "Ljava/io/InputStream;->skip(J)J"
+    ],
+    "platform_fields": [
+     "Ljava/io/FilterInputStream;->in:Ljava/io/InputStream;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/AUx;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/InputStream;",
+   "Ljava/io/Closeable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/io/BufferedInputStream;I)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/InputStream;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "available()I": {
+    "override": "Ljava/io/InputStream;->available()I",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "close()V": {
+    "override": "Ljava/io/InputStream;->close()V",
+    "platform_calls": [
+     "Ljava/io/InputStream;->close()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "mark(I)V": {
+    "override": "Ljava/io/InputStream;->mark(I)V",
+    "platform_calls": [
+     "Ljava/io/InputStream;->mark(I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "markSupported()Z": {
+    "override": "Ljava/io/InputStream;->markSupported()Z",
+    "platform_calls": [
+     "Ljava/io/InputStream;->markSupported()Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "read()I": {
+    "override": "Ljava/io/InputStream;->read()I",
+    "platform_calls": [
+     "Ljava/io/InputStream;->read()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "read([B)I": {
+    "override": "Ljava/io/InputStream;->read([B)I",
+    "platform_calls": [
+     "Ljava/io/InputStream;->read([B)I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "read([BII)I": {
+    "override": "Ljava/io/InputStream;->read([BII)I",
+    "platform_calls": [
+     "Ljava/io/InputStream;->read([BII)I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "reset()V": {
+    "override": "Ljava/io/InputStream;->reset()V",
+    "platform_calls": [
+     "Ljava/io/InputStream;->reset()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "skip(J)J": {
+    "override": "Ljava/io/InputStream;->skip(J)J",
+    "platform_calls": [
+     "Ljava/io/InputStream;->skip(J)J"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/AuX$2;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Runnable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/AuX;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "run()V": {
+    "override": "Ljava/lang/Runnable;->run()V",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/AuX$5;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Runnable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/AuX;ILjava/lang/Throwable;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "run()V": {
+    "override": "Ljava/lang/Runnable;->run()V",
+    "platform_calls": [
+     "Landroid/content/res/Resources;->getDrawable(I)Landroid/graphics/drawable/Drawable;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/AuX$ˋ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Exception;",
+   "Ljava/lang/Throwable;",
+   "Ljava/io/Serializable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/AuX;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Exception;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/AuX;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Runnable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ʽ;Lo/ˊˋ;Landroid/os/Handler;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "run()V": {
+    "override": "Ljava/lang/Runnable;->run()V",
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->isRecycled()Z",
+     "Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z",
+     "Ljava/lang/Runnable;->run()V",
+     "Ljava/lang/Thread;->interrupted()Z",
+     "Ljava/util/concurrent/Executor;->execute(Ljava/lang/Runnable;)V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->isLocked()Z",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "...Get cached bitmap from memory after waiting. [%s]",
+     "Cache image in memory [%s]",
+     "Image already is loading. Waiting... [%s]",
+     "ImageAware was collected by GC. Task is cancelled. [%s]",
+     "Post-processor returned null [%s]",
+     "PostProcess image before displaying [%s]",
+     "Pre-processor returned null [%s]",
+     "PreProcess image before caching in memory [%s]",
+     "Start display image task [%s]",
+     "Task was interrupted [%s]"
+    ],
+    "resource_types": []
+   },
+   "ˊ()Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;",
+     "Ljava/lang/Thread;->sleep(J)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "Delay %d ms before loading...  [%s]",
+     "ImageAware was collected by GC. Task is cancelled. [%s]",
+     "Task was interrupted [%s]"
+    ],
+    "resource_types": []
+   },
+   "ˋ()Z": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->recycle()V",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/File;->getAbsolutePath()Ljava/lang/String;",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "Bitmap processor for disk cache returned null [%s]",
+     "Cache image on disk [%s]",
+     "Process image before cache on disk [%s]",
+     "Resize image in disk cache [%s]"
+    ],
+    "resource_types": []
+   },
+   "ˎ()Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->wait()V",
+     "Ljava/util/concurrent/atomic/AtomicBoolean;->get()Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     ".. Resume loading [%s]",
+     "ImageAware was collected by GC. Task is cancelled. [%s]",
+     "ImageLoader is paused. Waiting...  [%s]",
+     "Task was interrupted [%s]"
+    ],
+    "resource_types": []
+   },
+   "ˏ()Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Thread;->interrupted()Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "ImageAware was collected by GC. Task is cancelled. [%s]",
+     "Task was interrupted [%s]"
+    ],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->getHeight()I",
+     "Landroid/graphics/Bitmap;->getWidth()I",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/File;->getAbsolutePath()Ljava/lang/String;",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "ImageAware was collected by GC. Task is cancelled. [%s]",
+     "Load image from disk cache [%s]",
+     "Load image from network [%s]"
+    ],
+    "resource_types": []
+   },
+   "ॱ(ILjava/lang/Throwable;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z",
+     "Ljava/lang/Thread;->interrupted()Z",
+     "Ljava/util/concurrent/Executor;->execute(Ljava/lang/Runnable;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "ImageAware was collected by GC. Task is cancelled. [%s]",
+     "Task was interrupted [%s]"
+    ],
+    "resource_types": []
+   },
+   "ॱॱ()Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;",
+     "Ljava/lang/Object;->equals(Ljava/lang/Object;)Z",
+     "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;",
+     "Ljava/lang/String;"
+    ],
+    "strings": [
+     "ImageAware is reused for another image. Task is cancelled. [%s]"
+    ],
+    "resource_types": []
+   },
+   "ᐝ()Lo/CON;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/atomic/AtomicBoolean;->get()Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/Aux$If;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/BitmapFactory$Options;-><init>()V",
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [
+     "Landroid/graphics/BitmapFactory$Options;->inInputShareable:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inPurgeable:Z"
+    ],
+    "platform_types": [
+     "Landroid/graphics/BitmapFactory$Options;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/Aux;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/Aux$If;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/Aux$If;B)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/CON$if;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Enum;",
+   "Ljava/io/Serializable;",
+   "Ljava/lang/Comparable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "",
+     "ASSETS",
+     "CONTENT",
+     "DRAWABLE",
+     "FILE",
+     "HTTP",
+     "HTTPS",
+     "UNKNOWN",
+     "assets",
+     "content",
+     "drawable",
+     "file",
+     "http",
+     "https"
+    ],
+    "resource_types": []
+   },
+   "<init>(Ljava/lang/String;ILjava/lang/String;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Enum;-><init>(Ljava/lang/String;I)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "://"
+    ],
+    "resource_types": []
+   },
+   "valueOf(Ljava/lang/String;)Lo/CON$if;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Enum;->valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "values()[Lo/CON$if;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->clone()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/String;)Ljava/lang/String;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/String;->format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;",
+     "Ljava/lang/String;->length()I",
+     "Ljava/lang/String;->startsWith(Ljava/lang/String;)Z",
+     "Ljava/lang/String;->substring(I)Ljava/lang/String;",
+     "Ljava/lang/String;->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;"
+    ],
+    "platform_fields": [
+     "Ljava/util/Locale;->US:Ljava/util/Locale;"
+    ],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "URI [%1$s] doesn't have expected scheme [%2$s]"
+    ],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;)Lo/CON$if;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/String;->startsWith(Ljava/lang/String;)Z",
+     "Ljava/lang/String;->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;"
+    ],
+    "platform_fields": [
+     "Ljava/util/Locale;->US:Ljava/util/Locale;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/CON;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/COn;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Landroid/graphics/Bitmap;Lo/ᐝॱ;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/CoN;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ʽ()I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ()Landroid/view/View;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ(Landroid/graphics/drawable/Drawable;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ()I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ()Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/Con$3;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/widget/ImageView$ScaleType;->values()[Landroid/widget/ImageView$ScaleType;",
+     "Ljava/lang/Enum;->ordinal()I"
+    ],
+    "platform_fields": [
+     "Landroid/widget/ImageView$ScaleType;->CENTER:Landroid/widget/ImageView$ScaleType;",
+     "Landroid/widget/ImageView$ScaleType;->CENTER_CROP:Landroid/widget/ImageView$ScaleType;",
+     "Landroid/widget/ImageView$ScaleType;->CENTER_INSIDE:Landroid/widget/ImageView$ScaleType;",
+     "Landroid/widget/ImageView$ScaleType;->FIT_CENTER:Landroid/widget/ImageView$ScaleType;",
+     "Landroid/widget/ImageView$ScaleType;->FIT_END:Landroid/widget/ImageView$ScaleType;",
+     "Landroid/widget/ImageView$ScaleType;->FIT_START:Landroid/widget/ImageView$ScaleType;",
+     "Landroid/widget/ImageView$ScaleType;->FIT_XY:Landroid/widget/ImageView$ScaleType;",
+     "Landroid/widget/ImageView$ScaleType;->MATRIX:Landroid/widget/ImageView$ScaleType;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/Con;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Enum;",
+   "Ljava/io/Serializable;",
+   "Ljava/lang/Comparable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "values$5154797e()[I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->clone()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Landroid/widget/ImageView;)I": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/widget/ImageView;->getScaleType()Landroid/widget/ImageView$ScaleType;",
+     "Ljava/lang/Enum;->ordinal()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/IF$3;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/ByteArrayOutputStream;",
+   "Ljava/io/OutputStream;",
+   "Ljava/io/Closeable;",
+   "Ljava/io/Flushable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/IF;I)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/ByteArrayOutputStream;-><init>(I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "toString()Ljava/lang/String;": {
+    "override": "Ljava/io/ByteArrayOutputStream;->toString()Ljava/lang/String;",
+    "platform_calls": [
+     "Ljava/lang/AssertionError;-><init>(Ljava/lang/Object;)V",
+     "Ljava/lang/String;-><init>([BIILjava/lang/String;)V",
+     "Ljava/nio/charset/Charset;->name()Ljava/lang/String;"
+    ],
+    "platform_fields": [
+     "Ljava/io/ByteArrayOutputStream;->buf:[B",
+     "Ljava/io/ByteArrayOutputStream;->count:I"
+    ],
+    "platform_types": [
+     "Ljava/lang/AssertionError;",
+     "Ljava/lang/String;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/IF;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/Closeable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/io/FileInputStream;Ljava/nio/charset/Charset;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/io/FileInputStream;Ljava/nio/charset/Charset;B)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/NullPointerException;-><init>()V",
+     "Ljava/lang/Object;-><init>()V",
+     "Ljava/lang/Object;->equals(Ljava/lang/Object;)Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [
+     "Unsupported encoding"
+    ],
+    "resource_types": []
+   },
+   "close()V": {
+    "override": "Ljava/io/Closeable;->close()V",
+    "platform_calls": [
+     "Ljava/io/InputStream;->close()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ()Ljava/lang/String;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/IOException;-><init>(Ljava/lang/String;)V",
+     "Ljava/io/OutputStream;->write([BII)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/String;-><init>([BIILjava/lang/String;)V",
+     "Ljava/nio/charset/Charset;->name()Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/IOException;",
+     "Ljava/lang/String;"
+    ],
+    "strings": [
+     "LineReader is closed"
+    ],
+    "resource_types": []
+   },
+   "ˏ()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/EOFException;-><init>()V",
+     "Ljava/io/InputStream;->read([BII)I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/EOFException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/If;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [
+     "Landroid/graphics/Bitmap$CompressFormat;->PNG:Landroid/graphics/Bitmap$CompressFormat;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/io/File;Ljava/io/File;Lo/ˊ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;"
+    ],
+    "strings": [
+     "cacheDir argument must be not null",
+     "fileNameGenerator argument must be not null"
+    ],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->compress(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z",
+     "Landroid/graphics/Bitmap;->recycle()V",
+     "Ljava/io/BufferedOutputStream;-><init>(Ljava/io/OutputStream;I)V",
+     "Ljava/io/Closeable;->close()V",
+     "Ljava/io/File;-><init>(Ljava/lang/String;)V",
+     "Ljava/io/File;->delete()Z",
+     "Ljava/io/File;->getAbsolutePath()Ljava/lang/String;",
+     "Ljava/io/File;->renameTo(Ljava/io/File;)Z",
+     "Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/BufferedOutputStream;",
+     "Ljava/io/File;",
+     "Ljava/io/FileOutputStream;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     ".tmp"
+    ],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/String;Ljava/io/InputStream;Lo/AuX;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/BufferedOutputStream;-><init>(Ljava/io/OutputStream;I)V",
+     "Ljava/io/Closeable;->close()V",
+     "Ljava/io/File;-><init>(Ljava/lang/String;)V",
+     "Ljava/io/File;->delete()Z",
+     "Ljava/io/File;->getAbsolutePath()Ljava/lang/String;",
+     "Ljava/io/File;->renameTo(Ljava/io/File;)Z",
+     "Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/BufferedOutputStream;",
+     "Ljava/io/File;",
+     "Ljava/io/FileOutputStream;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     ".tmp"
+    ],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/File;->mkdirs()Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/File;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/aUX;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Enum;",
+   "Ljava/io/Serializable;",
+   "Ljava/lang/Comparable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "values$5b93ecac()[I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->clone()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/aUx$If;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/util/concurrent/ThreadFactory;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/atomic/AtomicInteger;-><init>(I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/concurrent/atomic/AtomicInteger;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(ILjava/lang/String;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/lang/Thread;->currentThread()Ljava/lang/Thread;",
+     "Ljava/lang/Thread;->getThreadGroup()Ljava/lang/ThreadGroup;",
+     "Ljava/util/concurrent/atomic/AtomicInteger;-><init>(I)V",
+     "Ljava/util/concurrent/atomic/AtomicInteger;->getAndIncrement()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/StringBuilder;",
+     "Ljava/util/concurrent/atomic/AtomicInteger;"
+    ],
+    "strings": [
+     "-thread-"
+    ],
+    "resource_types": []
+   },
+   "newThread(Ljava/lang/Runnable;)Ljava/lang/Thread;": {
+    "override": "Ljava/util/concurrent/ThreadFactory;->newThread(Ljava/lang/Runnable;)Ljava/lang/Thread;",
+    "platform_calls": [
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/lang/Thread;-><init>(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;J)V",
+     "Ljava/lang/Thread;->isDaemon()Z",
+     "Ljava/lang/Thread;->setDaemon(Z)V",
+     "Ljava/lang/Thread;->setPriority(I)V",
+     "Ljava/util/concurrent/atomic/AtomicInteger;->getAndIncrement()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/StringBuilder;",
+     "Ljava/lang/Thread;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/aUx;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Landroid/content/Context;Lo/ˊ;)Lo/if;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/File;->mkdir()Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/File;"
+    ],
+    "strings": [
+     "uil-images"
+    ],
+    "resource_types": []
+   },
+   "ˋ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/Collection;->iterator()Ljava/util/Iterator;",
+     "Ljava/util/Comparator;->compare(Ljava/lang/Object;Ljava/lang/Object;)I",
+     "Ljava/util/Iterator;->hasNext()Z",
+     "Ljava/util/Iterator;->next()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/String;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/String;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ()Ljava/util/Collection;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(III)Ljava/util/concurrent/ThreadPoolExecutor;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/LinkedBlockingQueue;-><init>()V",
+     "Ljava/util/concurrent/ThreadPoolExecutor;-><init>(IIJLjava/util/concurrent/TimeUnit;Ljava/util/concurrent/BlockingQueue;Ljava/util/concurrent/ThreadFactory;)V"
+    ],
+    "platform_fields": [
+     "Ljava/util/concurrent/TimeUnit;->MILLISECONDS:Ljava/util/concurrent/TimeUnit;"
+    ],
+    "platform_types": [
+     "Ljava/util/concurrent/BlockingQueue;",
+     "Ljava/util/concurrent/LinkedBlockingQueue;",
+     "Ljava/util/concurrent/ThreadPoolExecutor;"
+    ],
+    "strings": [
+     "uil-pool-"
+    ],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/String;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/String;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/auX;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Runnable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ʽ;Landroid/graphics/Bitmap;Lo/ˊˋ;Landroid/os/Handler;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "run()V": {
+    "override": "Ljava/lang/Runnable;->run()V",
+    "platform_calls": [
+     "Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z",
+     "Ljava/lang/Runnable;->run()V",
+     "Ljava/util/concurrent/Executor;->execute(Ljava/lang/Runnable;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "PostProcess image before displaying [%s]"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/aux;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [
+     "Landroid/graphics/Bitmap$CompressFormat;->PNG:Landroid/graphics/Bitmap$CompressFormat;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/io/File;Ljava/io/File;Lo/ˊ;J)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;"
+    ],
+    "strings": [
+     "cacheDir argument must be not null",
+     "fileNameGenerator argument must be not null"
+    ],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->compress(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z",
+     "Ljava/io/BufferedOutputStream;-><init>(Ljava/io/OutputStream;I)V",
+     "Ljava/io/Closeable;->close()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/BufferedOutputStream;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/String;Ljava/io/InputStream;Lo/AuX;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/BufferedOutputStream;-><init>(Ljava/io/OutputStream;I)V",
+     "Ljava/io/Closeable;->close()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/BufferedOutputStream;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Ljava/io/File;Ljava/io/File;JI)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/cON;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Landroid/widget/ImageView;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Landroid/widget/ImageView;B)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;-><init>()V",
+     "Ljava/lang/ref/WeakReference;-><init>(Ljava/lang/Object;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/lang/ref/WeakReference;"
+    ],
+    "strings": [
+     "view must not be null"
+    ],
+    "resource_types": []
+   },
+   "ʽ()I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->hashCode()I",
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/view/View;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()I": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/view/View;->getHeight()I",
+     "Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;",
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [
+     "Landroid/view/ViewGroup$LayoutParams;->height:I"
+    ],
+    "platform_types": [
+     "Landroid/view/View;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ()Landroid/view/View;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/view/View;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ(Landroid/graphics/drawable/Drawable;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;",
+     "Landroid/os/Looper;->myLooper()Landroid/os/Looper;",
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/view/View;",
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "Can't set a drawable into view. You should call ImageLoader on UI thread for it."
+    ],
+    "resource_types": []
+   },
+   "ˎ()I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ()Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;",
+     "Landroid/os/Looper;->myLooper()Landroid/os/Looper;",
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/view/View;",
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "Can't set a bitmap into view. You should call ImageLoader on UI thread for it."
+    ],
+    "resource_types": []
+   },
+   "ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()I": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;",
+     "Landroid/view/View;->getWidth()I",
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [
+     "Landroid/view/ViewGroup$LayoutParams;->width:I"
+    ],
+    "platform_types": [
+     "Landroid/view/View;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/cOn;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/util/AbstractQueue;",
+   "Ljava/io/Serializable;",
+   "Ljava/util/AbstractCollection;",
+   "Ljava/util/Queue;",
+   "Ljava/util/concurrent/BlockingQueue;",
+   "Ljava/util/Collection;",
+   "Ljava/lang/Iterable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "offer(Ljava/lang/Object;)Z": {
+    "override": "Ljava/util/Queue;->offer(Ljava/lang/Object;)Z",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "remove()Ljava/lang/Object;": {
+    "override": "Ljava/util/AbstractQueue;->remove()Ljava/lang/Object;",
+    "platform_calls": [
+     "Ljava/util/NoSuchElementException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/NoSuchElementException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/coN;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ˏ(Landroid/graphics/Bitmap;Lo/ᐝॱ;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/con;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Enum;",
+   "Ljava/io/Serializable;",
+   "Ljava/lang/Comparable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "values$4ff44003()[I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->clone()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/iF;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/nio/charset/Charset;->forName(Ljava/lang/String;)Ljava/nio/charset/Charset;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "US-ASCII",
+     "UTF-8"
+    ],
+    "resource_types": []
+   },
+   "ˊ(Ljava/io/File;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;->delete()Z",
+     "Ljava/io/File;->isDirectory()Z",
+     "Ljava/io/File;->listFiles()[Ljava/io/File;",
+     "Ljava/io/IOException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/String;->concat(Ljava/lang/String;)Ljava/lang/String;",
+     "Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/IOException;"
+    ],
+    "strings": [
+     "failed to delete file: ",
+     "not a readable directory: "
+    ],
+    "resource_types": []
+   },
+   "ˏ(Ljava/io/Closeable;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/Closeable;->close()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/if;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ˊ(Ljava/lang/String;)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/String;Ljava/io/InputStream;Lo/AuX;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʻ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Class;->getSimpleName()Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()Lo/ʻ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Lo/Aux;)Landroid/os/Handler;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/os/Handler;-><init>()V",
+     "Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;",
+     "Landroid/os/Looper;->myLooper()Landroid/os/Looper;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/os/Handler;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Lo/ʼ;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "Initialize ImageLoader with configuration",
+     "Try to initialize ImageLoader which had already been initialized before. To re-init ImageLoader with new configuration call ImageLoader.destroy() at first."
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʻॱ$3;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Enum;->ordinal()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʻॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Landroid/content/Context;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/Context;->getApplicationContext()Landroid/content/Context;",
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;)Lo/AUx;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/BufferedInputStream;-><init>(Ljava/io/InputStream;I)V",
+     "Ljava/io/Closeable;->close()V",
+     "Ljava/io/InputStream;->read([BII)I",
+     "Ljava/net/HttpURLConnection;->getErrorStream()Ljava/io/InputStream;",
+     "Ljava/net/HttpURLConnection;->getResponseCode()I",
+     "Ljava/net/URLConnection;->getContentLength()I",
+     "Ljava/net/URLConnection;->getHeaderField(Ljava/lang/String;)Ljava/lang/String;",
+     "Ljava/net/URLConnection;->getInputStream()Ljava/io/InputStream;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/BufferedInputStream;"
+    ],
+    "strings": [
+     "Location"
+    ],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;)Ljava/net/HttpURLConnection;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/net/Uri;->encode(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+     "Ljava/net/URL;-><init>(Ljava/lang/String;)V",
+     "Ljava/net/URL;->openConnection()Ljava/net/URLConnection;",
+     "Ljava/net/URLConnection;->setConnectTimeout(I)V",
+     "Ljava/net/URLConnection;->setReadTimeout(I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/net/HttpURLConnection;",
+     "Ljava/net/URL;"
+    ],
+    "strings": [
+     "@#&=*+-_.,:!?()/~'%"
+    ],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/ContentResolver;->getType(Landroid/net/Uri;)Ljava/lang/String;",
+     "Landroid/content/ContentResolver;->openInputStream(Landroid/net/Uri;)Ljava/io/InputStream;",
+     "Landroid/content/Context;->getAssets()Landroid/content/res/AssetManager;",
+     "Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;",
+     "Landroid/content/Context;->getResources()Landroid/content/res/Resources;",
+     "Landroid/content/res/AssetManager;->open(Ljava/lang/String;)Ljava/io/InputStream;",
+     "Landroid/content/res/Resources;->openRawResource(I)Ljava/io/InputStream;",
+     "Landroid/graphics/Bitmap;->compress(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z",
+     "Landroid/net/Uri;->getLastPathSegment()Ljava/lang/String;",
+     "Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;",
+     "Landroid/provider/ContactsContract$Contacts;->openContactPhotoInputStream(Landroid/content/ContentResolver;Landroid/net/Uri;)Ljava/io/InputStream;",
+     "Landroid/provider/MediaStore$Video$Thumbnails;->getThumbnail(Landroid/content/ContentResolver;JILandroid/graphics/BitmapFactory$Options;)Landroid/graphics/Bitmap;",
+     "Ljava/io/BufferedInputStream;-><init>(Ljava/io/InputStream;I)V",
+     "Ljava/io/ByteArrayInputStream;-><init>([B)V",
+     "Ljava/io/ByteArrayOutputStream;-><init>()V",
+     "Ljava/io/ByteArrayOutputStream;->toByteArray()[B",
+     "Ljava/io/File;-><init>(Ljava/lang/String;)V",
+     "Ljava/io/File;->length()J",
+     "Ljava/io/FileInputStream;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Enum;->ordinal()I",
+     "Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I",
+     "Ljava/lang/Long;->valueOf(Ljava/lang/String;)Ljava/lang/Long;",
+     "Ljava/lang/Number;->longValue()J",
+     "Ljava/lang/String;->format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;",
+     "Ljava/lang/String;->startsWith(Ljava/lang/String;)Z",
+     "Ljava/lang/UnsupportedOperationException;-><init>(Ljava/lang/String;)V"
+    ],
+    "platform_fields": [
+     "Landroid/graphics/Bitmap$CompressFormat;->PNG:Landroid/graphics/Bitmap$CompressFormat;"
+    ],
+    "platform_types": [
+     "Ljava/io/BufferedInputStream;",
+     "Ljava/io/ByteArrayInputStream;",
+     "Ljava/io/ByteArrayOutputStream;",
+     "Ljava/io/File;",
+     "Ljava/io/FileInputStream;",
+     "Ljava/lang/Object;",
+     "Ljava/lang/UnsupportedOperationException;"
+    ],
+    "strings": [
+     "UIL doesn't support scheme(protocol) by default [%s]. You should implement this support yourself (BaseImageDownloader.getStreamFromOtherSource(...))",
+     "content://com.android.contacts/",
+     "video/"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʼ$2;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Enum;->ordinal()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʼ$If;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Landroid/content/Context;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/Context;->getApplicationContext()Landroid/content/Context;",
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ʻ(Lo/ʼ$If;)I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ʼ(Lo/ʼ$If;)Lo/if;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ʽ(Lo/ʼ$If;)I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Lo/ʼ$If;)Ljava/util/concurrent/ThreadPoolExecutor;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊॱ(Lo/ʼ$If;)Lo/ʻॱ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ()I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ(Lo/ʼ$If;)I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋॱ(Lo/ʼ$If;)Lo/ॱᐝ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Lo/ʼ$If;)Landroid/content/Context;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ()Lo/ʾ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Lo/ʼ$If;)I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏॱ(Lo/ʼ$If;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ͺ(Lo/ʼ$If;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Lo/ʼ$If;)Ljava/util/concurrent/ThreadPoolExecutor;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱˊ(Lo/ʼ$If;)Lo/Aux;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱॱ(Lo/ʼ$If;)I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ᐝ(Lo/ʼ$If;)Lo/ॱॱ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʼ$ˊ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ʻॱ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Enum;->ordinal()I",
+     "Ljava/lang/IllegalStateException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalStateException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʼ$ˋ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ʻॱ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Enum;->ordinal()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʼ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ʼ$If;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/Context;->getResources()Landroid/content/res/Resources;",
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ʼ$If;B)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʼॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʽ$3;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Runnable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ʽ;Lo/AuX;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "run()V": {
+    "override": "Ljava/lang/Runnable;->run()V",
+    "platform_calls": [
+     "Ljava/io/File;->exists()Z",
+     "Ljava/util/concurrent/Executor;->execute(Ljava/lang/Runnable;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʽ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ʼ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V",
+     "Ljava/util/Collections;->synchronizedMap(Ljava/util/Map;)Ljava/util/Map;",
+     "Ljava/util/HashMap;-><init>()V",
+     "Ljava/util/WeakHashMap;-><init>()V",
+     "Ljava/util/concurrent/Executors;->newCachedThreadPool(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;",
+     "Ljava/util/concurrent/atomic/AtomicBoolean;-><init>(Z)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;",
+     "Ljava/util/HashMap;",
+     "Ljava/util/WeakHashMap;",
+     "Ljava/util/concurrent/atomic/AtomicBoolean;"
+    ],
+    "strings": [
+     "uil-pool-d-"
+    ],
+    "resource_types": []
+   },
+   "ˊ()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/ExecutorService;->isShutdown()Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/concurrent/ExecutorService;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;)Ljava/util/concurrent/locks/ReentrantLock;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/concurrent/locks/ReentrantLock;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/concurrent/locks/ReentrantLock;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʽॱ$if;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ˏ()Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʽॱ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Runnable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Landroid/graphics/Bitmap;Lo/ˊˋ;Lo/ʽ;Lo/ˊॱ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "run()V": {
+    "override": "Ljava/lang/Runnable;->run()V",
+    "platform_calls": [
+     "Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;",
+     "Ljava/lang/Object;->equals(Ljava/lang/Object;)Z",
+     "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;",
+     "Ljava/lang/String;"
+    ],
+    "strings": [
+     "Display image in ImageAware (loaded from %1$s) [%2$s]",
+     "ImageAware is reused for another image. Task is cancelled. [%s]",
+     "ImageAware was collected by GC. Task is cancelled. [%s]"
+    ],
+    "resource_types": []
+   },
+   "ˎ(Ljava/io/InputStream;Ljava/io/BufferedOutputStream;Lo/AuX;I)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/InputStream;->available()I",
+     "Ljava/io/InputStream;->read([BII)I",
+     "Ljava/io/OutputStream;->flush()V",
+     "Ljava/io/OutputStream;->write([BII)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʾ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ˏ()Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ʿ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(ILjava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/util/Log;->getStackTraceString(Ljava/lang/Throwable;)Ljava/lang/String;",
+     "Landroid/util/Log;->println(ILjava/lang/String;Ljava/lang/String;)I",
+     "Ljava/lang/String;->format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;",
+     "Ljava/lang/Throwable;->getMessage()Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "%1$s\n%2$s"
+    ],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;[Ljava/lang/Object;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/String;[Ljava/lang/Object;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/Throwable;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;[Ljava/lang/Object;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Z)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;[Ljava/lang/Object;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˈ$2;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˈ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/opengl/GLES10;->glGetIntegerv(I[II)V",
+     "Ljava/lang/Math;->max(II)I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Lo/ᐝॱ;Lo/ˏॱ;)Lo/ˏॱ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Lo/ˏॱ;Lo/ˏॱ;IZ)I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Math;->max(II)I",
+     "Ljava/lang/Math;->min(II)I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Lo/ˏॱ;)I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Math;->ceil(D)D",
+     "Ljava/lang/Math;->max(II)I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Lo/ˏॱ;Lo/ˏॱ;IZ)F": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˉ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Landroid/app/Fragment;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/view/View$OnCreateContextMenuListener;",
+   "Landroid/content/ComponentCallbacks;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/String;"
+    ],
+    "strings": [
+     "author_email_hash",
+     "author_name",
+     "body",
+     "creation_date",
+     "title",
+     "url"
+    ],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Fragment;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V": {
+    "override": "Landroid/app/Fragment;->onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V",
+    "platform_calls": [
+     "Landroid/view/MenuInflater;->inflate(ILandroid/view/Menu;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": [
+     "menu"
+    ]
+   },
+   "onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;": {
+    "override": "Landroid/app/Fragment;->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;",
+    "platform_calls": [
+     "Landroid/app/Fragment;->getActivity()Landroid/app/Activity;",
+     "Landroid/app/Fragment;->getArguments()Landroid/os/Bundle;",
+     "Landroid/app/Fragment;->setHasOptionsMenu(Z)V",
+     "Landroid/app/Fragment;->setRetainInstance(Z)V",
+     "Landroid/content/ContentResolver;->query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+     "Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;",
+     "Landroid/database/Cursor;->getLong(I)J",
+     "Landroid/database/Cursor;->getString(I)Ljava/lang/String;",
+     "Landroid/database/Cursor;->moveToFirst()Z",
+     "Landroid/net/Uri;->withAppendedPath(Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;",
+     "Landroid/os/BaseBundle;->containsKey(Ljava/lang/String;)Z",
+     "Landroid/os/BaseBundle;->getLong(Ljava/lang/String;)J",
+     "Landroid/view/LayoutInflater;->inflate(ILandroid/view/ViewGroup;Z)Landroid/view/View;",
+     "Landroid/view/View;->findViewById(I)Landroid/view/View;",
+     "Landroid/webkit/WebSettings;->setCacheMode(I)V",
+     "Landroid/webkit/WebView;->getSettings()Landroid/webkit/WebSettings;",
+     "Landroid/webkit/WebView;->loadDataWithBaseURL(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/String;->valueOf(J)Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/text/DateFormat;->format(Ljava/util/Date;)Ljava/lang/String;",
+     "Ljava/text/SimpleDateFormat;-><init>(Ljava/lang/String;)V",
+     "Ljava/util/Date;-><init>(J)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/webkit/WebView;",
+     "Ljava/lang/StringBuilder;",
+     "Ljava/text/SimpleDateFormat;",
+     "Ljava/util/Date;"
+    ],
+    "strings": [
+     "</body></html>",
+     "</h2></div><table><tr><td>by ",
+     "</td></tr></table></header>",
+     "</td><td>",
+     "<html><head>  <link rel='stylesheet' href='css/style.css'></head><body><header><div><img src='http://gravatar.com/avatar/",
+     "?s=64&d=identicon'><h2>",
+     "MMMM d, yyyy",
+     "article_id",
+     "file:///android_asset/",
+     "text/html",
+     "utf-8"
+    ],
+    "resource_types": [
+     "id",
+     "layout"
+    ]
+   },
+   "onOptionsItemSelected(Landroid/view/MenuItem;)Z": {
+    "override": "Landroid/app/Fragment;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+    "platform_calls": [
+     "Landroid/app/Fragment;->getActivity()Landroid/app/Activity;",
+     "Landroid/app/Fragment;->startActivity(Landroid/content/Intent;)V",
+     "Landroid/content/Context;->getResources()Landroid/content/res/Resources;",
+     "Landroid/content/Context;->startActivity(Landroid/content/Intent;)V",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V",
+     "Landroid/content/Intent;-><init>(Ljava/lang/String;)V",
+     "Landroid/content/Intent;->createChooser(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+     "Landroid/content/Intent;->putExtra(Ljava/lang/String;J)Landroid/content/Intent;",
+     "Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+     "Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;",
+     "Landroid/content/res/Resources;->getText(I)Ljava/lang/CharSequence;",
+     "Landroid/view/MenuItem;->getItemId()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/Intent;"
+    ],
+    "strings": [
+     "android.intent.action.SEND",
+     "android.intent.extra.TEXT",
+     "article_id",
+     "text/plain"
+    ],
+    "resource_types": [
+     "string"
+    ]
+   }
+  }
+ },
+ "Lo/ˊ$If;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Landroid/app/Activity;Landroid/content/Intent;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˊ$if;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Landroid/app/Activity;Landroid/content/Intent;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Activity;->finish()V",
+     "Landroid/content/Context;->startActivity(Landroid/content/Intent;)V",
+     "Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˊ$ॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ॱ(Landroid/app/Activity;Landroid/content/Intent;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˊ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [
+     "Landroid/os/Build$VERSION;->SDK_INT:I"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Landroid/content/Context;)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/Context;->getPackageName()Ljava/lang/String;",
+     "Landroid/os/Environment;->getExternalStorageDirectory()Ljava/io/File;",
+     "Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V",
+     "Ljava/io/File;->createNewFile()Z",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/File;->mkdirs()Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/File;",
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     ".nomedia",
+     "Android",
+     "Can't create \".nomedia\" file in application external cache directory",
+     "Unable to create external cache directory",
+     "cache",
+     "data"
+    ],
+    "resource_types": []
+   },
+   "ˏ(Landroid/content/Context;Z)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/Context;->checkCallingOrSelfPermission(Ljava/lang/String;)I",
+     "Landroid/content/Context;->getCacheDir()Ljava/io/File;",
+     "Landroid/content/Context;->getPackageName()Ljava/lang/String;",
+     "Landroid/os/Environment;->getExternalStorageState()Ljava/lang/String;",
+     "Ljava/io/File;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;->equals(Ljava/lang/Object;)Z",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/File;",
+     "Ljava/lang/Object;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "",
+     "/cache/",
+     "/data/data/",
+     "Can't define system cache directory! '%s' will be used.",
+     "android.permission.WRITE_EXTERNAL_STORAGE",
+     "mounted"
+    ],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;)Ljava/lang/String;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->hashCode()I",
+     "Ljava/lang/String;->valueOf(I)Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˊˊ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Landroid/app/Fragment;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/view/View$OnCreateContextMenuListener;",
+   "Landroid/content/ComponentCallbacks;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Fragment;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;": {
+    "override": "Landroid/app/Fragment;->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;",
+    "platform_calls": [
+     "Landroid/app/Fragment;->getActivity()Landroid/app/Activity;",
+     "Landroid/app/Fragment;->getArguments()Landroid/os/Bundle;",
+     "Landroid/app/Fragment;->setRetainInstance(Z)V",
+     "Landroid/content/ContentResolver;->query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+     "Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;",
+     "Landroid/database/Cursor;->getString(I)Ljava/lang/String;",
+     "Landroid/database/Cursor;->moveToFirst()Z",
+     "Landroid/net/Uri;->withAppendedPath(Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;",
+     "Landroid/os/BaseBundle;->containsKey(Ljava/lang/String;)Z",
+     "Landroid/os/BaseBundle;->getLong(Ljava/lang/String;)J",
+     "Landroid/view/LayoutInflater;->inflate(ILandroid/view/ViewGroup;Z)Landroid/view/View;",
+     "Landroid/view/View;->findViewById(I)Landroid/view/View;",
+     "Landroid/webkit/WebSettings;->setJavaScriptEnabled(Z)V",
+     "Landroid/webkit/WebView;->getSettings()Landroid/webkit/WebSettings;",
+     "Landroid/webkit/WebView;->loadDataWithBaseURL(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+     "Landroid/webkit/WebView;->setWebViewClient(Landroid/webkit/WebViewClient;)V",
+     "Landroid/webkit/WebViewClient;-><init>()V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/String;->valueOf(J)Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/webkit/WebView;",
+     "Landroid/webkit/WebViewClient;",
+     "Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "\"</h2></header><div id='disqus_thread'></div><script type='text/javascript'>var disqus_shortname = '2buntu'; var disqus_url = '",
+     "';(function() {var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;dsq.src = 'http://' + disqus_shortname + '.disqus.com/embed.js';(document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);})();</script><a href='http://disqus.com' class='dsq-brlink'>loading <span class='logo-disqus'>Disqus</span> comments...</a></body></html>",
+     "<html><head>  <link rel='stylesheet' href='css/style.css'></head><body><header><h2>Comments for \"",
+     "article_id",
+     "file:///android_asset/",
+     "text/html",
+     "title",
+     "url",
+     "utf-8"
+    ],
+    "resource_types": [
+     "id",
+     "layout"
+    ]
+   }
+  }
+ },
+ "Lo/ˊˋ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<init>(Ljava/lang/String;Lo/ᐝॱ;Lo/ˏॱ;Ljava/lang/String;Lo/Aux;Lo/ʼॱ;Ljava/util/concurrent/locks/ReentrantLock;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˊॱ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Enum;",
+   "Ljava/io/Serializable;",
+   "Ljava/lang/Comparable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "DISC_CACHE",
+     "MEMORY_CACHE",
+     "NETWORK"
+    ],
+    "resource_types": []
+   },
+   "<init>(Ljava/lang/String;I)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Enum;-><init>(Ljava/lang/String;I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "valueOf(Ljava/lang/String;)Lo/ˊॱ;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Enum;->valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "values()[Lo/ˊॱ;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->clone()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˊᐝ;": {
+  "component": "activity",
+  "platform_supertypes": [
+   "Landroid/app/Activity;",
+   "Landroid/view/ContextThemeWrapper;",
+   "Landroid/view/LayoutInflater$Factory2;",
+   "Landroid/view/Window$Callback;",
+   "Landroid/view/KeyEvent$Callback;",
+   "Landroid/view/View$OnCreateContextMenuListener;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/content/ContextWrapper;",
+   "Landroid/view/LayoutInflater$Factory;",
+   "Landroid/content/ComponentCallbacks;",
+   "Landroid/content/Context;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Activity;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreate(Landroid/os/Bundle;)V": {
+    "override": "Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V",
+    "platform_calls": [
+     "Landroid/app/ActionBar;->setDisplayHomeAsUpEnabled(Z)V",
+     "Landroid/app/Activity;->getActionBar()Landroid/app/ActionBar;",
+     "Landroid/app/Activity;->getFragmentManager()Landroid/app/FragmentManager;",
+     "Landroid/app/Activity;->getIntent()Landroid/content/Intent;",
+     "Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V",
+     "Landroid/app/Activity;->setContentView(I)V",
+     "Landroid/app/Fragment;->setArguments(Landroid/os/Bundle;)V",
+     "Landroid/app/FragmentManager;->beginTransaction()Landroid/app/FragmentTransaction;",
+     "Landroid/app/FragmentTransaction;->add(ILandroid/app/Fragment;)Landroid/app/FragmentTransaction;",
+     "Landroid/app/FragmentTransaction;->commit()I",
+     "Landroid/content/Intent;->getLongExtra(Ljava/lang/String;J)J",
+     "Landroid/os/BaseBundle;->putLong(Ljava/lang/String;J)V",
+     "Landroid/os/Bundle;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/os/Bundle;"
+    ],
+    "strings": [
+     "article_id"
+    ],
+    "resource_types": [
+     "id",
+     "layout"
+    ]
+   },
+   "onOptionsItemSelected(Landroid/view/MenuItem;)Z": {
+    "override": "Landroid/app/Activity;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+    "platform_calls": [
+     "Landroid/app/Activity;->getIntent()Landroid/content/Intent;",
+     "Landroid/app/Activity;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V",
+     "Landroid/content/Intent;->getLongExtra(Ljava/lang/String;J)J",
+     "Landroid/content/Intent;->putExtra(Ljava/lang/String;J)Landroid/content/Intent;",
+     "Landroid/view/MenuItem;->getItemId()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/Intent;"
+    ],
+    "strings": [
+     "article_id"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˋ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ(Landroid/app/Activity;Landroid/content/Intent;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Activity;->navigateUpTo(Landroid/content/Intent;)Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˋˊ;": {
+  "component": "activity",
+  "platform_supertypes": [
+   "Landroid/app/Activity;",
+   "Landroid/view/ContextThemeWrapper;",
+   "Landroid/view/LayoutInflater$Factory2;",
+   "Landroid/view/Window$Callback;",
+   "Landroid/view/KeyEvent$Callback;",
+   "Landroid/view/View$OnCreateContextMenuListener;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/content/ContextWrapper;",
+   "Landroid/view/LayoutInflater$Factory;",
+   "Landroid/content/ComponentCallbacks;",
+   "Landroid/content/Context;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Activity;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreate(Landroid/os/Bundle;)V": {
+    "override": "Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V",
+    "platform_calls": [
+     "Landroid/app/ActionBar;->setDisplayHomeAsUpEnabled(Z)V",
+     "Landroid/app/Activity;->getActionBar()Landroid/app/ActionBar;",
+     "Landroid/app/Activity;->getFragmentManager()Landroid/app/FragmentManager;",
+     "Landroid/app/Activity;->getIntent()Landroid/content/Intent;",
+     "Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V",
+     "Landroid/app/Activity;->setContentView(I)V",
+     "Landroid/app/Fragment;->setArguments(Landroid/os/Bundle;)V",
+     "Landroid/app/FragmentManager;->beginTransaction()Landroid/app/FragmentTransaction;",
+     "Landroid/app/FragmentTransaction;->add(ILandroid/app/Fragment;)Landroid/app/FragmentTransaction;",
+     "Landroid/app/FragmentTransaction;->commit()I",
+     "Landroid/content/Intent;->getLongExtra(Ljava/lang/String;J)J",
+     "Landroid/os/BaseBundle;->putLong(Ljava/lang/String;J)V",
+     "Landroid/os/Bundle;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/os/Bundle;"
+    ],
+    "strings": [
+     "article_id"
+    ],
+    "resource_types": [
+     "id",
+     "layout"
+    ]
+   },
+   "onOptionsItemSelected(Landroid/view/MenuItem;)Z": {
+    "override": "Landroid/app/Activity;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+    "platform_calls": [
+     "Landroid/app/Activity;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V",
+     "Landroid/view/MenuItem;->getItemId()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/Intent;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˋˋ;": {
+  "component": "activity",
+  "platform_supertypes": [
+   "Landroid/app/Activity;",
+   "Landroid/view/ContextThemeWrapper;",
+   "Landroid/view/LayoutInflater$Factory2;",
+   "Landroid/view/Window$Callback;",
+   "Landroid/view/KeyEvent$Callback;",
+   "Landroid/view/View$OnCreateContextMenuListener;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/content/ContextWrapper;",
+   "Landroid/view/LayoutInflater$Factory;",
+   "Landroid/content/ComponentCallbacks;",
+   "Landroid/content/Context;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Activity;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreate(Landroid/os/Bundle;)V": {
+    "override": "Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V",
+    "platform_calls": [
+     "Landroid/app/Activity;->getFragmentManager()Landroid/app/FragmentManager;",
+     "Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V",
+     "Landroid/app/FragmentManager;->beginTransaction()Landroid/app/FragmentTransaction;",
+     "Landroid/app/FragmentTransaction;->commit()I",
+     "Landroid/app/FragmentTransaction;->replace(ILandroid/app/Fragment;)Landroid/app/FragmentTransaction;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˋॱ$ॱ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/lang/Enum;",
+   "Ljava/io/Serializable;",
+   "Ljava/lang/Comparable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "values$36d69f19()[I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->clone()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˋॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(ILjava/lang/Throwable;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˋᐝ$1;": {
+  "component": null,
+  "platform_supertypes": [
+   "Landroid/widget/SimpleCursorAdapter;",
+   "Landroid/widget/ResourceCursorAdapter;",
+   "Landroid/widget/CursorAdapter;",
+   "Landroid/widget/BaseAdapter;",
+   "Landroid/widget/Filterable;",
+   "Landroid/widget/ThemedSpinnerAdapter;",
+   "Landroid/widget/ListAdapter;",
+   "Landroid/widget/SpinnerAdapter;",
+   "Landroid/widget/Adapter;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˋᐝ;Landroid/app/Activity;[Ljava/lang/String;[I)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/widget/SimpleCursorAdapter;-><init>(Landroid/content/Context;ILandroid/database/Cursor;[Ljava/lang/String;[II)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": [
+     "layout"
+    ]
+   },
+   "getView(ILandroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;": {
+    "override": "Landroid/widget/CursorAdapter;->getView(ILandroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;",
+    "platform_calls": [
+     "Landroid/view/View;->findViewById(I)Landroid/view/View;",
+     "Landroid/widget/CursorAdapter;->getView(ILandroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;",
+     "Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/widget/TextView;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˋᐝ$3;": {
+  "component": null,
+  "platform_supertypes": [
+   "Landroid/widget/SimpleCursorAdapter$ViewBinder;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˋᐝ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "setViewValue(Landroid/view/View;Landroid/database/Cursor;I)Z": {
+    "override": "Landroid/widget/SimpleCursorAdapter$ViewBinder;->setViewValue(Landroid/view/View;Landroid/database/Cursor;I)Z",
+    "platform_calls": [
+     "Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;",
+     "Landroid/content/res/Resources;->getDrawable(I)Landroid/graphics/drawable/Drawable;",
+     "Landroid/database/Cursor;->getString(I)Ljava/lang/String;",
+     "Landroid/graphics/Bitmap;->isRecycled()Z",
+     "Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z",
+     "Landroid/view/View;->findViewById(I)Landroid/view/View;",
+     "Landroid/view/View;->getId()I",
+     "Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/concurrent/Executor;->execute(Ljava/lang/Runnable;)V"
+    ],
+    "platform_fields": [
+     "Landroid/util/DisplayMetrics;->heightPixels:I",
+     "Landroid/util/DisplayMetrics;->widthPixels:I"
+    ],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Landroid/widget/ImageView;",
+     "Ljava/lang/IllegalStateException;",
+     "Ljava/lang/Object;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "?s=48&d=identicon",
+     "ImageLoader must be init with configuration before using",
+     "Load image from memory cache [%s]",
+     "_",
+     "http://gravatar.com/avatar/",
+     "x"
+    ],
+    "resource_types": [
+     "drawable"
+    ]
+   }
+  }
+ },
+ "Lo/ˋᐝ$if;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ॱ(J)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˋᐝ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Landroid/app/ListFragment;",
+   "Landroid/app/LoaderManager$LoaderCallbacks;",
+   "Landroid/app/Fragment;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/view/View$OnCreateContextMenuListener;",
+   "Landroid/content/ComponentCallbacks;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/String;"
+    ],
+    "strings": [
+     "_id",
+     "author_email_hash",
+     "author_name",
+     "title"
+    ],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/ListFragment;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onActivityCreated(Landroid/os/Bundle;)V": {
+    "override": "Landroid/app/Fragment;->onActivityCreated(Landroid/os/Bundle;)V",
+    "platform_calls": [
+     "Landroid/app/Fragment;->getActivity()Landroid/app/Activity;",
+     "Landroid/app/Fragment;->getLoaderManager()Landroid/app/LoaderManager;",
+     "Landroid/app/Fragment;->onActivityCreated(Landroid/os/Bundle;)V",
+     "Landroid/app/Fragment;->setHasOptionsMenu(Z)V",
+     "Landroid/app/Fragment;->setRetainInstance(Z)V",
+     "Landroid/app/ListFragment;->setListAdapter(Landroid/widget/ListAdapter;)V",
+     "Landroid/app/ListFragment;->setListShown(Z)V",
+     "Landroid/app/LoaderManager;->initLoader(ILandroid/os/Bundle;Landroid/app/LoaderManager$LoaderCallbacks;)Landroid/content/Loader;",
+     "Landroid/content/Context;->getAssets()Landroid/content/res/AssetManager;",
+     "Landroid/graphics/Typeface;->createFromAsset(Landroid/content/res/AssetManager;Ljava/lang/String;)Landroid/graphics/Typeface;",
+     "Landroid/widget/SimpleCursorAdapter;->setViewBinder(Landroid/widget/SimpleCursorAdapter$ViewBinder;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "fonts/Ubuntu.ttf"
+    ],
+    "resource_types": []
+   },
+   "onAttach(Landroid/app/Activity;)V": {
+    "override": "Landroid/app/Fragment;->onAttach(Landroid/app/Activity;)V",
+    "platform_calls": [
+     "Landroid/app/Fragment;->onAttach(Landroid/app/Activity;)V",
+     "Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalStateException;"
+    ],
+    "strings": [
+     "Activity must implement ArticleSelectedListener."
+    ],
+    "resource_types": []
+   },
+   "onCreateLoader(ILandroid/os/Bundle;)Landroid/content/Loader;": {
+    "override": "Landroid/app/LoaderManager$LoaderCallbacks;->onCreateLoader(ILandroid/os/Bundle;)Landroid/content/Loader;",
+    "platform_calls": [
+     "Landroid/app/Fragment;->getActivity()Landroid/app/Activity;",
+     "Landroid/content/CursorLoader;-><init>(Landroid/content/Context;Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/CursorLoader;"
+    ],
+    "strings": [
+     "creation_date DESC"
+    ],
+    "resource_types": []
+   },
+   "onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V": {
+    "override": "Landroid/app/Fragment;->onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V",
+    "platform_calls": [
+     "Landroid/view/MenuInflater;->inflate(ILandroid/view/Menu;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": [
+     "menu"
+    ]
+   },
+   "onDetach()V": {
+    "override": "Landroid/app/Fragment;->onDetach()V",
+    "platform_calls": [
+     "Landroid/app/Fragment;->onDetach()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onListItemClick(Landroid/widget/ListView;Landroid/view/View;IJ)V": {
+    "override": "Landroid/app/ListFragment;->onListItemClick(Landroid/widget/ListView;Landroid/view/View;IJ)V",
+    "platform_calls": [
+     "Landroid/app/ListFragment;->onListItemClick(Landroid/widget/ListView;Landroid/view/View;IJ)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onLoadFinished(Landroid/content/Loader;Ljava/lang/Object;)V": {
+    "override": "Landroid/app/LoaderManager$LoaderCallbacks;->onLoadFinished(Landroid/content/Loader;Ljava/lang/Object;)V",
+    "platform_calls": [
+     "Landroid/app/ListFragment;->setListShown(Z)V",
+     "Landroid/database/Cursor;->getCount()I",
+     "Landroid/widget/SimpleCursorAdapter;->swapCursor(Landroid/database/Cursor;)Landroid/database/Cursor;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/database/Cursor;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "onLoaderReset(Landroid/content/Loader;)V": {
+    "override": "Landroid/app/LoaderManager$LoaderCallbacks;->onLoaderReset(Landroid/content/Loader;)V",
+    "platform_calls": [
+     "Landroid/widget/SimpleCursorAdapter;->swapCursor(Landroid/database/Cursor;)Landroid/database/Cursor;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onOptionsItemSelected(Landroid/view/MenuItem;)Z": {
+    "override": "Landroid/app/Fragment;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+    "platform_calls": [
+     "Landroid/app/Fragment;->getActivity()Landroid/app/Activity;",
+     "Landroid/app/Fragment;->startActivity(Landroid/content/Intent;)V",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V",
+     "Landroid/view/MenuItem;->getItemId()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/Intent;"
+    ],
+    "strings": [],
+    "resource_types": [
+     "id"
+    ]
+   },
+   "onSaveInstanceState(Landroid/os/Bundle;)V": {
+    "override": "Landroid/app/Fragment;->onSaveInstanceState(Landroid/os/Bundle;)V",
+    "platform_calls": [
+     "Landroid/app/Fragment;->onSaveInstanceState(Landroid/os/Bundle;)V",
+     "Landroid/os/BaseBundle;->putInt(Ljava/lang/String;I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "activated_position"
+    ],
+    "resource_types": []
+   },
+   "onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V": {
+    "override": "Landroid/app/ListFragment;->onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V",
+    "platform_calls": [
+     "Landroid/app/ListFragment;->getListView()Landroid/widget/ListView;",
+     "Landroid/app/ListFragment;->onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V",
+     "Landroid/os/BaseBundle;->containsKey(Ljava/lang/String;)Z",
+     "Landroid/os/BaseBundle;->getInt(Ljava/lang/String;)I",
+     "Landroid/widget/AbsListView;->setItemChecked(IZ)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "activated_position"
+    ],
+    "resource_types": []
+   },
+   "ˋ(Lo/ˋᐝ;)Landroid/graphics/Typeface;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˌ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Landroid/app/Application;",
+   "Landroid/content/ContextWrapper;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/content/Context;",
+   "Landroid/content/ComponentCallbacks;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Application;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreate()V": {
+    "override": "Landroid/app/Application;->onCreate()V",
+    "platform_calls": [
+     "Landroid/app/Application;->onCreate()V",
+     "Landroid/content/Context;->getApplicationContext()Landroid/content/Context;",
+     "Ljava/lang/Runtime;->getRuntime()Ljava/lang/Runtime;",
+     "Ljava/lang/Runtime;->maxMemory()J"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˍ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Landroid/preference/PreferenceFragment;",
+   "Landroid/app/Fragment;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/view/View$OnCreateContextMenuListener;",
+   "Landroid/content/ComponentCallbacks;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/preference/PreferenceFragment;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreate(Landroid/os/Bundle;)V": {
+    "override": "Landroid/preference/PreferenceFragment;->onCreate(Landroid/os/Bundle;)V",
+    "platform_calls": [
+     "Landroid/preference/PreferenceFragment;->addPreferencesFromResource(I)V",
+     "Landroid/preference/PreferenceFragment;->onCreate(Landroid/os/Bundle;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": [
+     "xml"
+    ]
+   }
+  }
+ },
+ "Lo/ˎ$1;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/util/concurrent/Callable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "call()Ljava/lang/Object;": {
+    "override": "Ljava/util/concurrent/Callable;->call()Ljava/lang/Object;",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ()Ljava/lang/Void;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Lorg/json/JSONObject;)Landroid/content/ContentValues;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/ContentValues;-><init>()V",
+     "Landroid/content/ContentValues;->put(Ljava/lang/String;Ljava/lang/Boolean;)V",
+     "Landroid/content/ContentValues;->put(Ljava/lang/String;Ljava/lang/Integer;)V",
+     "Landroid/content/ContentValues;->put(Ljava/lang/String;Ljava/lang/String;)V",
+     "Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;",
+     "Lorg/json/JSONObject;->getInt(Ljava/lang/String;)I",
+     "Lorg/json/JSONObject;->getJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;",
+     "Lorg/json/JSONObject;->getString(Ljava/lang/String;)Ljava/lang/String;"
+    ],
+    "platform_fields": [
+     "Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;"
+    ],
+    "platform_types": [
+     "Landroid/content/ContentValues;"
+    ],
+    "strings": [
+     "_id",
+     "author",
+     "author_email_hash",
+     "author_name",
+     "body",
+     "creation_date",
+     "date",
+     "email_hash",
+     "id",
+     "last_modification_date",
+     "name",
+     "read",
+     "title",
+     "url"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˎ$4;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/OutputStream;",
+   "Ljava/io/Closeable;",
+   "Ljava/io/Flushable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/OutputStream;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "write(I)V": {
+    "override": "Ljava/io/OutputStream;->write(I)V",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˎ$If;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/Closeable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ;Ljava/lang/String;J[Ljava/io/File;[Ljava/io/InputStream;[J)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ;Ljava/lang/String;J[Ljava/io/File;[Ljava/io/InputStream;[JB)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "close()V": {
+    "override": "Ljava/io/Closeable;->close()V",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˎ$ˊ$If;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/FilterOutputStream;",
+   "Ljava/io/OutputStream;",
+   "Ljava/io/Closeable;",
+   "Ljava/io/Flushable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ$ˊ;Ljava/io/FileOutputStream;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/FilterOutputStream;-><init>(Ljava/io/OutputStream;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ$ˊ;Ljava/io/FileOutputStream;B)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "close()V": {
+    "override": "Ljava/io/FilterOutputStream;->close()V",
+    "platform_calls": [
+     "Ljava/io/OutputStream;->close()V"
+    ],
+    "platform_fields": [
+     "Ljava/io/FilterOutputStream;->out:Ljava/io/OutputStream;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "flush()V": {
+    "override": "Ljava/io/FilterOutputStream;->flush()V",
+    "platform_calls": [
+     "Ljava/io/OutputStream;->flush()V"
+    ],
+    "platform_fields": [
+     "Ljava/io/FilterOutputStream;->out:Ljava/io/OutputStream;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "write(I)V": {
+    "override": "Ljava/io/FilterOutputStream;->write(I)V",
+    "platform_calls": [
+     "Ljava/io/OutputStream;->write(I)V"
+    ],
+    "platform_fields": [
+     "Ljava/io/FilterOutputStream;->out:Ljava/io/OutputStream;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "write([BII)V": {
+    "override": "Ljava/io/FilterOutputStream;->write([BII)V",
+    "platform_calls": [
+     "Ljava/io/OutputStream;->write([BII)V"
+    ],
+    "platform_fields": [
+     "Ljava/io/FilterOutputStream;->out:Ljava/io/OutputStream;"
+    ],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˎ$ˊ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ;Lo/ˎ$ॱ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ;Lo/ˎ$ॱ;B)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()Ljava/io/OutputStream;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;->mkdirs()Z",
+     "Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V",
+     "Ljava/lang/IllegalStateException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/FileOutputStream;",
+     "Ljava/lang/IllegalStateException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˎ$ॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ;Ljava/lang/String;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˎ;Ljava/lang/String;B)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(I)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/File;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "."
+    ],
+    "resource_types": []
+   },
+   "ˎ()Ljava/lang/String;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ([Ljava/lang/String;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/IOException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Long;->parseLong(Ljava/lang/String;)J",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/Arrays;->toString([Ljava/lang/Object;)Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/IOException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "unexpected journal line: "
+    ],
+    "resource_types": []
+   },
+   "ˏ(I)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/File;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     ".",
+     ".tmp"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˎ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/Closeable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/regex/Pattern;->compile(Ljava/lang/String;)Ljava/util/regex/Pattern;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "[a-z0-9_-]{1,64}"
+    ],
+    "resource_types": []
+   },
+   "<init>(Ljava/io/File;JI)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V",
+     "Ljava/lang/Object;-><init>()V",
+     "Ljava/util/LinkedHashMap;-><init>(IFZ)V",
+     "Ljava/util/concurrent/LinkedBlockingQueue;-><init>()V",
+     "Ljava/util/concurrent/ThreadPoolExecutor;-><init>(IIJLjava/util/concurrent/TimeUnit;Ljava/util/concurrent/BlockingQueue;)V"
+    ],
+    "platform_fields": [
+     "Ljava/util/concurrent/TimeUnit;->SECONDS:Ljava/util/concurrent/TimeUnit;"
+    ],
+    "platform_types": [
+     "Ljava/io/File;",
+     "Ljava/util/LinkedHashMap;",
+     "Ljava/util/concurrent/LinkedBlockingQueue;",
+     "Ljava/util/concurrent/ThreadPoolExecutor;"
+    ],
+    "strings": [
+     "journal",
+     "journal.bkp",
+     "journal.tmp"
+    ],
+    "resource_types": []
+   },
+   "close()V": {
+    "override": "Ljava/io/Closeable;->close()V",
+    "platform_calls": [
+     "Ljava/io/Writer;->close()V",
+     "Ljava/util/AbstractCollection;->iterator()Ljava/util/Iterator;",
+     "Ljava/util/AbstractMap;->values()Ljava/util/Collection;",
+     "Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V",
+     "Ljava/util/Iterator;->hasNext()Z",
+     "Ljava/util/Iterator;->next()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/ArrayList;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ʼ(Lo/ˎ;)I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()Lo/ˎ$4;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;)Lo/ˎ$If;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V",
+     "Ljava/io/Writer;->append(Ljava/lang/CharSequence;)Ljava/io/Writer;",
+     "Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/AbstractMap;->get(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/AbstractMap;->size()I",
+     "Ljava/util/concurrent/AbstractExecutorService;->submit(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/Future;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/File;",
+     "Ljava/io/FileInputStream;",
+     "Ljava/io/InputStream;",
+     "Ljava/lang/IllegalStateException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "READ ",
+     "cache is closed"
+    ],
+    "resource_types": []
+   },
+   "ˊ(Lo/ˎ;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ()I": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ(Ljava/lang/String;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;->delete()Z",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/IOException;-><init>(Ljava/lang/String;)V",
+     "Ljava/io/Writer;->append(Ljava/lang/CharSequence;)Ljava/io/Writer;",
+     "Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/String;->concat(Ljava/lang/String;)Ljava/lang/String;",
+     "Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/AbstractMap;->get(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/AbstractMap;->remove(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/AbstractMap;->size()I",
+     "Ljava/util/concurrent/AbstractExecutorService;->submit(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/Future;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/IOException;",
+     "Ljava/lang/IllegalStateException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "REMOVE ",
+     "cache is closed",
+     "failed to delete "
+    ],
+    "resource_types": []
+   },
+   "ˋ(Lo/ˎ;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V",
+     "Ljava/io/IOException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Integer;->toString(I)Ljava/lang/String;",
+     "Ljava/lang/Object;->equals(Ljava/lang/Object;)Z",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/String;->concat(Ljava/lang/String;)Ljava/lang/String;",
+     "Ljava/lang/String;->indexOf(I)I",
+     "Ljava/lang/String;->indexOf(II)I",
+     "Ljava/lang/String;->split(Ljava/lang/String;)[Ljava/lang/String;",
+     "Ljava/lang/String;->startsWith(Ljava/lang/String;)Z",
+     "Ljava/lang/String;->substring(I)Ljava/lang/String;",
+     "Ljava/lang/String;->substring(II)Ljava/lang/String;",
+     "Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/AbstractMap;->get(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/AbstractMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/AbstractMap;->remove(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/AbstractMap;->size()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/FileInputStream;",
+     "Ljava/io/IOException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "",
+     " ",
+     ", ",
+     "1",
+     "CLEAN",
+     "DIRTY",
+     "READ",
+     "REMOVE",
+     "]",
+     "libcore.io.DiskLruCache",
+     "unexpected journal header: [",
+     "unexpected journal line: "
+    ],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/String;)Lo/ˎ$ˊ;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/Writer;->flush()V",
+     "Ljava/io/Writer;->write(Ljava/lang/String;)V",
+     "Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/AbstractMap;->get(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/AbstractMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalStateException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "DIRTY ",
+     "cache is closed"
+    ],
+    "resource_types": []
+   },
+   "ˎ(Lo/ˎ;)Ljava/io/BufferedWriter;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/BufferedWriter;-><init>(Ljava/io/Writer;)V",
+     "Ljava/io/File;->delete()Z",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/File;->renameTo(Ljava/io/File;)Z",
+     "Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V",
+     "Ljava/io/FileOutputStream;-><init>(Ljava/io/File;Z)V",
+     "Ljava/io/IOException;-><init>()V",
+     "Ljava/io/OutputStreamWriter;-><init>(Ljava/io/OutputStream;Ljava/nio/charset/Charset;)V",
+     "Ljava/io/Writer;->close()V",
+     "Ljava/io/Writer;->write(Ljava/lang/String;)V",
+     "Ljava/lang/Integer;->toString(I)Ljava/lang/String;",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/AbstractMap;->values()Ljava/util/Collection;",
+     "Ljava/util/Collection;->iterator()Ljava/util/Iterator;",
+     "Ljava/util/Iterator;->hasNext()Z",
+     "Ljava/util/Iterator;->next()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/BufferedWriter;",
+     "Ljava/io/FileOutputStream;",
+     "Ljava/io/IOException;",
+     "Ljava/io/OutputStreamWriter;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "\n",
+     "1",
+     "CLEAN ",
+     "DIRTY ",
+     "libcore.io.DiskLruCache"
+    ],
+    "resource_types": []
+   },
+   "ˏ(Lo/ˎ;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Lo/ˎ;Lo/ˎ$ˊ;Z)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;->delete()Z",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/IOException;-><init>()V",
+     "Ljava/util/AbstractMap;->values()Ljava/util/Collection;",
+     "Ljava/util/Collection;->iterator()Ljava/util/Iterator;",
+     "Ljava/util/Iterator;->hasNext()Z",
+     "Ljava/util/Iterator;->next()Ljava/lang/Object;",
+     "Ljava/util/Iterator;->remove()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/IOException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Ljava/io/File;JI)Lo/ˎ;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/BufferedWriter;-><init>(Ljava/io/Writer;)V",
+     "Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V",
+     "Ljava/io/File;->delete()Z",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/File;->mkdirs()Z",
+     "Ljava/io/File;->renameTo(Ljava/io/File;)Z",
+     "Ljava/io/FileOutputStream;-><init>(Ljava/io/File;Z)V",
+     "Ljava/io/IOException;-><init>()V",
+     "Ljava/io/OutputStreamWriter;-><init>(Ljava/io/OutputStream;Ljava/nio/charset/Charset;)V",
+     "Ljava/io/PrintStream;->println(Ljava/lang/String;)V",
+     "Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/lang/Throwable;->getMessage()Ljava/lang/String;"
+    ],
+    "platform_fields": [
+     "Ljava/lang/System;->out:Ljava/io/PrintStream;"
+    ],
+    "platform_types": [
+     "Ljava/io/BufferedWriter;",
+     "Ljava/io/File;",
+     "Ljava/io/FileOutputStream;",
+     "Ljava/io/IOException;",
+     "Ljava/io/OutputStreamWriter;",
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     " is corrupt: ",
+     ", removing",
+     "DiskLruCache ",
+     "journal",
+     "journal.bkp",
+     "maxFileCount <= 0",
+     "maxSize <= 0"
+    ],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/regex/Matcher;->matches()Z",
+     "Ljava/util/regex/Pattern;->matcher(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "\"",
+     "keys must match regex [a-z0-9_-]{1,64}: \""
+    ],
+    "resource_types": []
+   },
+   "ॱ(Lo/ˎ$ˊ;Z)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/File;->delete()Z",
+     "Ljava/io/File;->exists()Z",
+     "Ljava/io/File;->length()J",
+     "Ljava/io/File;->renameTo(Ljava/io/File;)Z",
+     "Ljava/io/IOException;-><init>()V",
+     "Ljava/io/Writer;->flush()V",
+     "Ljava/io/Writer;->write(Ljava/lang/String;)V",
+     "Ljava/lang/IllegalStateException;-><init>()V",
+     "Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/AbstractMap;->remove(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/AbstractMap;->size()I",
+     "Ljava/util/concurrent/AbstractExecutorService;->submit(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/Future;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/IOException;",
+     "Ljava/lang/IllegalStateException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "CLEAN ",
+     "Newly created entry didn't create value for index 0",
+     "REMOVE "
+    ],
+    "resource_types": []
+   },
+   "ॱ(Lo/ˎ;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/AbstractMap;->size()I"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱॱ()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/AbstractMap;->entrySet()Ljava/util/Set;",
+     "Ljava/util/Iterator;->next()Ljava/lang/Object;",
+     "Ljava/util/Map$Entry;->getKey()Ljava/lang/Object;",
+     "Ljava/util/Set;->iterator()Ljava/util/Iterator;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/String;",
+     "Ljava/util/Map$Entry;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱॱ(Lo/ˎ;)Ljava/io/File;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ᐝ()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/AbstractMap;->entrySet()Ljava/util/Set;",
+     "Ljava/util/Iterator;->next()Ljava/lang/Object;",
+     "Ljava/util/Map$Entry;->getKey()Ljava/lang/Object;",
+     "Ljava/util/Set;->iterator()Ljava/util/Iterator;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/String;",
+     "Ljava/util/Map$Entry;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˎˎ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Landroid/database/sqlite/SQLiteOpenHelper;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Landroid/content/Context;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/database/sqlite/SQLiteOpenHelper;-><init>(Landroid/content/Context;Ljava/lang/String;Landroid/database/sqlite/SQLiteDatabase$CursorFactory;I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "twobuntu"
+    ],
+    "resource_types": []
+   },
+   "onCreate(Landroid/database/sqlite/SQLiteDatabase;)V": {
+    "override": "Landroid/database/sqlite/SQLiteOpenHelper;->onCreate(Landroid/database/sqlite/SQLiteDatabase;)V",
+    "platform_calls": [
+     "Landroid/database/sqlite/SQLiteDatabase;->execSQL(Ljava/lang/String;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "CREATE TABLE article (_id INTEGER PRIMARY KEY AUTOINCREMENT,author_name VARCHAR(100),author_email_hash VARCHAR(32),title VARCHAR(200),body TEXT,tags VARCHAR(100),creation_date INTEGER,last_modification_date INTEGER,url VARCHAR(200),read BOOLEAN DEFAULT 0);"
+    ],
+    "resource_types": []
+   },
+   "onUpgrade(Landroid/database/sqlite/SQLiteDatabase;II)V": {
+    "override": "Landroid/database/sqlite/SQLiteOpenHelper;->onUpgrade(Landroid/database/sqlite/SQLiteDatabase;II)V",
+    "platform_calls": [
+     "Landroid/database/sqlite/SQLiteDatabase;->execSQL(Ljava/lang/String;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "ALTER TABLE article ADD COLUMN read BOOLEAN DEFAULT 0;",
+     "ALTER TABLE article ADD COLUMN url VARCHAR(200) DEFAULT \"http://2buntu.com\";"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˎˏ;": {
+  "component": "service",
+  "platform_supertypes": [
+   "Landroid/app/IntentService;",
+   "Landroid/app/Service;",
+   "Landroid/content/ContextWrapper;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/content/Context;",
+   "Landroid/content/ComponentCallbacks;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "notifications"
+    ],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/IntentService;-><init>(Ljava/lang/String;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "UpdateService"
+    ],
+    "resource_types": []
+   },
+   "onCreate()V": {
+    "override": "Landroid/app/IntentService;->onCreate()V",
+    "platform_calls": [
+     "Landroid/app/IntentService;->onCreate()V",
+     "Landroid/preference/PreferenceManager;->getDefaultSharedPreferences(Landroid/content/Context;)Landroid/content/SharedPreferences;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "onHandleIntent(Landroid/content/Intent;)V": {
+    "override": "Landroid/app/IntentService;->onHandleIntent(Landroid/content/Intent;)V",
+    "platform_calls": [
+     "Landroid/app/AlarmManager;->set(IJLandroid/app/PendingIntent;)V",
+     "Landroid/app/PendingIntent;->getService(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;",
+     "Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V",
+     "Landroid/content/Intent;->getBooleanExtra(Ljava/lang/String;Z)Z",
+     "Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J",
+     "Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+     "Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;)I",
+     "Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I",
+     "Ljava/lang/Long;->parseLong(Ljava/lang/String;)J",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/lang/System;->currentTimeMillis()J",
+     "Ljava/net/URL;-><init>(Ljava/lang/String;)V",
+     "Ljava/net/URL;->openStream()Ljava/io/InputStream;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/app/AlarmManager;",
+     "Landroid/content/Intent;",
+     "Ljava/lang/StringBuilder;",
+     "Ljava/net/URL;"
+    ],
+    "strings": [
+     " - ",
+     "&max=",
+     ".",
+     "1800000",
+     "Error description: ",
+     "Performing scheduled update for range ",
+     "Scheduling next update.",
+     "UpdateService",
+     "alarm",
+     "https://2buntu.com/api/1.2/articles/?min=",
+     "last_update",
+     "refresh_interval",
+     "utf-8"
+    ],
+    "resource_types": []
+   },
+   "ˎ(ZLjava/lang/String;J)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/app/Notification$Builder;-><init>(Landroid/content/Context;)V",
+     "Landroid/app/Notification$Builder;->getNotification()Landroid/app/Notification;",
+     "Landroid/app/Notification$Builder;->setAutoCancel(Z)Landroid/app/Notification$Builder;",
+     "Landroid/app/Notification$Builder;->setContentIntent(Landroid/app/PendingIntent;)Landroid/app/Notification$Builder;",
+     "Landroid/app/Notification$Builder;->setContentText(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;",
+     "Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;",
+     "Landroid/app/Notification$Builder;->setSmallIcon(I)Landroid/app/Notification$Builder;",
+     "Landroid/app/NotificationManager;->notify(ILandroid/app/Notification;)V",
+     "Landroid/app/PendingIntent;->getActivity(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;",
+     "Landroid/content/ContentResolver;->bulkInsert(Landroid/net/Uri;[Landroid/content/ContentValues;)I",
+     "Landroid/content/ContentResolver;->update(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I",
+     "Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;",
+     "Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;",
+     "Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V",
+     "Landroid/content/SharedPreferences$Editor;->commit()Z",
+     "Landroid/content/SharedPreferences$Editor;->putLong(Ljava/lang/String;J)Landroid/content/SharedPreferences$Editor;",
+     "Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;",
+     "Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z",
+     "Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+     "Landroid/database/Cursor;->getCount()I",
+     "Landroid/database/sqlite/SQLiteDatabase;->query(Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+     "Landroid/database/sqlite/SQLiteOpenHelper;->getReadableDatabase()Landroid/database/sqlite/SQLiteDatabase;",
+     "Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;",
+     "Landroid/net/Uri;->withAppendedPath(Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;",
+     "Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I",
+     "Ljava/lang/Math;->max(JJ)J",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/String;->length()I",
+     "Ljava/lang/String;->valueOf(I)Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/AbstractCollection;->add(Ljava/lang/Object;)Z",
+     "Ljava/util/AbstractCollection;->size()I",
+     "Ljava/util/AbstractCollection;->toArray([Ljava/lang/Object;)[Ljava/lang/Object;",
+     "Ljava/util/ArrayList;-><init>()V",
+     "Lorg/json/JSONArray;-><init>(Ljava/lang/String;)V",
+     "Lorg/json/JSONArray;->getJSONObject(I)Lorg/json/JSONObject;",
+     "Lorg/json/JSONArray;->length()I",
+     "Lorg/json/JSONObject;->getInt(Ljava/lang/String;)I",
+     "Lorg/json/JSONObject;->getString(Ljava/lang/String;)Ljava/lang/String;"
+    ],
+    "platform_fields": [
+     "Landroid/app/Notification;->audioStreamType:I",
+     "Landroid/app/Notification;->defaults:I",
+     "Landroid/app/Notification;->sound:Landroid/net/Uri;"
+    ],
+    "platform_types": [
+     "Landroid/app/Notification$Builder;",
+     "Landroid/app/NotificationManager;",
+     "Landroid/content/ContentValues;",
+     "Landroid/content/Intent;",
+     "Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;",
+     "Ljava/util/ArrayList;",
+     "Lorg/json/JSONArray;"
+    ],
+    "strings": [
+     "",
+     "'.",
+     ".",
+     "2buntu",
+     "New article '",
+     "UpdateService",
+     "Updating existing article ",
+     "_id",
+     "_id = ",
+     "article",
+     "date",
+     "id",
+     "last_update",
+     "notification",
+     "sound",
+     "title",
+     "vibrate"
+    ],
+    "resource_types": [
+     "drawable"
+    ]
+   }
+  }
+ },
+ "Lo/ˏ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ˏ(Ljava/lang/String;)Ljava/lang/String;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˏˎ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/io/Writer;",
+   "Ljava/io/Serializable;",
+   "Ljava/lang/Appendable;",
+   "Ljava/io/Closeable;",
+   "Ljava/io/Flushable;",
+   "Ljava/lang/AutoCloseable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/Writer;-><init>()V",
+     "Ljava/lang/StringBuilder;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(B)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/Writer;-><init>()V",
+     "Ljava/lang/StringBuilder;-><init>(I)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "append(C)Ljava/io/Writer;": {
+    "override": "Ljava/io/Writer;->append(C)Ljava/io/Writer;",
+    "platform_calls": [
+     "Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "append(C)Ljava/lang/Appendable;": {
+    "override": "Ljava/io/Writer;->append(C)Ljava/lang/Appendable;",
+    "platform_calls": [
+     "Ljava/io/Writer;->append(C)Ljava/io/Writer;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "append(Ljava/lang/CharSequence;)Ljava/io/Writer;": {
+    "override": "Ljava/io/Writer;->append(Ljava/lang/CharSequence;)Ljava/io/Writer;",
+    "platform_calls": [
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "append(Ljava/lang/CharSequence;)Ljava/lang/Appendable;": {
+    "override": "Ljava/io/Writer;->append(Ljava/lang/CharSequence;)Ljava/lang/Appendable;",
+    "platform_calls": [
+     "Ljava/io/Writer;->append(Ljava/lang/CharSequence;)Ljava/io/Writer;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "append(Ljava/lang/CharSequence;II)Ljava/io/Writer;": {
+    "override": "Ljava/io/Writer;->append(Ljava/lang/CharSequence;II)Ljava/io/Writer;",
+    "platform_calls": [
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;II)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "append(Ljava/lang/CharSequence;II)Ljava/lang/Appendable;": {
+    "override": "Ljava/io/Writer;->append(Ljava/lang/CharSequence;II)Ljava/lang/Appendable;",
+    "platform_calls": [
+     "Ljava/io/Writer;->append(Ljava/lang/CharSequence;II)Ljava/io/Writer;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "close()V": {
+    "override": "Ljava/io/Writer;->close()V",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "flush()V": {
+    "override": "Ljava/io/Writer;->flush()V",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "toString()Ljava/lang/String;": {
+    "override": "Ljava/lang/Object;->toString()Ljava/lang/String;",
+    "platform_calls": [
+     "Ljava/lang/Object;->toString()Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "write(Ljava/lang/String;)V": {
+    "override": "Ljava/io/Writer;->write(Ljava/lang/String;)V",
+    "platform_calls": [
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "write([CII)V": {
+    "override": "Ljava/io/Writer;->write([CII)V",
+    "platform_calls": [
+     "Ljava/lang/StringBuilder;->append([CII)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˏˏ;": {
+  "component": "provider",
+  "platform_supertypes": [
+   "Landroid/content/ContentProvider;",
+   "Landroid/content/ComponentCallbacks2;",
+   "Landroid/content/ComponentCallbacks;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/UriMatcher;-><init>(I)V",
+     "Landroid/content/UriMatcher;->addURI(Ljava/lang/String;Ljava/lang/String;I)V",
+     "Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/content/UriMatcher;"
+    ],
+    "strings": [
+     "articles",
+     "articles/#",
+     "com.twobuntu.articleprovider",
+     "content://com.twobuntu.articleprovider/articles"
+    ],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/content/ContentProvider;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "bulkInsert(Landroid/net/Uri;[Landroid/content/ContentValues;)I": {
+    "override": "Landroid/content/ContentProvider;->bulkInsert(Landroid/net/Uri;[Landroid/content/ContentValues;)I",
+    "platform_calls": [
+     "Landroid/content/ContentProvider;->getContext()Landroid/content/Context;",
+     "Landroid/content/ContentResolver;->notifyChange(Landroid/net/Uri;Landroid/database/ContentObserver;)V",
+     "Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;",
+     "Landroid/content/UriMatcher;->match(Landroid/net/Uri;)I",
+     "Landroid/database/sqlite/SQLiteDatabase;->insert(Ljava/lang/String;Ljava/lang/String;Landroid/content/ContentValues;)J",
+     "Landroid/database/sqlite/SQLiteOpenHelper;->getWritableDatabase()Landroid/database/sqlite/SQLiteDatabase;",
+     "Ljava/lang/IllegalArgumentException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;"
+    ],
+    "strings": [
+     "article"
+    ],
+    "resource_types": []
+   },
+   "delete(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I": {
+    "override": "Landroid/content/ContentProvider;->delete(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I",
+    "platform_calls": [
+     "Ljava/lang/UnsupportedOperationException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/UnsupportedOperationException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "getType(Landroid/net/Uri;)Ljava/lang/String;": {
+    "override": "Landroid/content/ContentProvider;->getType(Landroid/net/Uri;)Ljava/lang/String;",
+    "platform_calls": [
+     "Landroid/content/UriMatcher;->match(Landroid/net/Uri;)I",
+     "Ljava/lang/IllegalArgumentException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;"
+    ],
+    "strings": [
+     "vnd.android.cursor.dir/vnd.com.twobuntu.articleprovider.articles",
+     "vnd.android.cursor.item/vnd.com.twobuntu.articleprovider.articles"
+    ],
+    "resource_types": []
+   },
+   "insert(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;": {
+    "override": "Landroid/content/ContentProvider;->insert(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;",
+    "platform_calls": [
+     "Ljava/lang/UnsupportedOperationException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/UnsupportedOperationException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "onCreate()Z": {
+    "override": "Landroid/content/ContentProvider;->onCreate()Z",
+    "platform_calls": [
+     "Landroid/content/ContentProvider;->getContext()Landroid/content/Context;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;": {
+    "override": "Landroid/content/ContentProvider;->query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+    "platform_calls": [
+     "Landroid/content/ContentProvider;->getContext()Landroid/content/Context;",
+     "Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;",
+     "Landroid/content/UriMatcher;->match(Landroid/net/Uri;)I",
+     "Landroid/database/Cursor;->setNotificationUri(Landroid/content/ContentResolver;Landroid/net/Uri;)V",
+     "Landroid/database/sqlite/SQLiteDatabase;->query(Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+     "Landroid/database/sqlite/SQLiteOpenHelper;->getReadableDatabase()Landroid/database/sqlite/SQLiteDatabase;",
+     "Landroid/net/Uri;->getLastPathSegment()Ljava/lang/String;",
+     "Ljava/lang/IllegalArgumentException;-><init>()V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "_id = ",
+     "article"
+    ],
+    "resource_types": []
+   },
+   "update(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I": {
+    "override": "Landroid/content/ContentProvider;->update(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I",
+    "platform_calls": [
+     "Landroid/content/ContentProvider;->getContext()Landroid/content/Context;",
+     "Landroid/content/ContentResolver;->notifyChange(Landroid/net/Uri;Landroid/database/ContentObserver;)V",
+     "Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;",
+     "Landroid/content/UriMatcher;->match(Landroid/net/Uri;)I",
+     "Landroid/database/sqlite/SQLiteDatabase;->update(Ljava/lang/String;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I",
+     "Landroid/database/sqlite/SQLiteOpenHelper;->getWritableDatabase()Landroid/database/sqlite/SQLiteDatabase;",
+     "Landroid/net/Uri;->getLastPathSegment()Ljava/lang/String;",
+     "Ljava/lang/IllegalArgumentException;-><init>()V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "_id = ",
+     "article"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˏॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(II)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(III)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "toString()Ljava/lang/String;": {
+    "override": "Ljava/lang/Object;->toString()Ljava/lang/String;",
+    "platform_calls": [
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>(I)V",
+     "Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "x"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ˑ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/PrintWriter;-><init>(Ljava/io/Writer;)V",
+     "Ljava/io/PrintWriter;->println()V",
+     "Ljava/io/Writer;->close()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/PrintWriter;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/io/InputStream;Ljava/lang/String;)Ljava/lang/String;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/InputStreamReader;-><init>(Ljava/io/InputStream;Ljava/nio/charset/Charset;)V",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/io/InputStreamReader;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/io/InputStreamReader;Lo/ˏˎ;[C)J": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/Reader;->read([C)I",
+     "Ljava/io/Writer;->write([CII)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ͺ$ˊ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/util/Iterator;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ͺ;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ͺ;B)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()Lo/ͺ$ˋ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Lo/ͺ$ˋ;)Lo/ͺ$ˋ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ͺ$ˋ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/lang/Object;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ͺ$ॱ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/util/Iterator;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ͺ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "hasNext()Z": {
+    "override": "Ljava/util/Iterator;->hasNext()Z",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "next()Ljava/lang/Object;": {
+    "override": "Ljava/util/Iterator;->next()Ljava/lang/Object;",
+    "platform_calls": [
+     "Ljava/util/NoSuchElementException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/NoSuchElementException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "remove()V": {
+    "override": "Ljava/util/Iterator;->remove()V",
+    "platform_calls": [
+     "Ljava/lang/IllegalStateException;-><init>()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalStateException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()Lo/ͺ$ˋ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Lo/ͺ$ˋ;)Lo/ͺ$ˋ;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ͺ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/util/AbstractQueue;",
+   "Ljava/io/Serializable;",
+   "Ljava/util/AbstractCollection;",
+   "Ljava/util/Queue;",
+   "Ljava/util/concurrent/BlockingQueue;",
+   "Ljava/util/Collection;",
+   "Ljava/lang/Iterable;"
+  ],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(B)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/AbstractQueue;-><init>()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;-><init>()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->newCondition()Ljava/util/concurrent/locks/Condition;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/concurrent/locks/ReentrantLock;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "add(Ljava/lang/Object;)Z": {
+    "override": "Ljava/util/AbstractQueue;->add(Ljava/lang/Object;)Z",
+    "platform_calls": [
+     "Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalStateException;"
+    ],
+    "strings": [
+     "Deque full"
+    ],
+    "resource_types": []
+   },
+   "clear()V": {
+    "override": "Ljava/util/AbstractQueue;->clear()V",
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/Condition;->signalAll()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "contains(Ljava/lang/Object;)Z": {
+    "override": "Ljava/util/AbstractCollection;->contains(Ljava/lang/Object;)Z",
+    "platform_calls": [
+     "Ljava/lang/Object;->equals(Ljava/lang/Object;)Z",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "drainTo(Ljava/util/Collection;)I": {
+    "override": "Ljava/util/concurrent/BlockingQueue;->drainTo(Ljava/util/Collection;)I",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "drainTo(Ljava/util/Collection;I)I": {
+    "override": "Ljava/util/concurrent/BlockingQueue;->drainTo(Ljava/util/Collection;I)I",
+    "platform_calls": [
+     "Ljava/lang/IllegalArgumentException;-><init>()V",
+     "Ljava/lang/Math;->min(II)I",
+     "Ljava/lang/NullPointerException;-><init>()V",
+     "Ljava/util/Collection;->add(Ljava/lang/Object;)Z",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "element()Ljava/lang/Object;": {
+    "override": "Ljava/util/AbstractQueue;->element()Ljava/lang/Object;",
+    "platform_calls": [
+     "Ljava/util/NoSuchElementException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/NoSuchElementException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "iterator()Ljava/util/Iterator;": {
+    "override": "Ljava/util/AbstractCollection;->iterator()Ljava/util/Iterator;",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "offer(Ljava/lang/Object;)Z": {
+    "override": "Ljava/util/Queue;->offer(Ljava/lang/Object;)Z",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "offer(Ljava/lang/Object;JLjava/util/concurrent/TimeUnit;)Z": {
+    "override": "Ljava/util/concurrent/BlockingQueue;->offer(Ljava/lang/Object;JLjava/util/concurrent/TimeUnit;)Z",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "peek()Ljava/lang/Object;": {
+    "override": "Ljava/util/Queue;->peek()Ljava/lang/Object;",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "poll()Ljava/lang/Object;": {
+    "override": "Ljava/util/Queue;->poll()Ljava/lang/Object;",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "poll(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;": {
+    "override": "Ljava/util/concurrent/BlockingQueue;->poll(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "put(Ljava/lang/Object;)V": {
+    "override": "Ljava/util/concurrent/BlockingQueue;->put(Ljava/lang/Object;)V",
+    "platform_calls": [
+     "Ljava/lang/NullPointerException;-><init>()V",
+     "Ljava/util/concurrent/locks/Condition;->await()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "readObject(Ljava/io/ObjectInputStream;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/ObjectInputStream;->defaultReadObject()V",
+     "Ljava/io/ObjectInputStream;->readObject()Ljava/lang/Object;",
+     "Ljava/util/AbstractCollection;->add(Ljava/lang/Object;)Z"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "remainingCapacity()I": {
+    "override": "Ljava/util/concurrent/BlockingQueue;->remainingCapacity()I",
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "remove()Ljava/lang/Object;": {
+    "override": "Ljava/util/AbstractQueue;->remove()Ljava/lang/Object;",
+    "platform_calls": [
+     "Ljava/util/NoSuchElementException;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/NoSuchElementException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "remove(Ljava/lang/Object;)Z": {
+    "override": "Ljava/util/AbstractCollection;->remove(Ljava/lang/Object;)Z",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "size()I": {
+    "override": "Ljava/util/AbstractCollection;->size()I",
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "take()Ljava/lang/Object;": {
+    "override": "Ljava/util/concurrent/BlockingQueue;->take()Ljava/lang/Object;",
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "toArray()[Ljava/lang/Object;": {
+    "override": "Ljava/util/AbstractCollection;->toArray()[Ljava/lang/Object;",
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "toArray([Ljava/lang/Object;)[Ljava/lang/Object;": {
+    "override": "Ljava/util/AbstractCollection;->toArray([Ljava/lang/Object;)[Ljava/lang/Object;",
+    "platform_calls": [
+     "Ljava/lang/Class;->getComponentType()Ljava/lang/Class;",
+     "Ljava/lang/Object;->getClass()Ljava/lang/Class;",
+     "Ljava/lang/reflect/Array;->newInstance(Ljava/lang/Class;I)Ljava/lang/Object;",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "toString()Ljava/lang/String;": {
+    "override": "Ljava/util/AbstractCollection;->toString()Ljava/lang/String;",
+    "platform_calls": [
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/StringBuilder;"
+    ],
+    "strings": [
+     "(this Collection)",
+     "[]"
+    ],
+    "resource_types": []
+   },
+   "writeObject(Ljava/io/ObjectOutputStream;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/ObjectOutputStream;->defaultWriteObject()V",
+     "Ljava/io/ObjectOutputStream;->writeObject(Ljava/lang/Object;)V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()Ljava/lang/Object;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/Condition;->signal()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/Object;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/NullPointerException;-><init>()V",
+     "Ljava/util/concurrent/locks/Condition;->signal()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/Object;JLjava/util/concurrent/TimeUnit;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/NullPointerException;-><init>()V",
+     "Ljava/util/concurrent/TimeUnit;->toNanos(J)J",
+     "Ljava/util/concurrent/locks/Condition;->awaitNanos(J)J",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lockInterruptibly()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Lo/ͺ$ˋ;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/Condition;->signal()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ()Ljava/lang/Object;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/Condition;->await()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/TimeUnit;->toNanos(J)J",
+     "Ljava/util/concurrent/locks/Condition;->awaitNanos(J)J",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lockInterruptibly()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ(Ljava/lang/Object;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;->equals(Ljava/lang/Object;)Z",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ()Ljava/lang/Object;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/Object;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/NullPointerException;-><init>()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()Ljava/lang/Object;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/ReentrantLock;->lock()V",
+     "Ljava/util/concurrent/locks/ReentrantLock;->unlock()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Lo/ͺ$ˋ;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/concurrent/locks/Condition;->signal()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ͺॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/nio/charset/Charset;->forName(Ljava/lang/String;)Ljava/nio/charset/Charset;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [
+     "ISO-8859-1",
+     "US-ASCII",
+     "UTF-16",
+     "UTF-16BE",
+     "UTF-16LE",
+     "UTF-8"
+    ],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/lang/String;)Ljava/nio/charset/Charset;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/nio/charset/Charset;->defaultCharset()Ljava/nio/charset/Charset;",
+     "Ljava/nio/charset/Charset;->forName(Ljava/lang/String;)Ljava/nio/charset/Charset;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Ljava/nio/charset/Charset;)Ljava/nio/charset/Charset;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/nio/charset/Charset;->defaultCharset()Ljava/nio/charset/Charset;"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/io/File;Ljava/io/File;Lo/ˊ;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ॱˊ;": {
+  "component": null,
+  "platform_supertypes": [
+   "Ljava/util/Queue;",
+   "Ljava/util/concurrent/BlockingQueue;",
+   "Ljava/util/Collection;",
+   "Ljava/lang/Iterable;"
+  ],
+  "methods": {}
+ },
+ "Lo/ॱˋ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lo/ˏॱ;ILo/CON;Lo/Aux;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/BitmapFactory$Options;-><init>()V",
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [
+     "Landroid/graphics/BitmapFactory$Options;->inBitmap:Landroid/graphics/Bitmap;",
+     "Landroid/graphics/BitmapFactory$Options;->inDensity:I",
+     "Landroid/graphics/BitmapFactory$Options;->inDither:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inInputShareable:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inJustDecodeBounds:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inMutable:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inPreferQualityOverSpeed:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inPreferredConfig:Landroid/graphics/Bitmap$Config;",
+     "Landroid/graphics/BitmapFactory$Options;->inPurgeable:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inSampleSize:I",
+     "Landroid/graphics/BitmapFactory$Options;->inScaled:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inScreenDensity:I",
+     "Landroid/graphics/BitmapFactory$Options;->inTargetDensity:I",
+     "Landroid/graphics/BitmapFactory$Options;->inTempStorage:[B",
+     "Landroid/os/Build$VERSION;->SDK_INT:I"
+    ],
+    "platform_types": [
+     "Landroid/graphics/BitmapFactory$Options;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ॱˎ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ॱॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(I)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;-><init>()V",
+     "Ljava/util/LinkedHashMap;-><init>(IFZ)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/IllegalArgumentException;",
+     "Ljava/util/LinkedHashMap;"
+    ],
+    "strings": [
+     "maxSize <= 0"
+    ],
+    "resource_types": []
+   },
+   "toString()Ljava/lang/String;": {
+    "override": "Ljava/lang/Object;->toString()Ljava/lang/String;",
+    "platform_calls": [
+     "Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;",
+     "Ljava/lang/String;->format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "LruCache[maxSize=%d]"
+    ],
+    "resource_types": []
+   },
+   "ˋ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/NullPointerException;-><init>(Ljava/lang/String;)V",
+     "Ljava/util/AbstractMap;->get(Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [
+     "key == null"
+    ],
+    "resource_types": []
+   },
+   "ˎ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/String;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ()Ljava/util/Collection;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/util/AbstractMap;->keySet()Ljava/util/Set;",
+     "Ljava/util/HashSet;-><init>(Ljava/util/Collection;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/util/HashSet;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(I)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->getHeight()I",
+     "Landroid/graphics/Bitmap;->getRowBytes()I",
+     "Ljava/lang/Class;->getName()Ljava/lang/String;",
+     "Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V",
+     "Ljava/lang/Object;->getClass()Ljava/lang/Class;",
+     "Ljava/lang/Object;->toString()Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;-><init>()V",
+     "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+     "Ljava/util/AbstractMap;->entrySet()Ljava/util/Set;",
+     "Ljava/util/AbstractMap;->isEmpty()Z",
+     "Ljava/util/AbstractMap;->remove(Ljava/lang/Object;)Ljava/lang/Object;",
+     "Ljava/util/Iterator;->next()Ljava/lang/Object;",
+     "Ljava/util/Map$Entry;->getKey()Ljava/lang/Object;",
+     "Ljava/util/Map$Entry;->getValue()Ljava/lang/Object;",
+     "Ljava/util/Set;->iterator()Ljava/util/Iterator;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/IllegalStateException;",
+     "Ljava/lang/String;",
+     "Ljava/lang/StringBuilder;",
+     "Ljava/util/Map$Entry;"
+    ],
+    "strings": [
+     ".sizeOf() is reporting inconsistent results!"
+    ],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Ljava/lang/String;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->getHeight()I",
+     "Landroid/graphics/Bitmap;->getRowBytes()I",
+     "Ljava/lang/NullPointerException;-><init>(Ljava/lang/String;)V",
+     "Ljava/util/AbstractMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [
+     "key == null || value == null"
+    ],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->getHeight()I",
+     "Landroid/graphics/Bitmap;->getRowBytes()I",
+     "Ljava/lang/NullPointerException;-><init>(Ljava/lang/String;)V",
+     "Ljava/util/AbstractMap;->remove(Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/NullPointerException;"
+    ],
+    "strings": [
+     "key == null"
+    ],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/Bitmap;",
+     "Ljava/lang/String;"
+    ],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ॱᐝ$if;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(IZ)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ॱᐝ$ˊ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Lo/ˏॱ;Lo/ॱᐝ$if;)V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ॱᐝ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>()V": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Object;-><init>()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ(Ljava/io/InputStream;Lo/ॱˋ;)Ljava/io/InputStream;": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/io/Closeable;->close()V",
+     "Ljava/io/InputStream;->reset()V"
+    ],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˋ(Ljava/lang/String;)Lo/ॱᐝ$if;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/media/ExifInterface;-><init>(Ljava/lang/String;)V",
+     "Landroid/media/ExifInterface;->getAttributeInt(Ljava/lang/String;I)I"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/media/ExifInterface;",
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "Can't read EXIF tags from file [%s]",
+     "Orientation"
+    ],
+    "resource_types": []
+   },
+   "ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/Bitmap;->createBitmap(Landroid/graphics/Bitmap;IIIILandroid/graphics/Matrix;Z)Landroid/graphics/Bitmap;",
+     "Landroid/graphics/Bitmap;->getHeight()I",
+     "Landroid/graphics/Bitmap;->getWidth()I",
+     "Landroid/graphics/Bitmap;->recycle()V",
+     "Landroid/graphics/BitmapFactory$Options;-><init>()V",
+     "Landroid/graphics/BitmapFactory;->decodeStream(Ljava/io/InputStream;Landroid/graphics/Rect;Landroid/graphics/BitmapFactory$Options;)Landroid/graphics/Bitmap;",
+     "Landroid/graphics/Matrix;-><init>()V",
+     "Landroid/graphics/Matrix;->postRotate(F)Z",
+     "Landroid/graphics/Matrix;->postScale(FF)Z",
+     "Landroid/graphics/Matrix;->setScale(FF)V",
+     "Ljava/io/Closeable;->close()V",
+     "Ljava/lang/Float;->compare(FF)I",
+     "Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z"
+    ],
+    "platform_fields": [
+     "Landroid/graphics/BitmapFactory$Options;->inJustDecodeBounds:Z",
+     "Landroid/graphics/BitmapFactory$Options;->inSampleSize:I",
+     "Landroid/graphics/BitmapFactory$Options;->outHeight:I",
+     "Landroid/graphics/BitmapFactory$Options;->outMimeType:Ljava/lang/String;",
+     "Landroid/graphics/BitmapFactory$Options;->outWidth:I"
+    ],
+    "platform_types": [
+     "Landroid/graphics/BitmapFactory$Options;",
+     "Landroid/graphics/Matrix;",
+     "Ljava/lang/Object;"
+    ],
+    "strings": [
+     "Image can't be decoded [%s]",
+     "image/jpeg"
+    ],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ᐝ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "ˎ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ()Ljava/util/Collection;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   }
+  }
+ },
+ "Lo/ᐝॱ;": {
+  "component": null,
+  "platform_supertypes": [],
+  "methods": {
+   "<clinit>()V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "<init>(Landroid/widget/ImageView;)V": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˊ()I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/widget/ImageView;"
+    ],
+    "strings": [
+     "mMaxHeight"
+    ],
+    "resource_types": []
+   },
+   "ˋ()Landroid/view/View;": {
+    "override": null,
+    "platform_calls": [],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/widget/ImageView;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ()I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/widget/ImageView;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˎ(Landroid/widget/ImageView;Ljava/lang/String;)I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/Class;->getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field;",
+     "Ljava/lang/Number;->intValue()I",
+     "Ljava/lang/reflect/AccessibleObject;->setAccessible(Z)V",
+     "Ljava/lang/reflect/Field;->get(Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/widget/ImageView;",
+     "Ljava/lang/Integer;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/widget/ImageView;->setImageBitmap(Landroid/graphics/Bitmap;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/widget/ImageView;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V": {
+    "override": null,
+    "platform_calls": [
+     "Landroid/graphics/drawable/AnimationDrawable;->start()V",
+     "Landroid/widget/ImageView;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/graphics/drawable/AnimationDrawable;",
+     "Landroid/widget/ImageView;"
+    ],
+    "strings": [],
+    "resource_types": []
+   },
+   "ॱ()I": {
+    "override": null,
+    "platform_calls": [
+     "Ljava/lang/ref/Reference;->get()Ljava/lang/Object;"
+    ],
+    "platform_fields": [],
+    "platform_types": [
+     "Landroid/widget/ImageView;"
+    ],
+    "strings": [
+     "mMaxWidth"
+    ],
+    "resource_types": []
+   }
+  }
+ }
+}

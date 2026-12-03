@@ -1,0 +1,25 @@
+{
+  "redex": {
+    "passes": [
+      "ConstantPropagationPass",
+      "LocalDcePass",
+      "CopyPropagationPass",
+      "ConstantPropagationPass",
+      "LocalDcePass",
+      "DedupBlocksPass",
+      "RegAllocPass",
+      "ReduceGotosPass"
+    ]
+  },
+  "RegAllocPass": {
+    "live_range_splitting": false
+  },
+  "CopyPropagationPass": {
+    "eliminate_const_literals": false
+  },
+  "debug_info_kind": "no_custom_symbolication",
+  "ir_type_checker": {
+    "run_after_each_pass": true,
+    "verify_moves": true
+  }
+}

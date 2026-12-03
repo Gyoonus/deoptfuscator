@@ -1,0 +1,314 @@
+{
+  "theta": 0.6,
+  "tau": 0.8,
+  "tie_tau": 0.6,
+  "min_class_vote": 0.8,
+  "targets": {
+    "obfuscated": {
+      "app_classes": 96,
+      "seeds": {
+        "uil": 8,
+        "gson": 1
+      },
+      "seeds_usable": 7,
+      "seeds_accepted": 7,
+      "rounds": 4,
+      "libraries": {
+        "uil": {
+          "reference_classes": 104,
+          "reference_methods": 813,
+          "classes_mapped": 7,
+          "classes_by_evidence": {
+            "cfg-votes": 4,
+            "interface": 1,
+            "descriptor-types": 2
+          },
+          "methods_mapped": 22,
+          "methods_by_evidence": {
+            "cfg": 7,
+            "descriptor": 13,
+            "descriptor+context": 1,
+            "descriptor+cfg": 1
+          },
+          "fields_mapped": 12,
+          "methods_with_loose_types": {
+            "subtype": 2
+          },
+          "class_anchors": {
+            "anchored": 17,
+            "anchored_mapped": 3,
+            "checkable": 3,
+            "correct": 3
+          },
+          "platform_supertype_check": {
+            "checkable": 1,
+            "equal": 1
+          },
+          "method_anchors": {
+            "anchored": 45,
+            "anchored_mapped": 7,
+            "all": {
+              "checkable": 7,
+              "correct": 7
+            },
+            "cfg": {
+              "checkable": 3,
+              "correct": 3
+            },
+            "descriptor": {
+              "checkable": 2,
+              "correct": 2
+            },
+            "descriptor+cfg": {
+              "checkable": 1,
+              "correct": 1
+            },
+            "descriptor+context": {
+              "checkable": 1,
+              "correct": 1
+            }
+          },
+          "kept_name_check": {
+            "all": {
+              "checkable": 2,
+              "correct": 2
+            },
+            "cfg": {
+              "checkable": 1,
+              "correct": 1
+            },
+            "descriptor": {
+              "checkable": 1,
+              "correct": 1
+            }
+          },
+          "field_usage_check": {
+            "accesses": 24,
+            "agree": 24
+          }
+        },
+        "gson": {
+          "reference_classes": 192,
+          "reference_methods": 974,
+          "classes_mapped": 0,
+          "classes_by_evidence": {},
+          "methods_mapped": 0,
+          "methods_by_evidence": {},
+          "fields_mapped": 0,
+          "methods_with_loose_types": {}
+        }
+      },
+      "seconds": 13.5,
+      "seeds_from_cache": false
+    },
+    "v1": {
+      "app_classes": 90,
+      "seeds": {
+        "uil": 18,
+        "gson": 1
+      },
+      "seeds_usable": 14,
+      "seeds_accepted": 12,
+      "rounds": 6,
+      "libraries": {
+        "uil": {
+          "reference_classes": 104,
+          "reference_methods": 813,
+          "classes_mapped": 17,
+          "classes_by_evidence": {
+            "cfg-votes": 7,
+            "interface": 3,
+            "descriptor-types": 7
+          },
+          "methods_mapped": 67,
+          "methods_by_evidence": {
+            "cfg": 12,
+            "descriptor": 47,
+            "descriptor+cfg": 1,
+            "descriptor+context": 7
+          },
+          "fields_mapped": 34,
+          "methods_with_loose_types": {
+            "subtype": 3,
+            "made-static": 1
+          },
+          "class_anchors": {
+            "anchored": 16,
+            "anchored_mapped": 5,
+            "checkable": 5,
+            "correct": 5
+          },
+          "platform_supertype_check": {
+            "checkable": 6,
+            "equal": 6
+          },
+          "method_anchors": {
+            "anchored": 44,
+            "anchored_mapped": 14,
+            "all": {
+              "checkable": 14,
+              "correct": 14
+            },
+            "cfg": {
+              "checkable": 4,
+              "correct": 4
+            },
+            "descriptor": {
+              "checkable": 8,
+              "correct": 8
+            },
+            "descriptor+cfg": {
+              "checkable": 1,
+              "correct": 1
+            },
+            "descriptor+context": {
+              "checkable": 1,
+              "correct": 1
+            }
+          },
+          "kept_name_check": {
+            "all": {
+              "checkable": 11,
+              "correct": 11
+            },
+            "cfg": {
+              "checkable": 3,
+              "correct": 3
+            },
+            "descriptor": {
+              "checkable": 7,
+              "correct": 7
+            },
+            "descriptor+context": {
+              "checkable": 1,
+              "correct": 1
+            }
+          },
+          "field_usage_check": {
+            "accesses": 96,
+            "agree": 95
+          }
+        },
+        "gson": {
+          "reference_classes": 192,
+          "reference_methods": 974,
+          "classes_mapped": 0,
+          "classes_by_evidence": {},
+          "methods_mapped": 0,
+          "methods_by_evidence": {},
+          "fields_mapped": 0,
+          "methods_with_loose_types": {}
+        }
+      },
+      "seconds": 10.9,
+      "seeds_from_cache": false
+    },
+    "v2": {
+      "app_classes": 96,
+      "seeds": {
+        "uil": 60,
+        "gson": 2
+      },
+      "seeds_usable": 53,
+      "seeds_accepted": 35,
+      "rounds": 4,
+      "libraries": {
+        "uil": {
+          "reference_classes": 104,
+          "reference_methods": 813,
+          "classes_mapped": 39,
+          "classes_by_evidence": {
+            "cfg-votes": 21,
+            "descriptor-types": 12,
+            "interface": 6
+          },
+          "methods_mapped": 147,
+          "methods_by_evidence": {
+            "cfg": 35,
+            "descriptor": 90,
+            "descriptor+cfg": 9,
+            "descriptor+context": 13
+          },
+          "fields_mapped": 76,
+          "methods_with_loose_types": {
+            "subtype": 4,
+            "unboxed": 4,
+            "made-static": 3
+          },
+          "class_anchors": {
+            "anchored": 16,
+            "anchored_mapped": 10,
+            "checkable": 10,
+            "correct": 10
+          },
+          "platform_supertype_check": {
+            "checkable": 10,
+            "equal": 10
+          },
+          "method_anchors": {
+            "anchored": 44,
+            "anchored_mapped": 25,
+            "all": {
+              "checkable": 26,
+              "correct": 25
+            },
+            "cfg": {
+              "checkable": 11,
+              "correct": 11
+            },
+            "descriptor": {
+              "checkable": 10,
+              "correct": 9
+            },
+            "descriptor+cfg": {
+              "checkable": 1,
+              "correct": 1
+            },
+            "descriptor+context": {
+              "checkable": 4,
+              "correct": 4
+            }
+          },
+          "kept_name_check": {
+            "all": {
+              "checkable": 23,
+              "correct": 23
+            },
+            "cfg": {
+              "checkable": 9,
+              "correct": 9
+            },
+            "descriptor": {
+              "checkable": 8,
+              "correct": 8
+            },
+            "descriptor+cfg": {
+              "checkable": 3,
+              "correct": 3
+            },
+            "descriptor+context": {
+              "checkable": 3,
+              "correct": 3
+            }
+          },
+          "field_usage_check": {
+            "accesses": 195,
+            "agree": 194
+          }
+        },
+        "gson": {
+          "reference_classes": 192,
+          "reference_methods": 974,
+          "classes_mapped": 0,
+          "classes_by_evidence": {},
+          "methods_mapped": 0,
+          "methods_by_evidence": {},
+          "fields_mapped": 0,
+          "methods_with_loose_types": {}
+        }
+      },
+      "seconds": 3.8,
+      "seeds_from_cache": false
+    }
+  }
+}
