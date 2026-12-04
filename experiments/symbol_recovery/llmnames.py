@@ -26,7 +26,8 @@ With --name-rest, the families with no mapped class are also named, with
 the full context (no scoring: there are no expected names for them).
 
 The model sees bytecode only; nothing is executed. Requests go to the Claude
-API (ANTHROPIC_API_KEY) with server-side refusal fallbacks enabled. Answers
+API (the key in ANTHROPIC_API_KEY, or in the variable --api-key-env names)
+with server-side refusal fallbacks enabled. Answers
 are cached in --cache-dir, so an interrupted run resumes. --dry-run writes
 the prompts and estimates the cost without calling the API.
 
@@ -385,6 +386,10 @@ def main():
     ap.add_argument("--dry-run", action="store_true",
                     help="write the prompts and estimate the cost only")
     ap.add_argument("--android-jar", default=apkinfo.ANDROID_JAR)
+    ap.add_argument("--api-key-env", metavar="NAME",
+                    help="read the API key from this environment variable "
+                         "(default: the SDK's own lookup, ANTHROPIC_API_KEY "
+                         "first)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -428,7 +433,13 @@ def main():
 
     import anthropic
 
-    client = anthropic.Anthropic()
+    if args.api_key_env:
+        key = os.environ.get(args.api_key_env)
+        if not key:
+            sys.exit(f"{args.api_key_env} is not set")
+        client = anthropic.Anthropic(api_key=key)
+    else:
+        client = anthropic.Anthropic()
     records = [None] * len(requests)
     todo = []
     for i, (cond, _fam, text, _ids) in enumerate(requests):

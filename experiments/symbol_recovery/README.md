@@ -300,9 +300,10 @@ instruction is on one line.
 
 What a run does:
 
-- Requests go to the Claude API with the key in `ANTHROPIC_API_KEY`. They
-  send the fixture's code (the app and UIL, as bytecode) to that API. The
-  model only reads it; nothing is executed.
+- Requests go to the Claude API with the key in `ANTHROPIC_API_KEY`, or in
+  the variable that `--api-key-env` names. They send the fixture's code
+  (the app and UIL, as bytecode) to that API. The model only reads it;
+  nothing is executed.
 - Server-side refusal fallbacks are on. Refusals and incomplete answers are
   counted in `problems`; HTTP and connection errors are not cached, so a
   rerun retries them.
@@ -362,8 +363,10 @@ python3 libnames.py --cache JAR_CACHE \
 `libnames.py` downloads the two Maven jars into `JAR_CACHE` when they are
 not there. It takes about 40 s on 4 cores.
 
-Step 4 also needs the Python package anthropic, and an API key in
-`ANTHROPIC_API_KEY` unless `--dry-run` is given:
+Step 4 also needs the Python package anthropic, and an API key unless
+`--dry-run` is given. Inside a Claude Code session, keep the key out of
+`ANTHROPIC_API_KEY`, which Claude Code can also read for its own login: put
+it in another variable and pass `--api-key-env NAME`.
 
 ```sh
 python3 llmnames.py --apk obfuscated=../../tests/fixtures/2buntu/obfuscated.apk \
