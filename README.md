@@ -197,7 +197,7 @@ $23.97. Effort mattered: at medium effort, the two cheaper models named
 mostly classes and then stopped. Each of these results comes from a
 single session.
 The task, harness, transcripts and scoring are in the experiment's
-[write-up](https://github.com/Gyoonus/deoptfuscator/blob/exp/oss-cfg-matching/experiments/symbol_recovery/README.md#step-5-an-agent-with-the-mcp-server-agentnamespy).
+[write-up](https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/symbol_recovery/README.md#step-5-an-agent-with-the-mcp-server-agentnamespy).
 
 ## How it works
 

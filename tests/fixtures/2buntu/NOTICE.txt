@@ -9,7 +9,7 @@ obfuscated.apk
   Source: https://github.com/2buntu/2buntu-android-app. At commit
   4b05f1b904b40a88625dbc2cb80ad46dcf5df4e1 (2015-12-05), the manifest has
   the same version (1.1.7, versionCode 14), and the app's own classes match
-  this source (experiments/symbol_recovery on the exp/oss-cfg-matching
+  this source (experiments/symbol_recovery on the research/experiments
   branch). The APK's package is com.nsr.story; the source's is
   com.twobuntu.twobuntu.
   TODO: who built the APK, from which commit, and why the package differs
