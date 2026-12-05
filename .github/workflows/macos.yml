@@ -37,9 +37,10 @@ concurrency:
 
 jobs:
   build:
-    # The oldest Apple silicon image: Homebrew's libraries, which are bundled
-    # into the tarball, need at least the macOS version they were built on.
-    runs-on: macos-14
+    # Homebrew's libraries, which are bundled into the tarball, need at least
+    # the macOS version they were built for, so build on the oldest Apple
+    # silicon image GitHub still offers (macos-14 was retired by 2026-12).
+    runs-on: macos-15
     timeout-minutes: 300
     env:
       VERSION: ${{ inputs.version || 'dev' }}
@@ -62,8 +63,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: build
-          key: redex-macos14-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: redex-macos14-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-
+          key: redex-macos15-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: redex-macos15-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-
 
       - name: Build redex-all
         id: build
@@ -74,7 +75,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: build
-          key: redex-macos14-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: redex-macos15-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Check that the pass is registered
         run: build/redex-build/redex-all --show-passes | grep DeoptfuscatorPass
