@@ -1,0 +1,120 @@
+"""The `deoptfuscator` command.
+
+    deoptfuscator app.apk [options]     deobfuscate, as deoptfuscator.py does
+    deoptfuscator mcp                   serve the tools to agents over MCP
+    deoptfuscator show app.apk c12      run one tool and print its text
+"""
+
+import argparse
+import os
+import sys
+
+from . import __version__
+
+COMMANDS = ("mcp", "overview", "classes", "show", "search", "xrefs",
+            "rename", "export")
+
+HELP = f"""\
+Deoptfuscator {__version__}: undo counter-based control-flow obfuscation in
+Android apps and read their code. Nothing is installed or run.
+
+  deoptfuscator APK [-o OUT] [--config FILE] [--no-sign] ...
+      Deobfuscate APK (deoptfuscator APK --help for the options).
+  deoptfuscator mcp
+      Serve the tools below, and deobfuscate, to an agent over MCP (stdio).
+  deoptfuscator overview APK
+  deoptfuscator classes APK [QUERY]
+  deoptfuscator show APK TARGET [--outline]
+  deoptfuscator search APK QUERY [--kind KIND]
+  deoptfuscator xrefs APK TARGET
+  deoptfuscator rename APK TARGET NEW_NAME [--note TEXT]
+  deoptfuscator export APK [--format proguard|json] [-o OUT]
+      Run one tool and print its text. TARGET is an id printed by the tools
+      (c12, m345, f6), a descriptor or a Java name.
+"""
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv in (["-h"], ["--help"], []):
+        print(HELP, end="")
+        return 0 if argv else 2
+    if argv == ["--version"]:
+        print(__version__)
+        return 0
+    if argv[0] not in COMMANDS:
+        from .tools import load_driver
+
+        return load_driver().main(argv)
+
+    parser = argparse.ArgumentParser(prog="deoptfuscator")
+    sub = parser.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("mcp", help="serve the tools over MCP (stdio)")
+    s.add_argument("--android-jar",
+                   help="android.jar to check platform overrides against "
+                        "(default: found in the Android SDK)")
+    s = sub.add_parser("overview")
+    s.add_argument("apk")
+    s = sub.add_parser("classes")
+    s.add_argument("apk")
+    s.add_argument("query", nargs="?", default="")
+    s.add_argument("--limit", type=int, default=100)
+    s.add_argument("--offset", type=int, default=0)
+    s = sub.add_parser("show")
+    s.add_argument("apk")
+    s.add_argument("target")
+    s.add_argument("--outline", action="store_true")
+    s.add_argument("--max-lines", type=int, default=400)
+    s = sub.add_parser("search")
+    s.add_argument("apk")
+    s.add_argument("query")
+    s.add_argument("--kind", default="all",
+                   choices=("all", "string", "class", "method", "field"))
+    s.add_argument("--limit", type=int, default=50)
+    s = sub.add_parser("xrefs")
+    s.add_argument("apk")
+    s.add_argument("target")
+    s.add_argument("--limit", type=int, default=100)
+    s = sub.add_parser("rename")
+    s.add_argument("apk")
+    s.add_argument("target")
+    s.add_argument("new_name")
+    s.add_argument("--note", default="")
+    s = sub.add_parser("export")
+    s.add_argument("apk")
+    s.add_argument("-o", "--output")
+    s.add_argument("--format", default="proguard",
+                   choices=("proguard", "json"))
+    args = parser.parse_args(argv)
+
+    if args.command == "mcp":
+        from .server import main as serve
+
+        serve(args.android_jar)
+        return 0
+
+    from .tools import ToolError, Workspace
+
+    ws = Workspace()
+    calls = {
+        "overview": lambda: ws.overview(args.apk),
+        "classes": lambda: ws.list_classes(args.apk, args.query, args.limit,
+                                           args.offset),
+        "show": lambda: ws.show(args.apk, args.target, args.outline,
+                                args.max_lines),
+        "search": lambda: ws.search(args.apk, args.query, args.kind,
+                                    args.limit),
+        "xrefs": lambda: ws.xrefs(args.apk, args.target, args.limit),
+        "rename": lambda: ws.rename(args.apk, args.target, args.new_name,
+                                    args.note),
+        "export": lambda: ws.export_names(args.apk, args.output,
+                                          args.format),
+    }
+    try:
+        print(calls[args.command]())
+    except ToolError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    except BrokenPipeError:  # piped into head: stop quietly
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    return 0

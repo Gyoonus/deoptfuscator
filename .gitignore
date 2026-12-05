@@ -1,3 +1,5 @@
 build/
 __pycache__/
 *_deobfuscated.apk
+dist/
+*.egg-info/

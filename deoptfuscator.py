@@ -107,18 +107,78 @@ def default_output(apk):
     return os.path.join(os.getcwd(), stem + "_deobfuscated.apk")
 
 
-def print_report(outdir):
+def load_report(outdir):
+    """The DeoptfuscatorPass's report, or None if it wrote none."""
     path = os.path.join(outdir, "meta", "deoptfuscator-report.json")
     if not os.path.exists(path):
-        return
+        return None
     with open(path) as f:
-        report = json.load(f)
-    print(f"      opaque predicates resolved: "
-          f"{report.get('parity_tests_resolved', 0)}, counter fields "
-          f"removed: {len(report.get('removed_fields', []))}, kept: "
-          f"{len(report.get('kept_candidates', []))}")
-    print(f"      reads replaced: {report.get('reads_replaced', 0)}, "
-          f"writes removed: {report.get('writes_removed', 0)}")
+        return json.load(f)
+
+
+def print_report(report, log=print):
+    if report is None:
+        return
+    log(f"      opaque predicates resolved: "
+        f"{report.get('parity_tests_resolved', 0)}, counter fields "
+        f"removed: {len(report.get('removed_fields', []))}, kept: "
+        f"{len(report.get('kept_candidates', []))}")
+    log(f"      reads replaced: {report.get('reads_replaced', 0)}, "
+        f"writes removed: {report.get('writes_removed', 0)}")
+
+
+def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
+                sign=True, keystore=None, ks_pass="pass:123456",
+                keep_workdir=False, verbose=False, log=print):
+    """Deobfuscate `apk` and write the result to `output`.
+
+    redex-all is `redex`, $REDEX, on PATH or in bin/ next to this file.
+    Returns a dict with "output" (absolute path), "signed", "dex_files",
+    "report" (the DeoptfuscatorPass's report, or None) and, with
+    `keep_workdir`, "workdir". Progress goes to `log`; with `verbose`, the
+    tools' own output goes to this process's stdout. Raises Error, OSError
+    or zipfile.BadZipFile.
+    """
+    config = config or os.path.join(ROOT, "config", "default.json")
+    keep_rules = keep_rules or os.path.join(ROOT, "config", "keep-all.pro")
+    keystore = keystore or os.path.join(ROOT, "deoptfuscator.keystore")
+    redex = find_tool("redex-all", redex or os.environ.get("REDEX"))
+    if sign:
+        zipalign = find_tool("zipalign")
+        apksigner = find_tool("apksigner")
+    output = os.path.abspath(output or default_output(apk))
+    result = {"output": output, "signed": sign}
+
+    workdir = tempfile.mkdtemp(prefix="deoptfuscator-")
+    try:
+        dex_paths = extract_dex(apk, workdir)
+        result["dex_files"] = len(dex_paths)
+        log(f"[1/3] redex: {len(dex_paths)} dex file(s)")
+        outdir, dex_names = run_redex(redex, config, keep_rules, dex_paths,
+                                      workdir, verbose)
+        result["report"] = load_report(outdir)
+        print_report(result["report"], log)
+
+        log("[2/3] repacking")
+        unsigned = os.path.join(workdir, "unsigned.apk")
+        repack(apk, outdir, dex_names, unsigned)
+        if not sign:
+            shutil.copyfile(unsigned, output)
+        else:
+            log("[3/3] zipalign + apksigner")
+            aligned = os.path.join(workdir, "aligned.apk")
+            run([zipalign, "-f", "-p", "4", unsigned, aligned], verbose)
+            # v4 signing would leave an extra .idsig file next to the APK.
+            run([apksigner, "sign", "--ks", keystore, "--ks-pass", ks_pass,
+                 "--v4-signing-enabled", "false", "--out", output, aligned],
+                verbose)
+    finally:
+        if keep_workdir:
+            log(f"workdir kept: {workdir}")
+            result["workdir"] = workdir
+        else:
+            shutil.rmtree(workdir, ignore_errors=True)
+    return result
 
 
 def main(argv=None):
@@ -148,45 +208,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        redex = find_tool("redex-all", args.redex)
-        if not args.no_sign:
-            zipalign = find_tool("zipalign")
-            apksigner = find_tool("apksigner")
-        output = os.path.abspath(args.output or default_output(args.apk))
-
-        workdir = tempfile.mkdtemp(prefix="deoptfuscator-")
-        try:
-            dex_paths = extract_dex(args.apk, workdir)
-            print(f"[1/3] redex: {len(dex_paths)} dex file(s)")
-            outdir, dex_names = run_redex(redex, args.config,
-                                          args.keep_rules, dex_paths,
-                                          workdir, args.verbose)
-            print_report(outdir)
-
-            print("[2/3] repacking")
-            unsigned = os.path.join(workdir, "unsigned.apk")
-            repack(args.apk, outdir, dex_names, unsigned)
-            if args.no_sign:
-                shutil.copyfile(unsigned, output)
-            else:
-                print("[3/3] zipalign + apksigner")
-                aligned = os.path.join(workdir, "aligned.apk")
-                run([zipalign, "-f", "-p", "4", unsigned, aligned],
-                    args.verbose)
-                # v4 signing would leave an extra .idsig file next to the APK.
-                run([apksigner, "sign", "--ks", args.keystore, "--ks-pass",
-                     args.ks_pass, "--v4-signing-enabled", "false",
-                     "--out", output, aligned], args.verbose)
-        finally:
-            if args.keep_workdir:
-                print(f"workdir kept: {workdir}")
-            else:
-                shutil.rmtree(workdir, ignore_errors=True)
+        result = deobfuscate(
+            args.apk, args.output, args.config, args.keep_rules, args.redex,
+            sign=not args.no_sign, keystore=args.keystore,
+            ks_pass=args.ks_pass, keep_workdir=args.keep_workdir,
+            verbose=args.verbose)
     except (Error, OSError, zipfile.BadZipFile) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
-    print(f"done: {output}")
+    print(f"done: {result['output']}")
     return 0
 
 

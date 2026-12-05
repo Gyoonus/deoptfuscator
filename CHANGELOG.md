@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- MCP server for agents, `deoptfuscator mcp` (`src/deopt/`): `deobfuscate`,
+  `overview`, `list_classes`, `search`, `show` (bytecode with ids and
+  recovered names), `xrefs`, `rename` (names kept in `app.names.json`,
+  applied to overriding methods together, refused for platform overrides
+  and clashes) and `export_names` (ProGuard mapping). Each tool is also a
+  `deoptfuscator` subcommand. `tests/test_agent.py` covers them.
+- `pyproject.toml`: the `deoptfuscator` Python package and command,
+  installable with `uvx --from git+https://github.com/Gyoonus/deoptfuscator`.
+- `macos` workflow: builds and packages `redex-all` on Apple silicon and runs
+  the golden test with the packaged binary (not run yet: Actions is locked
+  for the account).
 - `CLAUDE.md` with the project's scope of work, build and test notes.
 - `scripts/sandbox/`: scripts for an isolated KVM analysis VM whose egress is
   limited to `api.anthropic.com` (not yet run; see its README).
@@ -17,6 +28,10 @@ All notable changes to this project are documented here. The format follows
 - `tests/dexmetrics.py`: branch count and method size (mean, median, max).
 
 ### Changed
+- `deoptfuscator.py`: the work is in `deobfuscate()`, which returns the
+  output path and the pass's report; the command line is unchanged.
+- `scripts/build_redex.sh` and `scripts/package_release.sh` also work on
+  macOS; tarballs are named after the platform.
 - Release workflow: can be run by hand for an existing tag
   (`workflow_dispatch`), lowercases the GHCR image name, uses
   `RELEASE_NOTES_<tag>.md` for new releases when present.

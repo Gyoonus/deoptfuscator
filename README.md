@@ -40,6 +40,83 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
   pipeline used (inlining, CSE, peephole, ...), for smaller, easier-to-read
   code that is further from the original structure.
 
+## Use with agents (MCP)
+
+`deoptfuscator mcp` serves Deoptfuscator to coding agents as an MCP server
+(stdio). An agent can deobfuscate an APK, then read its code: search
+classes and strings, show bytecode, follow cross-references, and record the
+names it works out for obfuscated classes, methods and fields. Everything is
+static: no APK is installed or run.
+
+Claude Code:
+
+```sh
+claude mcp add deoptfuscator -- uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp
+```
+
+Other MCP clients:
+
+```json
+{
+  "mcpServers": {
+    "deoptfuscator": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Gyoonus/deoptfuscator",
+               "deoptfuscator", "mcp"]
+    }
+  }
+}
+```
+
+| Tool | What it does |
+|---|---|
+| `overview` | Package, manifest components, permissions, largest packages, share of obfuscated-looking class names |
+| `deobfuscate` | Removes the counter-based opaque predicates; writes `app_deobfuscated.apk` and a JSON report next to the input (needs `redex-all`) |
+| `list_classes`, `search` | Classes; string constants (with the methods using them) and names |
+| `show` | A class or method as Dalvik bytecode, with access flags, overrides, and every reference to app code tagged with its id (`# m345`) |
+| `xrefs` | Callers of a method, readers and writers of a field, subclasses and users of a class |
+| `rename` | Records a name, with the evidence, for a class, method or field (see below) |
+| `export_names` | Writes the names as a ProGuard mapping |
+
+Classes, methods and fields are referred to by short ids (`c12`, `m345`,
+`f6`) that stay the same for a given file, or by descriptor or Java name.
+After `deobfuscate`, a method that was 34 instructions of opaque predicates
+in the 2buntu fixture reads:
+
+```
+class c75 public final Lo/ˎˎ; extends Landroid/database/sqlite/SQLiteOpenHelper;
+  method m331 public final onCreate(Landroid/database/sqlite/SQLiteDatabase;)V  // overrides Landroid/database/sqlite/SQLiteOpenHelper;
+      0000: const-string v0, "CREATE TABLE article (_id INTEGER PRIMARY KEY AUTOINCREMENT, ...);"
+      0002: invoke-virtual v2, v0, Landroid/database/sqlite/SQLiteDatabase;->execSQL(Ljava/lang/String;)V
+      0005: return-void
+```
+
+Names given with `rename` are kept in `app.names.json` next to the APK,
+shared by `app.apk` and `app_deobfuscated.apk`, and shown in place of the
+obfuscated ones from then on (`Lo/ˎˎ;` becomes
+`Lcom/twobuntu/db/ArticleHelper;`; inner classes follow their outer class's
+name). A method
+is renamed together with the methods it overrides or is overridden by;
+methods that override Android platform methods keep their names, and names
+that would clash are refused. The APK itself is never modified.
+
+Requirements: Python 3.10 or later (`uvx` installs `androguard` and `mcp`).
+`deobfuscate` also needs `redex-all` on `PATH` or in `$REDEX`, from the
+release tarball (Linux x86_64) or [built from source](#building-without-docker).
+There is no macOS build of `redex-all` yet: on a Mac, deobfuscate with the
+Docker image (not yet tested on macOS) and point the other tools at its
+output. Platform overrides are recognized with the Android SDK's
+`android.jar`, found through `ANDROID_HOME` (without it, only
+`java.lang.Object`'s methods are known).
+
+Every tool is also a command, for agents that only have a shell:
+
+```sh
+deoptfuscator overview app.apk
+deoptfuscator show app.apk m331
+deoptfuscator rename app.apk c75 com.twobuntu.db.ArticleHelper --note "SQLiteOpenHelper of the twobuntu database"
+```
+
 ## How it works
 
 The obfuscation technique Deoptfuscator targets drives opaque predicates with
