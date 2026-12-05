@@ -263,7 +263,14 @@ class Workspace:
                 f"{counts['methods']} methods, {counts['fields']} fields "
                 "renamed)")
 
-    def deobfuscate(self, apk, output=None, config="default", sign=False):
+    def run_deobfuscate(self, apk, output=None, config="default",
+                        sign=False):
+        """Deobfuscate `apk`; write the pass's report next to the output.
+
+        Returns a dict: "output", "signed", "dex_files", "report" (path of
+        the JSON report), "summary" (its counts, see driver.summarize) and
+        "removed_fields" (the report's entries).
+        """
         driver = load_driver()
         src = os.path.abspath(os.path.expanduser(apk))
         if output is None:
@@ -286,34 +293,50 @@ class Workspace:
             raise ToolError(f"{type(e).__name__}: {e}") from None
         report = result.get("report") or {}
         report_path = os.path.splitext(output)[0] + ".report.json"
-        with open(report_path, "w", encoding="utf-8") as f:
-            json.dump(report, f, ensure_ascii=False, indent=1)
-        removed = report.get("removed_fields", [])
-        kept = report.get("kept_candidates", [])
+        driver.write_report(report, report_path)
+        return {
+            "output": output,
+            "signed": sign,
+            "dex_files": result.get("dex_files"),
+            "report": report_path,
+            "summary": driver.summarize(report),
+            "removed_fields": report.get("removed_fields", []),
+        }
+
+    def deobfuscate(self, apk, output=None, config="default", sign=False):
+        r = self.run_deobfuscate(apk, output, config, sign)
+        s = r["summary"]
+        removed = r["removed_fields"]
         lines = [
-            (f"wrote {output} ({'signed' if sign else 'unsigned'}, "
-             f"{result.get('dex_files', '?')} dex file(s))"),
-            (f"counter fields removed: {len(removed)}; opaque predicates "
-             f"resolved: {report.get('parity_tests_resolved', 0)}; reads "
-             f"replaced: {report.get('reads_replaced', 0)}; writes removed: "
-             f"{report.get('writes_removed', 0)}"),
-            f"candidates kept (not proven safe to remove): {len(kept)}",
+            (f"wrote {r['output']} ({'signed' if sign else 'unsigned'}, "
+             f"{r['dex_files'] or '?'} dex file(s))"),
+            (f"counter fields removed: {s['counter_fields_removed']}; "
+             f"opaque predicates resolved: "
+             f"{s['opaque_predicates_resolved']}; reads replaced: "
+             f"{s['reads_replaced']}; writes removed: {s['writes_removed']}"),
+            ("candidates kept (not proven safe to remove): "
+             f"{s['candidates_kept']}"),
         ]
-        reasons = collections.Counter(c.get("reason", "?") for c in kept)
-        lines += [f"  {count} x {reason}"
-                  for reason, count in reasons.most_common(10)]
-        lines.append(f"full report: {report_path}")
+        lines += [f"  {count} x {reason}" for reason, count
+                  in list(s["kept_reasons"].items())[:10]]
+        lines.append(f"full report: {r['report']}")
         if removed:
-            p, _, r = self.open(src)
+            p, _, rd = self.open(apk)
             lines.append("removed fields (ids in the input file):")
             for entry in removed[:20]:
                 f = _report_field(p, entry.get("field", ""))
-                label = r.label(f) if f else entry.get("field")
+                label = rd.label(f) if f else entry.get("field")
                 lines.append(f"  {label} initial value {entry.get('value')}"
                              f", {entry.get('parity_tests', 0)} opaque "
                              "predicates")
             if len(removed) > 20:
                 lines.append(f"  ... {len(removed) - 20} more in the report")
+        else:
+            lines.append(
+                "No counter field was removed: the app may not use this "
+                "obfuscation, or no candidate was proven safe (see the kept "
+                "candidates). Redex's cleanup passes still ran on the "
+                "output; other obfuscation is not undone.")
         lines.append("Read the output with the other tools; names recorded "
                      "for the input apply to it too (same names file).")
         return "\n".join(lines)

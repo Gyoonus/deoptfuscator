@@ -4,14 +4,19 @@
     deoptfuscator.py app.apk                    -> app_deobfuscated.apk
     deoptfuscator.py app.apk -o out.apk
     deoptfuscator.py app.apk --config config/aggressive.json
+    deoptfuscator.py app.apk --json --report app.report.json
 
 The dex files of the APK are run through `redex-all` with the
 DeoptfuscatorPass (see redex-pass/), then put back into a copy of the APK,
 which is zipaligned and signed with the bundled debug key. Resources and
 the manifest are copied unchanged.
+
+Exit status: 0 on success, 1 on an error (the message goes to stderr, and
+with --json also to stdout as {"error": ...}), 2 on a usage error.
 """
 
 import argparse
+import collections
 import json
 import os
 import re
@@ -43,10 +48,15 @@ def find_tool(name, override=None):
 
 
 def run(cmd, verbose):
+    # check=False: the exit code is reported below.
     if verbose:
-        print("$ " + " ".join(cmd), file=sys.stderr)
-    proc = subprocess.run(cmd, capture_output=not verbose, text=True,
-                          check=False)  # the exit code is reported below
+        print("$ " + " ".join(cmd), file=sys.stderr, flush=True)
+        # The tool's output goes to stderr too, so that stdout only carries
+        # the result (with --json, one JSON object).
+        proc = subprocess.run(cmd, stdout=sys.stderr.fileno(), check=False)
+    else:
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              check=False)
     if proc.returncode != 0:
         detail = "" if verbose else "\n" + (proc.stderr or proc.stdout)[-4000:]
         raise Error(f"{os.path.basename(cmd[0])} failed "
@@ -117,15 +127,42 @@ def load_report(outdir):
         return json.load(f)
 
 
-def print_report(report, log=print):
+def summarize(report):
+    """The counts of the DeoptfuscatorPass's report, or None without one.
+
+    kept_reasons counts the kept candidates by the reason the pass gives,
+    most frequent first.
+    """
     if report is None:
+        return None
+    kept = report.get("kept_candidates", [])
+    reasons = collections.Counter(c.get("reason", "?") for c in kept)
+    return {
+        "opaque_predicates_resolved": report.get("parity_tests_resolved", 0),
+        "counter_fields_removed": len(report.get("removed_fields", [])),
+        "candidates_kept": len(kept),
+        "reads_replaced": report.get("reads_replaced", 0),
+        "writes_removed": report.get("writes_removed", 0),
+        "kept_reasons": dict(reasons.most_common()),
+    }
+
+
+def write_report(report, path):
+    """Write the pass's report as JSON ({} if the pass wrote none)."""
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(report or {}, f, ensure_ascii=False, indent=1)
+
+
+def print_report(report, log=print):
+    s = summarize(report)
+    if s is None:
         return
     log(f"      opaque predicates resolved: "
-        f"{report.get('parity_tests_resolved', 0)}, counter fields "
-        f"removed: {len(report.get('removed_fields', []))}, kept: "
-        f"{len(report.get('kept_candidates', []))}")
-    log(f"      reads replaced: {report.get('reads_replaced', 0)}, "
-        f"writes removed: {report.get('writes_removed', 0)}")
+        f"{s['opaque_predicates_resolved']}, counter fields "
+        f"removed: {s['counter_fields_removed']}, kept: "
+        f"{s['candidates_kept']}")
+    log(f"      reads replaced: {s['reads_replaced']}, "
+        f"writes removed: {s['writes_removed']}")
 
 
 def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
@@ -137,7 +174,7 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
     Returns a dict with "output" (absolute path), "signed", "dex_files",
     "report" (the DeoptfuscatorPass's report, or None) and, with
     `keep_workdir`, "workdir". Progress goes to `log`; with `verbose`, the
-    tools' own output goes to this process's stdout. Raises Error, OSError
+    tools' own output goes to this process's stderr. Raises Error, OSError
     or zipfile.BadZipFile.
     """
     config = config or os.path.join(ROOT, "config", "default.json")
@@ -205,20 +242,43 @@ def main(argv=None):
                         help="skip zipalign and apksigner")
     parser.add_argument("--keep-workdir", action="store_true",
                         help="keep the temporary directory for debugging")
+    parser.add_argument("--report", metavar="FILE",
+                        help="write the DeoptfuscatorPass's report (JSON: "
+                             "removed counter fields, kept candidates and "
+                             "why) to FILE")
+    parser.add_argument("--json", action="store_true",
+                        help="print the result as one JSON object on stdout "
+                             "(progress goes to stderr)")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
+
+    def log(*a):
+        print(*a, file=sys.stderr if args.json else sys.stdout)
 
     try:
         result = deobfuscate(
             args.apk, args.output, args.config, args.keep_rules, args.redex,
             sign=not args.no_sign, keystore=args.keystore,
             ks_pass=args.ks_pass, keep_workdir=args.keep_workdir,
-            verbose=args.verbose)
+            verbose=args.verbose, log=log)
+        if args.report:
+            write_report(result["report"], args.report)
     except (Error, OSError, zipfile.BadZipFile) as e:
         print(f"error: {e}", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"error": str(e)}, ensure_ascii=False))
         return 1
 
-    print(f"done: {result['output']}")
+    if args.json:
+        print(json.dumps({
+            "output": result["output"],
+            "signed": result["signed"],
+            "dex_files": result["dex_files"],
+            "report": os.path.abspath(args.report) if args.report else None,
+            "summary": summarize(result["report"]),
+        }, ensure_ascii=False))
+    else:
+        print(f"done: {result['output']}")
     return 0
 
 

@@ -22,6 +22,7 @@ ART libraries, Git LFS).
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
+| `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx` from GitHub) and the `analyze-apk` skill |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`) |
 | `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
@@ -98,10 +99,12 @@ python3 tests/test_golden.py
   e.g. `pip install -e .`; its deobfuscate test needs `redex-all`). It
   parses the 2buntu fixture, checks renaming rules and drives the MCP server
   over stdio.
+- Plugin: `claude plugin validate .` (the missing `version` is deliberate:
+  users follow commits, as `uvx` installs from the default branch).
 
-When changing the pass, also check its report (`--keep-workdir`, then
-`out/meta/deoptfuscator-report.json`): every removed field must be justified,
-and kept candidates must have a reason.
+When changing the pass, also check its report (`--report FILE`, or
+`--keep-workdir` and then `out/meta/deoptfuscator-report.json`): every
+removed field must be justified, and kept candidates must have a reason.
 
 ## Conventions
 

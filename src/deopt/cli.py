@@ -6,6 +6,7 @@
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -23,8 +24,10 @@ Android apps and read their code. Nothing is installed or run.
   deoptfuscator mcp
       Serve the tools below to an agent over MCP (stdio).
   deoptfuscator deobfuscate APK [-o OUT] [--config default|aggressive|FILE]
+                            [--json]
       As the agent's tool: writes APK_deobfuscated.apk (unsigned) and a
-      report next to APK, and prints a summary.
+      report next to APK, and prints a summary (with --json, as one JSON
+      object: output, report and the counts).
   deoptfuscator overview APK
   deoptfuscator classes APK [QUERY]
   deoptfuscator show APK TARGET [--outline]
@@ -34,6 +37,9 @@ Android apps and read their code. Nothing is installed or run.
   deoptfuscator export APK [--format proguard|json] [-o OUT]
       Run one tool and print its text. TARGET is an id printed by the tools
       (c12, m345, f6), a descriptor or a Java name.
+
+Exit status: 0 on success, 1 on an error (the message goes to stderr, and
+with --json also to stdout as {{"error": ...}}), 2 on a usage error.
 """
 
 
@@ -61,6 +67,8 @@ def main(argv=None):
     s.add_argument("-o", "--output")
     s.add_argument("--config", default="default",
                    help="default, aggressive or a Redex config file")
+    s.add_argument("--json", action="store_true",
+                   help="print the result as one JSON object")
     s = sub.add_parser("overview")
     s.add_argument("apk")
     s = sub.add_parser("classes")
@@ -105,8 +113,7 @@ def main(argv=None):
 
     ws = Workspace()
     calls = {
-        "deobfuscate": lambda: ws.deobfuscate(args.apk, args.output,
-                                              args.config),
+        "deobfuscate": lambda: deobfuscate(ws, args),
         "overview": lambda: ws.overview(args.apk),
         "classes": lambda: ws.list_classes(args.apk, args.query, args.limit,
                                            args.offset),
@@ -124,7 +131,17 @@ def main(argv=None):
         print(calls[args.command]())
     except ToolError as e:
         print(f"error: {e}", file=sys.stderr)
+        if getattr(args, "json", False):
+            print(json.dumps({"error": str(e)}, ensure_ascii=False))
         return 1
     except BrokenPipeError:  # piped into head: stop quietly
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     return 0
+
+
+def deobfuscate(ws, args):
+    if not args.json:
+        return ws.deobfuscate(args.apk, args.output, args.config)
+    r = ws.run_deobfuscate(args.apk, args.output, args.config)
+    del r["removed_fields"]  # in the report file
+    return json.dumps(r, ensure_ascii=False)
