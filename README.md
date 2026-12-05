@@ -113,7 +113,8 @@ Every tool is also a command, for agents that only have a shell:
 
 ```sh
 deoptfuscator overview app.apk
-deoptfuscator show app.apk m331
+deoptfuscator deobfuscate app.apk      # app_deobfuscated.apk, unsigned, and a report
+deoptfuscator show app_deobfuscated.apk m331
 deoptfuscator rename app.apk c75 com.twobuntu.db.ArticleHelper --note "SQLiteOpenHelper of the twobuntu database"
 ```
 

@@ -186,6 +186,22 @@ class ToolsTest(unittest.TestCase):
         self.assertNotIn("if-", code)  # the opaque predicates are gone
         self.assertIn("Lo/ArticleHelper;", code)
 
+    @unittest.skipUnless(REDEX, "needs redex-all")
+    def test_deobfuscate_command(self):
+        # The tool is also a subcommand, for agents that only have a shell.
+        import contextlib
+        import io
+
+        from deopt.cli import main
+
+        os.environ.setdefault("REDEX", REDEX)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main(["deobfuscate", self.apk]), 0)
+        self.assertIn("counter fields removed: 146", out.getvalue())
+        self.assertTrue(os.path.exists(
+            os.path.join(self.tmp, "app_deobfuscated.apk")))
+
 
 class ServerTest(unittest.TestCase):
     """The MCP server over stdio, as an agent's client sees it."""

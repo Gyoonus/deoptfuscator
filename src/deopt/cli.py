@@ -11,8 +11,8 @@ import sys
 
 from . import __version__
 
-COMMANDS = ("mcp", "overview", "classes", "show", "search", "xrefs",
-            "rename", "export")
+COMMANDS = ("mcp", "deobfuscate", "overview", "classes", "show", "search",
+            "xrefs", "rename", "export")
 
 HELP = f"""\
 Deoptfuscator {__version__}: undo counter-based control-flow obfuscation in
@@ -21,7 +21,10 @@ Android apps and read their code. Nothing is installed or run.
   deoptfuscator APK [-o OUT] [--config FILE] [--no-sign] ...
       Deobfuscate APK (deoptfuscator APK --help for the options).
   deoptfuscator mcp
-      Serve the tools below, and deobfuscate, to an agent over MCP (stdio).
+      Serve the tools below to an agent over MCP (stdio).
+  deoptfuscator deobfuscate APK [-o OUT] [--config default|aggressive|FILE]
+      As the agent's tool: writes APK_deobfuscated.apk (unsigned) and a
+      report next to APK, and prints a summary.
   deoptfuscator overview APK
   deoptfuscator classes APK [QUERY]
   deoptfuscator show APK TARGET [--outline]
@@ -53,6 +56,11 @@ def main(argv=None):
     s.add_argument("--android-jar",
                    help="android.jar to check platform overrides against "
                         "(default: found in the Android SDK)")
+    s = sub.add_parser("deobfuscate")
+    s.add_argument("apk")
+    s.add_argument("-o", "--output")
+    s.add_argument("--config", default="default",
+                   help="default, aggressive or a Redex config file")
     s = sub.add_parser("overview")
     s.add_argument("apk")
     s = sub.add_parser("classes")
@@ -97,6 +105,8 @@ def main(argv=None):
 
     ws = Workspace()
     calls = {
+        "deobfuscate": lambda: ws.deobfuscate(args.apk, args.output,
+                                              args.config),
         "overview": lambda: ws.overview(args.apk),
         "classes": lambda: ws.list_classes(args.apk, args.query, args.limit,
                                            args.offset),
