@@ -1,0 +1,35 @@
+The two APKs in this directory are test fixtures for static analysis only.
+
+obfuscated.apk
+  The 2buntu Android app, version 1.1.7 (versionCode 14), with its
+  identifiers renamed and its control flow obfuscated with counter-based
+  opaque predicates. The maintainer provided it from the 2020 Deoptfuscator
+  experiments; its entries are dated 2018-08-21.
+
+  Source: https://github.com/2buntu/2buntu-android-app. At commit
+  4b05f1b904b40a88625dbc2cb80ad46dcf5df4e1 (2015-12-05), the manifest has
+  the same version (1.1.7, versionCode 14), and the app's own classes match
+  this source (experiments/symbol_recovery on the exp/oss-cfg-matching
+  branch). The APK's package is com.nsr.story; the source's is
+  com.twobuntu.twobuntu.
+  TODO: who built the APK, from which commit, and why the package differs
+  is not recorded.
+
+  License of the app: MIT, Copyright (c) 2013 Nathan Osman (LICENSE, copied
+  from the source at that commit).
+
+  Also in the APK:
+  - Universal Image Loader 1.9.3 (https://github.com/nostra13/Android-Universal-Image-Loader),
+    Apache-2.0 (LICENSE.Apache-2.0). The version was identified by
+    matching the code against the published 1.9.3 jar.
+  - Apache Commons IO (https://commons.apache.org/proper/commons-io/), parts
+    of it, Apache-2.0 (LICENSE.Apache-2.0). TODO: version not identified.
+  - Android support library code (NavUtils), Apache-2.0
+    (LICENSE.Apache-2.0).
+  - assets/fonts/Ubuntu.ttf and UbuntuLight.ttf, the Ubuntu font family,
+    under the Ubuntu Font Licence 1.0. TODO: add the licence text; it was
+    not available where this notice was written.
+
+v1-deobfuscated.apk
+  Output of Deoptfuscator v1 (ART-based) for obfuscated.apk, 2020-04-06.
+  It contains the same components under the same licenses.

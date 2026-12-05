@@ -11,10 +11,16 @@ Deoptfuscator and disassembled with `dexdump`, never executed.
 | `v1-deobfuscated.apk` | Output of Deoptfuscator v1 (ART-based) for that APK, 2020-04-06 |
 
 - Source: provided by the maintainer from the 2020 Deoptfuscator
-  experiments.
-- License of the 2buntu app: **TODO**. Not recorded. Confirm the upstream
-  repository and its license, and that redistributing these two APKs is
-  allowed.
+  experiments. The app is
+  [2buntu/2buntu-android-app](https://github.com/2buntu/2buntu-android-app).
+  Its version and its own classes match commit `4b05f1b`. The APK's
+  package name differs from the source's.
+- License: the app is MIT (`LICENSE`). The bundled Universal Image Loader,
+  Commons IO and support library code are Apache-2.0 (`LICENSE.Apache-2.0`),
+  and the bundled Ubuntu fonts are under the Ubuntu Font Licence.
+  `NOTICE.txt` gives the details and what is still unknown (TODO: who built
+  the APK and from which commit, the Commons IO version, the font licence
+  text).
 - Used by `GoldenTest` in [../test_golden.py](../test_golden.py).
 
 ## `obfuscapk/`: Obfuscapk control-flow obfuscation
