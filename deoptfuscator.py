@@ -45,7 +45,8 @@ def find_tool(name, override=None):
 def run(cmd, verbose):
     if verbose:
         print("$ " + " ".join(cmd), file=sys.stderr)
-    proc = subprocess.run(cmd, capture_output=not verbose, text=True)
+    proc = subprocess.run(cmd, capture_output=not verbose, text=True,
+                          check=False)  # the exit code is reported below
     if proc.returncode != 0:
         detail = "" if verbose else "\n" + (proc.stderr or proc.stdout)[-4000:]
         raise Error(f"{os.path.basename(cmd[0])} failed "
