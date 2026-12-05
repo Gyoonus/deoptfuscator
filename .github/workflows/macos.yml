@@ -31,8 +31,10 @@ on:
         type: string
         default: dev
 
+# Called from release.yml, github.workflow is "release" and inputs.ref the
+# tag, so a push to main does not cancel a release's build.
 concurrency:
-  group: macos-${{ github.ref }}
+  group: macos-${{ github.workflow }}-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
