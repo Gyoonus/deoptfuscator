@@ -434,6 +434,77 @@ not seen. v2+context also shows the package
 test set the model cannot know, such as an app written after its training
 data and obfuscated by the maintainer, is not available yet (TODO).
 
+### The app's own code ([appnames.py](appnames.py))
+
+The 2buntu app's source is public:
+[2buntu/2buntu-android-app](https://github.com/2buntu/2buntu-android-app),
+MIT license. Its last commit (`4b05f1b`, 2015-12-05) is version 1.1.7
+(versionCode 14), the fixture's version, with the fixture's API URL
+(`https://2buntu.com/api/1.2/articles/?min=`). The fixture is that app
+under another package name: `com.nsr.story` instead of the source's
+`com.twobuntu.twobuntu`. The names the model proposed for the families
+without a UIL class (`proposals_unmapped`, asked with step 3's names
+substituted, as in v2+context) can therefore be scored on the app's own
+classes without new requests.
+
+`appnames.py` compiles the source with javac against `android.jar`, with
+stubs for the calls it makes into UIL, commons-io and the support library.
+It maps the compiled classes and members to v2's and scores the proposals.
+The mapping is conservative:
+
+- classes: kept names, interfaces of mapped classes, and a unique match of
+  platform supertypes and overridden methods. Two activities match equally
+  on those and are told apart by the classes they refer to;
+- methods and fields: inside each class pair, the only one with a
+  consistent descriptor or type.
+
+Two checks that the mapping does not use agree with it. All 7 manifest
+components have the same kind on both sides. Of the literals that occur in
+one class on each side, 34 fall in mapped pairs and none in other pairs; the
+other 5 belong to `Article` (below).
+
+16 of the source's 17 classes are mapped. `Article` has no counterpart: its
+only method, which turns the API's JSON into `ContentValues`, is in `o.ˎ$1`,
+UIL's `DiskLruCache$1` (another merged class). Also not mapped:
+`ArticleProvider`'s `CONTENT_URI` and `CONTENT_LOOKUP_URI`, two `Uri` fields
+with the same value, and the source's compile-time constants, which javac
+inlines and the app no longer has.
+
+Results: [results/appnames.json](results/appnames.json) (the mapping with
+the evidence for each pair, the checks, and every scored answer).
+
+| Kind | n | answered | exact | exact % | sub-token F1 |
+|---|---|---|---|---|---|
+| class | 12 | 12 | 9 | 75.0 | 0.847 |
+| method | 3 | 3 | 2 | 66.7 | 0.889 |
+| field | 15 | 15 | 5 | 33.3 | 0.600 |
+
+Over the 30 identifiers, 16 are exact (53%). On UIL in the same setting
+(v2+context) it is 95.5%.
+
+- **Classes**, 9 of 12. The kept name `ArticleListActivity` shows the
+  app's naming pattern, and `ArticleListFragment`, `ArticleDetailFragment`
+  and `SettingsActivity` follow it. Wrong: `ArticleHelper` (proposed
+  `DatabaseHelper`), `TwobuntuApplication` (`App`), and
+  `ArticleCommentsActivity` (`ArticleDetailActivity`, the name also given
+  to the real `ArticleDetailActivity`). Each family is a separate request,
+  so nothing keeps two families from getting the same name.
+- **Fields**, 5 of 15. Most misses are plausible names that are not the
+  author's: `mDbHelper` for `mHelper` (sub-token F1 0.8), `PROJECTION` for
+  `mColumns` (twice), `articleId` and `articleUrl` for `mID` and `mURL`,
+  `mActivatedPosition` for `mCurrentArticle`, `TO` for `mViews`.
+- **Methods**, 2 of 3: `processArticles`, and the interface method
+  `onArticleSelected`. Its implementation in `ArticleListActivity` got
+  `onItemSelected`: the two are in different families, so the model saw
+  them in different requests.
+
+So on the app's own code the model recovers what each class is more
+often than the author's names for its fields. The numbers are small (30
+identifiers, one condition, one sample per request). The source has been
+public since 2013, so it may be in the model's training data too; whether
+the model recalls any of it is not known. This is not the unseen test set
+above.
+
 ## Limitations
 
 - One app and one library. The number of UIL classes present in the app is
@@ -452,7 +523,8 @@ data and obfuscated by the maintainer, is not available yet (TODO).
 - Step 4's test set is public library code (see above), and its scores
   come from one model at one effort, with one sample per request. Its
   expected names are step 3's, so a step-3 error counts against the model
-  (`getMaxFileCount`, above).
+  (`getMaxFileCount`, above). The app's own code adds only 30 scored
+  identifiers, in one condition.
 
 ## Reproduce
 
@@ -491,4 +563,14 @@ it in another variable and pass `--api-key-env NAME`.
 python3 llmnames.py --apk obfuscated=../../tests/fixtures/2buntu/obfuscated.apk \
     --apk v2=v2.apk --pairs results/libnames_v2.pairs.json --model MODEL \
     --name-rest --cache-dir llm-cache --out results/llmnames.json [--dry-run]
+```
+
+Scoring the app's own code needs a JDK (`javac`, `javap`) and the app's
+source; it makes no requests:
+
+```sh
+git clone https://github.com/2buntu/2buntu-android-app APP_SRC  # 4b05f1b
+python3 appnames.py --source APP_SRC --apk v2.apk \
+    --pairs results/libnames_v2.pairs.json --llm results/llmnames.json \
+    --work APP_WORK --out results/appnames.json
 ```

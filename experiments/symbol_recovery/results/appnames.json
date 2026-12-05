@@ -1,0 +1,660 @@
+{
+ "source": {
+  "repository": "github.com/2buntu/2buntu-android-app",
+  "commit": "4b05f1b904b40a88625dbc2cb80ad46dcf5df4e1",
+  "version": "1.1.7"
+ },
+ "proposals_from": {
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "condition": "rest"
+ },
+ "summary": {
+  "class": {
+   "n": 12,
+   "answered": 12,
+   "exact": 9,
+   "f1": 0.847
+  },
+  "method": {
+   "n": 3,
+   "answered": 3,
+   "exact": 2,
+   "f1": 0.889
+  },
+  "field": {
+   "n": 15,
+   "answered": 15,
+   "exact": 5,
+   "f1": 0.6
+  }
+ },
+ "checks": {
+  "components": {
+   "same kind": 7
+  },
+  "string_anchors": {
+   "unmapped": 5,
+   "agree": 34
+  }
+ },
+ "classes": {
+  "Lcom/twobuntu/db/ArticleHelper;": {
+   "app": "Lo/ˎˎ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;": {
+   "app": "Lo/ˏˏ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/service/BootReceiver;": {
+   "app": "Lcom/twobuntu/service/BootReceiver;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/service/UpdateService;": {
+   "app": "Lo/ˎˏ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleCommentsActivity;": {
+   "app": "Lo/ˊᐝ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleCommentsFragment;": {
+   "app": "Lo/ˊˊ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailActivity;": {
+   "app": "Lo/ˋˊ;",
+   "how": "platform signature, references 1"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;": {
+   "app": "Lo/ˉ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListActivity;": {
+   "app": "Lcom/nsr/story/ArticleListActivity;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$1;": {
+   "app": "Lo/ˋᐝ$1;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$2;": {
+   "app": "Lo/ˋᐝ$3;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$ArticleSelectedListener;": {
+   "app": "Lo/ˋᐝ$if;",
+   "how": "interface of Lcom/twobuntu/twobuntu/ArticleListActivity;"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;": {
+   "app": "Lo/ˋᐝ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/SettingsActivity;": {
+   "app": "Lo/ˋˋ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/SettingsFragment;": {
+   "app": "Lo/ˍ;",
+   "how": "platform signature"
+  },
+  "Lcom/twobuntu/twobuntu/TwobuntuApplication;": {
+   "app": "Lo/ˌ;",
+   "how": "platform signature"
+  }
+ },
+ "unmapped_source_classes": [
+  "Lcom/twobuntu/db/Article;"
+ ],
+ "methods": {
+  "Lcom/twobuntu/db/ArticleHelper;-><init>(Landroid/content/Context;)V": {
+   "app": "Lo/ˎˎ;-><init>(Landroid/content/Context;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleHelper;->onCreate(Landroid/database/sqlite/SQLiteDatabase;)V": {
+   "app": "Lo/ˎˎ;->onCreate(Landroid/database/sqlite/SQLiteDatabase;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleHelper;->onUpgrade(Landroid/database/sqlite/SQLiteDatabase;II)V": {
+   "app": "Lo/ˎˎ;->onUpgrade(Landroid/database/sqlite/SQLiteDatabase;II)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;-><clinit>()V": {
+   "app": "Lo/ˏˏ;-><clinit>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;-><init>()V": {
+   "app": "Lo/ˏˏ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;->bulkInsert(Landroid/net/Uri;[Landroid/content/ContentValues;)I": {
+   "app": "Lo/ˏˏ;->bulkInsert(Landroid/net/Uri;[Landroid/content/ContentValues;)I",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;->delete(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I": {
+   "app": "Lo/ˏˏ;->delete(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;->getType(Landroid/net/Uri;)Ljava/lang/String;": {
+   "app": "Lo/ˏˏ;->getType(Landroid/net/Uri;)Ljava/lang/String;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;->insert(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;": {
+   "app": "Lo/ˏˏ;->insert(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;->onCreate()Z": {
+   "app": "Lo/ˏˏ;->onCreate()Z",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;->query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;": {
+   "app": "Lo/ˏˏ;->query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;->update(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I": {
+   "app": "Lo/ˏˏ;->update(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/service/BootReceiver;-><init>()V": {
+   "app": "Lcom/twobuntu/service/BootReceiver;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/service/BootReceiver;->onReceive(Landroid/content/Context;Landroid/content/Intent;)V": {
+   "app": "Lcom/twobuntu/service/BootReceiver;->onReceive(Landroid/content/Context;Landroid/content/Intent;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/service/UpdateService;-><clinit>()V": {
+   "app": "Lo/ˎˏ;-><clinit>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/service/UpdateService;-><init>()V": {
+   "app": "Lo/ˎˏ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/service/UpdateService;->onCreate()V": {
+   "app": "Lo/ˎˏ;->onCreate()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/service/UpdateService;->onHandleIntent(Landroid/content/Intent;)V": {
+   "app": "Lo/ˎˏ;->onHandleIntent(Landroid/content/Intent;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/service/UpdateService;->processArticles(ZLjava/lang/String;J)V": {
+   "app": "Lo/ˎˏ;->ˎ(ZLjava/lang/String;J)V",
+   "how": "descriptor (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleCommentsActivity;-><init>()V": {
+   "app": "Lo/ˊᐝ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleCommentsActivity;->onCreate(Landroid/os/Bundle;)V": {
+   "app": "Lo/ˊᐝ;->onCreate(Landroid/os/Bundle;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleCommentsActivity;->onOptionsItemSelected(Landroid/view/MenuItem;)Z": {
+   "app": "Lo/ˊᐝ;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleCommentsFragment;-><init>()V": {
+   "app": "Lo/ˊˊ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleCommentsFragment;->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;": {
+   "app": "Lo/ˊˊ;->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailActivity;-><init>()V": {
+   "app": "Lo/ˋˊ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailActivity;->onCreate(Landroid/os/Bundle;)V": {
+   "app": "Lo/ˋˊ;->onCreate(Landroid/os/Bundle;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailActivity;->onOptionsItemSelected(Landroid/view/MenuItem;)Z": {
+   "app": "Lo/ˋˊ;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;-><clinit>()V": {
+   "app": "Lo/ˉ;-><clinit>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;-><init>()V": {
+   "app": "Lo/ˉ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V": {
+   "app": "Lo/ˉ;->onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;": {
+   "app": "Lo/ˉ;->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->onOptionsItemSelected(Landroid/view/MenuItem;)Z": {
+   "app": "Lo/ˉ;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListActivity;-><init>()V": {
+   "app": "Lcom/nsr/story/ArticleListActivity;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListActivity;->onArticleSelected(J)V": {
+   "app": "Lcom/nsr/story/ArticleListActivity;->ॱ(J)V",
+   "how": "descriptor (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListActivity;->onCreate(Landroid/os/Bundle;)V": {
+   "app": "Lcom/nsr/story/ArticleListActivity;->onCreate(Landroid/os/Bundle;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$1;->getView(ILandroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;": {
+   "app": "Lo/ˋᐝ$1;->getView(ILandroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$2;-><init>(Lcom/twobuntu/twobuntu/ArticleListFragment;)V": {
+   "app": "Lo/ˋᐝ$3;-><init>(Lo/ˋᐝ;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$2;->setViewValue(Landroid/view/View;Landroid/database/Cursor;I)Z": {
+   "app": "Lo/ˋᐝ$3;->setViewValue(Landroid/view/View;Landroid/database/Cursor;I)Z",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$ArticleSelectedListener;->onArticleSelected(J)V": {
+   "app": "Lo/ˋᐝ$if;->ॱ(J)V",
+   "how": "descriptor (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;-><clinit>()V": {
+   "app": "Lo/ˋᐝ;-><clinit>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;-><init>()V": {
+   "app": "Lo/ˋᐝ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->access$000(Lcom/twobuntu/twobuntu/ArticleListFragment;)Landroid/graphics/Typeface;": {
+   "app": "Lo/ˋᐝ;->ˋ(Lo/ˋᐝ;)Landroid/graphics/Typeface;",
+   "how": "descriptor (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onActivityCreated(Landroid/os/Bundle;)V": {
+   "app": "Lo/ˋᐝ;->onActivityCreated(Landroid/os/Bundle;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onAttach(Landroid/app/Activity;)V": {
+   "app": "Lo/ˋᐝ;->onAttach(Landroid/app/Activity;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onCreateLoader(ILandroid/os/Bundle;)Landroid/content/Loader;": {
+   "app": "Lo/ˋᐝ;->onCreateLoader(ILandroid/os/Bundle;)Landroid/content/Loader;",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V": {
+   "app": "Lo/ˋᐝ;->onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onDetach()V": {
+   "app": "Lo/ˋᐝ;->onDetach()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onListItemClick(Landroid/widget/ListView;Landroid/view/View;IJ)V": {
+   "app": "Lo/ˋᐝ;->onListItemClick(Landroid/widget/ListView;Landroid/view/View;IJ)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onLoadFinished(Landroid/content/Loader;Ljava/lang/Object;)V": {
+   "app": "Lo/ˋᐝ;->onLoadFinished(Landroid/content/Loader;Ljava/lang/Object;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onLoaderReset(Landroid/content/Loader;)V": {
+   "app": "Lo/ˋᐝ;->onLoaderReset(Landroid/content/Loader;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onOptionsItemSelected(Landroid/view/MenuItem;)Z": {
+   "app": "Lo/ˋᐝ;->onOptionsItemSelected(Landroid/view/MenuItem;)Z",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onSaveInstanceState(Landroid/os/Bundle;)V": {
+   "app": "Lo/ˋᐝ;->onSaveInstanceState(Landroid/os/Bundle;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V": {
+   "app": "Lo/ˋᐝ;->onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/SettingsActivity;-><init>()V": {
+   "app": "Lo/ˋˋ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/SettingsActivity;->onCreate(Landroid/os/Bundle;)V": {
+   "app": "Lo/ˋˋ;->onCreate(Landroid/os/Bundle;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/SettingsFragment;-><init>()V": {
+   "app": "Lo/ˍ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/SettingsFragment;->onCreate(Landroid/os/Bundle;)V": {
+   "app": "Lo/ˍ;->onCreate(Landroid/os/Bundle;)V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/TwobuntuApplication;-><init>()V": {
+   "app": "Lo/ˌ;-><init>()V",
+   "how": "kept name"
+  },
+  "Lcom/twobuntu/twobuntu/TwobuntuApplication;->onCreate()V": {
+   "app": "Lo/ˌ;->onCreate()V",
+   "how": "kept name"
+  }
+ },
+ "fields": {
+  "Lcom/twobuntu/db/ArticleProvider;->mHelper": {
+   "app": "Lo/ˏˏ;->ˏ:Lo/ˎˎ;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/db/ArticleProvider;->mMatcher": {
+   "app": "Lo/ˏˏ;->ॱ:Landroid/content/UriMatcher;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/service/UpdateService;->ARG_NOTIFICATIONS": {
+   "app": "Lo/ˎˏ;->ˏ:Ljava/lang/String;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/service/UpdateService;->mDatabase": {
+   "app": "Lo/ˎˏ;->ˋ:Lo/ˎˎ;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/service/UpdateService;->mPreferences": {
+   "app": "Lo/ˎˏ;->ˊ:Landroid/content/SharedPreferences;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mColumns": {
+   "app": "Lo/ˉ;->ˋ:[Ljava/lang/String;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mID": {
+   "app": "Lo/ˉ;->ˏ:J",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mURL": {
+   "app": "Lo/ˉ;->ॱ:Ljava/lang/String;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListActivity;->mTwoPane": {
+   "app": "Lcom/nsr/story/ArticleListActivity;->ˎ:Z",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$1;->this$0": {
+   "app": "Lo/ˋᐝ$1;->ॱ:Lo/ˋᐝ;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment$2;->this$0": {
+   "app": "Lo/ˋᐝ$3;->ॱ:Lo/ˋᐝ;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->mAdapter": {
+   "app": "Lo/ˋᐝ;->ॱ:Lo/ˋᐝ$1;",
+   "how": "type (loose)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->mColumns": {
+   "app": "Lo/ˋᐝ;->ˏ:[Ljava/lang/String;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->mCurrentArticle": {
+   "app": "Lo/ˋᐝ;->ˎ:I",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->mListener": {
+   "app": "Lo/ˋᐝ;->ˋ:Lo/ˋᐝ$if;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->mTypeface": {
+   "app": "Lo/ˋᐝ;->ʼ:Landroid/graphics/Typeface;",
+   "how": "type (strict)"
+  },
+  "Lcom/twobuntu/twobuntu/ArticleListFragment;->mViews": {
+   "app": "Lo/ˋᐝ;->ˊ:[I",
+   "how": "type (strict)"
+  }
+ },
+ "items": [
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/db/ArticleHelper;",
+   "app": "Lo/ˎˎ;",
+   "how": "platform signature",
+   "expected": "ArticleHelper",
+   "proposed": "DatabaseHelper"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/db/ArticleProvider;",
+   "app": "Lo/ˏˏ;",
+   "how": "platform signature",
+   "expected": "ArticleProvider",
+   "proposed": "ArticleProvider"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/service/UpdateService;",
+   "app": "Lo/ˎˏ;",
+   "how": "platform signature",
+   "expected": "UpdateService",
+   "proposed": "UpdateService"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/ArticleCommentsActivity;",
+   "app": "Lo/ˊᐝ;",
+   "how": "platform signature",
+   "expected": "ArticleCommentsActivity",
+   "proposed": "ArticleDetailActivity"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/ArticleCommentsFragment;",
+   "app": "Lo/ˊˊ;",
+   "how": "platform signature",
+   "expected": "ArticleCommentsFragment",
+   "proposed": "ArticleCommentsFragment"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/ArticleDetailActivity;",
+   "app": "Lo/ˋˊ;",
+   "how": "platform signature, references 1",
+   "expected": "ArticleDetailActivity",
+   "proposed": "ArticleDetailActivity"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/ArticleDetailFragment;",
+   "app": "Lo/ˉ;",
+   "how": "platform signature",
+   "expected": "ArticleDetailFragment",
+   "proposed": "ArticleDetailFragment"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment$ArticleSelectedListener;",
+   "app": "Lo/ˋᐝ$if;",
+   "how": "interface of Lcom/twobuntu/twobuntu/ArticleListActivity;",
+   "expected": "ArticleSelectedListener",
+   "proposed": "ArticleSelectedListener"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;",
+   "app": "Lo/ˋᐝ;",
+   "how": "platform signature",
+   "expected": "ArticleListFragment",
+   "proposed": "ArticleListFragment"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/SettingsActivity;",
+   "app": "Lo/ˋˋ;",
+   "how": "platform signature",
+   "expected": "SettingsActivity",
+   "proposed": "SettingsActivity"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/SettingsFragment;",
+   "app": "Lo/ˍ;",
+   "how": "platform signature",
+   "expected": "SettingsFragment",
+   "proposed": "SettingsFragment"
+  },
+  {
+   "kind": "class",
+   "source": "Lcom/twobuntu/twobuntu/TwobuntuApplication;",
+   "app": "Lo/ˌ;",
+   "how": "platform signature",
+   "expected": "TwobuntuApplication",
+   "proposed": "App"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/db/ArticleProvider;->mHelper",
+   "app": "Lo/ˏˏ;->ˏ:Lo/ˎˎ;",
+   "how": "type (strict)",
+   "expected": "mHelper",
+   "proposed": "mDbHelper"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/db/ArticleProvider;->mMatcher",
+   "app": "Lo/ˏˏ;->ॱ:Landroid/content/UriMatcher;",
+   "how": "type (strict)",
+   "expected": "mMatcher",
+   "proposed": "sUriMatcher"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/service/UpdateService;->ARG_NOTIFICATIONS",
+   "app": "Lo/ˎˏ;->ˏ:Ljava/lang/String;",
+   "how": "type (strict)",
+   "expected": "ARG_NOTIFICATIONS",
+   "proposed": "NOTIFICATIONS"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/service/UpdateService;->mDatabase",
+   "app": "Lo/ˎˏ;->ˋ:Lo/ˎˎ;",
+   "how": "type (strict)",
+   "expected": "mDatabase",
+   "proposed": "mDatabaseHelper"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/service/UpdateService;->mPreferences",
+   "app": "Lo/ˎˏ;->ˊ:Landroid/content/SharedPreferences;",
+   "how": "type (strict)",
+   "expected": "mPreferences",
+   "proposed": "mPreferences"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mColumns",
+   "app": "Lo/ˉ;->ˋ:[Ljava/lang/String;",
+   "how": "type (strict)",
+   "expected": "mColumns",
+   "proposed": "PROJECTION"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mID",
+   "app": "Lo/ˉ;->ˏ:J",
+   "how": "type (strict)",
+   "expected": "mID",
+   "proposed": "articleId"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mURL",
+   "app": "Lo/ˉ;->ॱ:Ljava/lang/String;",
+   "how": "type (strict)",
+   "expected": "mURL",
+   "proposed": "articleUrl"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListActivity;->mTwoPane",
+   "app": "Lcom/nsr/story/ArticleListActivity;->ˎ:Z",
+   "how": "type (strict)",
+   "expected": "mTwoPane",
+   "proposed": "mTwoPane"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mAdapter",
+   "app": "Lo/ˋᐝ;->ॱ:Lo/ˋᐝ$1;",
+   "how": "type (loose)",
+   "expected": "mAdapter",
+   "proposed": "mAdapter"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mColumns",
+   "app": "Lo/ˋᐝ;->ˏ:[Ljava/lang/String;",
+   "how": "type (strict)",
+   "expected": "mColumns",
+   "proposed": "PROJECTION"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mCurrentArticle",
+   "app": "Lo/ˋᐝ;->ˎ:I",
+   "how": "type (strict)",
+   "expected": "mCurrentArticle",
+   "proposed": "mActivatedPosition"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mListener",
+   "app": "Lo/ˋᐝ;->ˋ:Lo/ˋᐝ$if;",
+   "how": "type (strict)",
+   "expected": "mListener",
+   "proposed": "mListener"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mTypeface",
+   "app": "Lo/ˋᐝ;->ʼ:Landroid/graphics/Typeface;",
+   "how": "type (strict)",
+   "expected": "mTypeface",
+   "proposed": "mTypeface"
+  },
+  {
+   "kind": "field",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mViews",
+   "app": "Lo/ˋᐝ;->ˊ:[I",
+   "how": "type (strict)",
+   "expected": "mViews",
+   "proposed": "TO"
+  },
+  {
+   "kind": "method",
+   "source": "Lcom/twobuntu/service/UpdateService;->processArticles(ZLjava/lang/String;J)V",
+   "app": "Lo/ˎˏ;->ˎ(ZLjava/lang/String;J)V",
+   "how": "descriptor (strict)",
+   "expected": "processArticles",
+   "proposed": "processArticles"
+  },
+  {
+   "kind": "method",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListActivity;->onArticleSelected(J)V",
+   "app": "Lcom/nsr/story/ArticleListActivity;->ॱ(J)V",
+   "how": "descriptor (strict)",
+   "expected": "onArticleSelected",
+   "proposed": "onItemSelected"
+  },
+  {
+   "kind": "method",
+   "source": "Lcom/twobuntu/twobuntu/ArticleListFragment$ArticleSelectedListener;->onArticleSelected(J)V",
+   "app": "Lo/ˋᐝ$if;->ॱ(J)V",
+   "how": "descriptor (strict)",
+   "expected": "onArticleSelected",
+   "proposed": "onArticleSelected"
+  }
+ ]
+}
