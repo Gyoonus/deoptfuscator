@@ -1,0 +1,174 @@
+"""MCP server: Deoptfuscator's tools for agents, over stdio.
+
+    deoptfuscator mcp
+
+Every tool is static: APKs are parsed, never installed or run.
+"""
+
+import inspect
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+try:  # mcp >= 2
+    from mcp.server.mcpserver import MCPServer as Server
+    from mcp.server.mcpserver.exceptions import ToolError as SDKToolError
+except ImportError:  # mcp 1.x
+    from mcp.server.fastmcp import FastMCP as Server
+    from mcp.server.fastmcp.exceptions import ToolError as SDKToolError
+from mcp.types import ToolAnnotations
+
+from . import __version__
+from .tools import ToolError, Workspace
+
+INSTRUCTIONS = """\
+Deoptfuscator reads Android apps statically (nothing is installed or run)
+and removes counter-based control-flow obfuscation: opaque predicates driven
+by `private static int` fields, which it removes only where a whole-program
+analysis proves the app's behaviour is unchanged.
+
+Workflow:
+1. overview(apk): package, manifest components, packages, how obfuscated
+   the names look.
+2. deobfuscate(apk): writes <name>_deobfuscated.apk next to the input (needs
+   redex-all). Read that file afterwards: its code no longer has the opaque
+   predicates.
+3. list_classes, search, show and xrefs read the code. Classes, methods and
+   fields have ids (c12, m345, f6), stable for a given file; pass them to
+   the other tools. Code is shown as Dalvik bytecode with each reference to
+   app code tagged with its id ("# m345").
+4. rename(apk, id, name, note) records a name for an obfuscated class,
+   method or field, with a short reason. Names appear in all later output
+   and are shared by the APK and its deobfuscated copy (one names file next
+   to them). Rename only what the code supports; leave the rest.
+   export_names writes them as a ProGuard mapping.
+"""
+
+APK = Annotated[str, Field(description="Path of the APK (or dex file)")]
+TARGET = Annotated[str, Field(description=(
+    "Id (c12, m345, f6), descriptor (Lcom/x/Foo;, Lcom/x/Foo;->bar(I)V, "
+    "Lcom/x/Foo;->baz:I) or Java name (com.x.Foo, com.x.Foo.bar)"))]
+
+READ = ToolAnnotations(readOnlyHint=True, idempotentHint=True,
+                       openWorldHint=False)
+WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False,
+                        idempotentHint=True, openWorldHint=False)
+
+
+def build(workspace=None):
+    ws = workspace or Workspace()
+    options = {"instructions": INSTRUCTIONS}
+    if "version" in inspect.signature(Server.__init__).parameters:
+        options["version"] = __version__  # mcp >= 2
+    server = Server("deoptfuscator", **options)
+
+    def tool(annotations):
+        return server.tool(annotations=annotations, structured_output=False)
+
+    @tool(READ)
+    def overview(apk: APK) -> str:
+        """Summary of an app: package, version, SDK levels, manifest
+        components (with class ids), permissions, class and member counts,
+        the largest packages, how many class names look obfuscated, and
+        where recovered names are kept. Start here."""
+        return _call(ws.overview, apk)
+
+    @tool(WRITE)
+    def deobfuscate(
+            apk: APK,
+            output: Annotated[str | None, Field(description=(
+                "Output APK (default: <name>_deobfuscated.apk next to the "
+                "input)"))] = None,
+            config: Annotated[str, Field(description=(
+                "'default', 'aggressive' (Redex also removes unused code), "
+                "or the path of a Redex config"))] = "default",
+            sign: Annotated[bool, Field(description=(
+                "Zipalign and sign with the debug key (needs zipalign and "
+                "apksigner); not needed for analysis"))] = False) -> str:
+        """Remove counter-based opaque predicates from an APK with
+        Redex and the DeoptfuscatorPass, writing a new APK (the input is
+        not changed) and a JSON report next to it. Says which counter fields
+        were removed and which candidates were kept and why. Takes seconds
+        to minutes."""
+        return _call(ws.deobfuscate, apk, output, config, sign)
+
+    @tool(READ)
+    def list_classes(
+            apk: APK,
+            query: Annotated[str, Field(description=(
+                "Substring of the class name, in the APK or recovered "
+                "(com.x or Lcom/x/); empty for all"))] = "",
+            limit: int = 100, offset: int = 0) -> str:
+        """Classes with their ids, superclass and member counts."""
+        return _call(ws.list_classes, apk, query, limit, offset)
+
+    @tool(READ)
+    def show(
+            apk: APK, target: TARGET,
+            outline: Annotated[bool, Field(description=(
+                "Members only, without code"))] = False,
+            max_lines: int = 400) -> str:
+        """A class (fields, methods and their bytecode) or one method or
+        field, with recovered names substituted, access flags, and what each
+        method overrides. References to app code end with the target's id;
+        branch targets are offsets within the method."""
+        return _call(ws.show, apk, target, outline, max_lines)
+
+    @tool(READ)
+    def search(
+            apk: APK,
+            query: Annotated[str, Field(description=(
+                "Substring, case ignored"))],
+            kind: Literal["all", "string", "class", "method",
+                          "field"] = "all",
+            limit: int = 50) -> str:
+        """Find string constants (with the methods that use them) and
+        class, method and field names (in the APK or recovered)."""
+        return _call(ws.search, apk, query, kind, limit)
+
+    @tool(READ)
+    def xrefs(apk: APK, target: TARGET, limit: int = 100) -> str:
+        """Cross-references: the callers of a method, the methods that read
+        and write a field, or the subclasses of a class and the code that
+        uses it. Calls made by the platform (callbacks) are not visible."""
+        return _call(ws.xrefs, apk, target, limit)
+
+    @tool(WRITE)
+    def rename(
+            apk: APK, target: TARGET,
+            new_name: Annotated[str, Field(description=(
+                "New name: a simple name, or for a class also a qualified "
+                "one (com.x.Foo) to move it to another package; empty to "
+                "remove the name"))],
+            note: Annotated[str, Field(description=(
+                "Why: the evidence, in a few words"))] = "") -> str:
+        """Record a name for a class, method or field. A method is renamed
+        together with the methods it overrides or is overridden by;
+        methods that override platform methods keep their names. Refuses
+        names that would clash. The APK itself is not changed."""
+        return _call(ws.rename, apk, target, new_name, note)
+
+    @tool(WRITE)
+    def export_names(
+            apk: APK,
+            output: Annotated[str | None, Field(description=(
+                "Output file (default: next to the names file)"))] = None,
+            format: Literal["proguard", "json"] = "proguard") -> str:
+        """Write the recorded names as a ProGuard mapping (recovered name ->
+        name in the APK) or as flat JSON."""
+        return _call(ws.export_names, apk, output, format)
+
+    return server
+
+
+def _call(fn, *args):
+    try:
+        return fn(*args)
+    except ToolError as e:
+        # The SDK passes a ToolError's message on to the agent as the
+        # tool's error result; other exceptions reach it without their text.
+        raise SDKToolError(str(e)) from None
+
+
+def main(android_jar=None):
+    build(Workspace(android_jar)).run("stdio")

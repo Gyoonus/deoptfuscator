@@ -1,0 +1,72 @@
+[build-system]
+requires = ["hatchling", "hatch-fancy-pypi-readme"]
+build-backend = "hatchling.build"
+
+[project]
+name = "deoptfuscator"
+dynamic = ["version", "readme"]
+description = "Undo counter-based control-flow obfuscation in Android apps and read their code: a CLI and an MCP server for agents"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Gyoosik Kim" }]
+keywords = ["android", "apk", "dex", "deobfuscation", "reverse-engineering", "mcp", "redex"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+    "Topic :: Software Development :: Disassemblers",
+]
+dependencies = [
+    "androguard>=4.1",
+    # Older 1.x releases fail to import with current pydantic. 2.x renamed
+    # FastMCP to MCPServer, which server.py handles; both are tested.
+    "mcp>=1.21.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/Gyoonus/deoptfuscator"
+Issues = "https://github.com/Gyoonus/deoptfuscator/issues"
+
+[project.scripts]
+deoptfuscator = "deopt.cli:main"
+
+[tool.hatch.version]
+path = "src/deopt/__init__.py"
+
+# PyPI shows the README without the repository around it: point relative
+# links at GitHub and load images from raw.githubusercontent.com.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '!\[([^\]]*)\]\((?!https?://)([^)]+)\)'
+replacement = '![\1](https://raw.githubusercontent.com/Gyoonus/deoptfuscator/main/\2)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(?<!!)\[([^\]]*)\]\(#([^)]+)\)'
+replacement = '[\1](https://github.com/Gyoonus/deoptfuscator#\2)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(?<!!)\[([^\]]*)\]\((?!https?://|#)([^)]+)\)'
+replacement = '[\1](https://github.com/Gyoonus/deoptfuscator/blob/main/\2)'
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deopt"]
+
+# The driver stays at the top of the tree (the Docker image, the release
+# tarball and the tests run it from there); in a wheel it is deopt/driver.py,
+# next to the configs and the debug keystore it looks for.
+[tool.hatch.build.targets.wheel.force-include]
+"deoptfuscator.py" = "deopt/driver.py"
+"config" = "deopt/config"
+"deoptfuscator.keystore" = "deopt/deoptfuscator.keystore"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/deoptfuscator.py", "/config", "/deoptfuscator.keystore", "/README.md", "/LICENSE"]

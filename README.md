@@ -9,14 +9,26 @@ Android apps: opaque predicates driven by static counter fields (see
 [BlackHat Arsenal USA 2020](https://www.blackhat.com/us-20/arsenal/schedule/#deoptfuscator-automated-deobfuscation-of-android-bytecode-using-compilation-optimization-19958)
 and is described in the IEEE Access paper
 "[Deoptfuscator: Defeating Advanced Control-flow Obfuscation Using Android Runtime (ART)](https://ieeexplore.ieee.org/document/9791370)".
+Coding agents can use it too: an MCP server lets them deobfuscate an APK,
+read its code and record the names they work out. Everything is static,
+and no APK is installed or run.
 
-> **v2** is a re-implementation on top of [Redex](https://github.com/facebook/redex).
-> It needs no AOSP checkout, no prebuilt ART libraries and no Git LFS, and it
-> builds and runs on current Linux. The original ART-based implementation (v1)
-> that the paper describes is kept at tag
-> [`v1`](https://github.com/Gyoonus/deoptfuscator/tree/v1).
+![The deoptfuscator command on the obfuscated 2buntu fixture: a method full of opaque predicates, the same method after deobfuscate, and a recorded class name](docs/demo.gif)
 
-## Quick start (Docker)
+<sub>This is real output on the obfuscated test fixture. It shows one method with its opaque predicates (the
+counter field accesses are highlighted), the same method after
+`deobfuscate`, and a recorded name. The animation is made with
+[scripts/make_demo.py](scripts/make_demo.py).</sub>
+
+## Quick start
+
+For agents, add the MCP server ([more clients and the tools](#use-with-agents-mcp)):
+
+```sh
+claude mcp add deoptfuscator -- uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp
+```
+
+To deobfuscate an APK from the command line, use Docker:
 
 ```sh
 docker build -t deoptfuscator .
@@ -39,6 +51,125 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
 * `config/aggressive.json` additionally runs the Redex optimizations the v1
   pipeline used (inlining, CSE, peephole, ...), for smaller, easier-to-read
   code that is further from the original structure.
+
+> **v2** is a re-implementation on top of [Redex](https://github.com/facebook/redex).
+> It needs no AOSP checkout, no prebuilt ART libraries and no Git LFS, and it
+> builds and runs on current Linux. The original ART-based implementation (v1)
+> that the paper describes is kept at tag
+> [`v1`](https://github.com/Gyoonus/deoptfuscator/tree/v1).
+
+## Use with agents (MCP)
+
+`deoptfuscator mcp` serves Deoptfuscator to coding agents as an MCP server
+(stdio). An agent can deobfuscate an APK, then read its code: search
+classes and strings, show bytecode, follow cross-references, and record the
+names it works out for obfuscated classes, methods and fields. Everything is
+static: no APK is installed or run.
+
+Claude Code:
+
+```sh
+claude mcp add deoptfuscator -- uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp
+```
+
+Other MCP clients:
+
+```json
+{
+  "mcpServers": {
+    "deoptfuscator": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Gyoonus/deoptfuscator",
+               "deoptfuscator", "mcp"]
+    }
+  }
+}
+```
+
+| Tool | What it does |
+|---|---|
+| `overview` | Package, manifest components, permissions, largest packages, share of obfuscated-looking class names |
+| `deobfuscate` | Removes the counter-based opaque predicates; writes `app_deobfuscated.apk` and a JSON report next to the input (needs `redex-all`) |
+| `list_classes`, `search` | Classes; string constants (with the methods using them) and names |
+| `show` | A class or method as Dalvik bytecode, with access flags, overrides, and every reference to app code tagged with its id (`# m345`) |
+| `xrefs` | Callers of a method, readers and writers of a field, subclasses and users of a class |
+| `rename` | Records a name, with the evidence, for a class, method or field (see below) |
+| `export_names` | Writes the names as a ProGuard mapping |
+
+Classes, methods and fields are referred to by short ids (`c12`, `m345`,
+`f6`) that stay the same for a given file, or by descriptor or Java name.
+After `deobfuscate`, a method that was 34 instructions of opaque predicates
+in the 2buntu fixture reads:
+
+```
+class c75 public final Lo/ˎˎ; extends Landroid/database/sqlite/SQLiteOpenHelper;
+  method m331 public final onCreate(Landroid/database/sqlite/SQLiteDatabase;)V  // overrides Landroid/database/sqlite/SQLiteOpenHelper;
+      0000: const-string v0, "CREATE TABLE article (_id INTEGER PRIMARY KEY AUTOINCREMENT, ...);"
+      0002: invoke-virtual v2, v0, Landroid/database/sqlite/SQLiteDatabase;->execSQL(Ljava/lang/String;)V
+      0005: return-void
+```
+
+Names given with `rename` are kept in `app.names.json` next to the APK,
+shared by `app.apk` and `app_deobfuscated.apk`, and shown in place of the
+obfuscated ones from then on (`Lo/ˎˎ;` becomes
+`Lcom/twobuntu/db/ArticleHelper;`; inner classes follow their outer class's
+name). A method
+is renamed together with the methods it overrides or is overridden by;
+methods that override Android platform methods keep their names, and names
+that would clash are refused. The APK itself is never modified.
+
+Requirements: Python 3.10 or later (`uvx` installs `androguard` and `mcp`).
+`deobfuscate` also needs `redex-all` on `PATH` or in `$REDEX`, from the
+release tarball (Linux x86_64) or [built from source](#building-without-docker).
+There is no macOS build of `redex-all` yet: on a Mac, deobfuscate with the
+Docker image (not yet tested on macOS) and point the other tools at its
+output. Platform overrides are recognized with the Android SDK's
+`android.jar`, found through `ANDROID_HOME` (without it, only
+`java.lang.Object`'s methods are known).
+
+Every tool is also a command, for agents that only have a shell:
+
+```sh
+deoptfuscator overview app.apk
+deoptfuscator deobfuscate app.apk      # app_deobfuscated.apk, unsigned, and a report
+deoptfuscator show app_deobfuscated.apk m331
+deoptfuscator rename app.apk c75 com.twobuntu.db.ArticleHelper --note "SQLiteOpenHelper of the twobuntu database"
+```
+
+### Example: an agent on the 2buntu fixture
+
+An agent got only `tests/fixtures/2buntu/obfuscated.apk`, these tools and
+a one-paragraph task: find out what the app does, and recover the
+original names of its obfuscated classes, methods and fields. One session
+took 68 turns, 18 minutes and $9.63 of API use. In it, the agent did the
+following:
+
+- It called `deobfuscate` first and read only the deobfuscated APK after
+  that.
+- It named all 82 obfuscated classes and all 182 obfuscated methods that
+  do not override platform methods. It also named 301 of the 314 fields.
+  The other 13 are synthetic `this$0` fields, a name that the server
+  refused at the time; it accepts them now.
+- It described the app correctly as a news reader for 2buntu.com, and
+  named the bundled libraries: Universal Image Loader, parts of Apache
+  Commons IO, and Android support code.
+
+Checked against the original names, it got 172 of 178 right in the
+bundled image loader and 21 of 30 in the app's own code. Both are public
+open source, so some of this may be the model remembering them rather
+than reading the code. For code a model has never seen, take these
+numbers as an upper bound.
+
+The same session without `redex-all`, where the agent read the
+obfuscated code throughout, was about as accurate but covered less: 153
+methods and 265 fields. The opaque predicates make methods longer, so
+`show` cut 27 of its 145 listings at 400 lines, against 2 of 123 after
+deobfuscation. Sessions with other models and efforts cost from $0.19 to
+$23.97. Effort mattered: at medium effort, the two cheaper models named
+mostly classes and then stopped. Each of these results comes from a
+single session.
+The task, harness, transcripts and scoring are in the experiment's
+[write-up](https://github.com/Gyoonus/deoptfuscator/blob/exp/oss-cfg-matching/experiments/symbol_recovery/README.md#step-5-an-agent-with-the-mcp-server-agentnamespy).
 
 ## How it works
 
@@ -110,6 +241,22 @@ On the obfuscated 2buntu app in
 v2 proves all 585 predicates safe to fold and leaves one candidate field
 alone, a real program field.
 
+On an app obfuscated with [Obfuscapk](https://github.com/ClaudiuGeorgiu/Obfuscapk)'s
+control-flow obfuscators (`ArithmeticBranch`, `Goto`, `Reorder`):
+ringdroid, in [tests/fixtures/obfuscapk](tests/fixtures/obfuscapk/RESULTS.md):
+
+|                       | original | obfuscated | v2 on original | v2 on obfuscated |
+|-----------------------|---------:|-----------:|---------------:|-----------------:|
+| conditional branches  |      394 |        592 |            388 |          **388** |
+| instructions          |    9,424 |     32,231 |          9,062 |            9,064 |
+| mean method size      |     21.8 |       74.4 |           20.9 |             20.9 |
+
+These predicates are not counter-based, so DeoptfuscatorPass resolves none
+of them. The rest of the default pipeline removes all 198 inserted
+branches: constant propagation, dead code elimination and the other
+cleanup passes. The obfuscated app ends with as many branches as
+the original one after the same cleanup.
+
 ## Building without Docker
 
 You need the Redex build dependencies (Ubuntu 22.04 or later):
@@ -133,9 +280,13 @@ changing the pass, re-running the script only recompiles the pass.
 
 ## Limitations
 
-* Only the counter-based opaque predicates described above are handled.
-  Other control-flow obfuscation techniques, identifier renaming, string
-  encryption, class encryption and layout obfuscation are not.
+* DeoptfuscatorPass handles the counter-based opaque predicates described
+  above. Predicates that constant propagation can fold on its own, such as
+  Obfuscapk's `ArithmeticBranch`, are removed by the rest of the pipeline
+  (see [Results](#results)). Other control-flow obfuscation (for example
+  control-flow flattening), identifier renaming, string encryption, class
+  encryption and layout obfuscation are not undone. The agent tools help
+  recover names, but they do not undo renaming in the APK.
 * The safety argument covers bytecode only: code that reads the counter fields
   through reflection or JNI would see them gone.
 * The output is signed with the debug key in `deoptfuscator.keystore`

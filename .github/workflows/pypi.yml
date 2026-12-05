@@ -1,0 +1,80 @@
+name: pypi
+
+# Publishes the deoptfuscator package to PyPI for a tag such as v2.1, with
+# PyPI's trusted publishing (no token is stored here). Before the first run,
+# add this repository, workflow file `pypi.yml` and environment `pypi` as a
+# trusted publisher of the project on PyPI (see docs/releasing.md). The tag
+# must match the version in src/deopt/__init__.py (v2.1 for 2.1.0). Runs when
+# such a tag is pushed, or by hand for an existing tag.
+on:
+  push:
+    tags: ["v2*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish, e.g. v2.1"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check --strict dist/*
+
+      - name: Check that the tag matches the version
+        run: |
+          python - <<'EOF'
+          import os, re
+          from packaging.version import Version
+          tag = os.environ["TAG"].removeprefix("v")
+          text = open("src/deopt/__init__.py", encoding="utf-8").read()
+          version = re.search(r'__version__ = "([^"]+)"', text).group(1)
+          if Version(tag) != Version(version) or Version(version).is_devrelease:
+              raise SystemExit(f"tag {tag} does not match version {version}")
+          EOF
+
+      # Without redex-all: deobfuscate is covered by the golden test in ci.
+      - name: Smoke test the wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install dist/*.whl
+          "$RUNNER_TEMP/venv/bin/python" tests/smoke_package.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/deoptfuscator/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1

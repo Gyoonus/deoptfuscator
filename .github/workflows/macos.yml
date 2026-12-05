@@ -1,0 +1,105 @@
+name: macos
+
+# Builds redex-all with the DeoptfuscatorPass on macOS (Apple silicon),
+# packages the macOS tarball (scripts/package_release.sh bundles Homebrew's
+# Boost and JsonCpp into it) and runs the golden test with the packaged
+# binary. Redex's own CI does not build on macOS, so a Redex update can break
+# the macOS build without breaking the Linux one; this workflow runs whenever
+# the build or packaging changes.
+on:
+  push:
+    paths:
+      - .github/workflows/macos.yml
+      - scripts/build_redex.sh
+      - scripts/package_release.sh
+      - REDEX_COMMIT
+  pull_request:
+    paths:
+      - .github/workflows/macos.yml
+      - scripts/build_redex.sh
+      - scripts/package_release.sh
+      - REDEX_COMMIT
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to build (default: the caller's)"
+        type: string
+        default: ""
+      version:
+        description: "Version in the tarball's name"
+        type: string
+        default: dev
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Homebrew's libraries, which are bundled into the tarball, need at least
+    # the macOS version they were built for, so build on the oldest Apple
+    # silicon image GitHub still offers (macos-14 was retired by 2026-12).
+    runs-on: macos-15
+    timeout-minutes: 300
+    env:
+      VERSION: ${{ inputs.version || 'dev' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Install build tools
+        id: deps
+        run: |
+          brew install cmake ninja boost jsoncpp dylibbundler
+          echo "versions=$(brew list --versions boost jsoncpp | tr ' \n' '-_')" \
+            >> "$GITHUB_OUTPUT"
+
+      # The first build compiles all of Redex (well over an hour here). The
+      # build directory is saved even when the build fails, so that the next
+      # attempt resumes instead of starting over.
+      - name: Restore build directory
+        uses: actions/cache/restore@v4
+        with:
+          path: build
+          key: redex-macos15-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: redex-macos15-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-
+
+      - name: Build redex-all
+        id: build
+        run: scripts/build_redex.sh
+
+      - name: Save build directory
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: build
+          key: redex-macos15-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Check that the pass is registered
+        run: build/redex-build/redex-all --show-passes | grep DeoptfuscatorPass
+
+      - name: Package
+        timeout-minutes: 10
+        run: |
+          scripts/package_release.sh build/redex-build/redex-all "$VERSION" dist
+          tar -tzvf dist/*.tar.gz
+
+      # The runner image has the Android SDK; its build-tools provide
+      # zipalign, apksigner and dexdump. No APK is run: the test compares
+      # dexdump disassembly.
+      - name: Golden test with the packaged binary
+        run: |
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP"
+          pkg="$(echo "$RUNNER_TEMP"/deoptfuscator-*)"
+          cat "$pkg/INSTALL.txt"
+          otool -L "$pkg/bin/redex-all"
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          export PATH="$bt:$PATH" REDEX="$pkg/bin/redex-all"
+          python3 tests/test_golden.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deoptfuscator-macos-arm64
+          path: dist/*.tar.gz

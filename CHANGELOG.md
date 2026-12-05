@@ -6,6 +6,32 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- MCP server for agents, `deoptfuscator mcp` (`src/deopt/`): `deobfuscate`,
+  `overview`, `list_classes`, `search`, `show` (bytecode with ids and
+  recovered names), `xrefs`, `rename` (names kept in `app.names.json`,
+  applied to overriding methods together, refused for platform overrides
+  and clashes) and `export_names` (ProGuard mapping). Each tool is also a
+  `deoptfuscator` subcommand (`deoptfuscator deobfuscate APK` included).
+  `tests/test_agent.py` covers them.
+- PyPI packaging: the `pypi` workflow publishes the package for a `v2*` tag
+  with trusted publishing (not run yet: Actions is locked for the account;
+  see `docs/releasing.md`). The `package` job in `ci` builds the wheel and
+  runs `tests/smoke_package.py` on it. The README is rewritten for PyPI at
+  build time (relative links to GitHub).
+- `tests/fixtures/2buntu/`: `LICENSE` (the app's MIT license),
+  `LICENSE.Apache-2.0` and `NOTICE.txt` (the upstream source, bundled
+  libraries and fonts, and what is still unknown).
+- README: results on the Obfuscapk fixture. Redex's own cleanup removes
+  every branch that `ArithmeticBranch`, `Goto` and `Reorder` insert, and
+  the Limitations section now says so.
+- README: an animated demo on the first screen (`docs/demo.gif`), made from
+  real output by `scripts/make_demo.py`. The agent setup now comes first in
+  the quick start.
+- `pyproject.toml`: the `deoptfuscator` Python package and command,
+  installable with `uvx --from git+https://github.com/Gyoonus/deoptfuscator`.
+- `macos` workflow: builds and packages `redex-all` on Apple silicon and runs
+  the golden test with the packaged binary (not run yet: Actions is locked
+  for the account).
 - `CLAUDE.md` with the project's scope of work, build and test notes.
 - `scripts/sandbox/`: scripts for an isolated KVM analysis VM whose egress is
   limited to `api.anthropic.com` (not yet run; see its README).
@@ -17,6 +43,10 @@ All notable changes to this project are documented here. The format follows
 - `tests/dexmetrics.py`: branch count and method size (mean, median, max).
 
 ### Changed
+- `deoptfuscator.py`: the work is in `deobfuscate()`, which returns the
+  output path and the pass's report; the command line is unchanged.
+- `scripts/build_redex.sh` and `scripts/package_release.sh` also work on
+  macOS; tarballs are named after the platform.
 - Release workflow: can be run by hand for an existing tag
   (`workflow_dispatch`), lowercases the GHCR image name, uses
   `RELEASE_NOTES_<tag>.md` for new releases when present.

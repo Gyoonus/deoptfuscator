@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Package a Linux x86_64 release tarball.
+# Package a release tarball for the machine it runs on.
 #
 #   scripts/package_release.sh REDEX_ALL VERSION OUT_DIR
 #
-# Writes OUT_DIR/deoptfuscator-VERSION-linux-x86_64.tar.gz containing
+# Writes OUT_DIR/deoptfuscator-VERSION-PLATFORM.tar.gz, where PLATFORM is
+# linux-x86_64, linux-arm64, macos-arm64 or macos-x86_64, containing
 # bin/redex-all (stripped), the driver, the configs and the debug keystore.
+# On macOS, the non-system libraries redex-all loads (Boost, JsonCpp and what
+# they pull in from Homebrew) are copied into lib/ with dylibbundler
+# (`brew install dylibbundler`), so the tarball does not need Homebrew.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,20 +16,30 @@ REDEX_ALL="$1"
 VERSION="$2"
 OUT="$3"
 
-NAME="deoptfuscator-${VERSION}-linux-x86_64"
+case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64) PLATFORM=linux-x86_64 ;;
+  Linux-aarch64) PLATFORM=linux-arm64 ;;
+  Darwin-arm64) PLATFORM=macos-arm64 ;;
+  Darwin-x86_64) PLATFORM=macos-x86_64 ;;
+  *) echo "unsupported platform: $(uname -s)-$(uname -m)" >&2; exit 1 ;;
+esac
+
+NAME="deoptfuscator-${VERSION}-${PLATFORM}"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 DIR="$STAGE/$NAME"
 
 mkdir -p "$DIR/bin" "$OUT"
 cp "$REDEX_ALL" "$DIR/bin/redex-all"
-strip "$DIR/bin/redex-all" 2>/dev/null || true
 chmod 755 "$DIR/bin/redex-all"
+strip "$DIR/bin/redex-all" 2>/dev/null || true
 cp -r "$ROOT/deoptfuscator.py" "$ROOT/deoptfuscator.keystore" "$ROOT/config" \
   "$ROOT/LICENSE" "$ROOT/README.md" "$DIR/"
 
-cat > "$DIR/INSTALL.txt" <<EOF
-Deoptfuscator ${VERSION} for Linux x86_64
+case "$PLATFORM" in
+linux-*)
+  cat > "$DIR/INSTALL.txt" <<EOF
+Deoptfuscator ${VERSION} for Linux (${PLATFORM#linux-})
 
 bin/redex-all was built on Ubuntu 24.04. Install its runtime libraries and
 the APK tools:
@@ -40,6 +54,60 @@ Then run:
 
 On other systems, use the Docker image or build from source (README.md).
 EOF
+  ;;
+macos-*)
+  mkdir -p "$DIR/lib"
+  # dylibbundler asks on stdin for libraries it cannot find; give it none so
+  # that it cannot wait for an answer.
+  dylibbundler -cd -of -b -x "$DIR/bin/redex-all" -d "$DIR/lib" \
+    -p @executable_path/../lib/ < /dev/null
+  shopt -s nullglob
+  FILES=("$DIR/bin/redex-all" "$DIR"/lib/*.dylib)
+  shopt -u nullglob
+  # Changing load commands invalidates code signatures, and Apple silicon
+  # does not run unsigned code: sign everything again, ad hoc.
+  for f in "${FILES[@]}"; do
+    codesign --force --sign - "$f"
+  done
+  # Nothing may still load from Homebrew or another non-system location.
+  LOADS="$(otool -L "${FILES[@]}")"
+  if grep -E '^[[:space:]]+/' <<< "$LOADS" \
+      | grep -vE '^[[:space:]]+/(usr/lib|System)/'; then
+    echo "error: the libraries above are not bundled" >&2
+    exit 1
+  fi
+  # The oldest macOS that can run the tarball is the newest minimum OS
+  # version among the binary and the bundled libraries.
+  MINOS="$(for f in "${FILES[@]}"; do
+      otool -l "$f" | awk '$1 == "minos" {print $2; exit}'
+    done | sort -t. -k1,1n -k2,2n | tail -n 1)"
+  case "$PLATFORM" in
+    macos-arm64) CPU="Apple silicon" ;;
+    *) CPU="Intel" ;;
+  esac
+  cat > "$DIR/INSTALL.txt" <<EOF
+Deoptfuscator ${VERSION} for macOS (${CPU})
+
+Needs macOS ${MINOS} or later and Python 3. bin/redex-all was built with
+Homebrew's Boost and JsonCpp, which are bundled in lib/.
+
+  python3 deoptfuscator.py app.apk     # writes app_deobfuscated.apk
+
+Signing the output needs zipalign and apksigner from the Android SDK
+build-tools on PATH (apksigner also needs Java), for example:
+
+  export PATH="\$HOME/Library/Android/sdk/build-tools/<version>:\$PATH"
+
+Without them, pass --no-sign: the unsigned APK is enough for static analysis.
+
+If macOS refuses to run bin/redex-all because it cannot check it for malicious
+software (the binaries are not notarized), remove the quarantine attribute
+from the extracted directory:
+
+  xattr -dr com.apple.quarantine ${NAME}
+EOF
+  ;;
+esac
 
 tar -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"
 echo "$OUT/$NAME.tar.gz"

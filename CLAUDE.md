@@ -19,10 +19,12 @@ ART libraries, Git LFS).
 | Path | Contents |
 |---|---|
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
-| `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs |
+| `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
+| `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
+| `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
-| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball) |
-| `tests/` | `dexmetrics.py`, `test_golden.py`, fixtures |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`) |
+| `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
 
 ## Scope of work
@@ -92,6 +94,10 @@ python3 tests/test_golden.py
   `--fetch` (network), then without it (offline).
 - Inside the image: `docker run --rm --entrypoint python3 deoptfuscator
   /opt/deoptfuscator/tests/test_golden.py`
+- Agent tools: `python3 tests/test_agent.py` (needs `androguard` and `mcp`,
+  e.g. `pip install -e .`; its deobfuscate test needs `redex-all`). It
+  parses the 2buntu fixture, checks renaming rules and drives the MCP server
+  over stdio.
 
 When changing the pass, also check its report (`--keep-workdir`, then
 `out/meta/deoptfuscator-report.json`): every removed field must be justified,
