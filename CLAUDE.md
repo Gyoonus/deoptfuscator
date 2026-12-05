@@ -23,8 +23,8 @@ ART libraries, Git LFS).
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
-| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball) |
-| `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, fixtures |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`) |
+| `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
 
 ## Scope of work

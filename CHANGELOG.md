@@ -11,7 +11,16 @@ All notable changes to this project are documented here. The format follows
   recovered names), `xrefs`, `rename` (names kept in `app.names.json`,
   applied to overriding methods together, refused for platform overrides
   and clashes) and `export_names` (ProGuard mapping). Each tool is also a
-  `deoptfuscator` subcommand. `tests/test_agent.py` covers them.
+  `deoptfuscator` subcommand (`deoptfuscator deobfuscate APK` included).
+  `tests/test_agent.py` covers them.
+- PyPI packaging: the `pypi` workflow publishes the package for a `v2*` tag
+  with trusted publishing (not run yet: Actions is locked for the account;
+  see `docs/releasing.md`). The `package` job in `ci` builds the wheel and
+  runs `tests/smoke_package.py` on it. The README is rewritten for PyPI at
+  build time (relative links to GitHub).
+- README: an animated demo on the first screen (`docs/demo.gif`), made from
+  real output by `scripts/make_demo.py`. The agent setup now comes first in
+  the quick start.
 - `pyproject.toml`: the `deoptfuscator` Python package and command,
   installable with `uvx --from git+https://github.com/Gyoonus/deoptfuscator`.
 - `macos` workflow: builds and packages `redex-all` on Apple silicon and runs

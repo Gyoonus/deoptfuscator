@@ -9,14 +9,26 @@ Android apps: opaque predicates driven by static counter fields (see
 [BlackHat Arsenal USA 2020](https://www.blackhat.com/us-20/arsenal/schedule/#deoptfuscator-automated-deobfuscation-of-android-bytecode-using-compilation-optimization-19958)
 and is described in the IEEE Access paper
 "[Deoptfuscator: Defeating Advanced Control-flow Obfuscation Using Android Runtime (ART)](https://ieeexplore.ieee.org/document/9791370)".
+Coding agents can use it too: an MCP server lets them deobfuscate an APK,
+read its code and record the names they work out. Everything is static,
+and no APK is installed or run.
 
-> **v2** is a re-implementation on top of [Redex](https://github.com/facebook/redex).
-> It needs no AOSP checkout, no prebuilt ART libraries and no Git LFS, and it
-> builds and runs on current Linux. The original ART-based implementation (v1)
-> that the paper describes is kept at tag
-> [`v1`](https://github.com/Gyoonus/deoptfuscator/tree/v1).
+![The deoptfuscator command on the obfuscated 2buntu fixture: a method full of opaque predicates, the same method after deobfuscate, and a recorded class name](docs/demo.gif)
 
-## Quick start (Docker)
+<sub>This is real output on the obfuscated test fixture. It shows one method with its opaque predicates (the
+counter field accesses are highlighted), the same method after
+`deobfuscate`, and a recorded name. The animation is made with
+[scripts/make_demo.py](scripts/make_demo.py).</sub>
+
+## Quick start
+
+For agents, add the MCP server ([more clients and the tools](#use-with-agents-mcp)):
+
+```sh
+claude mcp add deoptfuscator -- uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp
+```
+
+To deobfuscate an APK from the command line, use Docker:
 
 ```sh
 docker build -t deoptfuscator .
@@ -39,6 +51,12 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
 * `config/aggressive.json` additionally runs the Redex optimizations the v1
   pipeline used (inlining, CSE, peephole, ...), for smaller, easier-to-read
   code that is further from the original structure.
+
+> **v2** is a re-implementation on top of [Redex](https://github.com/facebook/redex).
+> It needs no AOSP checkout, no prebuilt ART libraries and no Git LFS, and it
+> builds and runs on current Linux. The original ART-based implementation (v1)
+> that the paper describes is kept at tag
+> [`v1`](https://github.com/Gyoonus/deoptfuscator/tree/v1).
 
 ## Use with agents (MCP)
 
