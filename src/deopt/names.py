@@ -17,8 +17,11 @@ abstract assert boolean break byte case catch char class const continue
 default do double else enum extends final finally float for goto if
 implements import instanceof int interface long native new package private
 protected public return short static strictfp super switch synchronized this
-throw throws transient try void volatile true false null var record yield
+throw throws transient try void volatile true false null
 """.split())  # noqa: SIM905
+# Fine as method, field and package names, but not as type names (JLS 3.9).
+RESTRICTED_TYPE_NAMES = frozenset({"permits", "record", "sealed", "var",
+                                   "yield"})
 PRIMITIVES = {"V": "void", "Z": "boolean", "B": "byte", "S": "short",
               "C": "char", "I": "int", "J": "long", "F": "float",
               "D": "double"}
@@ -38,7 +41,10 @@ def names_path(apk):
 
 
 def check_identifier(name, what):
-    if not name.isidentifier() or name in JAVA_KEYWORDS:
+    # Java identifiers may contain '$', and javac's own names do (this$0,
+    # val$x, $VALUES, access$000); Python's do not.
+    if not name.replace("$", "_").isidentifier() or name in JAVA_KEYWORDS \
+            or what == "class" and name in RESTRICTED_TYPE_NAMES:
         raise RenameError(f"{name!r} is not a valid Java {what} name")
 
 

@@ -132,6 +132,18 @@ class ToolsTest(unittest.TestCase):
         with self.assertRaisesRegex(ToolError, "already named"):
             self.ws.rename(self.apk, fields[1].id, "counter")
 
+    def test_rename_takes_java_identifiers(self):
+        # Java allows '$' (javac's synthetic names have it) and contextual
+        # keywords as member names; agents use both.
+        fields = list(self.p.classes[HELPER].fields.values())
+        self.ws.rename(self.apk, fields[0].id, "this$0")
+        self.ws.rename(self.apk, fields[1].id, "record")
+        with self.assertRaisesRegex(ToolError, "not a valid"):
+            self.ws.rename(self.apk, PROVIDER, "record")
+        # An inner class given as Outer$Inner is told to give Inner only.
+        with self.assertRaisesRegex(ToolError, "without '\\$'"):
+            self.ws.rename(self.apk, LISTENER, "ArticleListFragment$Listener")
+
     def test_parallel_renames_are_all_kept(self):
         # Agents call tools in parallel; no rename may be lost.
         fields = [*self.p.classes[HELPER].fields.values(),
