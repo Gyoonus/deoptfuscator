@@ -30,3 +30,27 @@ jobs:
         run: |
           docker run --rm --entrypoint python3 deoptfuscator:ci \
             /opt/deoptfuscator/tests/test_golden.py
+
+  # The Python package as PyPI would get it: build, check the metadata, and
+  # run the agent tools from the installed wheel (without redex-all).
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check --strict dist/*
+
+      - name: Smoke test the wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install dist/*.whl
+          "$RUNNER_TEMP/venv/bin/python" tests/smoke_package.py
