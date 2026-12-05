@@ -13,6 +13,7 @@ library code in it by matching it against the library's published build.
 | 2 | [keys.py](keys.py) | Which real keys are left in v2, and for how many methods? |
 | 3 | [libnames.py](libnames.py) | How much of the embedded library gets its original names back? |
 | 4 | [llmnames.py](llmnames.py) | Can a model name the code, and do v2 and step 3 help it? |
+| 5 | [agentnames.py](agentnames.py) | How many names does an agent recover on its own with Deoptfuscator's MCP server? |
 
 [apkinfo.py](apkinfo.py) is the shared static model: classes, methods,
 fields and per-method references parsed with androguard, resolved against
@@ -505,6 +506,221 @@ public since 2013, so it may be in the model's training data too; whether
 the model recalls any of it is not known. This is not the unseen test set
 above.
 
+## Step 5: an agent with the MCP server ([agentnames.py](agentnames.py))
+
+**Run on 2026-12-05**: the same model and effort (`medium`) as step 4, one
+session. Results: [results/agentnames.json](results/agentnames.json)
+(settings, usage, tool calls, scores, every scored answer with the agent's
+note, and its final message), the names it recorded with their notes
+([results/agentnames.names.json](results/agentnames.names.json)), and one
+entry per turn with its tool calls and token counts
+([results/agentnames.trace.json](results/agentnames.trace.json)).
+
+Step 4 sent one request per class family, with the code already
+deobfuscated and rendered by this experiment, and asked for one name per
+listed id. Here the model got only the obfuscated APK and the eight tools
+of Deoptfuscator's MCP server (`deoptfuscator mcp`, at commit `7564b2f` of
+the main repository): `overview`, `deobfuscate`, `list_classes`, `show`,
+`search`, `xrefs`, `rename` and `export_names`. It decided itself what to
+read and what to name. The names it recorded with `rename` were scored on
+step 4's test sets: the 178 UIL identifiers (the items of step 4's `v2`
+condition) and the 30 identifiers of the app's own code that appnames.py
+maps to the public source. The scoring is step 4's. An identifier the
+agent did not name counts as not answered.
+
+The harness is a plain tool-use loop over the Claude API. It is not
+Claude Code, which would need the API key in `ANTHROPIC_API_KEY`. The
+system prompt is one paragraph saying that the tools are the only ones and
+that the analysis is static, followed by the MCP server's own
+instructions, as an MCP client gives them. The task, in full (`WORK` is
+the absolute path of the work directory, which holds a copy of the
+fixture):
+
+> WORK/app.apk is an obfuscated Android app. Use the deoptfuscator tools to
+> find out what it does and to recover the original names of its
+> obfuscated classes, methods and fields. Record every name you can work
+> out with rename, with a short note on the evidence. Cover the whole app,
+> including any libraries bundled in it. When you are done, reply with a
+> short summary of the app and of what you named.
+
+The settings:
+
+- server-side refusal fallbacks on;
+- prompt caching on the system prompt and on the end of the conversation;
+- server-side clearing of old tool results once a request passes 150K
+  input tokens, keeping the last 20 tool uses and the results of `rename`;
+- a system message asking the agent to wrap up at $20, and a hard stop at
+  $25;
+- tool calls may only name files in the run's work directory.
+
+### What the agent did
+
+It ended on its own after 68 turns (18 minutes). No budget message was
+needed, there were no refusals or API errors, and every turn was served by
+the requested model.
+
+- It called `overview`, then `deobfuscate`, and from then on read only
+  `app_deobfuscated.apk`.
+- It read with `show`: 123 calls, of which 82 showed a whole class, 24 a
+  class outline and 17 a single method. It recorded names in batches of up
+  to 41 `rename` calls per turn.
+- It used `xrefs` once and `search` never.
+- It named every class in package `o` (82, plus the 12 anonymous classes
+  there) and all 182 obfuscated methods that do not override platform
+  methods.
+- It named 301 of the 314 obfuscated fields. The 13 it left are synthetic
+  outer-instance fields: the server had refused `this$0` (below).
+- It ended with `export_names` and a summary. The summary identifies the
+  app as a 2buntu.com news reader and names the bundled libraries:
+  Universal Image Loader, parts of Apache Commons IO, and Android support
+  code.
+
+537 of the 545 `rename` calls were recorded. The server refused the other
+8. Five were javac's synthetic names: `this$0`, `val$failType`, `$VALUES`,
+`$SwitchMap$android$widget$ImageView$ScaleType` and
+`access$getTypeface`. The server's identifier check rejected `$`,
+although Java identifiers may contain it. The other three gave an inner
+class as `Outer$Inner` and got the same "not a valid Java class name"
+message, which hid the hint to give only the inner name. The agent then
+gave the inner names alone (`CancelRunnable`, `FailRunnable`). Both
+problems are fixed in the main repository (commit `9437905`), after this
+run. Step 4 does not score synthetic names, so the refusals do not change
+the scores below.
+
+### Results
+
+| Test set | Kind | n | answered | exact | exact % | sub-token F1 |
+|---|---|---|---|---|---|---|
+| library | class | 36 | 36 | 36 | 100.0 | 1.000 |
+| | method | 73 | 73 | 67 | 91.8 | 0.967 |
+| | field | 69 | 69 | 69 | 100.0 | 1.000 |
+| app | class | 12 | 12 | 11 | 91.7 | 0.958 |
+| | method | 3 | 3 | 3 | 100.0 | 1.000 |
+| | field | 15 | 15 | 7 | 46.7 | 0.636 |
+
+Exact matches over each test set:
+
+| | library (178) | app (30) |
+|---|---|---|
+| step 4, obfuscated | 156 (87.6%) | - |
+| step 4, v2 | 159 (89.3%) | - |
+| step 4, v2+context (step 3's names given) | 170 (95.5%) | 16 (53%) |
+| step 5, agent | **172 (96.6%)** | **21 (70%)** |
+
+On the library, the agent got right all 159 identifiers that step 4's v2
+condition got right, plus 13 more. Against v2+context, it got 5 right that
+v2+context got wrong and 3 wrong that v2+context got right.
+
+The 13 identifiers that only the agent got right:
+
+- `BaseDiscCache` and `LruDiscCache` (step 4: `Disk`). The agent's note for
+  `BaseDiscCache` quotes the class's own error message, `cacheDir argument
+  must be not null`.
+- `ImageSizeUtils` and its 4 scored members, which step 4 named
+  `DownsampleStrategy`, `calculateSampleSize`, and so on on v2.
+- `ImageDecoder` and `decode` (v2: `BitmapTransformation`, `transform`).
+- `ImageSize` (v2: `Size`).
+- `ImageLoader.emptyListener` (v2: `defaultListener`).
+- UIL's logger `L` (v2: `Logger`).
+- `BlockingDeque` (v2: `LinkedBlockingDeque`). `show` marks interfaces
+  (`public interface abstract`), and step 4's prompts did not (the TODO in
+  step 4). The agent's note: "interface extending Queue+BlockingQueue
+  implemented by LinkedBlockingDeque".
+
+**How much of this is recall.** Step 4's v2+context condition told the
+model the library's package; here nobody did. The agent identified
+Universal Image Loader from the code, and its summary says it matched the
+classes "against UIL's real source". It had no source, only the tools, so
+that is the model's memory of the library. Its notes cite evidence from the
+code (strings, types, call targets). Yet the names follow UIL's own
+wording, including the spelling `Disc` that step 4 never produced. As in
+step 4, the run cannot separate recall from inference, and on this library
+the scores are an upper bound.
+
+**Wrong on the library** (6 of 178, all methods):
+
+- **4 cannot get the expected name**: `LruMemoryCache.get`, `put` and
+  `remove`, and `FuzzyKeyMemoryCache.put`. In the app, each of these
+  classes has two methods with the same descriptor for each operation:
+  - a public synthetic one, which implements the `MemoryCache` interface
+    method;
+  - a private one, which has the body.
+
+  Step 3 gave the expected name to the private one. The agent named the
+  interface methods `get`, `put` and `remove`, and with them the
+  implementing synthetic methods. The names file then refuses the same name
+  for the private method, which has the same descriptor in the same class
+  (checked: `m435 ... is already named 'get' with the same descriptor`). So
+  the agent named the private methods `getInternal`, `putInternal` and
+  `removeInternal`. Step 4 had no such check, and its v2+context condition
+  got 3 of these 4 right.
+- `DiskLruCache.getMaxFileCount()` became `accessValueCount` (note:
+  "synthetic, constant 1"). Step 4 also missed it, and whether step 3's
+  name is right is not known (see step 4).
+- `DiskLruCache$1.call()` became `callInternal`, next to the bridge
+  `call()Ljava/lang/Object;` that kept its name. Step 4 made the same kind
+  of error (`doCall`). The server would have accepted `call` here: the
+  descriptors differ.
+
+**On the app's own code**, 21 of 30, against step 4's 16:
+
+- `ArticleHelper` (step 4: `DatabaseHelper`) and `ArticleCommentsActivity`
+  are now right. Step 4 had given `ArticleDetailActivity` to both that
+  class and the real `ArticleDetailActivity`. Here one session saw both,
+  and the server refuses a second class with the same name.
+- The implementation of `onArticleSelected` in `ArticleListActivity` is now
+  right: `rename` names a method together with the method it implements.
+  Step 4 asked about the two in different requests.
+- Of the fields, `mHelper` in `ArticleProvider` and `mURL` (as `mUrl`) are
+  now right.
+- Still wrong:
+  - `TwobuntuApplication`, named `StoryApplication` after the APK's
+    package `com.nsr.story`. The note marks it as a guess.
+  - 8 fields. These are mostly the plausible names step 4 also gave:
+    `PROJECTION` for `mColumns` (twice), `sUriMatcher`, `mActivatedPosition`,
+    `TO`. The others are `EXTRA_NOTIFICATIONS` for `ARG_NOTIFICATIONS`,
+    `mArticleId` for `mID`, and `mHelper` for `UpdateService.mDatabase`.
+
+The 30 identifiers are few, and this is one session with one sample (as in
+step 4, TODO: repeat to measure the variation). The app's source has been
+public since 2013, so recall cannot be ruled out here either.
+
+### Cost
+
+68 requests. All costs below are at $4 / $20 per million input / output
+tokens, $5 per million tokens written to the cache and $0.20 per million
+read from it:
+
+| | tokens | USD |
+|---|---|---|
+| uncached input | 528 | 0.00 |
+| written to the cache | 1,133,771 | 5.67 |
+| read from the cache | 7,920,156 | 1.58 |
+| output (thinking included) | 118,675 | 2.37 |
+| **total** | | **9.63** |
+
+Step 4 cost $4.29 for 120 requests over its three conditions. Most of
+step 5's cost is cache writes. Every tool result is written to the cache
+once. Each time the server clears old tool results, the rest of the
+conversation is written again; that happened 5 times (turns 29, 38, 41, 54
+and 57, 85 results and 170K tokens in all). The largest request was 240K
+tokens, above the 150K at which clearing starts. TODO: why the clearing
+did not keep requests nearer 150K has not been looked into; the last 20
+tool uses, which it keeps, include large `show` results.
+
+What a run does:
+
+- The model reads the fixture's code through the tools and sends it to
+  the Claude API.
+- The MCP server only parses the APK, and `deobfuscate` runs `redex-all`
+  on its dex files. Nothing is installed or executed.
+- The harness passes the server a minimal environment, without the API
+  key, and refused no call: every call named a file in the work
+  directory.
+- The conversation is saved after every turn (`--resume` continues an
+  interrupted run). The saved state, the APKs and the names file stay in
+  the work directory, outside git.
+
 ## Limitations
 
 - One app and one library. The number of UIL classes present in the app is
@@ -525,6 +741,10 @@ above.
   expected names are step 3's, so a step-3 error counts against the model
   (`getMaxFileCount`, above). The app's own code adds only 30 scored
   identifiers, in one condition.
+- Step 5 is one session. Its library score comes with the same recall
+  caveat, stronger because the agent named the library itself. Four of its
+  six misses are names that the names file cannot give, because they would
+  clash (above).
 
 ## Reproduce
 
@@ -573,4 +793,17 @@ git clone https://github.com/2buntu/2buntu-android-app APP_SRC  # 4b05f1b
 python3 appnames.py --source APP_SRC --apk v2.apk \
     --pairs results/libnames_v2.pairs.json --llm results/llmnames.json \
     --work APP_WORK --out results/appnames.json
+```
+
+Step 5 needs Deoptfuscator's MCP server and the Python packages anthropic
+and mcp, and scores against `results/llmnames.json` and
+`results/appnames.json`. The server needs `redex-all` for `deobfuscate`.
+The run sends requests to the Claude API; `--score-only` rescores a
+finished run without requests:
+
+```sh
+pip install anthropic "deoptfuscator @ git+https://github.com/Gyoonus/deoptfuscator@7564b2f"
+python3 agentnames.py --apk ../../tests/fixtures/2buntu/obfuscated.apk \
+    --work AGENT_WORK --model MODEL --api-key-env NAME --redex "$REDEX" \
+    --out results/agentnames.json [--dry-run | --resume | --score-only]
 ```
