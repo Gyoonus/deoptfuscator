@@ -117,6 +117,41 @@ deoptfuscator show app.apk m331
 deoptfuscator rename app.apk c75 com.twobuntu.db.ArticleHelper --note "SQLiteOpenHelper of the twobuntu database"
 ```
 
+### Example: an agent on the 2buntu fixture
+
+An agent got only `tests/fixtures/2buntu/obfuscated.apk`, these tools and
+a one-paragraph task: find out what the app does, and recover the
+original names of its obfuscated classes, methods and fields. One session
+took 68 turns, 18 minutes and $9.63 of API use. In it, the agent did the
+following:
+
+- It called `deobfuscate` first and read only the deobfuscated APK after
+  that.
+- It named all 82 obfuscated classes and all 182 obfuscated methods that
+  do not override platform methods. It also named 301 of the 314 fields.
+  The other 13 are synthetic `this$0` fields, a name that the server
+  refused at the time; it accepts them now.
+- It described the app correctly as a news reader for 2buntu.com, and
+  named the bundled libraries: Universal Image Loader, parts of Apache
+  Commons IO, and Android support code.
+
+Checked against the original names, it got 172 of 178 right in the
+bundled image loader and 21 of 30 in the app's own code. Both are public
+open source, so some of this may be the model remembering them rather
+than reading the code. For code a model has never seen, take these
+numbers as an upper bound.
+
+The same session without `redex-all`, where the agent read the
+obfuscated code throughout, was about as accurate but covered less: 153
+methods and 265 fields. The opaque predicates make methods longer, so
+`show` cut 27 of its 145 listings at 400 lines, against 2 of 123 after
+deobfuscation. Sessions with other models and efforts cost from $0.19 to
+$23.97. Effort mattered: at medium effort, the two cheaper models named
+mostly classes and then stopped. Each of these results comes from a
+single session.
+The task, harness, transcripts and scoring are in the experiment's
+[write-up](https://github.com/Gyoonus/deoptfuscator/blob/exp/oss-cfg-matching/experiments/symbol_recovery/README.md#step-5-an-agent-with-the-mcp-server-agentnamespy).
+
 ## How it works
 
 The obfuscation technique Deoptfuscator targets drives opaque predicates with
