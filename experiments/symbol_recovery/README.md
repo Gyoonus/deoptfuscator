@@ -12,7 +12,7 @@ library code in it by matching it against the library's published build.
 | 1 | [keys.py](keys.py) | Which keys does the control-flow obfuscation fake, and does v2 remove them? |
 | 2 | [keys.py](keys.py) | Which real keys are left in v2, and for how many methods? |
 | 3 | [libnames.py](libnames.py) | How much of the embedded library gets its original names back? |
-| 4 | [llmnames.py](llmnames.py) | Can a model name the code, and do v2 and step 3 help it? (prepared, not run: TODO) |
+| 4 | [llmnames.py](llmnames.py) | Can a model name the code, and do v2 and step 3 help it? |
 
 [apkinfo.py](apkinfo.py) is the shared static model: classes, methods,
 fields and per-method references parsed with androguard, resolved against
@@ -243,9 +243,11 @@ These are kept here because the checks above found them:
 
 ## Step 4: names from a model ([llmnames.py](llmnames.py))
 
-**Status: prepared, not run.** The prompts and the test set are ready and
-checked. No model has been asked yet, so there are no results (TODO: run
-it with an API key and add the results here).
+**Run on 2026-12-05**: one model, effort `medium`, one request per class
+family and condition. Results:
+[results/llmnames.json](results/llmnames.json), which records the model ID,
+the scores, every scored answer (`items`) and the names proposed for the
+families that cannot be scored.
 
 The library code that step 3 named is the test set: its original names are
 known, so a model's proposals can be scored. Each request shows one class
@@ -278,25 +280,140 @@ With `--name-rest`, the 33 families that contain no mapped class (the app's
 own code and the other libraries in it) are named too, with the full
 context. Those proposals are stored but cannot be scored.
 
-The prepared run (`--dry-run` writes the prompts without calling the API):
+The requests (`--dry-run` writes the same prompts without calling the
+API). Tokens are per condition, summed from the cached responses;
+`results/llmnames.json` has the totals.
 
 | | obfuscated | v2 | v2+context | rest |
 |---|---|---|---|---|
 | requests (one per family) | 29 | 29 | 29 | 33 |
 | scored classes / methods / fields | 36 / 73 / 69 | 36 / 73 / 69 | 36 / 73 / 69 | - |
 | prompt characters | 565,007 | 290,952 | 321,112 | 164,073 |
+| input tokens | 318,170 | 169,129 | 180,399 | 88,157 |
+| output tokens (thinking included) | 22,676 | 17,374 | 16,881 | 6,455 |
 
 For the same families, v2's prompts are about half the size of the
-obfuscated ones: the counter updates, opaque branches and dead code that v2
-and Redex remove. All four conditions together come to about 450K input
-tokens. At $4 / $20 per million input / output tokens that is about $9;
-the 3 characters per token and the 3,000 output tokens per request behind
-that estimate are guesses.
+obfuscated ones (47% fewer input tokens): the counter updates, opaque
+branches and dead code that v2 and Redex remove.
 
 The prompts were checked for two defects found while writing them: every
 branch target is the offset of an instruction in the same method (5,816
 branches), and line breaks in string constants are escaped, so each
 instruction is on one line.
+
+### Results
+
+Exact matches ignore case. F1 is the mean over all `n` identifiers.
+
+| Condition | Kind | n | answered | exact | exact % | sub-token F1 |
+|---|---|---|---|---|---|---|
+| obfuscated | class | 36 | 36 | 28 | 77.8 | 0.896 |
+| | method | 73 | 73 | 66 | 90.4 | 0.957 |
+| | field | 69 | 69 | 62 | 89.9 | 0.930 |
+| v2 | class | 36 | 36 | 29 | 80.6 | 0.883 |
+| | method | 73 | 73 | 63 | 86.3 | 0.939 |
+| | field | 69 | 69 | 67 | 97.1 | 0.988 |
+| v2+context | class | 36 | 36 | 32 | 88.9 | 0.967 |
+| | method | 73 | 73 | 70 | 95.9 | 0.977 |
+| | field | 69 | 69 | 68 | 98.6 | 0.993 |
+
+Over all 178 identifiers: obfuscated 156 exact (87.6%), v2 159 (89.3%),
+v2+context 170 (95.5%). 150 are exact in all three conditions. These include
+names that are hard to derive from the code alone, such as
+`ImageLoaderEngine.initExecutorsIfNeed` (UIL's own wording),
+`DiskLruCache.trimToFileCount` and
+`LoadAndDisplayImageTask.tryCacheImageOnDisk`. This suggests that even on
+the obfuscated code the model recalls the library's names, not only
+infers them; the run cannot separate the two (see the caveat below).
+
+**Obfuscated against v2: no clear difference.** v2 gets 9 identifiers right
+that the obfuscated condition got wrong, and 6 wrong that it got right. By
+family, 5 do better in v2, 2 worse and 22 the same. Two requests account for
+most of the change:
+
+- `ImageLoaderConfiguration` and its `Builder` (`o.ʼ`). On the obfuscated
+  code the model put names on the wrong types: the fields of type
+  `DiskCache` became `memoryCache`, and those of type `DisplayImageOptions`
+  became `decoder`. It gave `diskCache` and `defaultDisplayImageOptions` to
+  fields of the memory-cache and decoder types, which step 3 did not map. On
+  v2, all 9 scored names in the family are right.
+- `ImageSizeUtils` (`o.ˈ`). On the obfuscated code all 5 scored names are
+  right (the class, `computeImageSampleSize`, `computeMinImageSampleSize`,
+  `computeImageScale`, `maxBitmapSize`). On v2 the model named all of them
+  differently: `DownsampleStrategy`, `calculateSampleSize`,
+  `calculateMinSampleSize`, `calculateScale`, `MAX_TEXTURE_SIZE`.
+
+Each request was sent once, and one answer decides all the names of its
+family (up to 36 here). With one sample per request, the run cannot tell an
+effect of v2 apart from the variation between samples. It also does not
+show why the model swapped those field names on the obfuscated code or
+chose other names for `o.ˈ` on v2 (TODO: repeat the requests to measure the
+variation). With 87.6% already exact on the obfuscated code, this library
+leaves little room for v2 to show an effect. What v2 measurably changes is
+the cost: the same identifiers take 47% fewer input tokens.
+
+**v2 against v2+context: step 3's names help recall.** v2+context gets 11
+identifiers right that v2 got wrong, and none wrong that v2 got right. 4
+families do better, none worse. In each of them the substituted names point
+to a UIL type:
+
+- `LruMemoryCache` (`o.ॱॱ`) now implements
+  `com/nostra13/universalimageloader/cache/memory/MemoryCache`: `get`, `put`
+  and `remove`, where v2 gave `getBitmap`, `putBitmap` and `removeBitmap`.
+- `ImageDecoder` (`o.ॱˎ`, an interface whose only method now takes an
+  `ImageDecodingInfo`): `ImageDecoder` and `decode`, where v2 gave
+  `BitmapTransformation` and `transform`.
+- `ImageSizeUtils` (`o.ˈ`), whose parameters are now `ImageSize`: all 5
+  names right again.
+- UIL's logger `L` (`o.ʿ`), where v2 gave `Logger`.
+
+This is recall of the library's names once the context says which library
+it is: v2+context shows the package `com.nostra13.universalimageloader`.
+On code the model has not seen, recovered names can only help through what
+they mean. How much that is has not been measured (TODO, with a test set
+like the one described below).
+
+**Wrong in v2+context** (8 of 178; the first 7 are wrong in all three
+conditions):
+
+- `BaseDiscCache` and `LruDiscCache`: the model wrote `Disk`, while UIL
+  spells it `Disc` (sub-token F1 0.67 each).
+- `ImageSize` became `Size`.
+- `BlockingDeque` became `LinkedBlockingDeque`. In the app, `o.ॱˊ` is an
+  interface with no members left. The prompts do not show access flags,
+  though, so its header (`class c1 Lo/ॱˊ; extends Ljava/lang/Object;
+  implements Ljava/util/Queue;, Ljava/util/concurrent/BlockingQueue;`) reads
+  like a class's. TODO: mark interfaces and abstract classes in the next
+  run.
+- `ImageLoader.emptyListener` became `defaultListener`.
+- `DiskLruCache$1.call()` became `doCall`. The class also has the bridge
+  `call()Ljava/lang/Object;`, which kept its name as an override, so the
+  model gave the real method a different name.
+- `DiskLruCache.getMaxFileCount()` became `access$getValueCount`
+  (obfuscated), `getValueCount` (v2) and `access$1800` (v2+context). The
+  app method is static, returns the constant 1, and is called only from
+  `Editor` and `Entry`. Step 3 named it by its descriptor alone (it is the
+  app class's only `()I` method), with no independent check. Whether step 3's
+  name is right is not known (TODO). If it is wrong, this counts a step-3
+  error against the model.
+- `FuzzyKeyMemoryCache.put` became `putBitmap` (v2) and `putInternal`
+  (v2+context). It was right on the obfuscated code.
+
+### Cost and problems
+
+The 120 requests used 755,855 input and 63,386 output tokens (thinking
+included). At $4 / $20 per million input / output tokens that is $4.29
+($3.02 input, $1.27 output). The dry-run estimate was about 450K input
+tokens and $9, from two guesses. The text came to 1.8 characters per
+token, not the guessed 3. The answers came to about 530 output tokens per
+request, not 3,000.
+
+`problems` is empty: there were no refusals, no incomplete answers and no
+HTTP or connection errors, so nothing was retried. All 120 responses
+report the requested model, so no fallback model served a request. Every
+scored identifier got an answer. In the 33 unscored families the model
+left out 15 of 249 identifiers, all constructors, static initializers or
+overrides whose names renaming kept.
 
 What a run does:
 
@@ -333,7 +450,9 @@ data and obfuscated by the maintainer, is not available yet (TODO).
 - CFG matching has a 0.5 s limit per method pair, so on a much slower
   machine the seeds, and everything after them, can differ.
 - Step 4's test set is public library code (see above), and its scores
-  come from one model at one effort.
+  come from one model at one effort, with one sample per request. Its
+  expected names are step 3's, so a step-3 error counts against the model
+  (`getMaxFileCount`, above).
 
 ## Reproduce
 

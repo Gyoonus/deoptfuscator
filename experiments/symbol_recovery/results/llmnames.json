@@ -1,0 +1,4596 @@
+{
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "summary": {
+  "obfuscated": {
+   "class": {
+    "n": 36,
+    "answered": 36,
+    "exact": 28,
+    "f1": 0.896
+   },
+   "method": {
+    "n": 73,
+    "answered": 73,
+    "exact": 66,
+    "f1": 0.957
+   },
+   "field": {
+    "n": 69,
+    "answered": 69,
+    "exact": 62,
+    "f1": 0.93
+   }
+  },
+  "v2": {
+   "class": {
+    "n": 36,
+    "answered": 36,
+    "exact": 29,
+    "f1": 0.883
+   },
+   "method": {
+    "n": 73,
+    "answered": 73,
+    "exact": 63,
+    "f1": 0.939
+   },
+   "field": {
+    "n": 69,
+    "answered": 69,
+    "exact": 67,
+    "f1": 0.988
+   }
+  },
+  "v2+context": {
+   "class": {
+    "n": 36,
+    "answered": 36,
+    "exact": 32,
+    "f1": 0.967
+   },
+   "method": {
+    "n": 73,
+    "answered": 73,
+    "exact": 70,
+    "f1": 0.977
+   },
+   "field": {
+    "n": 69,
+    "answered": 69,
+    "exact": 68,
+    "f1": 0.993
+   }
+  }
+ },
+ "usage": {
+  "input_tokens": 755855,
+  "output_tokens": 63386
+ },
+ "problems": {},
+ "items": [
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AUX;",
+   "kind": "class",
+   "app": "Lo/AUX;",
+   "expected": "FlushedInputStream",
+   "proposed": "FlushedInputStream"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AUX;",
+   "kind": "class",
+   "app": "Lo/AUX;",
+   "expected": "FlushedInputStream",
+   "proposed": "FlushedInputStream"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AUX;",
+   "kind": "class",
+   "app": "Lo/AUX;",
+   "expected": "FlushedInputStream",
+   "proposed": "FlushedInputStream"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "class",
+   "app": "Lo/AuX;",
+   "expected": "LoadAndDisplayImageTask",
+   "proposed": "LoadAndDisplayImageTask"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˊ:Lo/Aux;",
+   "expected": "options",
+   "proposed": "options"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˋॱ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˏ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ॱ:Lo/ʽ;",
+   "expected": "engine",
+   "proposed": "engine"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ॱॱ:Lo/ˊˋ;",
+   "expected": "imageLoadingInfo",
+   "proposed": "imageLoadingInfo"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ᐝ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ᐝॱ:Z",
+   "expected": "syncLoading",
+   "proposed": "syncLoading"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˋ()Z",
+   "expected": "tryCacheImageOnDisk",
+   "proposed": "tryCacheImageOnDisk"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˎ()Z",
+   "expected": "waitIfPaused",
+   "proposed": "waitIfPaused"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "decodeImage",
+   "proposed": "decodeImage"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱ()Landroid/graphics/Bitmap;",
+   "expected": "tryLoadBitmap",
+   "proposed": "tryLoadBitmap"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱ(ILjava/lang/Throwable;)V",
+   "expected": "fireFailEvent",
+   "proposed": "fireFailEvent"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱॱ()Z",
+   "expected": "isViewReused",
+   "proposed": "isViewReused"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ᐝ()Lo/CON;",
+   "expected": "getDownloader",
+   "proposed": "getDownloader"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "class",
+   "app": "Lo/AuX;",
+   "expected": "LoadAndDisplayImageTask",
+   "proposed": "LoadAndDisplayImageTask"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˊ:Lo/Aux;",
+   "expected": "options",
+   "proposed": "options"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˋॱ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˏ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ॱ:Lo/ʽ;",
+   "expected": "engine",
+   "proposed": "engine"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ॱॱ:Lo/ˊˋ;",
+   "expected": "imageLoadingInfo",
+   "proposed": "imageLoadingInfo"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ᐝ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ᐝॱ:Z",
+   "expected": "syncLoading",
+   "proposed": "syncLoading"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˋ()Z",
+   "expected": "tryCacheImageOnDisk",
+   "proposed": "tryCacheImageOnDisk"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˎ()Z",
+   "expected": "waitIfPaused",
+   "proposed": "waitIfPaused"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "decodeImage",
+   "proposed": "decodeImage"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱ()Landroid/graphics/Bitmap;",
+   "expected": "tryLoadBitmap",
+   "proposed": "tryLoadBitmap"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱ(ILjava/lang/Throwable;)V",
+   "expected": "fireFailEvent",
+   "proposed": "fireFailEvent"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱॱ()Z",
+   "expected": "isViewReused",
+   "proposed": "isViewReused"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ᐝ()Lo/CON;",
+   "expected": "getDownloader",
+   "proposed": "getDownloader"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "class",
+   "app": "Lo/AuX;",
+   "expected": "LoadAndDisplayImageTask",
+   "proposed": "LoadAndDisplayImageTask"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˊ:Lo/Aux;",
+   "expected": "options",
+   "proposed": "options"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˋॱ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ˏ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ॱ:Lo/ʽ;",
+   "expected": "engine",
+   "proposed": "engine"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ॱॱ:Lo/ˊˋ;",
+   "expected": "imageLoadingInfo",
+   "proposed": "imageLoadingInfo"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ᐝ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "field",
+   "app": "Lo/AuX;->ᐝॱ:Z",
+   "expected": "syncLoading",
+   "proposed": "syncLoading"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˋ()Z",
+   "expected": "tryCacheImageOnDisk",
+   "proposed": "tryCacheImageOnDisk"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˎ()Z",
+   "expected": "waitIfPaused",
+   "proposed": "waitIfPaused"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "decodeImage",
+   "proposed": "decodeImage"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱ()Landroid/graphics/Bitmap;",
+   "expected": "tryLoadBitmap",
+   "proposed": "tryLoadBitmap"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱ(ILjava/lang/Throwable;)V",
+   "expected": "fireFailEvent",
+   "proposed": "fireFailEvent"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ॱॱ()Z",
+   "expected": "isViewReused",
+   "proposed": "isViewReused"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/AuX;",
+   "kind": "method",
+   "app": "Lo/AuX;->ᐝ()Lo/CON;",
+   "expected": "getDownloader",
+   "proposed": "getDownloader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/Aux;",
+   "kind": "class",
+   "app": "Lo/Aux;",
+   "expected": "DisplayImageOptions",
+   "proposed": "DisplayImageOptions"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ʻॱ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ˋॱ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ͺ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/Aux;",
+   "kind": "class",
+   "app": "Lo/Aux$If;",
+   "expected": "Builder",
+   "proposed": "Builder"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ˊॱ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ˏॱ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ॱˎ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/Aux;",
+   "kind": "class",
+   "app": "Lo/Aux;",
+   "expected": "DisplayImageOptions",
+   "proposed": "DisplayImageOptions"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ʻॱ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ˋॱ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ͺ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/Aux;",
+   "kind": "class",
+   "app": "Lo/Aux$If;",
+   "expected": "Builder",
+   "proposed": "Builder"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ˊॱ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ˏॱ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ॱˎ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/Aux;",
+   "kind": "class",
+   "app": "Lo/Aux;",
+   "expected": "DisplayImageOptions",
+   "proposed": "DisplayImageOptions"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ʻॱ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ˋॱ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux;->ͺ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/Aux;",
+   "kind": "class",
+   "app": "Lo/Aux$If;",
+   "expected": "Builder",
+   "proposed": "Builder"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ˊॱ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ˏॱ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/Aux;",
+   "kind": "field",
+   "app": "Lo/Aux$If;->ॱˎ:Landroid/os/Handler;",
+   "expected": "handler",
+   "proposed": "handler"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/CON;",
+   "kind": "class",
+   "app": "Lo/CON;",
+   "expected": "ImageDownloader",
+   "proposed": "ImageDownloader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/CON;",
+   "kind": "method",
+   "app": "Lo/CON;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;",
+   "expected": "getStream",
+   "proposed": "getStream"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/CON;",
+   "kind": "class",
+   "app": "Lo/CON;",
+   "expected": "ImageDownloader",
+   "proposed": "ImageDownloader"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/CON;",
+   "kind": "method",
+   "app": "Lo/CON;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;",
+   "expected": "getStream",
+   "proposed": "getStream"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/CON;",
+   "kind": "class",
+   "app": "Lo/CON;",
+   "expected": "ImageDownloader",
+   "proposed": "ImageDownloader"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/CON;",
+   "kind": "method",
+   "app": "Lo/CON;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;",
+   "expected": "getStream",
+   "proposed": "getStream"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/CoN;",
+   "kind": "class",
+   "app": "Lo/CoN;",
+   "expected": "ImageAware",
+   "proposed": "ImageAware"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˋ()Landroid/view/View;",
+   "expected": "getWrappedView",
+   "proposed": "getWrappedView"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˋ(Landroid/graphics/drawable/Drawable;)Z",
+   "expected": "setImageDrawable",
+   "proposed": "setImageDrawable"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˏ()Z",
+   "expected": "isCollected",
+   "proposed": "isCollected"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˏ(Landroid/graphics/Bitmap;)Z",
+   "expected": "setImageBitmap",
+   "proposed": "setImageBitmap"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/CoN;",
+   "kind": "class",
+   "app": "Lo/CoN;",
+   "expected": "ImageAware",
+   "proposed": "ImageAware"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˋ()Landroid/view/View;",
+   "expected": "getWrappedView",
+   "proposed": "getWrappedView"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˋ(Landroid/graphics/drawable/Drawable;)Z",
+   "expected": "setImageDrawable",
+   "proposed": "setImageDrawable"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˏ()Z",
+   "expected": "isCollected",
+   "proposed": "isCollected"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˏ(Landroid/graphics/Bitmap;)Z",
+   "expected": "setImageBitmap",
+   "proposed": "setImageBitmap"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/CoN;",
+   "kind": "class",
+   "app": "Lo/CoN;",
+   "expected": "ImageAware",
+   "proposed": "ImageAware"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˋ()Landroid/view/View;",
+   "expected": "getWrappedView",
+   "proposed": "getWrappedView"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˋ(Landroid/graphics/drawable/Drawable;)Z",
+   "expected": "setImageDrawable",
+   "proposed": "setImageDrawable"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˏ()Z",
+   "expected": "isCollected",
+   "proposed": "isCollected"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/CoN;",
+   "kind": "method",
+   "app": "Lo/CoN;->ˏ(Landroid/graphics/Bitmap;)Z",
+   "expected": "setImageBitmap",
+   "proposed": "setImageBitmap"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/IF;",
+   "kind": "class",
+   "app": "Lo/IF;",
+   "expected": "StrictLineReader",
+   "proposed": "StrictLineReader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ˊ:Ljava/nio/charset/Charset;",
+   "expected": "charset",
+   "proposed": "charset"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ˏ:[B",
+   "expected": "buf",
+   "proposed": "buf"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ॱ:Ljava/io/FileInputStream;",
+   "expected": "in",
+   "proposed": "in"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/IF;",
+   "kind": "method",
+   "app": "Lo/IF;->ˎ()Ljava/lang/String;",
+   "expected": "readLine",
+   "proposed": "readLine"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/IF;",
+   "kind": "method",
+   "app": "Lo/IF;->ˏ()V",
+   "expected": "fillBuf",
+   "proposed": "fillBuf"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/IF;",
+   "kind": "class",
+   "app": "Lo/IF;",
+   "expected": "StrictLineReader",
+   "proposed": "StrictLineReader"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ˊ:Ljava/nio/charset/Charset;",
+   "expected": "charset",
+   "proposed": "charset"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ˏ:[B",
+   "expected": "buf",
+   "proposed": "buf"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ॱ:Ljava/io/FileInputStream;",
+   "expected": "in",
+   "proposed": "in"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/IF;",
+   "kind": "method",
+   "app": "Lo/IF;->ˎ()Ljava/lang/String;",
+   "expected": "readLine",
+   "proposed": "readLine"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/IF;",
+   "kind": "method",
+   "app": "Lo/IF;->ˏ()V",
+   "expected": "fillBuf",
+   "proposed": "fillBuf"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/IF;",
+   "kind": "class",
+   "app": "Lo/IF;",
+   "expected": "StrictLineReader",
+   "proposed": "StrictLineReader"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ˊ:Ljava/nio/charset/Charset;",
+   "expected": "charset",
+   "proposed": "charset"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ˏ:[B",
+   "expected": "buf",
+   "proposed": "buf"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/IF;",
+   "kind": "field",
+   "app": "Lo/IF;->ॱ:Ljava/io/FileInputStream;",
+   "expected": "in",
+   "proposed": "in"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/IF;",
+   "kind": "method",
+   "app": "Lo/IF;->ˎ()Ljava/lang/String;",
+   "expected": "readLine",
+   "proposed": "readLine"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/IF;",
+   "kind": "method",
+   "app": "Lo/IF;->ˏ()V",
+   "expected": "fillBuf",
+   "proposed": "fillBuf"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/If;",
+   "kind": "class",
+   "app": "Lo/If;",
+   "expected": "BaseDiscCache",
+   "proposed": "BaseDiskCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/If;",
+   "kind": "field",
+   "app": "Lo/If;->ˏ:Lo/ˏ;",
+   "expected": "fileNameGenerator",
+   "proposed": "fileNameGenerator"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ˊ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "save",
+   "proposed": "save"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ॱ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "getFile",
+   "proposed": "getFile"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/If;",
+   "kind": "class",
+   "app": "Lo/If;",
+   "expected": "BaseDiscCache",
+   "proposed": "BaseDiskCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/If;",
+   "kind": "field",
+   "app": "Lo/If;->ˏ:Lo/ˏ;",
+   "expected": "fileNameGenerator",
+   "proposed": "fileNameGenerator"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ˊ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "save",
+   "proposed": "save"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ॱ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "getFile",
+   "proposed": "getFile"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/If;",
+   "kind": "class",
+   "app": "Lo/If;",
+   "expected": "BaseDiscCache",
+   "proposed": "BaseDiskCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/If;",
+   "kind": "field",
+   "app": "Lo/If;->ˏ:Lo/ˏ;",
+   "expected": "fileNameGenerator",
+   "proposed": "fileNameGenerator"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ˊ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "save",
+   "proposed": "save"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/If;",
+   "kind": "method",
+   "app": "Lo/If;->ॱ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "getFile",
+   "proposed": "getFile"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aUx;",
+   "kind": "class",
+   "app": "Lo/aUx;",
+   "expected": "FuzzyKeyMemoryCache",
+   "proposed": "FuzzyKeyMemoryCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aUx;",
+   "kind": "field",
+   "app": "Lo/aUx;->ˏ:Ljava/util/Comparator;",
+   "expected": "keyComparator",
+   "proposed": "keyComparator"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aUx;",
+   "kind": "field",
+   "app": "Lo/aUx;->ॱ:Lo/ᐝ;",
+   "expected": "cache",
+   "proposed": "cache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aUx;",
+   "kind": "method",
+   "app": "Lo/aUx;->ˋ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "put",
+   "proposed": "put"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aUx;",
+   "kind": "method",
+   "app": "Lo/aUx;->ˏ()Ljava/util/Collection;",
+   "expected": "keys",
+   "proposed": "keys"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aUx;",
+   "kind": "class",
+   "app": "Lo/aUx;",
+   "expected": "FuzzyKeyMemoryCache",
+   "proposed": "FuzzyKeyMemoryCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aUx;",
+   "kind": "field",
+   "app": "Lo/aUx;->ˏ:Ljava/util/Comparator;",
+   "expected": "keyComparator",
+   "proposed": "keyComparator"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aUx;",
+   "kind": "field",
+   "app": "Lo/aUx;->ॱ:Lo/ᐝ;",
+   "expected": "cache",
+   "proposed": "cache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aUx;",
+   "kind": "method",
+   "app": "Lo/aUx;->ˋ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "put",
+   "proposed": "putBitmap"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aUx;",
+   "kind": "method",
+   "app": "Lo/aUx;->ˏ()Ljava/util/Collection;",
+   "expected": "keys",
+   "proposed": "keys"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aUx;",
+   "kind": "class",
+   "app": "Lo/aUx;",
+   "expected": "FuzzyKeyMemoryCache",
+   "proposed": "FuzzyKeyMemoryCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aUx;",
+   "kind": "field",
+   "app": "Lo/aUx;->ˏ:Ljava/util/Comparator;",
+   "expected": "keyComparator",
+   "proposed": "keyComparator"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aUx;",
+   "kind": "field",
+   "app": "Lo/aUx;->ॱ:Lo/ᐝ;",
+   "expected": "cache",
+   "proposed": "cache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aUx;",
+   "kind": "method",
+   "app": "Lo/aUx;->ˋ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "put",
+   "proposed": "putInternal"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aUx;",
+   "kind": "method",
+   "app": "Lo/aUx;->ˏ()Ljava/util/Collection;",
+   "expected": "keys",
+   "proposed": "keys"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aux;",
+   "kind": "class",
+   "app": "Lo/aux;",
+   "expected": "LruDiscCache",
+   "proposed": "LruDiskCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aux;",
+   "kind": "field",
+   "app": "Lo/aux;->ˊ:Ljava/io/File;",
+   "expected": "reserveCacheDir",
+   "proposed": "reserveCacheDir"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aux;",
+   "kind": "field",
+   "app": "Lo/aux;->ˎ:Lo/ˎ;",
+   "expected": "cache",
+   "proposed": "cache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˊ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "save",
+   "proposed": "save"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˏ(Ljava/io/File;Ljava/io/File;JI)V",
+   "expected": "initCache",
+   "proposed": "initCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aux;",
+   "kind": "class",
+   "app": "Lo/aux;",
+   "expected": "LruDiscCache",
+   "proposed": "LruDiskCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aux;",
+   "kind": "field",
+   "app": "Lo/aux;->ˊ:Ljava/io/File;",
+   "expected": "reserveCacheDir",
+   "proposed": "reserveCacheDir"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aux;",
+   "kind": "field",
+   "app": "Lo/aux;->ˎ:Lo/ˎ;",
+   "expected": "cache",
+   "proposed": "cache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˊ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "save",
+   "proposed": "save"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˏ(Ljava/io/File;Ljava/io/File;JI)V",
+   "expected": "initCache",
+   "proposed": "initCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aux;",
+   "kind": "class",
+   "app": "Lo/aux;",
+   "expected": "LruDiscCache",
+   "proposed": "LruDiskCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aux;",
+   "kind": "field",
+   "app": "Lo/aux;->ˊ:Ljava/io/File;",
+   "expected": "reserveCacheDir",
+   "proposed": "reserveCacheDir"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aux;",
+   "kind": "field",
+   "app": "Lo/aux;->ˎ:Lo/ˎ;",
+   "expected": "cache",
+   "proposed": "cache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˊ(Ljava/lang/String;)Ljava/io/File;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "save",
+   "proposed": "save"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/aux;",
+   "kind": "method",
+   "app": "Lo/aux;->ˏ(Ljava/io/File;Ljava/io/File;JI)V",
+   "expected": "initCache",
+   "proposed": "initCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "class",
+   "app": "Lo/cON;",
+   "expected": "ViewAware",
+   "proposed": "ImageViewAware"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "field",
+   "app": "Lo/cON;->ˋ:Z",
+   "expected": "checkActualViewSize",
+   "proposed": "checkActualViewSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "field",
+   "app": "Lo/cON;->ˏ:Ljava/lang/ref/WeakReference;",
+   "expected": "viewRef",
+   "proposed": "viewRef"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ʽ()I",
+   "expected": "getId",
+   "proposed": "getId"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˋ()Landroid/view/View;",
+   "expected": "getWrappedView",
+   "proposed": "getWrappedView"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˋ(Landroid/graphics/drawable/Drawable;)Z",
+   "expected": "setImageDrawable",
+   "proposed": "setImageDrawable"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ()Z",
+   "expected": "isCollected",
+   "proposed": "isCollected"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/Bitmap;)Z",
+   "expected": "setImageBitmap",
+   "proposed": "setImageBitmap"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V",
+   "expected": "setImageBitmapInto",
+   "proposed": "setImageBitmapInto"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V",
+   "expected": "setImageDrawableInto",
+   "proposed": "setImageDrawableInto"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "class",
+   "app": "Lo/cON;",
+   "expected": "ViewAware",
+   "proposed": "ViewAware"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "field",
+   "app": "Lo/cON;->ˋ:Z",
+   "expected": "checkActualViewSize",
+   "proposed": "checkActualViewSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "field",
+   "app": "Lo/cON;->ˏ:Ljava/lang/ref/WeakReference;",
+   "expected": "viewRef",
+   "proposed": "viewRef"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ʽ()I",
+   "expected": "getId",
+   "proposed": "getId"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˋ()Landroid/view/View;",
+   "expected": "getWrappedView",
+   "proposed": "getWrappedView"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˋ(Landroid/graphics/drawable/Drawable;)Z",
+   "expected": "setImageDrawable",
+   "proposed": "setImageDrawable"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ()Z",
+   "expected": "isCollected",
+   "proposed": "isCollected"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/Bitmap;)Z",
+   "expected": "setImageBitmap",
+   "proposed": "setImageBitmap"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V",
+   "expected": "setImageBitmapInto",
+   "proposed": "setImageBitmapInto"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V",
+   "expected": "setImageDrawableInto",
+   "proposed": "setImageDrawableInto"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "class",
+   "app": "Lo/cON;",
+   "expected": "ViewAware",
+   "proposed": "ViewAware"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "field",
+   "app": "Lo/cON;->ˋ:Z",
+   "expected": "checkActualViewSize",
+   "proposed": "checkActualViewSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "field",
+   "app": "Lo/cON;->ˏ:Ljava/lang/ref/WeakReference;",
+   "expected": "viewRef",
+   "proposed": "viewRef"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ʽ()I",
+   "expected": "getId",
+   "proposed": "getId"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˋ()Landroid/view/View;",
+   "expected": "getWrappedView",
+   "proposed": "getWrappedView"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˋ(Landroid/graphics/drawable/Drawable;)Z",
+   "expected": "setImageDrawable",
+   "proposed": "setImageDrawable"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ()Z",
+   "expected": "isCollected",
+   "proposed": "isCollected"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/Bitmap;)Z",
+   "expected": "setImageBitmap",
+   "proposed": "setImageBitmap"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V",
+   "expected": "setImageBitmapInto",
+   "proposed": "setImageBitmapInto"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/cON;",
+   "kind": "method",
+   "app": "Lo/cON;->ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V",
+   "expected": "setImageDrawableInto",
+   "proposed": "setImageDrawableInto"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/iF;",
+   "kind": "class",
+   "app": "Lo/iF;",
+   "expected": "Util",
+   "proposed": "Util"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/iF;",
+   "kind": "method",
+   "app": "Lo/iF;->ˊ(Ljava/io/File;)V",
+   "expected": "deleteContents",
+   "proposed": "deleteContents"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/iF;",
+   "kind": "method",
+   "app": "Lo/iF;->ˏ(Ljava/io/Closeable;)V",
+   "expected": "closeQuietly",
+   "proposed": "closeQuietly"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/iF;",
+   "kind": "class",
+   "app": "Lo/iF;",
+   "expected": "Util",
+   "proposed": "Util"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/iF;",
+   "kind": "method",
+   "app": "Lo/iF;->ˊ(Ljava/io/File;)V",
+   "expected": "deleteContents",
+   "proposed": "deleteContents"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/iF;",
+   "kind": "method",
+   "app": "Lo/iF;->ˏ(Ljava/io/Closeable;)V",
+   "expected": "closeQuietly",
+   "proposed": "closeQuietly"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/iF;",
+   "kind": "class",
+   "app": "Lo/iF;",
+   "expected": "Util",
+   "proposed": "Util"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/iF;",
+   "kind": "method",
+   "app": "Lo/iF;->ˊ(Ljava/io/File;)V",
+   "expected": "deleteContents",
+   "proposed": "deleteContents"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/iF;",
+   "kind": "method",
+   "app": "Lo/iF;->ˏ(Ljava/io/Closeable;)V",
+   "expected": "closeQuietly",
+   "proposed": "closeQuietly"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/if;",
+   "kind": "class",
+   "app": "Lo/if;",
+   "expected": "DiskCache",
+   "proposed": "DiskCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/if;",
+   "kind": "class",
+   "app": "Lo/if;",
+   "expected": "DiskCache",
+   "proposed": "DiskCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/if;",
+   "kind": "class",
+   "app": "Lo/if;",
+   "expected": "DiskCache",
+   "proposed": "DiskCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "class",
+   "app": "Lo/ʻ;",
+   "expected": "ImageLoader",
+   "proposed": "ImageLoader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˊ:Ljava/lang/String;",
+   "expected": "TAG",
+   "proposed": "TAG"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˋ:Lo/ʽ;",
+   "expected": "engine",
+   "proposed": "engine"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˎ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˏ:Lo/ʼॱ;",
+   "expected": "emptyListener",
+   "proposed": "defaultListener"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ॱ:Lo/ʻ;",
+   "expected": "instance",
+   "proposed": "instance"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˊ()Lo/ʻ;",
+   "expected": "getInstance",
+   "proposed": "getInstance"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˏ(Lo/Aux;)Landroid/os/Handler;",
+   "expected": "defineHandler",
+   "proposed": "defineHandler"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˏ(Lo/ʼ;)V",
+   "expected": "init",
+   "proposed": "init"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "class",
+   "app": "Lo/ʻ;",
+   "expected": "ImageLoader",
+   "proposed": "ImageLoader"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˊ:Ljava/lang/String;",
+   "expected": "TAG",
+   "proposed": "TAG"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˋ:Lo/ʽ;",
+   "expected": "engine",
+   "proposed": "engine"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˎ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˏ:Lo/ʼॱ;",
+   "expected": "emptyListener",
+   "proposed": "defaultListener"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ॱ:Lo/ʻ;",
+   "expected": "instance",
+   "proposed": "instance"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˊ()Lo/ʻ;",
+   "expected": "getInstance",
+   "proposed": "getInstance"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˏ(Lo/Aux;)Landroid/os/Handler;",
+   "expected": "defineHandler",
+   "proposed": "defineHandler"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˏ(Lo/ʼ;)V",
+   "expected": "init",
+   "proposed": "init"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "class",
+   "app": "Lo/ʻ;",
+   "expected": "ImageLoader",
+   "proposed": "ImageLoader"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˊ:Ljava/lang/String;",
+   "expected": "TAG",
+   "proposed": "TAG"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˋ:Lo/ʽ;",
+   "expected": "engine",
+   "proposed": "engine"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˎ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ˏ:Lo/ʼॱ;",
+   "expected": "emptyListener",
+   "proposed": "defaultListener"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "field",
+   "app": "Lo/ʻ;->ॱ:Lo/ʻ;",
+   "expected": "instance",
+   "proposed": "instance"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˊ()Lo/ʻ;",
+   "expected": "getInstance",
+   "proposed": "getInstance"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˏ(Lo/Aux;)Landroid/os/Handler;",
+   "expected": "defineHandler",
+   "proposed": "defineHandler"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʻ;",
+   "kind": "method",
+   "app": "Lo/ʻ;->ˏ(Lo/ʼ;)V",
+   "expected": "init",
+   "proposed": "init"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "class",
+   "app": "Lo/ʼ;",
+   "expected": "ImageLoaderConfiguration",
+   "proposed": "ImageLoaderConfiguration"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ˏॱ:Lo/if;",
+   "expected": "diskCache",
+   "proposed": "memoryCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ॱ:Landroid/content/res/Resources;",
+   "expected": "resources",
+   "proposed": "resources"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ॱˎ:Lo/Aux;",
+   "expected": "defaultDisplayImageOptions",
+   "proposed": "decoder"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "class",
+   "app": "Lo/ʼ$If;",
+   "expected": "Builder",
+   "proposed": "Builder"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ʽॱ:J",
+   "expected": "diskCacheSize",
+   "proposed": "diskCacheSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ˊॱ:Lo/if;",
+   "expected": "diskCache",
+   "proposed": "memoryCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ˋ:Landroid/content/Context;",
+   "expected": "context",
+   "proposed": "context"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ॱˋ:Lo/Aux;",
+   "expected": "defaultDisplayImageOptions",
+   "proposed": "decoder"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "class",
+   "app": "Lo/ʼ;",
+   "expected": "ImageLoaderConfiguration",
+   "proposed": "ImageLoaderConfiguration"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ˏॱ:Lo/if;",
+   "expected": "diskCache",
+   "proposed": "diskCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ॱ:Landroid/content/res/Resources;",
+   "expected": "resources",
+   "proposed": "resources"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ॱˎ:Lo/Aux;",
+   "expected": "defaultDisplayImageOptions",
+   "proposed": "defaultDisplayImageOptions"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "class",
+   "app": "Lo/ʼ$If;",
+   "expected": "Builder",
+   "proposed": "Builder"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ʽॱ:J",
+   "expected": "diskCacheSize",
+   "proposed": "diskCacheSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ˊॱ:Lo/if;",
+   "expected": "diskCache",
+   "proposed": "diskCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ˋ:Landroid/content/Context;",
+   "expected": "context",
+   "proposed": "context"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ॱˋ:Lo/Aux;",
+   "expected": "defaultDisplayImageOptions",
+   "proposed": "defaultDisplayImageOptions"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "class",
+   "app": "Lo/ʼ;",
+   "expected": "ImageLoaderConfiguration",
+   "proposed": "ImageLoaderConfiguration"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ˏॱ:Lo/if;",
+   "expected": "diskCache",
+   "proposed": "diskCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ॱ:Landroid/content/res/Resources;",
+   "expected": "resources",
+   "proposed": "resources"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ;->ॱˎ:Lo/Aux;",
+   "expected": "defaultDisplayImageOptions",
+   "proposed": "defaultDisplayImageOptions"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "class",
+   "app": "Lo/ʼ$If;",
+   "expected": "Builder",
+   "proposed": "Builder"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ʽॱ:J",
+   "expected": "diskCacheSize",
+   "proposed": "diskCacheSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ˊॱ:Lo/if;",
+   "expected": "diskCache",
+   "proposed": "diskCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ˋ:Landroid/content/Context;",
+   "expected": "context",
+   "proposed": "context"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʼ;",
+   "kind": "field",
+   "app": "Lo/ʼ$If;->ॱˋ:Lo/Aux;",
+   "expected": "defaultDisplayImageOptions",
+   "proposed": "defaultDisplayImageOptions"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʽ;",
+   "kind": "class",
+   "app": "Lo/ʽ;",
+   "expected": "ImageLoaderEngine",
+   "proposed": "ImageLoaderEngine"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʽ;",
+   "kind": "field",
+   "app": "Lo/ʽ;->ˎ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʽ;",
+   "kind": "field",
+   "app": "Lo/ʽ;->ॱॱ:Ljava/lang/Object;",
+   "expected": "pauseLock",
+   "proposed": "pauseLock"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʽ;",
+   "kind": "method",
+   "app": "Lo/ʽ;->ˊ()V",
+   "expected": "initExecutorsIfNeed",
+   "proposed": "initExecutorsIfNeed"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʽ;",
+   "kind": "method",
+   "app": "Lo/ʽ;->ˏ(Ljava/lang/String;)Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "getLockForUri",
+   "proposed": "getLockForUri"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʽ;",
+   "kind": "class",
+   "app": "Lo/ʽ;",
+   "expected": "ImageLoaderEngine",
+   "proposed": "ImageLoaderEngine"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʽ;",
+   "kind": "field",
+   "app": "Lo/ʽ;->ˎ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʽ;",
+   "kind": "field",
+   "app": "Lo/ʽ;->ॱॱ:Ljava/lang/Object;",
+   "expected": "pauseLock",
+   "proposed": "pauseLock"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʽ;",
+   "kind": "method",
+   "app": "Lo/ʽ;->ˊ()V",
+   "expected": "initExecutorsIfNeed",
+   "proposed": "initExecutorsIfNeed"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʽ;",
+   "kind": "method",
+   "app": "Lo/ʽ;->ˏ(Ljava/lang/String;)Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "getLockForUri",
+   "proposed": "getLockForUri"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʽ;",
+   "kind": "class",
+   "app": "Lo/ʽ;",
+   "expected": "ImageLoaderEngine",
+   "proposed": "ImageLoaderEngine"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʽ;",
+   "kind": "field",
+   "app": "Lo/ʽ;->ˎ:Lo/ʼ;",
+   "expected": "configuration",
+   "proposed": "configuration"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʽ;",
+   "kind": "field",
+   "app": "Lo/ʽ;->ॱॱ:Ljava/lang/Object;",
+   "expected": "pauseLock",
+   "proposed": "pauseLock"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʽ;",
+   "kind": "method",
+   "app": "Lo/ʽ;->ˊ()V",
+   "expected": "initExecutorsIfNeed",
+   "proposed": "initExecutorsIfNeed"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʽ;",
+   "kind": "method",
+   "app": "Lo/ʽ;->ˏ(Ljava/lang/String;)Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "getLockForUri",
+   "proposed": "getLockForUri"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʽॱ;",
+   "kind": "class",
+   "app": "Lo/ʽॱ$if;",
+   "expected": "CopyListener",
+   "proposed": "CopyListener"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʽॱ;",
+   "kind": "class",
+   "app": "Lo/ʽॱ$if;",
+   "expected": "CopyListener",
+   "proposed": "CopyListener"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʽॱ;",
+   "kind": "class",
+   "app": "Lo/ʽॱ$if;",
+   "expected": "CopyListener",
+   "proposed": "CopyListener"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʿ;",
+   "kind": "class",
+   "app": "Lo/ʿ;",
+   "expected": "L",
+   "proposed": "Logger"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ˊ(ILjava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V",
+   "expected": "log",
+   "proposed": "log"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ˎ(Ljava/lang/Throwable;)V",
+   "expected": "e",
+   "proposed": "e"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ॱ(Ljava/lang/String;[Ljava/lang/Object;)V",
+   "expected": "d",
+   "proposed": "d"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʿ;",
+   "kind": "class",
+   "app": "Lo/ʿ;",
+   "expected": "L",
+   "proposed": "Logger"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ˊ(ILjava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V",
+   "expected": "log",
+   "proposed": "log"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ˎ(Ljava/lang/Throwable;)V",
+   "expected": "e",
+   "proposed": "e"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ॱ(Ljava/lang/String;[Ljava/lang/Object;)V",
+   "expected": "d",
+   "proposed": "d"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʿ;",
+   "kind": "class",
+   "app": "Lo/ʿ;",
+   "expected": "L",
+   "proposed": "L"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ˊ(ILjava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V",
+   "expected": "log",
+   "proposed": "log"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ˎ(Ljava/lang/Throwable;)V",
+   "expected": "e",
+   "proposed": "e"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ʿ;",
+   "kind": "method",
+   "app": "Lo/ʿ;->ॱ(Ljava/lang/String;[Ljava/lang/Object;)V",
+   "expected": "d",
+   "proposed": "d"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˈ;",
+   "kind": "class",
+   "app": "Lo/ˈ;",
+   "expected": "ImageSizeUtils",
+   "proposed": "ImageSizeUtils"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˈ;",
+   "kind": "field",
+   "app": "Lo/ˈ;->ˋ:Lo/ˏॱ;",
+   "expected": "maxBitmapSize",
+   "proposed": "maxBitmapSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ˎ(Lo/ˏॱ;Lo/ˏॱ;IZ)I",
+   "expected": "computeImageSampleSize",
+   "proposed": "computeImageSampleSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ॱ(Lo/ˏॱ;)I",
+   "expected": "computeMinImageSampleSize",
+   "proposed": "computeMinImageSampleSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ॱ(Lo/ˏॱ;Lo/ˏॱ;IZ)F",
+   "expected": "computeImageScale",
+   "proposed": "computeImageScale"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˈ;",
+   "kind": "class",
+   "app": "Lo/ˈ;",
+   "expected": "ImageSizeUtils",
+   "proposed": "DownsampleStrategy"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˈ;",
+   "kind": "field",
+   "app": "Lo/ˈ;->ˋ:Lo/ˏॱ;",
+   "expected": "maxBitmapSize",
+   "proposed": "MAX_TEXTURE_SIZE"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ˎ(Lo/ˏॱ;Lo/ˏॱ;IZ)I",
+   "expected": "computeImageSampleSize",
+   "proposed": "calculateSampleSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ॱ(Lo/ˏॱ;)I",
+   "expected": "computeMinImageSampleSize",
+   "proposed": "calculateMinSampleSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ॱ(Lo/ˏॱ;Lo/ˏॱ;IZ)F",
+   "expected": "computeImageScale",
+   "proposed": "calculateScale"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˈ;",
+   "kind": "class",
+   "app": "Lo/ˈ;",
+   "expected": "ImageSizeUtils",
+   "proposed": "ImageSizeUtils"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˈ;",
+   "kind": "field",
+   "app": "Lo/ˈ;->ˋ:Lo/ˏॱ;",
+   "expected": "maxBitmapSize",
+   "proposed": "maxBitmapSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ˎ(Lo/ˏॱ;Lo/ˏॱ;IZ)I",
+   "expected": "computeImageSampleSize",
+   "proposed": "computeImageSampleSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ॱ(Lo/ˏॱ;)I",
+   "expected": "computeMinImageSampleSize",
+   "proposed": "computeMinImageSampleSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˈ;",
+   "kind": "method",
+   "app": "Lo/ˈ;->ॱ(Lo/ˏॱ;Lo/ˏॱ;IZ)F",
+   "expected": "computeImageScale",
+   "proposed": "computeImageScale"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˊ;",
+   "kind": "method",
+   "app": "Lo/ˊ;->ˏ(Landroid/content/Context;)Ljava/io/File;",
+   "expected": "getExternalCacheDir",
+   "proposed": "getExternalCacheDir"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˊ;",
+   "kind": "method",
+   "app": "Lo/ˊ;->ˏ(Landroid/content/Context;Z)Ljava/io/File;",
+   "expected": "getCacheDirectory",
+   "proposed": "getCacheDirectory"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˊ;",
+   "kind": "method",
+   "app": "Lo/ˊ;->ˏ(Landroid/content/Context;)Ljava/io/File;",
+   "expected": "getExternalCacheDir",
+   "proposed": "getExternalCacheDir"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˊ;",
+   "kind": "method",
+   "app": "Lo/ˊ;->ˏ(Landroid/content/Context;Z)Ljava/io/File;",
+   "expected": "getCacheDirectory",
+   "proposed": "getCacheDirectory"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˊ;",
+   "kind": "method",
+   "app": "Lo/ˊ;->ˏ(Landroid/content/Context;)Ljava/io/File;",
+   "expected": "getExternalCacheDir",
+   "proposed": "getExternalCacheDir"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˊ;",
+   "kind": "method",
+   "app": "Lo/ˊ;->ˏ(Landroid/content/Context;Z)Ljava/io/File;",
+   "expected": "getCacheDirectory",
+   "proposed": "getCacheDirectory"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˊˋ;",
+   "kind": "class",
+   "app": "Lo/ˊˋ;",
+   "expected": "ImageLoadingInfo",
+   "proposed": "ImageLoadingInfo"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ʼ:Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "loadFromUriLock",
+   "proposed": "loadFromUriLock"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ˎ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ˏ:Lo/Aux;",
+   "expected": "options",
+   "proposed": "options"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˊˋ;",
+   "kind": "class",
+   "app": "Lo/ˊˋ;",
+   "expected": "ImageLoadingInfo",
+   "proposed": "ImageLoadingInfo"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ʼ:Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "loadFromUriLock",
+   "proposed": "loadFromUriLock"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ˎ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ˏ:Lo/Aux;",
+   "expected": "options",
+   "proposed": "options"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˊˋ;",
+   "kind": "class",
+   "app": "Lo/ˊˋ;",
+   "expected": "ImageLoadingInfo",
+   "proposed": "ImageLoadingInfo"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ʼ:Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "loadFromUriLock",
+   "proposed": "loadFromUriLock"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ˎ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˊˋ;",
+   "kind": "field",
+   "app": "Lo/ˊˋ;->ˏ:Lo/Aux;",
+   "expected": "options",
+   "proposed": "options"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ;",
+   "expected": "DiskLruCache",
+   "proposed": "DiskLruCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ˊ:Ljava/util/regex/Pattern;",
+   "expected": "LEGAL_KEY_PATTERN",
+   "proposed": "LEGACY_KEY_PATTERN"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ˋॱ:Ljava/util/LinkedHashMap;",
+   "expected": "lruEntries",
+   "proposed": "lruEntries"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ॱˊ:Ljava/io/BufferedWriter;",
+   "expected": "journalWriter",
+   "proposed": "journalWriter"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ॱˎ:Ljava/util/concurrent/ThreadPoolExecutor;",
+   "expected": "executorService",
+   "proposed": "executorService"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˊ(Ljava/lang/String;)Lo/ˎ$If;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˋ()I",
+   "expected": "getMaxFileCount",
+   "proposed": "access$getValueCount"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˋ(Ljava/lang/String;)Z",
+   "expected": "remove",
+   "proposed": "remove"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˎ()V",
+   "expected": "readJournal",
+   "proposed": "readJournal"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˎ(Ljava/lang/String;)Lo/ˎ$ˊ;",
+   "expected": "edit",
+   "proposed": "edit"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˏ()V",
+   "expected": "rebuildJournal",
+   "proposed": "rebuildJournal"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ()V",
+   "expected": "processJournal",
+   "proposed": "processJournal"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Ljava/io/File;JI)Lo/ˎ;",
+   "expected": "open",
+   "proposed": "open"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Ljava/lang/String;)V",
+   "expected": "validateKey",
+   "proposed": "validateKey"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Lo/ˎ$ˊ;Z)V",
+   "expected": "completeEdit",
+   "proposed": "completeEdit"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱॱ()V",
+   "expected": "trimToSize",
+   "proposed": "trimToSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ᐝ()V",
+   "expected": "trimToFileCount",
+   "proposed": "trimToFileCount"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$1;->ˎ()Ljava/lang/Void;",
+   "expected": "call",
+   "proposed": "doCall"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$If;",
+   "expected": "Snapshot",
+   "proposed": "Snapshot"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˊ:Ljava/lang/String;",
+   "expected": "key",
+   "proposed": "key"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˋ:[Ljava/io/InputStream;",
+   "expected": "ins",
+   "proposed": "ins"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˎ:J",
+   "expected": "sequenceNumber",
+   "proposed": "sequenceNumber"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˏ:[J",
+   "expected": "lengths",
+   "proposed": "lengths"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ॱ:[Ljava/io/File;",
+   "expected": "files",
+   "proposed": "files"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$ˊ;",
+   "expected": "Editor",
+   "proposed": "Editor"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ˊ;->ˊ:Lo/ˎ$ॱ;",
+   "expected": "entry",
+   "proposed": "entry"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ˊ;->ˋ:[Z",
+   "expected": "written",
+   "proposed": "written"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ˊ;->ˎ()V",
+   "expected": "commit",
+   "proposed": "commit"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$ॱ;",
+   "expected": "Entry",
+   "proposed": "Entry"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˊ:Z",
+   "expected": "readable",
+   "proposed": "readable"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˋ:Lo/ˎ$ˊ;",
+   "expected": "currentEditor",
+   "proposed": "currentEditor"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˎ:Ljava/lang/String;",
+   "expected": "key",
+   "proposed": "key"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˏ:J",
+   "expected": "sequenceNumber",
+   "proposed": "sequenceNumber"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ॱ:[J",
+   "expected": "lengths",
+   "proposed": "lengths"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ॱ;->ˎ()Ljava/lang/String;",
+   "expected": "getLengths",
+   "proposed": "getLengths"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ॱ;->ˎ([Ljava/lang/String;)V",
+   "expected": "setLengths",
+   "proposed": "setLengths"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ;",
+   "expected": "DiskLruCache",
+   "proposed": "DiskLruCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ˊ:Ljava/util/regex/Pattern;",
+   "expected": "LEGAL_KEY_PATTERN",
+   "proposed": "LEGAL_KEY_PATTERN"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ˋॱ:Ljava/util/LinkedHashMap;",
+   "expected": "lruEntries",
+   "proposed": "lruEntries"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ॱˊ:Ljava/io/BufferedWriter;",
+   "expected": "journalWriter",
+   "proposed": "journalWriter"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ॱˎ:Ljava/util/concurrent/ThreadPoolExecutor;",
+   "expected": "executorService",
+   "proposed": "executorService"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˊ(Ljava/lang/String;)Lo/ˎ$If;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˋ()I",
+   "expected": "getMaxFileCount",
+   "proposed": "getValueCount"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˋ(Ljava/lang/String;)Z",
+   "expected": "remove",
+   "proposed": "remove"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˎ()V",
+   "expected": "readJournal",
+   "proposed": "readJournal"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˎ(Ljava/lang/String;)Lo/ˎ$ˊ;",
+   "expected": "edit",
+   "proposed": "edit"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˏ()V",
+   "expected": "rebuildJournal",
+   "proposed": "rebuildJournal"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ()V",
+   "expected": "processJournal",
+   "proposed": "processJournal"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Ljava/io/File;JI)Lo/ˎ;",
+   "expected": "open",
+   "proposed": "open"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Ljava/lang/String;)V",
+   "expected": "validateKey",
+   "proposed": "validateKey"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Lo/ˎ$ˊ;Z)V",
+   "expected": "completeEdit",
+   "proposed": "completeEdit"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱॱ()V",
+   "expected": "trimToSize",
+   "proposed": "trimToSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ᐝ()V",
+   "expected": "trimToFileCount",
+   "proposed": "trimToFileCount"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$1;->ˎ()Ljava/lang/Void;",
+   "expected": "call",
+   "proposed": "doCall"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$If;",
+   "expected": "Snapshot",
+   "proposed": "Snapshot"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˊ:Ljava/lang/String;",
+   "expected": "key",
+   "proposed": "key"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˋ:[Ljava/io/InputStream;",
+   "expected": "ins",
+   "proposed": "ins"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˎ:J",
+   "expected": "sequenceNumber",
+   "proposed": "sequenceNumber"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˏ:[J",
+   "expected": "lengths",
+   "proposed": "lengths"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ॱ:[Ljava/io/File;",
+   "expected": "files",
+   "proposed": "files"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$ˊ;",
+   "expected": "Editor",
+   "proposed": "Editor"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ˊ;->ˊ:Lo/ˎ$ॱ;",
+   "expected": "entry",
+   "proposed": "entry"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ˊ;->ˋ:[Z",
+   "expected": "written",
+   "proposed": "written"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ˊ;->ˎ()V",
+   "expected": "commit",
+   "proposed": "commit"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$ॱ;",
+   "expected": "Entry",
+   "proposed": "Entry"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˊ:Z",
+   "expected": "readable",
+   "proposed": "readable"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˋ:Lo/ˎ$ˊ;",
+   "expected": "currentEditor",
+   "proposed": "currentEditor"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˎ:Ljava/lang/String;",
+   "expected": "key",
+   "proposed": "key"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˏ:J",
+   "expected": "sequenceNumber",
+   "proposed": "sequenceNumber"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ॱ:[J",
+   "expected": "lengths",
+   "proposed": "lengths"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ॱ;->ˎ()Ljava/lang/String;",
+   "expected": "getLengths",
+   "proposed": "getLengths"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ॱ;->ˎ([Ljava/lang/String;)V",
+   "expected": "setLengths",
+   "proposed": "setLengths"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ;",
+   "expected": "DiskLruCache",
+   "proposed": "DiskLruCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ˊ:Ljava/util/regex/Pattern;",
+   "expected": "LEGAL_KEY_PATTERN",
+   "proposed": "LEGAL_KEY_PATTERN"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ˋॱ:Ljava/util/LinkedHashMap;",
+   "expected": "lruEntries",
+   "proposed": "lruEntries"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ॱˊ:Ljava/io/BufferedWriter;",
+   "expected": "journalWriter",
+   "proposed": "journalWriter"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ;->ॱˎ:Ljava/util/concurrent/ThreadPoolExecutor;",
+   "expected": "executorService",
+   "proposed": "executorService"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˊ(Ljava/lang/String;)Lo/ˎ$If;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˋ()I",
+   "expected": "getMaxFileCount",
+   "proposed": "access$1800"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˋ(Ljava/lang/String;)Z",
+   "expected": "remove",
+   "proposed": "remove"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˎ()V",
+   "expected": "readJournal",
+   "proposed": "readJournal"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˎ(Ljava/lang/String;)Lo/ˎ$ˊ;",
+   "expected": "edit",
+   "proposed": "edit"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ˏ()V",
+   "expected": "rebuildJournal",
+   "proposed": "rebuildJournal"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ()V",
+   "expected": "processJournal",
+   "proposed": "processJournal"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Ljava/io/File;JI)Lo/ˎ;",
+   "expected": "open",
+   "proposed": "open"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Ljava/lang/String;)V",
+   "expected": "validateKey",
+   "proposed": "validateKey"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱ(Lo/ˎ$ˊ;Z)V",
+   "expected": "completeEdit",
+   "proposed": "completeEdit"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ॱॱ()V",
+   "expected": "trimToSize",
+   "proposed": "trimToSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ;->ᐝ()V",
+   "expected": "trimToFileCount",
+   "proposed": "trimToFileCount"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$1;->ˎ()Ljava/lang/Void;",
+   "expected": "call",
+   "proposed": "doCall"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$If;",
+   "expected": "Snapshot",
+   "proposed": "Snapshot"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˊ:Ljava/lang/String;",
+   "expected": "key",
+   "proposed": "key"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˋ:[Ljava/io/InputStream;",
+   "expected": "ins",
+   "proposed": "ins"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˎ:J",
+   "expected": "sequenceNumber",
+   "proposed": "sequenceNumber"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ˏ:[J",
+   "expected": "lengths",
+   "proposed": "lengths"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$If;->ॱ:[Ljava/io/File;",
+   "expected": "files",
+   "proposed": "files"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$ˊ;",
+   "expected": "Editor",
+   "proposed": "Editor"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ˊ;->ˊ:Lo/ˎ$ॱ;",
+   "expected": "entry",
+   "proposed": "entry"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ˊ;->ˋ:[Z",
+   "expected": "written",
+   "proposed": "written"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ˊ;->ˎ()V",
+   "expected": "commit",
+   "proposed": "commit"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "class",
+   "app": "Lo/ˎ$ॱ;",
+   "expected": "Entry",
+   "proposed": "Entry"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˊ:Z",
+   "expected": "readable",
+   "proposed": "readable"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˋ:Lo/ˎ$ˊ;",
+   "expected": "currentEditor",
+   "proposed": "currentEditor"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˎ:Ljava/lang/String;",
+   "expected": "key",
+   "proposed": "key"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ˏ:J",
+   "expected": "sequenceNumber",
+   "proposed": "sequenceNumber"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "field",
+   "app": "Lo/ˎ$ॱ;->ॱ:[J",
+   "expected": "lengths",
+   "proposed": "lengths"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ॱ;->ˎ()Ljava/lang/String;",
+   "expected": "getLengths",
+   "proposed": "getLengths"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˎ;",
+   "kind": "method",
+   "app": "Lo/ˎ$ॱ;->ˎ([Ljava/lang/String;)V",
+   "expected": "setLengths",
+   "proposed": "setLengths"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ˏॱ;",
+   "kind": "class",
+   "app": "Lo/ˏॱ;",
+   "expected": "ImageSize",
+   "proposed": "Size"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ˏॱ;",
+   "kind": "class",
+   "app": "Lo/ˏॱ;",
+   "expected": "ImageSize",
+   "proposed": "Size"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ˏॱ;",
+   "kind": "class",
+   "app": "Lo/ˏॱ;",
+   "expected": "ImageSize",
+   "proposed": "Size"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ;",
+   "expected": "LinkedBlockingDeque",
+   "proposed": "LinkedBlockingDeque"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ;->ˏ:Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "lock",
+   "proposed": "lock"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ;->ˊ(Lo/ͺ$ˋ;)V",
+   "expected": "unlink",
+   "proposed": "unlink"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ$ˋ;",
+   "expected": "Node",
+   "proposed": "Node"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ$ˋ;->ˏ:Ljava/lang/Object;",
+   "expected": "item",
+   "proposed": "item"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ$ॱ;",
+   "expected": "AbstractItr",
+   "proposed": "AbstractItr"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ$ॱ;->ˏ:Ljava/lang/Object;",
+   "expected": "nextItem",
+   "proposed": "nextItem"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ˊ()V",
+   "expected": "advance",
+   "proposed": "advance"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ॱ()Lo/ͺ$ˋ;",
+   "expected": "firstNode",
+   "proposed": "firstNode"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ॱ(Lo/ͺ$ˋ;)Lo/ͺ$ˋ;",
+   "expected": "nextNode",
+   "proposed": "nextNode"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ;",
+   "expected": "LinkedBlockingDeque",
+   "proposed": "LinkedBlockingDeque"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ;->ˏ:Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "lock",
+   "proposed": "lock"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ;->ˊ(Lo/ͺ$ˋ;)V",
+   "expected": "unlink",
+   "proposed": "unlink"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ$ˋ;",
+   "expected": "Node",
+   "proposed": "Node"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ$ˋ;->ˏ:Ljava/lang/Object;",
+   "expected": "item",
+   "proposed": "item"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ$ॱ;",
+   "expected": "AbstractItr",
+   "proposed": "AbstractItr"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ$ॱ;->ˏ:Ljava/lang/Object;",
+   "expected": "nextItem",
+   "proposed": "nextItem"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ˊ()V",
+   "expected": "advance",
+   "proposed": "advance"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ॱ()Lo/ͺ$ˋ;",
+   "expected": "firstNode",
+   "proposed": "firstNode"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ॱ(Lo/ͺ$ˋ;)Lo/ͺ$ˋ;",
+   "expected": "nextNode",
+   "proposed": "nextNode"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ;",
+   "expected": "LinkedBlockingDeque",
+   "proposed": "LinkedBlockingDeque"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ;->ˏ:Ljava/util/concurrent/locks/ReentrantLock;",
+   "expected": "lock",
+   "proposed": "lock"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ;->ˊ(Lo/ͺ$ˋ;)V",
+   "expected": "unlink",
+   "proposed": "unlink"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ$ˋ;",
+   "expected": "Node",
+   "proposed": "Node"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ$ˋ;->ˏ:Ljava/lang/Object;",
+   "expected": "item",
+   "proposed": "item"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "class",
+   "app": "Lo/ͺ$ॱ;",
+   "expected": "AbstractItr",
+   "proposed": "AbstractItr"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "field",
+   "app": "Lo/ͺ$ॱ;->ˏ:Ljava/lang/Object;",
+   "expected": "nextItem",
+   "proposed": "nextItem"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ˊ()V",
+   "expected": "advance",
+   "proposed": "advance"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ॱ()Lo/ͺ$ˋ;",
+   "expected": "firstNode",
+   "proposed": "firstNode"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ͺ;",
+   "kind": "method",
+   "app": "Lo/ͺ$ॱ;->ॱ(Lo/ͺ$ˋ;)Lo/ͺ$ˋ;",
+   "expected": "nextNode",
+   "proposed": "nextNode"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˊ;",
+   "kind": "class",
+   "app": "Lo/ॱˊ;",
+   "expected": "BlockingDeque",
+   "proposed": "LinkedBlockingDeque"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˊ;",
+   "kind": "class",
+   "app": "Lo/ॱˊ;",
+   "expected": "BlockingDeque",
+   "proposed": "LinkedBlockingDeque"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˊ;",
+   "kind": "class",
+   "app": "Lo/ॱˊ;",
+   "expected": "BlockingDeque",
+   "proposed": "LinkedBlockingDeque"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˋ;",
+   "kind": "class",
+   "app": "Lo/ॱˋ;",
+   "expected": "ImageDecodingInfo",
+   "proposed": "ImageDecodingInfo"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʻ:Lo/CON;",
+   "expected": "downloader",
+   "proposed": "downloader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʼ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʽ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ˊ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ᐝ:Z",
+   "expected": "considerExifParams",
+   "proposed": "considerExifParams"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˋ;",
+   "kind": "class",
+   "app": "Lo/ॱˋ;",
+   "expected": "ImageDecodingInfo",
+   "proposed": "ImageDecodingInfo"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʻ:Lo/CON;",
+   "expected": "downloader",
+   "proposed": "downloader"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʼ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʽ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ˊ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ᐝ:Z",
+   "expected": "considerExifParams",
+   "proposed": "considerExifParams"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˋ;",
+   "kind": "class",
+   "app": "Lo/ॱˋ;",
+   "expected": "ImageDecodingInfo",
+   "proposed": "ImageDecodingInfo"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʻ:Lo/CON;",
+   "expected": "downloader",
+   "proposed": "downloader"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʼ:Landroid/graphics/BitmapFactory$Options;",
+   "expected": "decodingOptions",
+   "proposed": "decodingOptions"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ʽ:Ljava/lang/Object;",
+   "expected": "extraForDownloader",
+   "proposed": "extraForDownloader"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ˊ:Lo/ˏॱ;",
+   "expected": "targetSize",
+   "proposed": "targetSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˋ;",
+   "kind": "field",
+   "app": "Lo/ॱˋ;->ᐝ:Z",
+   "expected": "considerExifParams",
+   "proposed": "considerExifParams"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˎ;",
+   "kind": "class",
+   "app": "Lo/ॱˎ;",
+   "expected": "ImageDecoder",
+   "proposed": "BitmapLoader"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱˎ;",
+   "kind": "method",
+   "app": "Lo/ॱˎ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;",
+   "expected": "decode",
+   "proposed": "loadBitmap"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˎ;",
+   "kind": "class",
+   "app": "Lo/ॱˎ;",
+   "expected": "ImageDecoder",
+   "proposed": "BitmapTransformation"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱˎ;",
+   "kind": "method",
+   "app": "Lo/ॱˎ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;",
+   "expected": "decode",
+   "proposed": "transform"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˎ;",
+   "kind": "class",
+   "app": "Lo/ॱˎ;",
+   "expected": "ImageDecoder",
+   "proposed": "ImageDecoder"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱˎ;",
+   "kind": "method",
+   "app": "Lo/ॱˎ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;",
+   "expected": "decode",
+   "proposed": "decode"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱॱ;",
+   "kind": "class",
+   "app": "Lo/ॱॱ;",
+   "expected": "LruMemoryCache",
+   "proposed": "LruBitmapCache"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱॱ;",
+   "kind": "field",
+   "app": "Lo/ॱॱ;->ˏ:Ljava/util/LinkedHashMap;",
+   "expected": "map",
+   "proposed": "map"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˋ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "get",
+   "proposed": "getInternal"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ()Ljava/util/Collection;",
+   "expected": "keys",
+   "proposed": "getKeys"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ(I)V",
+   "expected": "trimToSize",
+   "proposed": "trimToSize"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "put",
+   "proposed": "putInternal"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ॱ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "remove",
+   "proposed": "removeInternal"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱॱ;",
+   "kind": "class",
+   "app": "Lo/ॱॱ;",
+   "expected": "LruMemoryCache",
+   "proposed": "LruMemoryCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱॱ;",
+   "kind": "field",
+   "app": "Lo/ॱॱ;->ˏ:Ljava/util/LinkedHashMap;",
+   "expected": "map",
+   "proposed": "map"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˋ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "get",
+   "proposed": "getBitmap"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ()Ljava/util/Collection;",
+   "expected": "keys",
+   "proposed": "keys"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ(I)V",
+   "expected": "trimToSize",
+   "proposed": "trimToSize"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "put",
+   "proposed": "putBitmap"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ॱ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "remove",
+   "proposed": "removeBitmap"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱॱ;",
+   "kind": "class",
+   "app": "Lo/ॱॱ;",
+   "expected": "LruMemoryCache",
+   "proposed": "LruMemoryCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱॱ;",
+   "kind": "field",
+   "app": "Lo/ॱॱ;->ˏ:Ljava/util/LinkedHashMap;",
+   "expected": "map",
+   "proposed": "map"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˋ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "get",
+   "proposed": "get"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ()Ljava/util/Collection;",
+   "expected": "keys",
+   "proposed": "keys"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ(I)V",
+   "expected": "trimToSize",
+   "proposed": "trimToSize"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ˏ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+   "expected": "put",
+   "proposed": "put"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱॱ;",
+   "kind": "method",
+   "app": "Lo/ॱॱ;->ॱ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+   "expected": "remove",
+   "proposed": "remove"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱᐝ;",
+   "kind": "class",
+   "app": "Lo/ॱᐝ;",
+   "expected": "BaseImageDecoder",
+   "proposed": "BaseImageDecoder"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ;->ˊ:Z",
+   "expected": "loggingEnabled",
+   "proposed": "considerExifParams"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˊ(Ljava/io/InputStream;Lo/ॱˋ;)Ljava/io/InputStream;",
+   "expected": "resetStream",
+   "proposed": "resetStream"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˋ(Ljava/lang/String;)Lo/ॱᐝ$if;",
+   "expected": "defineExifOrientation",
+   "proposed": "defineExifOrientation"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;",
+   "expected": "decode",
+   "proposed": "decode"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱᐝ;",
+   "kind": "class",
+   "app": "Lo/ॱᐝ$if;",
+   "expected": "ExifInfo",
+   "proposed": "ExifInfo"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ$if;->ˊ:I",
+   "expected": "rotation",
+   "proposed": "rotation"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ$if;->ˋ:Z",
+   "expected": "flipHorizontal",
+   "proposed": "flipHorizontal"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱᐝ;",
+   "kind": "class",
+   "app": "Lo/ॱᐝ;",
+   "expected": "BaseImageDecoder",
+   "proposed": "BaseImageDecoder"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ;->ˊ:Z",
+   "expected": "loggingEnabled",
+   "proposed": "loggingEnabled"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˊ(Ljava/io/InputStream;Lo/ॱˋ;)Ljava/io/InputStream;",
+   "expected": "resetStream",
+   "proposed": "resetStream"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˋ(Ljava/lang/String;)Lo/ॱᐝ$if;",
+   "expected": "defineExifOrientation",
+   "proposed": "defineExifOrientation"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;",
+   "expected": "decode",
+   "proposed": "decode"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱᐝ;",
+   "kind": "class",
+   "app": "Lo/ॱᐝ$if;",
+   "expected": "ExifInfo",
+   "proposed": "ExifInfo"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ$if;->ˊ:I",
+   "expected": "rotation",
+   "proposed": "rotation"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ$if;->ˋ:Z",
+   "expected": "flipHorizontal",
+   "proposed": "flipHorizontal"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱᐝ;",
+   "kind": "class",
+   "app": "Lo/ॱᐝ;",
+   "expected": "BaseImageDecoder",
+   "proposed": "BaseImageDecoder"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ;->ˊ:Z",
+   "expected": "loggingEnabled",
+   "proposed": "loggingEnabled"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˊ(Ljava/io/InputStream;Lo/ॱˋ;)Ljava/io/InputStream;",
+   "expected": "resetStream",
+   "proposed": "resetStream"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˋ(Ljava/lang/String;)Lo/ॱᐝ$if;",
+   "expected": "defineExifOrientation",
+   "proposed": "defineExifOrientation"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱᐝ;",
+   "kind": "method",
+   "app": "Lo/ॱᐝ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;",
+   "expected": "decode",
+   "proposed": "decode"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱᐝ;",
+   "kind": "class",
+   "app": "Lo/ॱᐝ$if;",
+   "expected": "ExifInfo",
+   "proposed": "ExifInfo"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ$if;->ˊ:I",
+   "expected": "rotation",
+   "proposed": "rotation"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ॱᐝ;",
+   "kind": "field",
+   "app": "Lo/ॱᐝ$if;->ˋ:Z",
+   "expected": "flipHorizontal",
+   "proposed": "flipHorizontal"
+  },
+  {
+   "condition": "obfuscated",
+   "family": "Lo/ᐝ;",
+   "kind": "class",
+   "app": "Lo/ᐝ;",
+   "expected": "MemoryCache",
+   "proposed": "MemoryCache"
+  },
+  {
+   "condition": "v2",
+   "family": "Lo/ᐝ;",
+   "kind": "class",
+   "app": "Lo/ᐝ;",
+   "expected": "MemoryCache",
+   "proposed": "MemoryCache"
+  },
+  {
+   "condition": "v2+context",
+   "family": "Lo/ᐝ;",
+   "kind": "class",
+   "app": "Lo/ᐝ;",
+   "expected": "MemoryCache",
+   "proposed": "MemoryCache"
+  }
+ ],
+ "proposals_unmapped": {
+  "Lcom/nsr/story/ArticleListActivity;": "ArticleListActivity",
+  "Lcom/nsr/story/ArticleListActivity;->ˎ:Z": "mTwoPane",
+  "Lcom/nsr/story/ArticleListActivity;-><clinit>()V": "<clinit>",
+  "Lcom/nsr/story/ArticleListActivity;-><init>()V": "<init>",
+  "Lcom/nsr/story/ArticleListActivity;->onCreate(Landroid/os/Bundle;)V": "onCreate",
+  "Lcom/nsr/story/ArticleListActivity;->ॱ(J)V": "onItemSelected",
+  "Lcom/twobuntu/service/BootReceiver;": "BootReceiver",
+  "Lcom/twobuntu/service/BootReceiver;-><clinit>()V": "<clinit>",
+  "Lcom/twobuntu/service/BootReceiver;-><init>()V": "<init>",
+  "Lcom/twobuntu/service/BootReceiver;->onReceive(Landroid/content/Context;Landroid/content/Intent;)V": "onReceive",
+  "Lo/AUx;": "AvailableInputStream",
+  "Lo/AUx;->ˋ:I": "available",
+  "Lo/AUx;->ˎ:Ljava/io/BufferedInputStream;": "inputStream",
+  "Lo/AUx;-><clinit>()V": "<clinit>",
+  "Lo/AUx;-><init>(Ljava/io/BufferedInputStream;I)V": "<init>",
+  "Lo/AUx;->available()I": "available",
+  "Lo/AUx;->close()V": "close",
+  "Lo/AUx;->mark(I)V": "mark",
+  "Lo/AUx;->markSupported()Z": "markSupported",
+  "Lo/AUx;->read()I": "read",
+  "Lo/AUx;->read([B)I": "read",
+  "Lo/AUx;->read([BII)I": "read",
+  "Lo/AUx;->reset()V": "reset",
+  "Lo/AUx;->skip(J)J": "skip",
+  "Lo/COn;": "SimpleBitmapDisplayer",
+  "Lo/COn;-><clinit>()V": null,
+  "Lo/COn;-><init>()V": null,
+  "Lo/COn;->ˏ(Landroid/graphics/Bitmap;Lo/ᐝॱ;)V": "display",
+  "Lo/Con;": "ViewScaleType",
+  "Lo/Con;->ˎ:I": "FIT_INSIDE",
+  "Lo/Con;->ˏ:I": "CROP",
+  "Lo/Con;->ॱ:[I": "$VALUES",
+  "Lo/Con;-><clinit>()V": "<clinit>",
+  "Lo/Con;->values$5154797e()[I": "values",
+  "Lo/Con;->ˊ(Landroid/widget/ImageView;)I": "fromImageView",
+  "Lo/Con$3;": "1",
+  "Lo/Con$3;->ˎ:[I": "$SwitchMap$android$widget$ImageView$ScaleType",
+  "Lo/Con$3;-><clinit>()V": "<clinit>",
+  "Lo/aUX;": "LogLevel",
+  "Lo/aUX;->ʻ:[I": "$VALUES",
+  "Lo/aUX;->ˊ:I": "VERBOSE",
+  "Lo/aUX;->ˋ:I": "WARN",
+  "Lo/aUX;->ˎ:I": "INFO",
+  "Lo/aUX;->ˏ:I": "DEBUG",
+  "Lo/aUX;->ॱ:I": "ERROR",
+  "Lo/aUX;->ᐝ:I": "ASSERT",
+  "Lo/aUX;-><clinit>()V": "<clinit>",
+  "Lo/aUX;->values$5b93ecac()[I": "values$5b93ecac",
+  "Lo/auX;": "ProcessAndDisplayImageTask",
+  "Lo/auX;->ˋ:Landroid/os/Handler;": "handler",
+  "Lo/auX;->ˎ:Landroid/graphics/Bitmap;": "bitmap",
+  "Lo/auX;->ˏ:Lo/ˊˋ;": "imageLoadingInfo",
+  "Lo/auX;->ॱ:Lo/ʽ;": "engine",
+  "Lo/auX;-><clinit>()V": "<clinit>",
+  "Lo/auX;-><init>(Lo/ʽ;Landroid/graphics/Bitmap;Lo/ˊˋ;Landroid/os/Handler;)V": "<init>",
+  "Lo/auX;->run()V": "run",
+  "Lo/cOn;": "LIFOLinkedBlockingDeque",
+  "Lo/cOn;-><clinit>()V": "<clinit>",
+  "Lo/cOn;-><init>()V": "<init>",
+  "Lo/cOn;->offer(Ljava/lang/Object;)Z": "offer",
+  "Lo/cOn;->remove()Ljava/lang/Object;": "remove",
+  "Lo/coN;": "BitmapUtils",
+  "Lo/coN;->ˏ(Landroid/graphics/Bitmap;Lo/ᐝॱ;)V": "recycleBitmap",
+  "Lo/con;": "State",
+  "Lo/con;->ˋ:I": "ENABLED",
+  "Lo/con;->ˏ:I": "DISABLED",
+  "Lo/con;->ॱ:[I": "$VALUES",
+  "Lo/con;-><clinit>()V": "<clinit>",
+  "Lo/con;->values$4ff44003()[I": "values",
+  "Lo/ʻॱ;": "BaseImageDownloader",
+  "Lo/ʻॱ;->ˊ:Landroid/content/Context;": "context",
+  "Lo/ʻॱ;->ˋ:I": "connectTimeout",
+  "Lo/ʻॱ;->ॱ:I": "readTimeout",
+  "Lo/ʻॱ;-><clinit>()V": "<clinit>",
+  "Lo/ʻॱ;-><init>(Landroid/content/Context;)V": "<init>",
+  "Lo/ʻॱ;->ˊ(Ljava/lang/String;)Lo/AUx;": "getStreamFromNetwork",
+  "Lo/ʻॱ;->ˏ(Ljava/lang/String;)Ljava/net/HttpURLConnection;": "createConnection",
+  "Lo/ʻॱ;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": "getStream",
+  "Lo/ʻॱ$3;": "AnonymousClass3",
+  "Lo/ʻॱ$3;->ˊ:[I": "$SwitchMap$com$nostra13$universalimageloader$core$download$ImageDownloader$Scheme",
+  "Lo/ʻॱ$3;-><clinit>()V": "<clinit>",
+  "Lo/ʼॱ;": "Util",
+  "Lo/ʼॱ;-><init>()V": "<init>",
+  "Lo/ʾ;": "BitmapProvider",
+  "Lo/ʾ;->ˏ()Landroid/graphics/Bitmap;": "getBitmap",
+  "Lo/ˉ;": "ArticleDetailFragment",
+  "Lo/ˉ;->ˋ:[Ljava/lang/String;": "PROJECTION",
+  "Lo/ˉ;->ˏ:J": "articleId",
+  "Lo/ˉ;->ॱ:Ljava/lang/String;": "articleUrl",
+  "Lo/ˉ;-><clinit>()V": "<clinit>",
+  "Lo/ˉ;-><init>()V": "<init>",
+  "Lo/ˉ;->onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V": "onCreateOptionsMenu",
+  "Lo/ˉ;->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;": "onCreateView",
+  "Lo/ˉ;->onOptionsItemSelected(Landroid/view/MenuItem;)Z": "onOptionsItemSelected",
+  "Lo/ˊˊ;": "ArticleCommentsFragment",
+  "Lo/ˊˊ;-><clinit>()V": "<clinit>",
+  "Lo/ˊˊ;-><init>()V": "<init>",
+  "Lo/ˊˊ;->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;": "onCreateView",
+  "Lo/ˊॱ;": "LoadedFrom",
+  "Lo/ˊॱ;->ˊ:[Lo/ˊॱ;": "$VALUES",
+  "Lo/ˊॱ;->ˎ:Lo/ˊॱ;": "DISC_CACHE",
+  "Lo/ˊॱ;->ˏ:Lo/ˊॱ;": "MEMORY_CACHE",
+  "Lo/ˊॱ;->ॱ:Lo/ˊॱ;": "NETWORK",
+  "Lo/ˊॱ;-><clinit>()V": "<clinit>",
+  "Lo/ˊॱ;-><init>(Ljava/lang/String;I)V": "<init>",
+  "Lo/ˊॱ;->valueOf(Ljava/lang/String;)Lo/ˊॱ;": "valueOf",
+  "Lo/ˊॱ;->values()[Lo/ˊॱ;": "values",
+  "Lo/ˊᐝ;": "ArticleDetailActivity",
+  "Lo/ˊᐝ;-><clinit>()V": "<clinit>",
+  "Lo/ˊᐝ;-><init>()V": "<init>",
+  "Lo/ˊᐝ;->onCreate(Landroid/os/Bundle;)V": "onCreate",
+  "Lo/ˊᐝ;->onOptionsItemSelected(Landroid/view/MenuItem;)Z": "onOptionsItemSelected",
+  "Lo/ˋ;": "NavUtilsJB",
+  "Lo/ˋ;-><clinit>()V": "<clinit>",
+  "Lo/ˋ;-><init>()V": "<init>",
+  "Lo/ˋ;->ˋ(Landroid/app/Activity;Landroid/content/Intent;)V": "navigateUpTo",
+  "Lo/ˋˊ;": "ArticleDetailActivity",
+  "Lo/ˋˊ;-><clinit>()V": "<clinit>",
+  "Lo/ˋˊ;-><init>()V": "<init>",
+  "Lo/ˋˊ;->onCreate(Landroid/os/Bundle;)V": "onCreate",
+  "Lo/ˋˊ;->onOptionsItemSelected(Landroid/view/MenuItem;)Z": "onOptionsItemSelected",
+  "Lo/ˋˋ;": "SettingsActivity",
+  "Lo/ˋˋ;-><clinit>()V": "<clinit>",
+  "Lo/ˋˋ;-><init>()V": "<init>",
+  "Lo/ˋˋ;->onCreate(Landroid/os/Bundle;)V": "onCreate",
+  "Lo/ˋॱ;": "Result",
+  "Lo/ˋॱ;->ˋ:I": "status",
+  "Lo/ˋॱ;->ˏ:Ljava/lang/Throwable;": "throwable",
+  "Lo/ˋॱ;-><clinit>()V": "<clinit>",
+  "Lo/ˋॱ;-><init>(ILjava/lang/Throwable;)V": "<init>",
+  "Lo/ˋॱ$ॱ;": "Status",
+  "Lo/ˋॱ$ॱ;->ˊ:I": "FAILED",
+  "Lo/ˋॱ$ॱ;->ˋ:I": "SUCCESS",
+  "Lo/ˋॱ$ॱ;->ˎ:I": "TIMEOUT",
+  "Lo/ˋॱ$ॱ;->ˏ:I": "CANCELLED",
+  "Lo/ˋॱ$ॱ;->ॱ:I": "UNKNOWN",
+  "Lo/ˋॱ$ॱ;->ॱॱ:[I": "$VALUES",
+  "Lo/ˋॱ$ॱ;-><clinit>()V": "<clinit>",
+  "Lo/ˋॱ$ॱ;->values$36d69f19()[I": "values",
+  "Lo/ˋᐝ;": "ArticleListFragment",
+  "Lo/ˋᐝ;->ʼ:Landroid/graphics/Typeface;": "mTypeface",
+  "Lo/ˋᐝ;->ˊ:[I": "TO",
+  "Lo/ˋᐝ;->ˋ:Lo/ˋᐝ$if;": "mListener",
+  "Lo/ˋᐝ;->ˎ:I": "mActivatedPosition",
+  "Lo/ˋᐝ;->ˏ:[Ljava/lang/String;": "PROJECTION",
+  "Lo/ˋᐝ;->ॱ:Lo/ˋᐝ$1;": "mAdapter",
+  "Lo/ˋᐝ;-><clinit>()V": "<clinit>",
+  "Lo/ˋᐝ;-><init>()V": "<init>",
+  "Lo/ˋᐝ;->onActivityCreated(Landroid/os/Bundle;)V": null,
+  "Lo/ˋᐝ;->onAttach(Landroid/app/Activity;)V": null,
+  "Lo/ˋᐝ;->onCreateLoader(ILandroid/os/Bundle;)Landroid/content/Loader;": null,
+  "Lo/ˋᐝ;->onCreateOptionsMenu(Landroid/view/Menu;Landroid/view/MenuInflater;)V": null,
+  "Lo/ˋᐝ;->onDetach()V": null,
+  "Lo/ˋᐝ;->onListItemClick(Landroid/widget/ListView;Landroid/view/View;IJ)V": null,
+  "Lo/ˋᐝ;->onLoadFinished(Landroid/content/Loader;Ljava/lang/Object;)V": null,
+  "Lo/ˋᐝ;->onLoaderReset(Landroid/content/Loader;)V": null,
+  "Lo/ˋᐝ;->onOptionsItemSelected(Landroid/view/MenuItem;)Z": null,
+  "Lo/ˋᐝ;->onSaveInstanceState(Landroid/os/Bundle;)V": null,
+  "Lo/ˋᐝ;->onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V": null,
+  "Lo/ˋᐝ;->ˋ(Lo/ˋᐝ;)Landroid/graphics/Typeface;": "access$000",
+  "Lo/ˋᐝ$1;": "ArticleAdapter",
+  "Lo/ˋᐝ$1;->ॱ:Lo/ˋᐝ;": "this$0",
+  "Lo/ˋᐝ$1;-><clinit>()V": "<clinit>",
+  "Lo/ˋᐝ$1;-><init>(Lo/ˋᐝ;Landroid/app/Activity;[Ljava/lang/String;[I)V": "<init>",
+  "Lo/ˋᐝ$1;->getView(ILandroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;": null,
+  "Lo/ˋᐝ$3;": "GravatarViewBinder",
+  "Lo/ˋᐝ$3;->ॱ:Lo/ˋᐝ;": "this$0",
+  "Lo/ˋᐝ$3;-><clinit>()V": "<clinit>",
+  "Lo/ˋᐝ$3;-><init>(Lo/ˋᐝ;)V": "<init>",
+  "Lo/ˋᐝ$3;->setViewValue(Landroid/view/View;Landroid/database/Cursor;I)Z": null,
+  "Lo/ˋᐝ$if;": "ArticleSelectedListener",
+  "Lo/ˋᐝ$if;->ॱ(J)V": "onArticleSelected",
+  "Lo/ˌ;": "App",
+  "Lo/ˌ;-><clinit>()V": "<clinit>",
+  "Lo/ˌ;-><init>()V": "<init>",
+  "Lo/ˌ;->onCreate()V": "onCreate",
+  "Lo/ˍ;": "SettingsFragment",
+  "Lo/ˍ;-><clinit>()V": "<clinit>",
+  "Lo/ˍ;-><init>()V": "<init>",
+  "Lo/ˍ;->onCreate(Landroid/os/Bundle;)V": "onCreate",
+  "Lo/ˎˎ;": "DatabaseHelper",
+  "Lo/ˎˎ;-><clinit>()V": "<clinit>",
+  "Lo/ˎˎ;-><init>(Landroid/content/Context;)V": "<init>",
+  "Lo/ˎˎ;->onCreate(Landroid/database/sqlite/SQLiteDatabase;)V": "onCreate",
+  "Lo/ˎˎ;->onUpgrade(Landroid/database/sqlite/SQLiteDatabase;II)V": "onUpgrade",
+  "Lo/ˎˏ;": "UpdateService",
+  "Lo/ˎˏ;->ˊ:Landroid/content/SharedPreferences;": "mPreferences",
+  "Lo/ˎˏ;->ˋ:Lo/ˎˎ;": "mDatabaseHelper",
+  "Lo/ˎˏ;->ˏ:Ljava/lang/String;": "NOTIFICATIONS",
+  "Lo/ˎˏ;-><clinit>()V": "<clinit>",
+  "Lo/ˎˏ;-><init>()V": "<init>",
+  "Lo/ˎˏ;->onCreate()V": "onCreate",
+  "Lo/ˎˏ;->onHandleIntent(Landroid/content/Intent;)V": "onHandleIntent",
+  "Lo/ˎˏ;->ˎ(ZLjava/lang/String;J)V": "processArticles",
+  "Lo/ˏ;": "StringUtils",
+  "Lo/ˏ;->ˏ(Ljava/lang/String;)Ljava/lang/String;": "normalize",
+  "Lo/ˏˎ;": "StringBuilderWriter",
+  "Lo/ˏˎ;->ॱ:Ljava/lang/StringBuilder;": "builder",
+  "Lo/ˏˎ;-><clinit>()V": "<clinit>",
+  "Lo/ˏˎ;-><init>()V": "<init>",
+  "Lo/ˏˎ;-><init>(B)V": "<init>",
+  "Lo/ˏˎ;->append(C)Ljava/io/Writer;": "append",
+  "Lo/ˏˎ;->append(C)Ljava/lang/Appendable;": "append",
+  "Lo/ˏˎ;->append(Ljava/lang/CharSequence;)Ljava/io/Writer;": "append",
+  "Lo/ˏˎ;->append(Ljava/lang/CharSequence;)Ljava/lang/Appendable;": "append",
+  "Lo/ˏˎ;->append(Ljava/lang/CharSequence;II)Ljava/io/Writer;": "append",
+  "Lo/ˏˎ;->append(Ljava/lang/CharSequence;II)Ljava/lang/Appendable;": "append",
+  "Lo/ˏˎ;->close()V": "close",
+  "Lo/ˏˎ;->flush()V": "flush",
+  "Lo/ˏˎ;->toString()Ljava/lang/String;": "toString",
+  "Lo/ˏˎ;->write(Ljava/lang/String;)V": "write",
+  "Lo/ˏˎ;->write([CII)V": "write",
+  "Lo/ˏˏ;": "ArticleProvider",
+  "Lo/ˏˏ;->ˊ:Landroid/net/Uri;": "CONTENT_URI",
+  "Lo/ˏˏ;->ˎ:Landroid/net/Uri;": "CONTENT_LOOKUP_URI",
+  "Lo/ˏˏ;->ˏ:Lo/ˎˎ;": "mDbHelper",
+  "Lo/ˏˏ;->ॱ:Landroid/content/UriMatcher;": "sUriMatcher",
+  "Lo/ˏˏ;-><clinit>()V": "<clinit>",
+  "Lo/ˏˏ;-><init>()V": "<init>",
+  "Lo/ˏˏ;->bulkInsert(Landroid/net/Uri;[Landroid/content/ContentValues;)I": "bulkInsert",
+  "Lo/ˏˏ;->delete(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I": "delete",
+  "Lo/ˏˏ;->getType(Landroid/net/Uri;)Ljava/lang/String;": "getType",
+  "Lo/ˏˏ;->insert(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;": "insert",
+  "Lo/ˏˏ;->onCreate()Z": "onCreate",
+  "Lo/ˏˏ;->query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;": "query",
+  "Lo/ˏˏ;->update(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I": "update",
+  "Lo/ˑ;": "IOUtils",
+  "Lo/ˑ;-><clinit>()V": "<clinit>",
+  "Lo/ˑ;-><init>()V": "<init>",
+  "Lo/ˑ;->ˎ(Ljava/io/InputStream;Ljava/lang/String;)Ljava/lang/String;": "toString",
+  "Lo/ˑ;->ˎ(Ljava/io/InputStreamReader;Lo/ˏˎ;[C)J": "copyLarge",
+  "Lo/ͺॱ;": "Charsets",
+  "Lo/ͺॱ;-><clinit>()V": "<clinit>",
+  "Lo/ͺॱ;-><init>()V": "<init>",
+  "Lo/ͺॱ;->ˊ(Ljava/lang/String;)Ljava/nio/charset/Charset;": "toCharset",
+  "Lo/ͺॱ;->ˎ(Ljava/nio/charset/Charset;)Ljava/nio/charset/Charset;": "toCharset",
+  "Lo/ॱ;": "UnlimitedDiscCache",
+  "Lo/ॱ;-><clinit>()V": "<clinit>",
+  "Lo/ॱ;-><init>(Ljava/io/File;Ljava/io/File;Lo/ˊ;)V": "<init>",
+  "Lo/ᐝॱ;": "ImageViewAware",
+  "Lo/ᐝॱ;-><clinit>()V": "<clinit>",
+  "Lo/ᐝॱ;-><init>(Landroid/widget/ImageView;)V": "<init>",
+  "Lo/ᐝॱ;->ˊ()I": "getHeight",
+  "Lo/ᐝॱ;->ˋ()Landroid/view/View;": "getWrappedView",
+  "Lo/ᐝॱ;->ˎ()I": "getScaleType",
+  "Lo/ᐝॱ;->ˎ(Landroid/widget/ImageView;Ljava/lang/String;)I": "getImageViewFieldValue",
+  "Lo/ᐝॱ;->ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V": "setImageBitmapInto",
+  "Lo/ᐝॱ;->ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V": "setImageDrawableInto",
+  "Lo/ᐝॱ;->ॱ()I": "getWidth"
+ }
+}
