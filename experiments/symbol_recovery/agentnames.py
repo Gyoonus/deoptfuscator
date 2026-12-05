@@ -22,7 +22,8 @@ agent did not name counts as not answered (F1 0).
 The harness is a plain tool-use loop over the Claude API (the key in the
 variable --api-key-env names), with the MCP server's instructions as the
 system prompt, as an MCP client such as Claude Code would give them.
-Server-side refusal fallbacks are on; old tool results are cleared
+Server-side refusal fallbacks are on (unless --no-fallbacks, for models
+that have none); old tool results are cleared
 server-side once the context grows past --clear-at tokens (names recorded
 earlier stay visible in every later tool output). The run stops when the
 agent ends its turn, or at --max-cost (a system message asks it to wrap up
@@ -74,6 +75,8 @@ worked out but not recorded yet, then end with your summary."""
 
 PATH_ARGS = ("apk", "output")
 BETAS = ["server-side-fallback-2026-07-01", "context-management-2025-06-27"]
+PROMPT_KEYS = ("input_tokens", "cache_creation_input_tokens",
+               "cache_read_input_tokens")
 
 
 # --------------------------------------------------------------------------
@@ -121,7 +124,7 @@ async def call(session, work, block):
                              if getattr(c, "type", "") == "text")
             error = bool(getattr(res, "is_error", getattr(res, "isError",
                                                           False)))
-        except Exception as e:  # report it to the agent
+        except Exception as e:  # noqa: BLE001 (any failure goes to the agent)
             text, error = f"tool call failed: {e}", True
     shown = {k: (os.path.relpath(os.path.join(work, v), work)
                  if k in PATH_ARGS and isinstance(v, str) else v)
@@ -138,8 +141,22 @@ async def call(session, work, block):
 # Agent loop
 
 
-def cost_of(usage, prices):
-    return sum(usage.get(k, 0) * prices[k] for k in prices) / 1e6
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def cost_of(usage, prices, long_above=0, long_factor=1.0):
+    """USD for one request. Some models charge more for every token of a
+    request whose prompt is longer than `long_above` tokens."""
+    prompt = sum(usage.get(k, 0) for k in PROMPT_KEYS)
+    factor = long_factor if long_above and prompt > long_above else 1.0
+    return factor * sum(usage.get(k, 0) * prices[k] for k in prices) / 1e6
+
+
+def total_cost(trace, args, prices):
+    return sum(cost_of(t["usage"], prices, args.long_above, args.long_factor)
+               for t in trace)
 
 
 def cleared_note(entry):
@@ -186,8 +203,7 @@ async def run_agent(args, apk, state_path, prices):
         client = anthropic.Anthropic(api_key=key, max_retries=6)
 
         if args.resume and os.path.exists(state_path):
-            with open(state_path, encoding="utf-8") as f:
-                state = json.load(f)
+            state = read_json(state_path)
         else:
             state = {"messages": [{"role": "user",
                                    "content": TASK.format(apk=apk)}],
@@ -200,6 +216,8 @@ async def run_agent(args, apk, state_path, prices):
                   "clear_at_least": {"type": "input_tokens",
                                      "value": args.clear_at_least},
                   "exclude_tools": ["rename"]}]
+        fallback_options = {"betas": BETAS[1:]} if args.no_fallbacks else \
+            {"betas": BETAS, "fallbacks": "default"}
         while state["end"] is None:
             turn = len(state["trace"]) + 1
             if turn > args.max_turns:
@@ -209,8 +227,7 @@ async def run_agent(args, apk, state_path, prices):
                 resp = client.beta.messages.create(
                     model=args.model,
                     max_tokens=16000,
-                    betas=BETAS,
-                    fallbacks="default",
+                    **fallback_options,
                     output_config={"effort": args.effort},
                     system=[{"type": "text", "text": system,
                              "cache_control": {"type": "ephemeral"}}],
@@ -265,11 +282,11 @@ async def run_agent(args, apk, state_path, prices):
                 state["end"] = resp.stop_reason
             state["trace"].append(entry)
             state["usage"] = dict(usage)
-            cost = cost_of(usage, prices)
+            cost = total_cost(state["trace"], args, prices)
             calls = ", ".join(c["tool"] + ("!" if c["error"] else "")
                               for c in entry["calls"])
             print(f"turn {turn:3d} {resp.stop_reason:9s} "
-                  f"in {u['input_tokens'] + u['cache_read_input_tokens'] + u['cache_creation_input_tokens']:7d} "  # noqa: E501
+                  f"in {sum(u[k] for k in PROMPT_KEYS):7d} "
                   f"out {u['output_tokens']:5d} ${cost:6.2f} "
                   f"{cleared_note(entry)}{calls}",
                   flush=True)
@@ -359,14 +376,16 @@ def compare(items, field):
     return dict(c)
 
 
-def coverage(apk, names, android_jar):
+def coverage(apk, names, android_jar, base=None):
     """Named classes, methods and fields against those in the deobfuscated
-    APK whose names were obfuscated (renaming kept the others)."""
+    APK (or `base`) whose names were obfuscated (renaming kept the others).
+    Names given to fields that are not in it, the counter fields
+    deobfuscation removes, are counted apart."""
     from deopt.platform import Platform
     from deopt.program import Program
 
     out = os.path.splitext(apk)[0] + "_deobfuscated.apk"
-    path = out if os.path.exists(out) else apk
+    path = base or (out if os.path.exists(out) else apk)
     p = Program(path, Platform(android_jar))
     total = collections.Counter()
     named = collections.Counter()
@@ -384,7 +403,10 @@ def coverage(apk, names, android_jar):
             if not fl.name.isascii():
                 total["field"] += 1
                 named["field"] += fl.key in names["fields"]
+    present = {fl.key for k in p.classes.values() for fl in k.fields.values()}
     return {"file": os.path.basename(path),
+            "named_fields_not_in_file": sum(1 for key in names["fields"]
+                                            if key not in present),
             "rule": "renamed by the obfuscator: classes in package o "
                     "(anonymous classes excluded), methods and fields whose "
                     "names have non-ASCII characters (all of the "
@@ -428,13 +450,15 @@ def report(args, apk, state, prices):
         if state["messages"][-1]["role"] == "assistant" else []
     models = collections.Counter(t["model"] for t in state["trace"])
     result = {
+        "condition": args.condition,
         "model": args.model, "effort": args.effort,
         "settings": {"max_tokens": 16000, "clear_at": args.clear_at,
                      "keep_tool_uses": args.keep_tool_uses,
                      "clear_at_least": args.clear_at_least,
                      "warn_cost": args.warn_cost, "max_cost": args.max_cost,
-                     "max_turns": args.max_turns, "betas": BETAS,
-                     "fallbacks": "default"},
+                     "max_turns": args.max_turns,
+                     "betas": BETAS[1:] if args.no_fallbacks else BETAS,
+                     "fallbacks": None if args.no_fallbacks else "default"},
         "prompts": {"system": SYSTEM + "<the server's instructions>",
                     "task": TASK.format(apk="WORK/app.apk"), "wrap_up": WRAP_UP},
         "end": state["end"], "turns": len(state["trace"]),
@@ -443,13 +467,17 @@ def report(args, apk, state, prices):
                               - state["started"]),
         "usage": state["usage"],
         "prices_usd_per_mtok": prices,
-        "cost_usd": round(cost_of(state["usage"], prices), 2),
+        "long_prompt_pricing": {"above_tokens": args.long_above,
+                                "factor": args.long_factor}
+        if args.long_above else None,
+        "cost_usd": round(total_cost(state["trace"], args, prices), 2),
         "tool_calls": dict(calls), "tool_errors": dict(errors),
         "refused_calls": refused,
         "context_clearings": clearings(state["trace"]),
         "wrap_up_sent": state["warned"],
         "names_recorded": {k: len(v) for k, v in names.items()},
-        "coverage": coverage(apk, names, args.android_jar),
+        "coverage": coverage(apk, names, args.android_jar,
+                             args.coverage_apk),
         "library": {"summary": lib_summary,
                     "against_step4_v2": compare(lib_items, "step4_v2"),
                     "against_step4_v2_context":
@@ -512,6 +540,12 @@ def main():
     ap.add_argument("--price-out", type=float, default=20.0)
     ap.add_argument("--price-cache-write", type=float, default=5.0)
     ap.add_argument("--price-cache-read", type=float, default=0.2)
+    ap.add_argument("--long-above", type=int, default=0,
+                    help="prompt length above which --long-factor applies "
+                         "to every price of a request (0: never)")
+    ap.add_argument("--long-factor", type=float, default=1.0)
+    ap.add_argument("--no-fallbacks", action="store_true",
+                    help="for models without server-side refusal fallbacks")
     ap.add_argument("--warn-cost", type=float, default=20.0)
     ap.add_argument("--max-cost", type=float, default=25.0)
     ap.add_argument("--max-turns", type=int, default=400)
@@ -520,6 +554,11 @@ def main():
                          "tokens")
     ap.add_argument("--keep-tool-uses", type=int, default=20)
     ap.add_argument("--clear-at-least", type=int, default=40_000)
+    ap.add_argument("--condition", default="with redex-all",
+                    help="label recorded with the results")
+    ap.add_argument("--coverage-apk",
+                    help="deobfuscated APK to count coverage against "
+                         "(default: the run's own app_deobfuscated.apk)")
     ap.add_argument("--dry-run", action="store_true",
                     help="start the server and show the prompts only")
     ap.add_argument("--resume", action="store_true")

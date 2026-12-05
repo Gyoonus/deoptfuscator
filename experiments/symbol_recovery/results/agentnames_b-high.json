@@ -1,0 +1,2221 @@
+{
+ "condition": "with redex-all",
+ "model": "claude-sonnet-5-5",
+ "effort": "high",
+ "settings": {
+  "max_tokens": 16000,
+  "clear_at": 150000,
+  "keep_tool_uses": 20,
+  "clear_at_least": 40000,
+  "warn_cost": 20.0,
+  "max_cost": 25.0,
+  "max_turns": 400,
+  "betas": [
+   "server-side-fallback-2026-07-01",
+   "context-management-2025-06-27"
+  ],
+  "fallbacks": "default"
+ },
+ "prompts": {
+  "system": "You are an agent in a reverse-engineering session. Your only tools are those of the deoptfuscator MCP server; its instructions follow. The analysis is static: nothing is installed or run.\n\n# deoptfuscator MCP server instructions\n\n<the server's instructions>",
+  "task": "WORK/app.apk is an obfuscated Android app. Use the deoptfuscator tools to find out what it does and to recover the original names of its obfuscated classes, methods and fields. Record every name you can work out with rename, with a short note on the evidence. Cover the whole app, including any libraries bundled in it. When you are done, reply with a short summary of the app and of what you named.",
+  "wrap_up": "The budget for this session is nearly used up. Record the names you have worked out but not recorded yet, then end with your summary."
+ },
+ "end": "end_turn",
+ "turns": 79,
+ "served_by": {
+  "claude-sonnet-5-5": 79
+ },
+ "wall_seconds": 1132,
+ "usage": {
+  "input_tokens": 628,
+  "output_tokens": 159312,
+  "cache_creation_input_tokens": 1018490,
+  "cache_read_input_tokens": 10373663
+ },
+ "prices_usd_per_mtok": {
+  "input_tokens": 2.0,
+  "output_tokens": 10.0,
+  "cache_creation_input_tokens": 2.5,
+  "cache_read_input_tokens": 0.1
+ },
+ "long_prompt_pricing": null,
+ "cost_usd": 5.18,
+ "tool_calls": {
+  "overview": 2,
+  "deobfuscate": 1,
+  "list_classes": 2,
+  "show": 168,
+  "rename": 573,
+  "export_names": 1
+ },
+ "tool_errors": {
+  "overview": 0,
+  "deobfuscate": 0,
+  "list_classes": 0,
+  "show": 1,
+  "rename": 14,
+  "export_names": 0
+ },
+ "refused_calls": 0,
+ "context_clearings": [
+  {
+   "turn": 24,
+   "cleared_tool_uses": 40,
+   "cleared_input_tokens": 82663
+  },
+  {
+   "turn": 46,
+   "cleared_tool_uses": 41,
+   "cleared_input_tokens": 80127
+  },
+  {
+   "turn": 59,
+   "cleared_tool_uses": 94,
+   "cleared_input_tokens": 121451
+  },
+  {
+   "turn": 68,
+   "cleared_tool_uses": 120,
+   "cleared_input_tokens": 161593
+  }
+ ],
+ "wrap_up_sent": false,
+ "names_recorded": {
+  "classes": 94,
+  "fields": 305,
+  "methods": 143
+ },
+ "coverage": {
+  "file": "app_deobfuscated.apk",
+  "named_fields_not_in_file": 0,
+  "rule": "renamed by the obfuscator: classes in package o (anonymous classes excluded), methods and fields whose names have non-ASCII characters (all of the obfuscator's member names do; methods that override platform methods excluded)",
+  "total": {
+   "class": 82,
+   "field": 314,
+   "method": 182
+  },
+  "named": {
+   "class": 82,
+   "field": 305,
+   "method": 143
+  }
+ },
+ "library": {
+  "summary": {
+   "class": {
+    "n": 36,
+    "answered": 36,
+    "exact": 31,
+    "f1": 0.931
+   },
+   "method": {
+    "n": 73,
+    "answered": 69,
+    "exact": 62,
+    "f1": 0.902
+   },
+   "field": {
+    "n": 69,
+    "answered": 68,
+    "exact": 67,
+    "f1": 0.978
+   }
+  },
+  "against_step4_v2": {
+   "both": 150,
+   "step4_only": 9,
+   "neither": 9,
+   "agent_only": 10
+  },
+  "against_step4_v2_context": {
+   "both": 158,
+   "step4_only": 12,
+   "neither": 6,
+   "agent_only": 2
+  },
+  "items": [
+   {
+    "kind": "class",
+    "app": "Lo/AUX;",
+    "expected": "FlushedInputStream",
+    "family": "Lo/AUX;",
+    "step4_v2": "FlushedInputStream",
+    "step4_v2_context": "FlushedInputStream",
+    "proposed": "FlushedInputStream",
+    "note": "FilterInputStream whose skip() falls back to read() - Universal Image Loader FlushedInputStream"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/AuX;",
+    "expected": "LoadAndDisplayImageTask",
+    "family": "Lo/AuX;",
+    "step4_v2": "LoadAndDisplayImageTask",
+    "step4_v2_context": "LoadAndDisplayImageTask",
+    "proposed": "LoadAndDisplayImageTask",
+    "note": "Runnable with log strings 'Start display image task [%s]', 'Image already is loading. Waiting...' - UIL"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/AuX;->ˊ:Lo/Aux;",
+    "expected": "options",
+    "family": "Lo/AuX;",
+    "step4_v2": "options",
+    "step4_v2_context": "options",
+    "proposed": "options",
+    "note": "DisplayImageOptions from ImageLoadingInfo"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/AuX;->ˋॱ:Lo/ˏॱ;",
+    "expected": "targetSize",
+    "family": "Lo/AuX;",
+    "step4_v2": "targetSize",
+    "step4_v2_context": "targetSize",
+    "proposed": "targetSize",
+    "note": "ImageSize passed to ImageDecodingInfo"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/AuX;->ˏ:Lo/ʼ;",
+    "expected": "configuration",
+    "family": "Lo/AuX;",
+    "step4_v2": "configuration",
+    "step4_v2_context": "configuration",
+    "proposed": "configuration",
+    "note": "ImageLoaderConfiguration from engine"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/AuX;->ॱ:Lo/ʽ;",
+    "expected": "engine",
+    "family": "Lo/AuX;",
+    "step4_v2": "engine",
+    "step4_v2_context": "engine",
+    "proposed": "engine",
+    "note": "ImageLoaderEngine ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/AuX;->ॱॱ:Lo/ˊˋ;",
+    "expected": "imageLoadingInfo",
+    "family": "Lo/AuX;",
+    "step4_v2": "imageLoadingInfo",
+    "step4_v2_context": "imageLoadingInfo",
+    "proposed": "imageLoadingInfo",
+    "note": "ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/AuX;->ᐝ:Landroid/os/Handler;",
+    "expected": "handler",
+    "family": "Lo/AuX;",
+    "step4_v2": "handler",
+    "step4_v2_context": "handler",
+    "proposed": "handler",
+    "note": "Handler ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/AuX;->ᐝॱ:Z",
+    "expected": "syncLoading",
+    "family": "Lo/AuX;",
+    "step4_v2": "syncLoading",
+    "step4_v2_context": "syncLoading",
+    "proposed": "syncLoading",
+    "note": "from options.isSyncLoading"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/AuX;->ˋ()Z",
+    "expected": "tryCacheImageOnDisk",
+    "family": "Lo/AuX;",
+    "step4_v2": "tryCacheImageOnDisk",
+    "step4_v2_context": "tryCacheImageOnDisk",
+    "proposed": "tryCacheImageOnDisk",
+    "note": "downloads and saves to disk cache"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/AuX;->ˎ()Z",
+    "expected": "waitIfPaused",
+    "family": "Lo/AuX;",
+    "step4_v2": "waitIfPaused",
+    "step4_v2_context": "waitIfPaused",
+    "proposed": "waitIfPaused",
+    "note": "waits on engine pause lock"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/AuX;->ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+    "expected": "decodeImage",
+    "family": "Lo/AuX;",
+    "step4_v2": "decodeImage",
+    "step4_v2_context": "decodeImage",
+    "proposed": "decodeImage",
+    "note": "builds ImageDecodingInfo and calls decoder"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/AuX;->ॱ()Landroid/graphics/Bitmap;",
+    "expected": "tryLoadBitmap",
+    "family": "Lo/AuX;",
+    "step4_v2": "tryLoadBitmap",
+    "step4_v2_context": "tryLoadBitmap",
+    "proposed": "tryLoadBitmap",
+    "note": "tries disk cache then network"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/AuX;->ॱ(ILjava/lang/Throwable;)V",
+    "expected": "fireFailEvent",
+    "family": "Lo/AuX;",
+    "step4_v2": "fireFailEvent",
+    "step4_v2_context": "fireFailEvent",
+    "proposed": "fireFailEvent",
+    "note": "posts FailRunnable via handler"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/AuX;->ॱॱ()Z",
+    "expected": "isViewReused",
+    "family": "Lo/AuX;",
+    "step4_v2": "isViewReused",
+    "step4_v2_context": "isViewReused",
+    "proposed": null,
+    "note": null
+   },
+   {
+    "kind": "method",
+    "app": "Lo/AuX;->ᐝ()Lo/CON;",
+    "expected": "getDownloader",
+    "family": "Lo/AuX;",
+    "step4_v2": "getDownloader",
+    "step4_v2_context": "getDownloader",
+    "proposed": "getDownloader",
+    "note": "selects among network denied/slow/normal downloader"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/Aux;",
+    "expected": "DisplayImageOptions",
+    "family": "Lo/Aux;",
+    "step4_v2": "DisplayImageOptions",
+    "step4_v2_context": "DisplayImageOptions",
+    "proposed": "DisplayImageOptions",
+    "note": "options object read in LoadAndDisplayImageTask (cacheInMemory, imageOnFail, displayer...)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/Aux;->ʻॱ:Landroid/os/Handler;",
+    "expected": "handler",
+    "family": "Lo/Aux;",
+    "step4_v2": "handler",
+    "step4_v2_context": "handler",
+    "proposed": "handler",
+    "note": "copied from Builder.handler"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/Aux;->ˋॱ:Ljava/lang/Object;",
+    "expected": "extraForDownloader",
+    "family": "Lo/Aux;",
+    "step4_v2": "extraForDownloader",
+    "step4_v2_context": "extraForDownloader",
+    "proposed": "extraForDownloader",
+    "note": "copied from Builder"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/Aux;->ͺ:Landroid/graphics/BitmapFactory$Options;",
+    "expected": "decodingOptions",
+    "family": "Lo/Aux;",
+    "step4_v2": "decodingOptions",
+    "step4_v2_context": "decodingOptions",
+    "proposed": "decodingOptions",
+    "note": "copied from Builder"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/Aux$If;",
+    "expected": "Builder",
+    "family": "Lo/Aux;",
+    "step4_v2": "Builder",
+    "step4_v2_context": "Builder",
+    "proposed": "DisplayImageOptionsBuilder",
+    "note": "builder for DisplayImageOptions (UIL DisplayImageOptions.Builder)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/Aux$If;->ˊॱ:Ljava/lang/Object;",
+    "expected": "extraForDownloader",
+    "family": "Lo/Aux;",
+    "step4_v2": "extraForDownloader",
+    "step4_v2_context": "extraForDownloader",
+    "proposed": "extraForDownloader",
+    "note": "Object passed to downloader.getStream"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/Aux$If;->ˏॱ:Landroid/graphics/BitmapFactory$Options;",
+    "expected": "decodingOptions",
+    "family": "Lo/Aux;",
+    "step4_v2": "decodingOptions",
+    "step4_v2_context": "decodingOptions",
+    "proposed": "decodingOptions",
+    "note": "BitmapFactory.Options, inPurgeable set in ctor"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/Aux$If;->ॱˎ:Landroid/os/Handler;",
+    "expected": "handler",
+    "family": "Lo/Aux;",
+    "step4_v2": "handler",
+    "step4_v2_context": "handler",
+    "proposed": "handler",
+    "note": "Handler"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/CON;",
+    "expected": "ImageDownloader",
+    "family": "Lo/CON;",
+    "step4_v2": "ImageDownloader",
+    "step4_v2_context": "ImageDownloader",
+    "proposed": "ImageDownloader",
+    "note": "interface getStream(String, Object) implemented by BaseImageDownloader and wrappers"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/CON;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;",
+    "expected": "getStream",
+    "family": "Lo/CON;",
+    "step4_v2": "getStream",
+    "step4_v2_context": "getStream",
+    "proposed": "getStream",
+    "note": "returns InputStream for uri"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/CoN;",
+    "expected": "ImageAware",
+    "family": "Lo/CoN;",
+    "step4_v2": "ImageAware",
+    "step4_v2_context": "ImageAware",
+    "proposed": "ImageAware",
+    "note": "interface implemented by ViewAware: getWidth/getHeight/getScaleType/getWrappedView/setImageBitmap"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/CoN;->ˋ()Landroid/view/View;",
+    "expected": "getWrappedView",
+    "family": "Lo/CoN;",
+    "step4_v2": "getWrappedView",
+    "step4_v2_context": "getWrappedView",
+    "proposed": "getWrappedView",
+    "note": "returns View from WeakReference"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/CoN;->ˋ(Landroid/graphics/drawable/Drawable;)Z",
+    "expected": "setImageDrawable",
+    "family": "Lo/CoN;",
+    "step4_v2": "setImageDrawable",
+    "step4_v2_context": "setImageDrawable",
+    "proposed": "setImageDrawable",
+    "note": "takes Drawable, returns boolean, used for imageOnFail"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/CoN;->ˏ()Z",
+    "expected": "isCollected",
+    "family": "Lo/CoN;",
+    "step4_v2": "isCollected",
+    "step4_v2_context": "isCollected",
+    "proposed": "isCollected",
+    "note": "log 'ImageAware was collected by GC'"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/CoN;->ˏ(Landroid/graphics/Bitmap;)Z",
+    "expected": "setImageBitmap",
+    "family": "Lo/CoN;",
+    "step4_v2": "setImageBitmap",
+    "step4_v2_context": "setImageBitmap",
+    "proposed": "setImageBitmap",
+    "note": "takes Bitmap, boolean result"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/IF;",
+    "expected": "StrictLineReader",
+    "family": "Lo/IF;",
+    "step4_v2": "StrictLineReader",
+    "step4_v2_context": "StrictLineReader",
+    "proposed": "StrictLineReader",
+    "note": "Closeable line reader over FileInputStream with charset and byte buffer (DiskLruCache helper)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/IF;->ˊ:Ljava/nio/charset/Charset;",
+    "expected": "charset",
+    "family": "Lo/IF;",
+    "step4_v2": "charset",
+    "step4_v2_context": "charset",
+    "proposed": "charset",
+    "note": "Charset ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/IF;->ˏ:[B",
+    "expected": "buf",
+    "family": "Lo/IF;",
+    "step4_v2": "buf",
+    "step4_v2_context": "buf",
+    "proposed": "buf",
+    "note": "byte buffer"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/IF;->ॱ:Ljava/io/FileInputStream;",
+    "expected": "in",
+    "family": "Lo/IF;",
+    "step4_v2": "in",
+    "step4_v2_context": "in",
+    "proposed": "in",
+    "note": "FileInputStream ctor arg"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/IF;->ˎ()Ljava/lang/String;",
+    "expected": "readLine",
+    "family": "Lo/IF;",
+    "step4_v2": "readLine",
+    "step4_v2_context": "readLine",
+    "proposed": "readLine",
+    "note": "returns String line"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/IF;->ˏ()V",
+    "expected": "fillBuf",
+    "family": "Lo/IF;",
+    "step4_v2": "fillBuf",
+    "step4_v2_context": "fillBuf",
+    "proposed": "fillBuf",
+    "note": "refills buf from stream"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/If;",
+    "expected": "BaseDiscCache",
+    "family": "Lo/If;",
+    "step4_v2": "BaseDiskCache",
+    "step4_v2_context": "BaseDiskCache",
+    "proposed": "BaseDiskCache",
+    "note": "abstract DiskCache with cacheDir, reserveCacheDir, fileNameGenerator, compress format/quality"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/If;->ˏ:Lo/ˏ;",
+    "expected": "fileNameGenerator",
+    "family": "Lo/If;",
+    "step4_v2": "fileNameGenerator",
+    "step4_v2_context": "fileNameGenerator",
+    "proposed": "fileNameGenerator",
+    "note": "'fileNameGenerator argument must be not null'"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/If;->ˊ(Ljava/lang/String;)Ljava/io/File;",
+    "expected": "get",
+    "family": "Lo/If;",
+    "step4_v2": "get",
+    "step4_v2_context": "get",
+    "proposed": "get",
+    "note": "String -> File"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/If;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+    "expected": "save",
+    "family": "Lo/If;",
+    "step4_v2": "save",
+    "step4_v2_context": "save",
+    "proposed": "saveBitmap",
+    "note": "String, Bitmap -> boolean (compress to file)"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/If;->ॱ(Ljava/lang/String;)Ljava/io/File;",
+    "expected": "getFile",
+    "family": "Lo/If;",
+    "step4_v2": "getFile",
+    "step4_v2_context": "getFile",
+    "proposed": "getFile",
+    "note": "builds File from generated name in cacheDir or reserve dir"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/aUx;",
+    "expected": "FuzzyKeyMemoryCache",
+    "family": "Lo/aUx;",
+    "step4_v2": "FuzzyKeyMemoryCache",
+    "step4_v2_context": "FuzzyKeyMemoryCache",
+    "proposed": "FuzzyKeyMemoryCache",
+    "note": "MemoryCache wrapper with key Comparator; also hosts DefaultConfigurationFactory statics (createDiskCache/createExecutor)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/aUx;->ˏ:Ljava/util/Comparator;",
+    "expected": "keyComparator",
+    "family": "Lo/aUx;",
+    "step4_v2": "keyComparator",
+    "step4_v2_context": "keyComparator",
+    "proposed": "keyComparator",
+    "note": "Comparator<String>"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/aUx;->ॱ:Lo/ᐝ;",
+    "expected": "cache",
+    "family": "Lo/aUx;",
+    "step4_v2": "cache",
+    "step4_v2_context": "cache",
+    "proposed": "cache",
+    "note": "wrapped MemoryCache"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/aUx;->ˋ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+    "expected": "put",
+    "family": "Lo/aUx;",
+    "step4_v2": "putBitmap",
+    "step4_v2_context": "putInternal",
+    "proposed": null,
+    "note": null
+   },
+   {
+    "kind": "method",
+    "app": "Lo/aUx;->ˏ()Ljava/util/Collection;",
+    "expected": "keys",
+    "family": "Lo/aUx;",
+    "step4_v2": "keys",
+    "step4_v2_context": "keys",
+    "proposed": "keys",
+    "note": "interface -> Collection of keys (HashSet copy of keySet)"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/aux;",
+    "expected": "LruDiscCache",
+    "family": "Lo/aux;",
+    "step4_v2": "LruDiskCache",
+    "step4_v2_context": "LruDiskCache",
+    "proposed": "LruDiskCache",
+    "note": "DiskCache backed by DiskLruCache, size-limited (ctor takes cacheDir, reserveDir, nameGenerator, long size)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/aux;->ˊ:Ljava/io/File;",
+    "expected": "reserveCacheDir",
+    "family": "Lo/aux;",
+    "step4_v2": "reserveCacheDir",
+    "step4_v2_context": "reserveCacheDir",
+    "proposed": "reserveCacheDir",
+    "note": "File"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/aux;->ˎ:Lo/ˎ;",
+    "expected": "cache",
+    "family": "Lo/aux;",
+    "step4_v2": "cache",
+    "step4_v2_context": "cache",
+    "proposed": "cache",
+    "note": "DiskLruCache instance"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/aux;->ˊ(Ljava/lang/String;)Ljava/io/File;",
+    "expected": "get",
+    "family": "Lo/aux;",
+    "step4_v2": "get",
+    "step4_v2_context": "get",
+    "proposed": "get",
+    "note": "String -> File"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/aux;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+    "expected": "save",
+    "family": "Lo/aux;",
+    "step4_v2": "save",
+    "step4_v2_context": "save",
+    "proposed": "saveBitmap",
+    "note": "String, Bitmap -> boolean (compress to file)"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/aux;->ˏ(Ljava/io/File;Ljava/io/File;JI)V",
+    "expected": "initCache",
+    "family": "Lo/aux;",
+    "step4_v2": "initCache",
+    "step4_v2_context": "initCache",
+    "proposed": "initCache",
+    "note": "opens DiskLruCache (File,File,long,int), falls back to reserve dir"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/cON;",
+    "expected": "ViewAware",
+    "family": "Lo/cON;",
+    "step4_v2": "ViewAware",
+    "step4_v2_context": "ViewAware",
+    "proposed": "ViewAware",
+    "note": "abstract ImageAware holding WeakReference to a view; UIL ViewAware"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/cON;->ˋ:Z",
+    "expected": "checkActualViewSize",
+    "family": "Lo/cON;",
+    "step4_v2": "checkActualViewSize",
+    "step4_v2_context": "checkActualViewSize",
+    "proposed": "checkActualViewSize",
+    "note": "boolean flag in ViewAware"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/cON;->ˏ:Ljava/lang/ref/WeakReference;",
+    "expected": "viewRef",
+    "family": "Lo/cON;",
+    "step4_v2": "viewRef",
+    "step4_v2_context": "viewRef",
+    "proposed": "viewRef",
+    "note": "WeakReference to the view"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/cON;->ʽ()I",
+    "expected": "getId",
+    "family": "Lo/cON;",
+    "step4_v2": "getId",
+    "step4_v2_context": "getId",
+    "proposed": "getId",
+    "note": "key into engine.cacheKeysForImageAwares map (DisplayBitmapTask.run)"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/cON;->ˋ()Landroid/view/View;",
+    "expected": "getWrappedView",
+    "family": "Lo/cON;",
+    "step4_v2": "getWrappedView",
+    "step4_v2_context": "getWrappedView",
+    "proposed": "getWrappedView",
+    "note": "returns View from WeakReference"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/cON;->ˋ(Landroid/graphics/drawable/Drawable;)Z",
+    "expected": "setImageDrawable",
+    "family": "Lo/cON;",
+    "step4_v2": "setImageDrawable",
+    "step4_v2_context": "setImageDrawable",
+    "proposed": "setImageDrawable",
+    "note": "takes Drawable, returns boolean, used for imageOnFail"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/cON;->ˏ()Z",
+    "expected": "isCollected",
+    "family": "Lo/cON;",
+    "step4_v2": "isCollected",
+    "step4_v2_context": "isCollected",
+    "proposed": "isCollected",
+    "note": "log 'ImageAware was collected by GC'"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/cON;->ˏ(Landroid/graphics/Bitmap;)Z",
+    "expected": "setImageBitmap",
+    "family": "Lo/cON;",
+    "step4_v2": "setImageBitmap",
+    "step4_v2_context": "setImageBitmap",
+    "proposed": "setImageBitmap",
+    "note": "takes Bitmap, boolean result"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/cON;->ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V",
+    "expected": "setImageBitmapInto",
+    "family": "Lo/cON;",
+    "step4_v2": "setImageBitmapInto",
+    "step4_v2_context": "setImageBitmapInto",
+    "proposed": "setImageBitmapInto",
+    "note": "abstract (Bitmap, View) hook"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/cON;->ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V",
+    "expected": "setImageDrawableInto",
+    "family": "Lo/cON;",
+    "step4_v2": "setImageDrawableInto",
+    "step4_v2_context": "setImageDrawableInto",
+    "proposed": "setImageDrawableInto",
+    "note": "abstract (Drawable, View) hook"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/iF;",
+    "expected": "Util",
+    "family": "Lo/iF;",
+    "step4_v2": "Util",
+    "step4_v2_context": "Util",
+    "proposed": "DiskLruCacheUtil",
+    "note": "DiskLruCache Util: US_ASCII/UTF_8 charsets, deleteContents(File), closeQuietly(Closeable)"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/iF;->ˊ(Ljava/io/File;)V",
+    "expected": "deleteContents",
+    "family": "Lo/iF;",
+    "step4_v2": "deleteContents",
+    "step4_v2_context": "deleteContents",
+    "proposed": "deleteContents",
+    "note": "recursive delete, 'failed to delete file: '"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/iF;->ˏ(Ljava/io/Closeable;)V",
+    "expected": "closeQuietly",
+    "family": "Lo/iF;",
+    "step4_v2": "closeQuietly",
+    "step4_v2_context": "closeQuietly",
+    "proposed": "closeQuietly",
+    "note": "Closeable.close null-safe"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/if;",
+    "expected": "DiskCache",
+    "family": "Lo/if;",
+    "step4_v2": "DiskCache",
+    "step4_v2_context": "DiskCache",
+    "proposed": "DiskCache",
+    "note": "interface: get(String)File, save(String,Bitmap), save(String,InputStream,listener)"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ʻ;",
+    "expected": "ImageLoader",
+    "family": "Lo/ʻ;",
+    "step4_v2": "ImageLoader",
+    "step4_v2_context": "ImageLoader",
+    "proposed": "ImageLoader",
+    "note": "singleton with init(configuration) log 'Initialize ImageLoader with configuration' (UIL ImageLoader)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʻ;->ˊ:Ljava/lang/String;",
+    "expected": "TAG",
+    "family": "Lo/ʻ;",
+    "step4_v2": "TAG",
+    "step4_v2_context": "TAG",
+    "proposed": "TAG",
+    "note": "class simple name, used as log tag in L"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʻ;->ˋ:Lo/ʽ;",
+    "expected": "engine",
+    "family": "Lo/ʻ;",
+    "step4_v2": "engine",
+    "step4_v2_context": "engine",
+    "proposed": "engine",
+    "note": "ImageLoaderEngine created in init"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʻ;->ˎ:Lo/ʼ;",
+    "expected": "configuration",
+    "family": "Lo/ʻ;",
+    "step4_v2": "configuration",
+    "step4_v2_context": "configuration",
+    "proposed": "configuration",
+    "note": "set in init"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʻ;->ˏ:Lo/ʼॱ;",
+    "expected": "emptyListener",
+    "family": "Lo/ʻ;",
+    "step4_v2": "defaultListener",
+    "step4_v2_context": "defaultListener",
+    "proposed": "defaultListener",
+    "note": "final SimpleImageLoadingListener instance"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʻ;->ॱ:Lo/ʻ;",
+    "expected": "instance",
+    "family": "Lo/ʻ;",
+    "step4_v2": "instance",
+    "step4_v2_context": "instance",
+    "proposed": "instance",
+    "note": "double-checked singleton"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ʻ;->ˊ()Lo/ʻ;",
+    "expected": "getInstance",
+    "family": "Lo/ʻ;",
+    "step4_v2": "getInstance",
+    "step4_v2_context": "getInstance",
+    "proposed": "getInstance",
+    "note": "singleton accessor"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ʻ;->ˏ(Lo/Aux;)Landroid/os/Handler;",
+    "expected": "defineHandler",
+    "family": "Lo/ʻ;",
+    "step4_v2": "defineHandler",
+    "step4_v2_context": "defineHandler",
+    "proposed": "defineHandler",
+    "note": "returns options.handler or new Handler on main looper unless sync loading"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ʻ;->ˏ(Lo/ʼ;)V",
+    "expected": "init",
+    "family": "Lo/ʻ;",
+    "step4_v2": "init",
+    "step4_v2_context": "init",
+    "proposed": "init",
+    "note": "creates engine, warns if already initialized"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ʼ;",
+    "expected": "ImageLoaderConfiguration",
+    "family": "Lo/ʼ;",
+    "step4_v2": "ImageLoaderConfiguration",
+    "step4_v2_context": "ImageLoaderConfiguration",
+    "proposed": "ImageLoaderConfiguration",
+    "note": "immutable config copied from Builder: executors, caches, downloader, decoder, sizes"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʼ;->ˏॱ:Lo/if;",
+    "expected": "diskCache",
+    "family": "Lo/ʼ;",
+    "step4_v2": "diskCache",
+    "step4_v2_context": "diskCache",
+    "proposed": "diskCache",
+    "note": "DiskCache; used by engine submit runnable via get()"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʼ;->ॱ:Landroid/content/res/Resources;",
+    "expected": "resources",
+    "family": "Lo/ʼ;",
+    "step4_v2": "resources",
+    "step4_v2_context": "resources",
+    "proposed": "resources",
+    "note": "context.getResources()"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʼ;->ॱˎ:Lo/Aux;",
+    "expected": "defaultDisplayImageOptions",
+    "family": "Lo/ʼ;",
+    "step4_v2": "defaultDisplayImageOptions",
+    "step4_v2_context": "defaultDisplayImageOptions",
+    "proposed": "defaultDisplayImageOptions",
+    "note": "DisplayImageOptions from Builder"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ʼ$If;",
+    "expected": "Builder",
+    "family": "Lo/ʼ;",
+    "step4_v2": "Builder",
+    "step4_v2_context": "Builder",
+    "proposed": "ImageLoaderConfigurationBuilder",
+    "note": "Builder of ImageLoaderConfiguration (ctor takes Context, defaults threadPoolSize=3, priority=4)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʼ$If;->ʽॱ:J",
+    "expected": "diskCacheSize",
+    "family": "Lo/ʼ;",
+    "step4_v2": "diskCacheSize",
+    "step4_v2_context": "diskCacheSize",
+    "proposed": "diskCacheSize",
+    "note": "long default 0"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʼ$If;->ˊॱ:Lo/if;",
+    "expected": "diskCache",
+    "family": "Lo/ʼ;",
+    "step4_v2": "diskCache",
+    "step4_v2_context": "diskCache",
+    "proposed": "diskCache",
+    "note": "DiskCache"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʼ$If;->ˋ:Landroid/content/Context;",
+    "expected": "context",
+    "family": "Lo/ʼ;",
+    "step4_v2": "context",
+    "step4_v2_context": "context",
+    "proposed": "context",
+    "note": "application context from ctor"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʼ$If;->ॱˋ:Lo/Aux;",
+    "expected": "defaultDisplayImageOptions",
+    "family": "Lo/ʼ;",
+    "step4_v2": "defaultDisplayImageOptions",
+    "step4_v2_context": "defaultDisplayImageOptions",
+    "proposed": "defaultDisplayImageOptions",
+    "note": "DisplayImageOptions"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ʽ;",
+    "expected": "ImageLoaderEngine",
+    "family": "Lo/ʽ;",
+    "step4_v2": "ImageLoaderEngine",
+    "step4_v2_context": "ImageLoaderEngine",
+    "proposed": "ImageLoaderEngine",
+    "note": "holds executors, pause/denied flags, uri locks, cacheKeysForImageAwares map ('uil-pool-d-' distributor)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʽ;->ˎ:Lo/ʼ;",
+    "expected": "configuration",
+    "family": "Lo/ʽ;",
+    "step4_v2": "configuration",
+    "step4_v2_context": "configuration",
+    "proposed": "configuration",
+    "note": "ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ʽ;->ॱॱ:Ljava/lang/Object;",
+    "expected": "pauseLock",
+    "family": "Lo/ʽ;",
+    "step4_v2": "pauseLock",
+    "step4_v2_context": "pauseLock",
+    "proposed": "pauseLock",
+    "note": "plain Object lock"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ʽ;->ˊ()V",
+    "expected": "initExecutorsIfNeed",
+    "family": "Lo/ʽ;",
+    "step4_v2": "initExecutorsIfNeed",
+    "step4_v2_context": "initExecutorsIfNeed",
+    "proposed": "initExecutorsIfNeed",
+    "note": "recreates shut-down executors if not custom"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ʽ;->ˏ(Ljava/lang/String;)Ljava/util/concurrent/locks/ReentrantLock;",
+    "expected": "getLockForUri",
+    "family": "Lo/ʽ;",
+    "step4_v2": "getLockForUri",
+    "step4_v2_context": "getLockForUri",
+    "proposed": "getLockForUri",
+    "note": "returns ReentrantLock per uri from WeakHashMap"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ʽॱ$if;",
+    "expected": "CopyListener",
+    "family": "Lo/ʽॱ;",
+    "step4_v2": "CopyListener",
+    "step4_v2_context": "CopyListener",
+    "proposed": "CopyListener",
+    "note": "single-method interface polled in copyStream, implemented by LoadAndDisplayImageTask"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ʿ;",
+    "expected": "L",
+    "family": "Lo/ʿ;",
+    "step4_v2": "Logger",
+    "step4_v2_context": "L",
+    "proposed": "L",
+    "note": "UIL logging helper wrapping android.util.Log.println with format; tag from ImageLoader.TAG"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ʿ;->ˊ(ILjava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V",
+    "expected": "log",
+    "family": "Lo/ʿ;",
+    "step4_v2": "log",
+    "step4_v2_context": "log",
+    "proposed": "log",
+    "note": "private varargs (priority, Throwable, format, args) -> Log.println"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ʿ;->ˎ(Ljava/lang/Throwable;)V",
+    "expected": "e",
+    "family": "Lo/ʿ;",
+    "step4_v2": "e",
+    "step4_v2_context": "e",
+    "proposed": "eThrowable",
+    "note": "priority 6 (ERROR) with Throwable only"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ʿ;->ॱ(Ljava/lang/String;[Ljava/lang/Object;)V",
+    "expected": "d",
+    "family": "Lo/ʿ;",
+    "step4_v2": "d",
+    "step4_v2_context": "d",
+    "proposed": "d",
+    "note": "priority 3 (DEBUG) gated by writeDebugLogs"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˈ;",
+    "expected": "ImageSizeUtils",
+    "family": "Lo/ˈ;",
+    "step4_v2": "DownsampleStrategy",
+    "step4_v2_context": "ImageSizeUtils",
+    "proposed": "ImageSizeUtils",
+    "note": "static: GLES10 GL_MAX_TEXTURE_SIZE (3379) maxBitmapSize, defineTargetSizeForView, computeImageSampleSize, computeImageScale"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˈ;->ˋ:Lo/ˏॱ;",
+    "expected": "maxBitmapSize",
+    "family": "Lo/ˈ;",
+    "step4_v2": "MAX_TEXTURE_SIZE",
+    "step4_v2_context": "maxBitmapSize",
+    "proposed": "maxBitmapSize",
+    "note": "ImageSize from glGetIntegerv(GL_MAX_TEXTURE_SIZE) max 2048"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˈ;->ˎ(Lo/ˏॱ;Lo/ˏॱ;IZ)I",
+    "expected": "computeImageSampleSize",
+    "family": "Lo/ˈ;",
+    "step4_v2": "calculateSampleSize",
+    "step4_v2_context": "computeImageSampleSize",
+    "proposed": "computeImageSampleSize",
+    "note": "switch on ViewScaleType; power-of-two or int sample size"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˈ;->ॱ(Lo/ˏॱ;)I",
+    "expected": "computeMinImageSampleSize",
+    "family": "Lo/ˈ;",
+    "step4_v2": "calculateMinSampleSize",
+    "step4_v2_context": "computeMinImageSampleSize",
+    "proposed": "computeMinImageSampleSize",
+    "note": "ceil(w/maxW), ceil(h/maxH) max"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˈ;->ॱ(Lo/ˏॱ;Lo/ˏॱ;IZ)F",
+    "expected": "computeImageScale",
+    "family": "Lo/ˈ;",
+    "step4_v2": "calculateScale",
+    "step4_v2_context": "computeImageScale",
+    "proposed": "computeImageScale",
+    "note": "float returning scale ratio"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˊ;->ˏ(Landroid/content/Context;)Ljava/io/File;",
+    "expected": "getExternalCacheDir",
+    "family": "Lo/ˊ;",
+    "step4_v2": "getExternalCacheDir",
+    "step4_v2_context": "getExternalCacheDir",
+    "proposed": "getExternalCacheDir",
+    "note": "Android/data/<pkg>/cache dir creation with .nomedia"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˊ;->ˏ(Landroid/content/Context;Z)Ljava/io/File;",
+    "expected": "getCacheDirectory",
+    "family": "Lo/ˊ;",
+    "step4_v2": "getCacheDirectory",
+    "step4_v2_context": "getCacheDirectory",
+    "proposed": "getCacheDirectory",
+    "note": "(Context, boolean preferExternal) -> File; external 'mounted' check, 'Can't define system cache directory!'"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˊˋ;",
+    "expected": "ImageLoadingInfo",
+    "family": "Lo/ˊˋ;",
+    "step4_v2": "ImageLoadingInfo",
+    "step4_v2_context": "ImageLoadingInfo",
+    "proposed": "ImageLoadingInfo",
+    "note": "value holder: uri, imageAware, targetSize, memoryCacheKey, options, listener, lock"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˊˋ;->ʼ:Ljava/util/concurrent/locks/ReentrantLock;",
+    "expected": "loadFromUriLock",
+    "family": "Lo/ˊˋ;",
+    "step4_v2": "loadFromUriLock",
+    "step4_v2_context": "loadFromUriLock",
+    "proposed": "loadFromUriLock",
+    "note": "ReentrantLock locked in task run"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˊˋ;->ˎ:Lo/ˏॱ;",
+    "expected": "targetSize",
+    "family": "Lo/ˊˋ;",
+    "step4_v2": "targetSize",
+    "step4_v2_context": "targetSize",
+    "proposed": "targetSize",
+    "note": "ImageSize"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˊˋ;->ˏ:Lo/Aux;",
+    "expected": "options",
+    "family": "Lo/ˊˋ;",
+    "step4_v2": "options",
+    "step4_v2_context": "options",
+    "proposed": "options",
+    "note": "DisplayImageOptions"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˎ;",
+    "expected": "DiskLruCache",
+    "family": "Lo/ˎ;",
+    "step4_v2": "DiskLruCache",
+    "step4_v2_context": "DiskLruCache",
+    "proposed": "DiskLruCache",
+    "note": "journal-based LRU file cache: files journal/journal.tmp/journal.bkp, key regex [a-z0-9_-]{1,64}, 'DiskLruCache ... is corrupt'"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ;->ˊ:Ljava/util/regex/Pattern;",
+    "expected": "LEGAL_KEY_PATTERN",
+    "family": "Lo/ˎ;",
+    "step4_v2": "LEGAL_KEY_PATTERN",
+    "step4_v2_context": "LEGAL_KEY_PATTERN",
+    "proposed": "LEGAL_KEY_PATTERN",
+    "note": "Pattern [a-z0-9_-]{1,64}"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ;->ˋॱ:Ljava/util/LinkedHashMap;",
+    "expected": "lruEntries",
+    "family": "Lo/ˎ;",
+    "step4_v2": "lruEntries",
+    "step4_v2_context": "lruEntries",
+    "proposed": "lruEntries",
+    "note": "LinkedHashMap access-order (0, 0.75f, true)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ;->ॱˊ:Ljava/io/BufferedWriter;",
+    "expected": "journalWriter",
+    "family": "Lo/ˎ;",
+    "step4_v2": "journalWriter",
+    "step4_v2_context": "journalWriter",
+    "proposed": "journalWriter",
+    "note": "BufferedWriter (US-ASCII) on journal file, append"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ;->ॱˎ:Ljava/util/concurrent/ThreadPoolExecutor;",
+    "expected": "executorService",
+    "family": "Lo/ˎ;",
+    "step4_v2": "executorService",
+    "step4_v2_context": "executorService",
+    "proposed": "executorService",
+    "note": "ThreadPoolExecutor(0,1,60s,LinkedBlockingQueue)"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ˊ(Ljava/lang/String;)Lo/ˎ$If;",
+    "expected": "get",
+    "family": "Lo/ˎ;",
+    "step4_v2": "get",
+    "step4_v2_context": "get",
+    "proposed": "get",
+    "note": "(String)->Snapshot"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ˋ()I",
+    "expected": "getMaxFileCount",
+    "family": "Lo/ˎ;",
+    "step4_v2": "getValueCount",
+    "step4_v2_context": "access$1800",
+    "proposed": null,
+    "note": null
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ˋ(Ljava/lang/String;)Z",
+    "expected": "remove",
+    "family": "Lo/ˎ;",
+    "step4_v2": "remove",
+    "step4_v2_context": "remove",
+    "proposed": "remove",
+    "note": "String->boolean, used by trim loops and Editor.commit on failure"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ˎ()V",
+    "expected": "readJournal",
+    "family": "Lo/ˎ;",
+    "step4_v2": "readJournal",
+    "step4_v2_context": "readJournal",
+    "proposed": "readJournal",
+    "note": "called in open after journal exists"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ˎ(Ljava/lang/String;)Lo/ˎ$ˊ;",
+    "expected": "edit",
+    "family": "Lo/ˎ;",
+    "step4_v2": "edit",
+    "step4_v2_context": "edit",
+    "proposed": "edit",
+    "note": "(String)->Editor"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ˏ()V",
+    "expected": "rebuildJournal",
+    "family": "Lo/ˎ;",
+    "step4_v2": "rebuildJournal",
+    "step4_v2_context": "rebuildJournal",
+    "proposed": "rebuildJournal",
+    "note": "called in open when journal missing"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ॱ()V",
+    "expected": "processJournal",
+    "family": "Lo/ˎ;",
+    "step4_v2": "processJournal",
+    "step4_v2_context": "processJournal",
+    "proposed": "processJournal",
+    "note": "called after readJournal in open"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ॱ(Ljava/io/File;JI)Lo/ˎ;",
+    "expected": "open",
+    "family": "Lo/ˎ;",
+    "step4_v2": "open",
+    "step4_v2_context": "open",
+    "proposed": "open",
+    "note": "static factory (dir,maxSize,maxFileCount): journal.bkp handling, readJournal, 'is corrupt, removing'"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ॱ(Ljava/lang/String;)V",
+    "expected": "validateKey",
+    "family": "Lo/ˎ;",
+    "step4_v2": "validateKey",
+    "step4_v2_context": "validateKey",
+    "proposed": "validateKey",
+    "note": "private static void ॱ(String)"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ॱ(Lo/ˎ$ˊ;Z)V",
+    "expected": "completeEdit",
+    "family": "Lo/ˎ;",
+    "step4_v2": "completeEdit",
+    "step4_v2_context": "completeEdit",
+    "proposed": "completeEdit",
+    "note": "private synchronized (Editor, boolean)"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ॱॱ()V",
+    "expected": "trimToSize",
+    "family": "Lo/ˎ;",
+    "step4_v2": "trimToSize",
+    "step4_v2_context": "trimToSize",
+    "proposed": "trimToSize",
+    "note": "removes eldest entries while size > maxSize"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ;->ᐝ()V",
+    "expected": "trimToFileCount",
+    "family": "Lo/ˎ;",
+    "step4_v2": "trimToFileCount",
+    "step4_v2_context": "trimToFileCount",
+    "proposed": "trimToFileCount",
+    "note": "removes eldest entries while fileCount > maxFileCount"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ$1;->ˎ()Ljava/lang/Void;",
+    "expected": "call",
+    "family": "Lo/ˎ;",
+    "step4_v2": "doCall",
+    "step4_v2_context": "doCall",
+    "proposed": "cleanup",
+    "note": "synchronized: if journalWriter != null trimToSize, trimToFileCount, rebuild if needed"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˎ$If;",
+    "expected": "Snapshot",
+    "family": "Lo/ˎ;",
+    "step4_v2": "Snapshot",
+    "step4_v2_context": "Snapshot",
+    "proposed": "Snapshot",
+    "note": "DiskLruCache.Snapshot Closeable holding key, sequenceNumber, files, input streams, lengths"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$If;->ˊ:Ljava/lang/String;",
+    "expected": "key",
+    "family": "Lo/ˎ;",
+    "step4_v2": "key",
+    "step4_v2_context": "key",
+    "proposed": "key",
+    "note": "String ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$If;->ˋ:[Ljava/io/InputStream;",
+    "expected": "ins",
+    "family": "Lo/ˎ;",
+    "step4_v2": "ins",
+    "step4_v2_context": "ins",
+    "proposed": "ins",
+    "note": "InputStream[] closed in close()"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$If;->ˎ:J",
+    "expected": "sequenceNumber",
+    "family": "Lo/ˎ;",
+    "step4_v2": "sequenceNumber",
+    "step4_v2_context": "sequenceNumber",
+    "proposed": "sequenceNumber",
+    "note": "long ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$If;->ˏ:[J",
+    "expected": "lengths",
+    "family": "Lo/ˎ;",
+    "step4_v2": "lengths",
+    "step4_v2_context": "lengths",
+    "proposed": "lengths",
+    "note": "long[] ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$If;->ॱ:[Ljava/io/File;",
+    "expected": "files",
+    "family": "Lo/ˎ;",
+    "step4_v2": "files",
+    "step4_v2_context": "files",
+    "proposed": "files",
+    "note": "File[] ctor arg"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˎ$ˊ;",
+    "expected": "Editor",
+    "family": "Lo/ˎ;",
+    "step4_v2": "Editor",
+    "step4_v2_context": "Editor",
+    "proposed": "Editor",
+    "note": "DiskLruCache.Editor: newOutputStream wraps FaultHidingOutputStream, commit/abort"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$ˊ;->ˊ:Lo/ˎ$ॱ;",
+    "expected": "entry",
+    "family": "Lo/ˎ;",
+    "step4_v2": "entry",
+    "step4_v2_context": "entry",
+    "proposed": "entry",
+    "note": "Entry ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$ˊ;->ˋ:[Z",
+    "expected": "written",
+    "family": "Lo/ˎ;",
+    "step4_v2": "written",
+    "step4_v2_context": "written",
+    "proposed": "written",
+    "note": "boolean[] set true in newOutputStream when entry not yet readable"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ$ˊ;->ˎ()V",
+    "expected": "commit",
+    "family": "Lo/ˎ;",
+    "step4_v2": "commit",
+    "step4_v2_context": "commit",
+    "proposed": "commit",
+    "note": "completeEdit(false/true) then remove on error"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˎ$ॱ;",
+    "expected": "Entry",
+    "family": "Lo/ˎ;",
+    "step4_v2": "Entry",
+    "step4_v2_context": "Entry",
+    "proposed": "Entry",
+    "note": "DiskLruCache.Entry: key, lengths[], readable, currentEditor, 'unexpected journal line'"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$ॱ;->ˊ:Z",
+    "expected": "readable",
+    "family": "Lo/ˎ;",
+    "step4_v2": "readable",
+    "step4_v2_context": "readable",
+    "proposed": "readable",
+    "note": "Editor ctor: if readable, written=null"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$ॱ;->ˋ:Lo/ˎ$ˊ;",
+    "expected": "currentEditor",
+    "family": "Lo/ˎ;",
+    "step4_v2": "currentEditor",
+    "step4_v2_context": "currentEditor",
+    "proposed": "currentEditor",
+    "note": "compared with this in newOutputStream"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$ॱ;->ˎ:Ljava/lang/String;",
+    "expected": "key",
+    "family": "Lo/ˎ;",
+    "step4_v2": "key",
+    "step4_v2_context": "key",
+    "proposed": "key",
+    "note": "String ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$ॱ;->ˏ:J",
+    "expected": "sequenceNumber",
+    "family": "Lo/ˎ;",
+    "step4_v2": "sequenceNumber",
+    "step4_v2_context": "sequenceNumber",
+    "proposed": "sequenceNumber",
+    "note": "long field"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎ$ॱ;->ॱ:[J",
+    "expected": "lengths",
+    "family": "Lo/ˎ;",
+    "step4_v2": "lengths",
+    "step4_v2_context": "lengths",
+    "proposed": "lengths",
+    "note": "long[] of size valueCount, parsed from journal line"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ$ॱ;->ˎ()Ljava/lang/String;",
+    "expected": "getLengths",
+    "family": "Lo/ˎ;",
+    "step4_v2": "getLengths",
+    "step4_v2_context": "getLengths",
+    "proposed": "getLengths",
+    "note": "string of ' length' values"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎ$ॱ;->ˎ([Ljava/lang/String;)V",
+    "expected": "setLengths",
+    "family": "Lo/ˎ;",
+    "step4_v2": "setLengths",
+    "step4_v2_context": "setLengths",
+    "proposed": "setLengths",
+    "note": "parseLong strings, 'unexpected journal line: '"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˏॱ;",
+    "expected": "ImageSize",
+    "family": "Lo/ˏॱ;",
+    "step4_v2": "Size",
+    "step4_v2_context": "Size",
+    "proposed": "ImageSize",
+    "note": "width/height pair (ctor (II)V), used for maxBitmapSize and target sizes"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ͺ;",
+    "expected": "LinkedBlockingDeque",
+    "family": "Lo/ͺ;",
+    "step4_v2": "LinkedBlockingDeque",
+    "step4_v2_context": "LinkedBlockingDeque",
+    "proposed": "LinkedBlockingDeque",
+    "note": "AbstractQueue + BlockingDeque with ReentrantLock, notEmpty/notFull conditions and doubly linked nodes (Doug Lea / UIL copy)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ͺ;->ˏ:Ljava/util/concurrent/locks/ReentrantLock;",
+    "expected": "lock",
+    "family": "Lo/ͺ;",
+    "step4_v2": "lock",
+    "step4_v2_context": "lock",
+    "proposed": "lock",
+    "note": "ReentrantLock"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ͺ;->ˊ(Lo/ͺ$ˋ;)V",
+    "expected": "unlink",
+    "family": "Lo/ͺ;",
+    "step4_v2": "unlink",
+    "step4_v2_context": "unlink",
+    "proposed": "unlink",
+    "note": "removes arbitrary node"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ͺ$ˋ;",
+    "expected": "Node",
+    "family": "Lo/ͺ;",
+    "step4_v2": "Node",
+    "step4_v2_context": "Node",
+    "proposed": "Node",
+    "note": "LinkedBlockingDeque.Node: item, prev, next"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ͺ$ˋ;->ˏ:Ljava/lang/Object;",
+    "expected": "item",
+    "family": "Lo/ͺ;",
+    "step4_v2": "item",
+    "step4_v2_context": "item",
+    "proposed": "item",
+    "note": "set from ctor arg, nulled on unlink"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ͺ$ॱ;",
+    "expected": "AbstractItr",
+    "family": "Lo/ͺ;",
+    "step4_v2": "AbstractItr",
+    "step4_v2_context": "AbstractItr",
+    "proposed": "AbstractItr",
+    "note": "abstract Iterator over deque nodes with firstNode/nextNode hooks"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ͺ$ॱ;->ˏ:Ljava/lang/Object;",
+    "expected": "nextItem",
+    "family": "Lo/ͺ;",
+    "step4_v2": "nextItem",
+    "step4_v2_context": "nextItem",
+    "proposed": null,
+    "note": null
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ͺ$ॱ;->ˊ()V",
+    "expected": "advance",
+    "family": "Lo/ͺ;",
+    "step4_v2": "advance",
+    "step4_v2_context": "advance",
+    "proposed": null,
+    "note": null
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ͺ$ॱ;->ॱ()Lo/ͺ$ˋ;",
+    "expected": "firstNode",
+    "family": "Lo/ͺ;",
+    "step4_v2": "firstNode",
+    "step4_v2_context": "firstNode",
+    "proposed": "firstNode",
+    "note": "Itr returns deque.first"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ͺ$ॱ;->ॱ(Lo/ͺ$ˋ;)Lo/ͺ$ˋ;",
+    "expected": "nextNode",
+    "family": "Lo/ͺ;",
+    "step4_v2": "nextNode",
+    "step4_v2_context": "nextNode",
+    "proposed": "nextNode",
+    "note": "(Node)->Node hook"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ॱˊ;",
+    "expected": "BlockingDeque",
+    "family": "Lo/ॱˊ;",
+    "step4_v2": "LinkedBlockingDeque",
+    "step4_v2_context": "LinkedBlockingDeque",
+    "proposed": "BlockingDeque",
+    "note": "interface extending Queue and BlockingQueue, implemented by LinkedBlockingDeque"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ॱˋ;",
+    "expected": "ImageDecodingInfo",
+    "family": "Lo/ॱˋ;",
+    "step4_v2": "ImageDecodingInfo",
+    "step4_v2_context": "ImageDecodingInfo",
+    "proposed": "ImageDecodingInfo",
+    "note": "holder built in LoadAndDisplayImageTask.decodeImage: keys, targetSize, scale types, downloader, BitmapFactory.Options copy of options.decodingOptions"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱˋ;->ʻ:Lo/CON;",
+    "expected": "downloader",
+    "family": "Lo/ॱˋ;",
+    "step4_v2": "downloader",
+    "step4_v2_context": "downloader",
+    "proposed": "downloader",
+    "note": "ImageDownloader ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱˋ;->ʼ:Landroid/graphics/BitmapFactory$Options;",
+    "expected": "decodingOptions",
+    "family": "Lo/ॱˋ;",
+    "step4_v2": "decodingOptions",
+    "step4_v2_context": "decodingOptions",
+    "proposed": "decodingOptions",
+    "note": "BitmapFactory.Options copied field by field from options.decodingOptions"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱˋ;->ʽ:Ljava/lang/Object;",
+    "expected": "extraForDownloader",
+    "family": "Lo/ॱˋ;",
+    "step4_v2": "extraForDownloader",
+    "step4_v2_context": "extraForDownloader",
+    "proposed": "extraForDownloader",
+    "note": "copied from options.extraForDownloader"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱˋ;->ˊ:Lo/ˏॱ;",
+    "expected": "targetSize",
+    "family": "Lo/ॱˋ;",
+    "step4_v2": "targetSize",
+    "step4_v2_context": "targetSize",
+    "proposed": "targetSize",
+    "note": "ImageSize ctor arg"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱˋ;->ᐝ:Z",
+    "expected": "considerExifParams",
+    "family": "Lo/ॱˋ;",
+    "step4_v2": "considerExifParams",
+    "step4_v2_context": "considerExifParams",
+    "proposed": "considerExifParams",
+    "note": "copied from options.considerExifParams"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ॱˎ;",
+    "expected": "ImageDecoder",
+    "family": "Lo/ॱˎ;",
+    "step4_v2": "BitmapTransformation",
+    "step4_v2_context": "ImageDecoder",
+    "proposed": "ImageDecoder",
+    "note": "interface decode(ImageDecodingInfo) -> Bitmap"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱˎ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;",
+    "expected": "decode",
+    "family": "Lo/ॱˎ;",
+    "step4_v2": "transform",
+    "step4_v2_context": "decode",
+    "proposed": "decode",
+    "note": "(ImageDecodingInfo) -> Bitmap"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ॱॱ;",
+    "expected": "LruMemoryCache",
+    "family": "Lo/ॱॱ;",
+    "step4_v2": "LruMemoryCache",
+    "step4_v2_context": "LruMemoryCache",
+    "proposed": "LruMemoryCache",
+    "note": "MemoryCache with access-order LinkedHashMap, string 'LruCache[maxSize=%d]', bitmap byte size via rowBytes*height"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱॱ;->ˏ:Ljava/util/LinkedHashMap;",
+    "expected": "map",
+    "family": "Lo/ॱॱ;",
+    "step4_v2": "map",
+    "step4_v2_context": "map",
+    "proposed": "map",
+    "note": "LinkedHashMap(0,0.75f,true) of Bitmaps"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱॱ;->ˋ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+    "expected": "get",
+    "family": "Lo/ॱॱ;",
+    "step4_v2": "getBitmap",
+    "step4_v2_context": "get",
+    "proposed": "getBitmapInternal",
+    "note": "private synchronized map.get with 'key == null' check"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱॱ;->ˏ()Ljava/util/Collection;",
+    "expected": "keys",
+    "family": "Lo/ॱॱ;",
+    "step4_v2": "keys",
+    "step4_v2_context": "keys",
+    "proposed": "keys",
+    "note": "interface -> Collection of keys (HashSet copy of keySet)"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱॱ;->ˏ(I)V",
+    "expected": "trimToSize",
+    "family": "Lo/ॱॱ;",
+    "step4_v2": "trimToSize",
+    "step4_v2_context": "trimToSize",
+    "proposed": "trimToSize",
+    "note": "evicts eldest while size > maxSize"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱॱ;->ˏ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z",
+    "expected": "put",
+    "family": "Lo/ॱॱ;",
+    "step4_v2": "putBitmap",
+    "step4_v2_context": "put",
+    "proposed": "putBitmap",
+    "note": "'key == null || value == null', adds size then trims"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱॱ;->ॱ(Ljava/lang/String;)Landroid/graphics/Bitmap;",
+    "expected": "remove",
+    "family": "Lo/ॱॱ;",
+    "step4_v2": "removeBitmap",
+    "step4_v2_context": "remove",
+    "proposed": "removeBitmap",
+    "note": "map.remove with size adjustment"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ॱᐝ;",
+    "expected": "BaseImageDecoder",
+    "family": "Lo/ॱᐝ;",
+    "step4_v2": "BaseImageDecoder",
+    "step4_v2_context": "BaseImageDecoder",
+    "proposed": "BaseImageDecoder",
+    "note": "ImageDecoder: BitmapFactory decode with inJustDecodeBounds, sample size by ImageScaleType, EXIF orientation"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱᐝ;->ˊ:Z",
+    "expected": "loggingEnabled",
+    "family": "Lo/ॱᐝ;",
+    "step4_v2": "loggingEnabled",
+    "step4_v2_context": "loggingEnabled",
+    "proposed": "loggingEnabled",
+    "note": "boolean = false in ctor"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱᐝ;->ˊ(Ljava/io/InputStream;Lo/ॱˋ;)Ljava/io/InputStream;",
+    "expected": "resetStream",
+    "family": "Lo/ॱᐝ;",
+    "step4_v2": "resetStream",
+    "step4_v2_context": "resetStream",
+    "proposed": "resetStream",
+    "note": "stream.reset(), on IOException closes and reopens via downloader.getStream"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱᐝ;->ˋ(Ljava/lang/String;)Lo/ॱᐝ$if;",
+    "expected": "defineExifOrientation",
+    "family": "Lo/ॱᐝ;",
+    "step4_v2": "defineExifOrientation",
+    "step4_v2_context": "defineExifOrientation",
+    "proposed": "defineExifOrientation",
+    "note": "ExifInterface 'Orientation' switch, log 'Can't read EXIF tags from file [%s]'"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ॱᐝ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;",
+    "expected": "decode",
+    "family": "Lo/ॱᐝ;",
+    "step4_v2": "decode",
+    "step4_v2_context": "decode",
+    "proposed": "decode",
+    "note": "(ImageDecodingInfo) -> Bitmap"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ॱᐝ$if;",
+    "expected": "ExifInfo",
+    "family": "Lo/ॱᐝ;",
+    "step4_v2": "ExifInfo",
+    "step4_v2_context": "ExifInfo",
+    "proposed": "ExifInfo",
+    "note": "(int rotation, boolean flipHorizontal) from ExifInterface orientation switch"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱᐝ$if;->ˊ:I",
+    "expected": "rotation",
+    "family": "Lo/ॱᐝ;",
+    "step4_v2": "rotation",
+    "step4_v2_context": "rotation",
+    "proposed": "rotation",
+    "note": "0/90/180/270 set in defineExifOrientation"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ॱᐝ$if;->ˋ:Z",
+    "expected": "flipHorizontal",
+    "family": "Lo/ॱᐝ;",
+    "step4_v2": "flipHorizontal",
+    "step4_v2_context": "flipHorizontal",
+    "proposed": "flipHorizontal",
+    "note": "boolean set in defineExifOrientation"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ᐝ;",
+    "expected": "MemoryCache",
+    "family": "Lo/ᐝ;",
+    "step4_v2": "MemoryCache",
+    "step4_v2_context": "MemoryCache",
+    "proposed": "MemoryCache",
+    "note": "interface get/keys/remove/put of Bitmaps by String key, implemented by LruMemoryCache and FuzzyKeyMemoryCache"
+   }
+  ]
+ },
+ "app": {
+  "summary": {
+   "class": {
+    "n": 12,
+    "answered": 12,
+    "exact": 6,
+    "f1": 0.875
+   },
+   "method": {
+    "n": 3,
+    "answered": 3,
+    "exact": 3,
+    "f1": 1.0
+   },
+   "field": {
+    "n": 15,
+    "answered": 15,
+    "exact": 0,
+    "f1": 0.464
+   }
+  },
+  "against_step4_v2_context": {
+   "neither": 13,
+   "both": 8,
+   "step4_only": 8,
+   "agent_only": 1
+  },
+  "items": [
+   {
+    "kind": "class",
+    "app": "Lo/ˎˎ;",
+    "expected": "ArticleHelper",
+    "source": "Lcom/twobuntu/db/ArticleHelper;",
+    "step4_v2_context": "DatabaseHelper",
+    "proposed": "ArticleDatabaseHelper",
+    "note": "SQLiteOpenHelper for DB 'twobuntu' version 3, table article"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˏˏ;",
+    "expected": "ArticleProvider",
+    "source": "Lcom/twobuntu/db/ArticleProvider;",
+    "step4_v2_context": "ArticleProvider",
+    "proposed": "ArticleProvider",
+    "note": "ContentProvider authority com.twobuntu.articleprovider, paths articles and articles/#, backed by SQLite table article"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˎˏ;",
+    "expected": "UpdateService",
+    "source": "Lcom/twobuntu/service/UpdateService;",
+    "step4_v2_context": "UpdateService",
+    "proposed": "UpdateService",
+    "note": "IntentService 'UpdateService': fetches https://2buntu.com/api/1.2/articles/?min=&max=, stores to DB, reschedules via AlarmManager (refresh_interval)"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˊᐝ;",
+    "expected": "ArticleCommentsActivity",
+    "source": "Lcom/twobuntu/twobuntu/ArticleCommentsActivity;",
+    "step4_v2_context": "ArticleDetailActivity",
+    "proposed": "CommentsActivity",
+    "note": "manifest activity hosting CommentsFragment; up navigation goes to article activity"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˊˊ;",
+    "expected": "ArticleCommentsFragment",
+    "source": "Lcom/twobuntu/twobuntu/ArticleCommentsFragment;",
+    "step4_v2_context": "ArticleCommentsFragment",
+    "proposed": "CommentsFragment",
+    "note": "Fragment showing Disqus thread in WebView (disqus_shortname '2buntu')"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˋˊ;",
+    "expected": "ArticleDetailActivity",
+    "source": "Lcom/twobuntu/twobuntu/ArticleDetailActivity;",
+    "step4_v2_context": "ArticleDetailActivity",
+    "proposed": "ArticleActivity",
+    "note": "manifest activity hosting ArticleFragment with 'article_id' extra; up goes to ArticleListActivity"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˉ;",
+    "expected": "ArticleDetailFragment",
+    "source": "Lcom/twobuntu/twobuntu/ArticleDetailFragment;",
+    "step4_v2_context": "ArticleDetailFragment",
+    "proposed": "ArticleFragment",
+    "note": "Fragment; queries provider with title/author/body/url columns and renders in WebView ('MMMM d, yyyy')"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˋᐝ$if;",
+    "expected": "ArticleSelectedListener",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment$ArticleSelectedListener;",
+    "step4_v2_context": "ArticleSelectedListener",
+    "proposed": "ArticleSelectedListener",
+    "note": "callback interface; error string 'Activity must implement ArticleSelectedListener.'"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˋᐝ;",
+    "expected": "ArticleListFragment",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;",
+    "step4_v2_context": "ArticleListFragment",
+    "proposed": "ArticleListFragment",
+    "note": "ListFragment with CursorLoader over articles (creation_date DESC), Ubuntu.ttf font, settings menu"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˋˋ;",
+    "expected": "SettingsActivity",
+    "source": "Lcom/twobuntu/twobuntu/SettingsActivity;",
+    "step4_v2_context": "SettingsActivity",
+    "proposed": "SettingsActivity",
+    "note": "manifest activity that replaces content with the preference fragment c67"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˍ;",
+    "expected": "SettingsFragment",
+    "source": "Lcom/twobuntu/twobuntu/SettingsFragment;",
+    "step4_v2_context": "SettingsFragment",
+    "proposed": "SettingsFragment",
+    "note": "PreferenceFragment, addPreferencesFromResource only"
+   },
+   {
+    "kind": "class",
+    "app": "Lo/ˌ;",
+    "expected": "TwobuntuApplication",
+    "source": "Lcom/twobuntu/twobuntu/TwobuntuApplication;",
+    "step4_v2_context": "App",
+    "proposed": "StoryApplication",
+    "note": "Application; onCreate builds ImageLoaderConfiguration (48x48 memory cache size) and calls ImageLoader.init"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˏˏ;->ˏ:Lo/ˎˎ;",
+    "expected": "mHelper",
+    "source": "Lcom/twobuntu/db/ArticleProvider;->mHelper",
+    "step4_v2_context": "mDbHelper",
+    "proposed": "databaseHelper",
+    "note": "created in onCreate"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˏˏ;->ॱ:Landroid/content/UriMatcher;",
+    "expected": "mMatcher",
+    "source": "Lcom/twobuntu/db/ArticleProvider;->mMatcher",
+    "step4_v2_context": "sUriMatcher",
+    "proposed": "uriMatcher",
+    "note": "UriMatcher for articles (1) and articles/# (2)"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎˏ;->ˏ:Ljava/lang/String;",
+    "expected": "ARG_NOTIFICATIONS",
+    "source": "Lcom/twobuntu/service/UpdateService;->ARG_NOTIFICATIONS",
+    "step4_v2_context": "NOTIFICATIONS",
+    "proposed": "EXTRA_NOTIFICATIONS",
+    "note": "static String 'notifications' read via getBooleanExtra in onHandleIntent"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎˏ;->ˋ:Lo/ˎˎ;",
+    "expected": "mDatabase",
+    "source": "Lcom/twobuntu/service/UpdateService;->mDatabase",
+    "step4_v2_context": "mDatabaseHelper",
+    "proposed": "databaseHelper",
+    "note": "ArticleDatabaseHelper created in onCreate"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˎˏ;->ˊ:Landroid/content/SharedPreferences;",
+    "expected": "mPreferences",
+    "source": "Lcom/twobuntu/service/UpdateService;->mPreferences",
+    "step4_v2_context": "mPreferences",
+    "proposed": "preferences",
+    "note": "default SharedPreferences: last_update, refresh_interval"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˉ;->ˋ:[Ljava/lang/String;",
+    "expected": "mColumns",
+    "source": "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mColumns",
+    "step4_v2_context": "PROJECTION",
+    "proposed": "PROJECTION",
+    "note": "column array title, author_email_hash, creation_date, author_name, body, url"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˉ;->ˏ:J",
+    "expected": "mID",
+    "source": "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mID",
+    "step4_v2_context": "articleId",
+    "proposed": "articleId",
+    "note": "long put as 'article_id' extra for comments activity"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˉ;->ॱ:Ljava/lang/String;",
+    "expected": "mURL",
+    "source": "Lcom/twobuntu/twobuntu/ArticleDetailFragment;->mURL",
+    "step4_v2_context": "articleUrl",
+    "proposed": "articleUrl",
+    "note": "String sent as EXTRA_TEXT in share intent"
+   },
+   {
+    "kind": "field",
+    "app": "Lcom/nsr/story/ArticleListActivity;->ˎ:Z",
+    "expected": "mTwoPane",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListActivity;->mTwoPane",
+    "step4_v2_context": "mTwoPane",
+    "proposed": "twoPane",
+    "note": "set true when the detail container view (article_detail_container) exists; onArticleSelected then uses fragment replace instead of starting ArticleActivity"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˋᐝ;->ॱ:Lo/ˋᐝ$1;",
+    "expected": "mAdapter",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mAdapter",
+    "step4_v2_context": "mAdapter",
+    "proposed": "adapter",
+    "note": "ArticleListAdapter swapped with cursor in onLoadFinished"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˋᐝ;->ˏ:[Ljava/lang/String;",
+    "expected": "mColumns",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mColumns",
+    "step4_v2_context": "PROJECTION",
+    "proposed": "PROJECTION",
+    "note": "_id, author_email_hash, title, author_name"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˋᐝ;->ˎ:I",
+    "expected": "mCurrentArticle",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mCurrentArticle",
+    "step4_v2_context": "mActivatedPosition",
+    "proposed": "activatedPosition",
+    "note": "saved under 'activated_position'"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˋᐝ;->ˋ:Lo/ˋᐝ$if;",
+    "expected": "mListener",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mListener",
+    "step4_v2_context": "mListener",
+    "proposed": "listener",
+    "note": "ArticleSelectedListener set in onAttach, cleared in onDetach"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˋᐝ;->ʼ:Landroid/graphics/Typeface;",
+    "expected": "mTypeface",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mTypeface",
+    "step4_v2_context": "mTypeface",
+    "proposed": "typeface",
+    "note": "createFromAsset fonts/Ubuntu.ttf"
+   },
+   {
+    "kind": "field",
+    "app": "Lo/ˋᐝ;->ˊ:[I",
+    "expected": "mViews",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment;->mViews",
+    "step4_v2_context": "TO",
+    "proposed": "TO_VIEWS",
+    "note": "int[] of android.R.id.icon/text1/text2 view ids for the adapter"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˎˏ;->ˎ(ZLjava/lang/String;J)V",
+    "expected": "processArticles",
+    "source": "Lcom/twobuntu/service/UpdateService;->processArticles(ZLjava/lang/String;J)V",
+    "step4_v2_context": "processArticles",
+    "proposed": "processArticles",
+    "note": "parses JSONArray, inserts new articles (query '_id = ' count 0), logs 'New article'"
+   },
+   {
+    "kind": "method",
+    "app": "Lcom/nsr/story/ArticleListActivity;->ॱ(J)V",
+    "expected": "onArticleSelected",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListActivity;->onArticleSelected(J)V",
+    "step4_v2_context": "onItemSelected",
+    "proposed": "onArticleSelected",
+    "note": "called from onListItemClick with long id; ArticleListActivity implements"
+   },
+   {
+    "kind": "method",
+    "app": "Lo/ˋᐝ$if;->ॱ(J)V",
+    "expected": "onArticleSelected",
+    "source": "Lcom/twobuntu/twobuntu/ArticleListFragment$ArticleSelectedListener;->onArticleSelected(J)V",
+    "step4_v2_context": "onArticleSelected",
+    "proposed": "onArticleSelected",
+    "note": "called from onListItemClick with long id; ArticleListActivity implements"
+   }
+  ]
+ },
+ "final_message": "The app is **com.nsr.story 1.1.7**, a reader for 2buntu.com, the Ubuntu blog. All 96 classes and the library code mixed into the app's `o` package are now named: 94 class renames (the other 2, `ArticleListActivity` and `BootReceiver`, kept their original names), 143 methods and 305 fields. The names are in `app.names.json`, and the ProGuard mapping is in `app.mapping.txt`.\n\nThe deobfuscated APK (`app_deobfuscated.apk`) has no counter-based opaque predicates. I took the code for the renames from that file.\n\n**What it does**\n- `UpdateService` is an IntentService. It downloads `https://2buntu.com/api/1.2/articles/?min=&max=`, adds new articles to a SQLite table, and reschedules itself with AlarmManager. The interval comes from the `refresh_interval` preference, 30 minutes by default.\n- `BootReceiver` starts the update schedule at boot.\n- Articles are stored in database `twobuntu` through `ArticleDatabaseHelper` and exposed by `ArticleProvider`, with authority `com.twobuntu.articleprovider`.\n- The UI is a list of articles (`ArticleListFragment` in `ArticleListActivity`), a detail view (`ArticleActivity` with `ArticleFragment`) and a Disqus comments view (`CommentsActivity` with `CommentsFragment`).\n- Avatars come from gravatar.com (`AvatarViewBinder`) and are loaded with Universal Image Loader.\n- Settings are in `SettingsActivity` with `SettingsFragment`. `StoryApplication` sets up the image loader.\n\n**Bundled libraries**\n- **Universal Image Loader:**\n  - **Core:** `ImageLoader`, `ImageLoaderConfiguration` and its builder, `ImageLoaderEngine`, `LoadAndDisplayImageTask`, `DisplayImageOptions` and its builder, `ProcessAndDisplayImageTask` and `DisplayBitmapTask`.\n  - **Downloading and decoding:** `BaseImageDownloader` and its network-denied and slow-network wrappers, `ImageDownloader` with the `ImageDownloaderScheme` enum, `BaseImageDecoder` with `ExifInfo`, and `ImageSizeUtils`.\n  - **Views, caches and helpers:**\n    - `ImageAware`, `ViewAware` and `ImageViewAware`.\n    - `ViewScaleType`, `ImageScaleType`, `QueueProcessingType` and `LoadedFrom`.\n    - Caches: `LruMemoryCache`, `FuzzyKeyMemoryCache`, `LruDiskCache`, `UnlimitedDiskCache` and `BaseDiskCache`.\n    - Smaller pieces: `FailReason`, `FailType`, the logging class `L`, `FlushedInputStream` and `ContentLengthInputStream`.\n- **DiskLruCache:** the main class plus `Snapshot`, `Editor`, `Entry`, `FaultHidingOutputStream`, `NullOutputStream`, `StrictLineReader` and `DiskLruCacheUtil`.\n- **LinkedBlockingDeque and `LIFOLinkedBlockingDeque`:** with `Node`, `AbstractItr`, `Itr`, `BlockingDeque` and `LIFOLinkedBlockingDeque`.\n- **commons-io pieces:** `IoUtils`, `StringBuilderWriter` and `Charsets`.\n- **Support-library navigation helpers:** `NavUtilsImpl`, `NavUtilsImplBase`, `NavUtilsImplJB` and `NavUtilsJBHelper`.\n\n**Limits and caveats**\n- **Merged classes:** the obfuscator merged some unrelated code into single classes. `HashCodeFileNameGenerator` also holds the NavUtils implementation field and the cache-directory helpers. `DiskLruCacheCleanupCallable` also holds the static `articleJsonToContentValues`. I named each class after its main role and the extra members individually.\n- **Not renamed:**\n  - Compiler-generated accessors (synthetic methods).\n  - Most of the bridge methods of `LinkedBlockingDeque`.\n  - Two `LruDiskCache` int fields and the `ImageSize` rotation field, which I couldn't tell apart with confidence.\n  - Some trivial `LoadAndDisplayImageTask` helpers.\n- **Renames that follow the library's behaviour:**\n  - Enum-like classes are named after the constants they hold, since the build compiled them to int constants.\n  - Names that include `$` couldn't be used, so inner classes got a plain suffix. Examples are `LoadAndDisplayImageTaskFailRunnable` and `DiskLruCache$Editor`.\n- **Mistakes I fixed along the way:** I first applied some field renames using ids from the original APK, which are shifted in the deobfuscated copy, so I removed those and redid them with the right ids. I also swapped two key/URI fields and corrected them."
+}

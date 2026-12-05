@@ -1,0 +1,452 @@
+{
+ "classes": {
+  "Lcom/nsr/story/ArticleListActivity;": {
+   "name": "ArticleListActivity",
+   "note": "already named; launcher; two-pane when detail container present"
+  },
+  "Lo/AUX;": {
+   "name": "FlushedInputStream",
+   "note": "FilterInputStream whose skip() keeps going (UIL FlushedInputStream)"
+  },
+  "Lo/AUx;": {
+   "name": "ContentLengthInputStream",
+   "note": "InputStream wrapping BufferedInputStream with fixed length (UIL ContentLengthInputStream)"
+  },
+  "Lo/AuX$ˋ;": {
+   "name": "TaskCancelledException",
+   "note": "Exception nested in LoadAndDisplayImageTask (UIL TaskCancelledException)"
+  },
+  "Lo/AuX;": {
+   "name": "LoadAndDisplayImageTask",
+   "note": "Runnable loading bitmap from memory/disk/network and displaying it (UIL)"
+  },
+  "Lo/Aux$If;": {
+   "name": "DisplayImageOptionsBuilder",
+   "note": "Builder of DisplayImageOptions (UIL)"
+  },
+  "Lo/Aux;": {
+   "name": "DisplayImageOptions",
+   "note": "Display options: stub drawables, Bitmap.Options, display/caching flags (UIL)"
+  },
+  "Lo/CON$if;": {
+   "name": "ImageDownloaderScheme",
+   "note": "enum of URI schemes HTTP, HTTPS, FILE, CONTENT, ASSETS, DRAWABLE, UNKNOWN (strings match) (UIL ImageDownloader.Scheme)"
+  },
+  "Lo/CON;": {
+   "name": "ImageDownloader",
+   "note": "interface with getStream(uri, extra) (UIL)"
+  },
+  "Lo/COn;": {
+   "name": "SimpleBitmapDisplayer",
+   "note": "BitmapDisplayer that sets bitmap on ImageAware (UIL)"
+  },
+  "Lo/CoN;": {
+   "name": "ImageAware",
+   "note": "target view abstraction with width/height, setImageBitmap/Drawable, wasCollected (UIL)"
+  },
+  "Lo/IF$3;": {
+   "name": "StrictLineReaderBuffer",
+   "note": "anonymous ByteArrayOutputStream in StrictLineReader.readLine (DiskLruCache)"
+  },
+  "Lo/IF;": {
+   "name": "StrictLineReader",
+   "note": "readLine over FileInputStream with charset, 'LineReader is closed' (DiskLruCache)"
+  },
+  "Lo/If;": {
+   "name": "BaseDiskCache",
+   "note": "abstract DiskCache with cacheDir/reserveCacheDir and FileNameGenerator (UIL BaseDiskCache)"
+  },
+  "Lo/aUx$If;": {
+   "name": "DefaultThreadFactory",
+   "note": "ThreadFactory naming threads 'uil-pool-' nested in DefaultConfigurationFactory (UIL)"
+  },
+  "Lo/aUx;": {
+   "name": "DefaultConfigurationFactory",
+   "note": "creates executors, disk cache, memory cache, file name generator (UIL)"
+  },
+  "Lo/auX;": {
+   "name": "DisplayBitmapTask",
+   "note": "Runnable on UI handler calling displayer.display (UIL)"
+  },
+  "Lo/aux;": {
+   "name": "LruDiskCache",
+   "note": "DiskCache backed by DiskLruCache with size limit (UIL LruDiskCache)"
+  },
+  "Lo/cON;": {
+   "name": "ViewAware",
+   "note": "abstract ImageAware with WeakReference to ImageView (UIL)"
+  },
+  "Lo/cOn;": {
+   "name": "LIFOLinkedBlockingDeque",
+   "note": "LinkedBlockingDeque used as LIFO task queue; offer/remove overridden (UIL)"
+  },
+  "Lo/coN;": {
+   "name": "BitmapDisplayer",
+   "note": "interface display(bitmap, ImageAware, LoadedFrom) (UIL)"
+  },
+  "Lo/iF;": {
+   "name": "IoUtils",
+   "note": "closeSilently(Closeable), deleteContents(File) with 'failed to delete file' / 'not a readable directory' messages (UIL IoUtils)"
+  },
+  "Lo/if;": {
+   "name": "DiskCache",
+   "note": "interface: getFile(uri), save(uri, bitmap), save(uri, stream, listener) (UIL)"
+  },
+  "Lo/ʻ;": {
+   "name": "ImageLoader",
+   "note": "singleton getInstance, init(ImageLoaderConfiguration) with 'Initialize ImageLoader' message (UIL)"
+  },
+  "Lo/ʻॱ;": {
+   "name": "BaseImageDownloader",
+   "note": "ImageDownloader over HttpURLConnection, content/asset/file schemes (UIL)"
+  },
+  "Lo/ʼ$If;": {
+   "name": "ImageLoaderConfigurationBuilder",
+   "note": "Builder for ImageLoaderConfiguration (UIL), created in TwobuntuApplication"
+  },
+  "Lo/ʼ$ˊ;": {
+   "name": "NetworkDeniedImageDownloader",
+   "note": "ImageDownloader wrapper switching on Scheme; wraps network schemes (UIL)"
+  },
+  "Lo/ʼ$ˋ;": {
+   "name": "SlowNetworkImageDownloader",
+   "note": "ImageDownloader wrapper wrapping http streams in FlushedInputStream (UIL)"
+  },
+  "Lo/ʼ;": {
+   "name": "ImageLoaderConfiguration",
+   "note": "holds executors, downloader, decoder, caches, display options (UIL)"
+  },
+  "Lo/ʼॱ;": {
+   "name": "ImageLoadingListener",
+   "note": "single-method listener interface, held by ImageLoadingInfo (UIL)"
+  },
+  "Lo/ʽ;": {
+   "name": "ImageLoaderEngine",
+   "note": "per-URI ReentrantLocks, task executors, pause/resume/stop (UIL)"
+  },
+  "Lo/ʽॱ$if;": {
+   "name": "TaskCancellationCheck",
+   "note": "interface with one boolean check, implemented by LoadAndDisplayImageTask and passed to copyStream"
+  },
+  "Lo/ʽॱ;": {
+   "name": "ProcessAndDisplayImageTask",
+   "note": "Runnable applying BitmapProcessor then displaying bitmap; static copyStream helper (UIL)"
+  },
+  "Lo/ʿ;": {
+   "name": "L",
+   "note": "static logging helper with writeDebugLogs/enabled flag (UIL L)"
+  },
+  "Lo/ˈ;": {
+   "name": "ImageSizeUtils",
+   "note": "computeImageSampleSize / scale helpers over ImageSize (UIL)"
+  },
+  "Lo/ˉ;": {
+   "name": "ArticleFragment",
+   "note": "shows one article in WebView from provider; share menu item and comments action"
+  },
+  "Lo/ˊ$If;": {
+   "name": "NavUtilsImplJB",
+   "note": "API 16+ implementation of NavUtilsImpl (chosen by SDK_INT in c52)"
+  },
+  "Lo/ˊ$if;": {
+   "name": "NavUtilsImplBase",
+   "note": "pre-API16 implementation of NavUtilsImpl"
+  },
+  "Lo/ˊ$ॱ;": {
+   "name": "NavUtilsImpl",
+   "note": "interface navigateUpTo(Activity, Intent) used by ArticleActivity/CommentsActivity"
+  },
+  "Lo/ˊ;": {
+   "name": "HashCodeFileNameGenerator",
+   "note": "FileNameGenerator returning String.hashCode(); class also has cache-dir helpers (getCacheDirectory) and a navigation impl field, so name is partial"
+  },
+  "Lo/ˊˊ;": {
+   "name": "CommentsFragment",
+   "note": "loads Disqus comment thread in WebView for article url"
+  },
+  "Lo/ˊˋ;": {
+   "name": "ImageLoadingInfo",
+   "note": "uri, memory-cache key, ImageAware, target size, options, listener and per-URI lock (UIL)"
+  },
+  "Lo/ˊॱ;": {
+   "name": "LoadedFrom",
+   "note": "enum constants MEMORY_CACHE, DISC_CACHE, NETWORK (strings) (UIL)"
+  },
+  "Lo/ˊᐝ;": {
+   "name": "CommentsActivity",
+   "note": "Activity hosting CommentsFragment with article_id extra"
+  },
+  "Lo/ˋ;": {
+   "name": "NavUtils",
+   "note": "navigateUpTo(Activity, Intent) wrapper (support NavUtils)"
+  },
+  "Lo/ˋˊ;": {
+   "name": "ArticleActivity",
+   "note": "Activity hosting ArticleFragment; up navigates to ArticleListActivity"
+  },
+  "Lo/ˋˋ;": {
+   "name": "SettingsActivity",
+   "note": "hosts a PreferenceFragment (settings)"
+  },
+  "Lo/ˋॱ$ॱ;": {
+   "name": "FailType",
+   "note": "int constants for failure kinds (IO_ERROR, DECODING_ERROR, NETWORK_DENIED, OUT_OF_MEMORY, UNKNOWN) (UIL FailReason.FailType)"
+  },
+  "Lo/ˋॱ;": {
+   "name": "FailReason",
+   "note": "holds failure type and Throwable (UIL FailReason)"
+  },
+  "Lo/ˋᐝ$1;": {
+   "name": "ArticleCursorAdapter",
+   "note": "SimpleCursorAdapter for article list; sets Ubuntu typeface on title and author views"
+  },
+  "Lo/ˋᐝ$if;": {
+   "name": "ArticleSelectedListener",
+   "note": "callback interface implemented by host activity; error text 'Activity must implement ArticleSelectedListener.'"
+  },
+  "Lo/ˋᐝ;": {
+   "name": "ArticleListFragment",
+   "note": "ListFragment with CursorLoader on article provider, Ubuntu font, activated position"
+  },
+  "Lo/ˌ;": {
+   "name": "TwobuntuApplication",
+   "note": "Application; sets up Universal Image Loader in onCreate"
+  },
+  "Lo/ˍ;": {
+   "name": "SettingsFragment",
+   "note": "PreferenceFragment loading preferences resource"
+  },
+  "Lo/ˎ$1;": {
+   "name": "DiskLruCacheCleanup",
+   "note": "Callable in DiskLruCache: runs processJournal/trimToSize (DiskLruCache$1)"
+  },
+  "Lo/ˎ$4;": {
+   "name": "NullOutputStream",
+   "note": "write() discards data; DiskLruCache NULL_OUTPUT_STREAM"
+  },
+  "Lo/ˎ$If;": {
+   "name": "Snapshot",
+   "note": "Snapshot nested in DiskLruCache: holds files and input streams, Closeable"
+  },
+  "Lo/ˎ$ˊ$If;": {
+   "name": "FaultHidingOutputStream",
+   "note": "FilterOutputStream that swallows IOExceptions in DiskLruCache.Editor (DiskLruCache.Editor.FaultHidingOutputStream)"
+  },
+  "Lo/ˎ$ˊ;": {
+   "name": "Editor",
+   "note": "Editor nested in DiskLruCache: newOutputStream, commit/abort"
+  },
+  "Lo/ˎ$ॱ;": {
+   "name": "Entry",
+   "note": "Entry nested in DiskLruCache: key, lengths, current editor, clean/dirty files"
+  },
+  "Lo/ˎ;": {
+   "name": "DiskLruCache",
+   "note": "journal file (journal, journal.tmp, journal.bkp), READ/DIRTY/CLEAN/REMOVE lines, LinkedHashMap of entries, Closeable: Jake Wharton libcore DiskLruCache"
+  },
+  "Lo/ˎˎ;": {
+   "name": "ArticleDatabaseHelper",
+   "note": "SQLiteOpenHelper, db \"twobuntu\", CREATE TABLE article"
+  },
+  "Lo/ˎˏ;": {
+   "name": "UpdateService",
+   "note": "IntentService; log tag \"UpdateService\"; fetches 2buntu.com API and posts notifications"
+  },
+  "Lo/ˏ;": {
+   "name": "FileNameGenerator",
+   "note": "interface generate(String uri) -> file name (UIL)"
+  },
+  "Lo/ˏˎ;": {
+   "name": "StringBuilderWriter",
+   "note": "Writer backed by a StringBuilder with toString (commons-io style), used by IOUtils.toString"
+  },
+  "Lo/ˏˏ;": {
+   "name": "ArticleProvider",
+   "note": "ContentProvider, authority com.twobuntu.articleprovider, table article"
+  },
+  "Lo/ˏॱ;": {
+   "name": "ImageSize",
+   "note": "width/height pair with toString (UIL ImageSize)"
+  },
+  "Lo/ˑ;": {
+   "name": "IOUtils",
+   "note": "static init computes line separator via PrintWriter.println; toString(InputStream, charset) copies stream to String"
+  },
+  "Lo/ͺ$ˊ;": {
+   "name": "Itr",
+   "note": "forward iterator nested in LinkedBlockingDeque"
+  },
+  "Lo/ͺ$ˋ;": {
+   "name": "Node",
+   "note": "list node nested in LinkedBlockingDeque"
+  },
+  "Lo/ͺ$ॱ;": {
+   "name": "AbstractItr",
+   "note": "abstract iterator nested in LinkedBlockingDeque"
+  },
+  "Lo/ͺ;": {
+   "name": "LinkedBlockingDeque",
+   "note": "AbstractQueue with ReentrantLock and Node list, 'Deque full' (UIL)"
+  },
+  "Lo/ͺॱ;": {
+   "name": "Charsets",
+   "note": "toCharset(String) and toCharset(Charset) defaulting to UTF-8 (commons-io style)"
+  },
+  "Lo/ॱ;": {
+   "name": "UnlimitedDiskCache",
+   "note": "BaseDiskCache subclass without size limit (UIL)"
+  },
+  "Lo/ॱˊ;": {
+   "name": "BlockingDeque",
+   "note": "interface extending Queue and BlockingQueue (UIL)"
+  },
+  "Lo/ॱˋ;": {
+   "name": "ImageDecodingInfo",
+   "note": "uri, ImageSize, options, downloader, ExifInfo flags (UIL)"
+  },
+  "Lo/ॱˎ;": {
+   "name": "ImageDecoder",
+   "note": "interface decode(ImageDecodingInfo) -> Bitmap (UIL)"
+  },
+  "Lo/ॱॱ;": {
+   "name": "LruMemoryCache",
+   "note": "LinkedHashMap LRU cache, toString 'LruCache[maxSize=%d]' (UIL)"
+  },
+  "Lo/ॱᐝ$if;": {
+   "name": "ExifInfo",
+   "note": "rotation and flipHorizontal from EXIF Orientation (UIL)"
+  },
+  "Lo/ॱᐝ$ˊ;": {
+   "name": "ImageFileInfo",
+   "note": "ImageSize plus ExifInfo of an image file (UIL)"
+  },
+  "Lo/ॱᐝ;": {
+   "name": "BaseImageDecoder",
+   "note": "decodes stream, applies EXIF rotation, 'Image can't be decoded' (UIL)"
+  },
+  "Lo/ᐝ;": {
+   "name": "MemoryCache",
+   "note": "interface get/put/keys/remove of bitmaps (UIL)"
+  },
+  "Lo/ᐝॱ;": {
+   "name": "ImageViewAware",
+   "note": "ViewAware over ImageView (UIL)"
+  }
+ },
+ "fields": {
+  "Lcom/nsr/story/ArticleListActivity;->ˎ:Z": {
+   "name": "mTwoPane",
+   "note": "set when the detail container view exists (two-pane layout)"
+  },
+  "Lo/ˉ;->ˋ:[Ljava/lang/String;": {
+   "name": "PROJECTION",
+   "note": "columns queried for one article"
+  },
+  "Lo/ˉ;->ˏ:J": {
+   "name": "articleId",
+   "note": "article_id argument of ArticleFragment"
+  },
+  "Lo/ˉ;->ॱ:Ljava/lang/String;": {
+   "name": "articleUrl",
+   "note": "article link string loaded in the WebView"
+  },
+  "Lo/ˋᐝ;->ʼ:Landroid/graphics/Typeface;": {
+   "name": "mTypeface",
+   "note": "Ubuntu font typeface used for article titles"
+  },
+  "Lo/ˋᐝ;->ˋ:Lo/ˋᐝ$if;": {
+   "name": "mCallbacks",
+   "note": "ArticleSelectedListener set in onAttach"
+  },
+  "Lo/ˋᐝ;->ˎ:I": {
+   "name": "mActivatedPosition",
+   "note": "list position saved in instance state (activated item)"
+  },
+  "Lo/ˋᐝ;->ˏ:[Ljava/lang/String;": {
+   "name": "PROJECTION",
+   "note": "columns queried from the article provider"
+  },
+  "Lo/ˋᐝ;->ॱ:Lo/ˋᐝ$1;": {
+   "name": "mAdapter",
+   "note": "ArticleCursorAdapter set on list"
+  },
+  "Lo/ˎˏ;->ˊ:Landroid/content/SharedPreferences;": {
+   "name": "prefs",
+   "note": "SharedPreferences from getSharedPreferences in UpdateService"
+  },
+  "Lo/ˎˏ;->ˋ:Lo/ˎˎ;": {
+   "name": "dbHelper",
+   "note": "ArticleDatabaseHelper instance in UpdateService"
+  },
+  "Lo/ˎˏ;->ˏ:Ljava/lang/String;": {
+   "name": "EXTRA_NOTIFICATIONS",
+   "note": "intent extra key 'notifications' read via getBooleanExtra in onHandleIntent"
+  },
+  "Lo/ˏˏ;->ˊ:Landroid/net/Uri;": {
+   "name": "CONTENT_URI",
+   "note": "content://com.twobuntu.articleprovider/article base URI"
+  },
+  "Lo/ˏˏ;->ˏ:Lo/ˎˎ;": {
+   "name": "dbHelper",
+   "note": "ArticleDatabaseHelper instance in ArticleProvider"
+  },
+  "Lo/ˏˏ;->ॱ:Landroid/content/UriMatcher;": {
+   "name": "uriMatcher",
+   "note": "UriMatcher for article and article/# paths"
+  }
+ },
+ "methods": {
+  "Lcom/nsr/story/ArticleListActivity;->ॱ(J)V": {
+   "name": "onArticleSelected",
+   "note": "callback from list to host; ArticleListActivity implements it (m4)"
+  },
+  "Lo/CON$if;->ˏ(Ljava/lang/String;)Lo/CON$if;": {
+   "name": "ofUri",
+   "note": "static Scheme.ofUri(uri): maps URI prefix to scheme enum"
+  },
+  "Lo/CON;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+   "name": "getStream",
+   "note": "ImageDownloader.getStream(uri, extra), implemented by BaseImageDownloader and wrappers"
+  },
+  "Lo/ʻॱ;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+   "name": "getStream",
+   "note": "ImageDownloader.getStream(uri, extra), implemented by BaseImageDownloader and wrappers"
+  },
+  "Lo/ʼ$ˊ;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+   "name": "getStream",
+   "note": "ImageDownloader.getStream(uri, extra), implemented by BaseImageDownloader and wrappers"
+  },
+  "Lo/ʼ$ˋ;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+   "name": "getStream",
+   "note": "ImageDownloader.getStream(uri, extra), implemented by BaseImageDownloader and wrappers"
+  },
+  "Lo/ˊ;->ˏ(Ljava/lang/String;)Ljava/lang/String;": {
+   "name": "generate",
+   "note": "FileNameGenerator.generate(uri) -> name; HashCodeFileNameGenerator returns hashCode string"
+  },
+  "Lo/ˋᐝ$if;->ॱ(J)V": {
+   "name": "onArticleSelected",
+   "note": "callback from list to host; ArticleListActivity implements it (m4)"
+  },
+  "Lo/ˋᐝ;->ˋ(Lo/ˋᐝ;)Landroid/graphics/Typeface;": {
+   "name": "getTypeface",
+   "note": "accessor returning the mTypeface field"
+  },
+  "Lo/ˎˏ;->ˎ(ZLjava/lang/String;J)V": {
+   "name": "processArticles",
+   "note": "parses article JSON, bulk-inserts via provider, posts notification for articles newer than last sync"
+  },
+  "Lo/ˏ;->ˏ(Ljava/lang/String;)Ljava/lang/String;": {
+   "name": "generate",
+   "note": "FileNameGenerator.generate(uri) -> name; HashCodeFileNameGenerator returns hashCode string"
+  },
+  "Lo/ॱˎ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;": {
+   "name": "decode",
+   "note": "ImageDecoder.decode(ImageDecodingInfo), implemented by BaseImageDecoder"
+  },
+  "Lo/ॱᐝ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;": {
+   "name": "decode",
+   "note": "ImageDecoder.decode(ImageDecodingInfo), implemented by BaseImageDecoder"
+  }
+ }
+}

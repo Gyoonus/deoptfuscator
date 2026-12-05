@@ -1,4 +1,5 @@
 {
+ "condition": "with redex-all",
  "model": "claude-opus-5-5",
  "effort": "medium",
  "settings": {
@@ -38,6 +39,7 @@
   "cache_creation_input_tokens": 5.0,
   "cache_read_input_tokens": 0.2
  },
+ "long_prompt_pricing": null,
  "cost_usd": 9.63,
  "tool_calls": {
   "overview": 2,
@@ -93,6 +95,7 @@
  },
  "coverage": {
   "file": "app_deobfuscated.apk",
+  "named_fields_not_in_file": 0,
   "rule": "renamed by the obfuscator: classes in package o (anonymous classes excluded), methods and fields whose names have non-ASCII characters (all of the obfuscator's member names do; methods that override platform methods excluded)",
   "total": {
    "class": 82,

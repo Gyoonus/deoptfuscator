@@ -1,0 +1,2176 @@
+{
+ "classes": {
+  "Lo/AUX;": {
+   "name": "FlushedInputStream",
+   "note": "FilterInputStream whose skip() falls back to read() - Universal Image Loader FlushedInputStream"
+  },
+  "Lo/AUx;": {
+   "name": "ContentLengthInputStream",
+   "note": "InputStream wrapper whose available() returns the content length - UIL"
+  },
+  "Lo/AuX$2;": {
+   "name": "LoadAndDisplayImageTaskCancelRunnable",
+   "note": "Runnable posted on cancel; only calls imageAware.getWrappedView (UIL LoadAndDisplayImageTask$2, fireCancelEvent)"
+  },
+  "Lo/AuX$5;": {
+   "name": "LoadAndDisplayImageTaskFailRunnable",
+   "note": "fail-event runnable: sets imageOnFail drawable on ImageAware, builds FailReason (UIL LoadAndDisplayImageTask$5)"
+  },
+  "Lo/AuX$ˋ;": {
+   "name": "TaskCancelledException",
+   "note": "Exception thrown in LoadAndDisplayImageTask.run when task is cancelled"
+  },
+  "Lo/AuX;": {
+   "name": "LoadAndDisplayImageTask",
+   "note": "Runnable with log strings 'Start display image task [%s]', 'Image already is loading. Waiting...' - UIL"
+  },
+  "Lo/Aux$If;": {
+   "name": "DisplayImageOptionsBuilder",
+   "note": "builder for DisplayImageOptions (UIL DisplayImageOptions.Builder)"
+  },
+  "Lo/Aux;": {
+   "name": "DisplayImageOptions",
+   "note": "options object read in LoadAndDisplayImageTask (cacheInMemory, imageOnFail, displayer...)"
+  },
+  "Lo/CON$if;": {
+   "name": "ImageDownloaderScheme",
+   "note": "enum of uri schemes (http, https, file, content, assets, drawable) with uriPrefix, ofUri/crop (UIL ImageDownloader.Scheme)"
+  },
+  "Lo/CON;": {
+   "name": "ImageDownloader",
+   "note": "interface getStream(String, Object) implemented by BaseImageDownloader and wrappers"
+  },
+  "Lo/COn;": {
+   "name": "SimpleBitmapDisplayer",
+   "note": "default displayer in builder; BitmapDisplayer that just sets the bitmap on ImageAware"
+  },
+  "Lo/CoN;": {
+   "name": "ImageAware",
+   "note": "interface implemented by ViewAware: getWidth/getHeight/getScaleType/getWrappedView/setImageBitmap"
+  },
+  "Lo/Con$3;": {
+   "name": "ViewScaleTypeSwitchMap",
+   "note": "synthetic switch map on ImageView.ScaleType (UIL ViewScaleType$1)"
+  },
+  "Lo/Con;": {
+   "name": "ViewScaleType",
+   "note": "enum compiled to int consts FIT_INSIDE=1, CROP=2; fromImageView maps ScaleType"
+  },
+  "Lo/IF$3;": {
+   "name": "StrictLineReaderAnonymous",
+   "note": "anonymous ByteArrayOutputStream subclass in StrictLineReader.readLine (UIL StrictLineReader$1)"
+  },
+  "Lo/IF;": {
+   "name": "StrictLineReader",
+   "note": "Closeable line reader over FileInputStream with charset and byte buffer (DiskLruCache helper)"
+  },
+  "Lo/If;": {
+   "name": "BaseDiskCache",
+   "note": "abstract DiskCache with cacheDir, reserveCacheDir, fileNameGenerator, compress format/quality"
+  },
+  "Lo/aUX;": {
+   "name": "ImageScaleType",
+   "note": "enum compiled to 6 int consts; default in Builder, IN_SAMPLE_INT=4 set in task (UIL ImageScaleType)"
+  },
+  "Lo/aUx$If;": {
+   "name": "DefaultThreadFactory",
+   "note": "ThreadFactory with pool/thread counters and 'uil-pool-' name prefix"
+  },
+  "Lo/aUx;": {
+   "name": "FuzzyKeyMemoryCache",
+   "note": "MemoryCache wrapper with key Comparator; also hosts DefaultConfigurationFactory statics (createDiskCache/createExecutor)"
+  },
+  "Lo/auX;": {
+   "name": "ProcessAndDisplayImageTask",
+   "note": "Runnable (engine, bitmap, imageLoadingInfo, handler): post-processes bitmap then runs DisplayBitmapTask"
+  },
+  "Lo/aux;": {
+   "name": "LruDiskCache",
+   "note": "DiskCache backed by DiskLruCache, size-limited (ctor takes cacheDir, reserveDir, nameGenerator, long size)"
+  },
+  "Lo/cON;": {
+   "name": "ViewAware",
+   "note": "abstract ImageAware holding WeakReference to a view; UIL ViewAware"
+  },
+  "Lo/cOn;": {
+   "name": "LIFOLinkedBlockingDeque",
+   "note": "LinkedBlockingDeque subclass whose offer/remove go through the deque head (LIFO queue)"
+  },
+  "Lo/coN;": {
+   "name": "BitmapDisplayer",
+   "note": "interface display(Bitmap, ImageAware), implemented by SimpleBitmapDisplayer"
+  },
+  "Lo/con;": {
+   "name": "QueueProcessingType",
+   "note": "enum compiled to ints FIFO=1, LIFO=2; LIFO picks LIFOLinkedBlockingDeque in createExecutor"
+  },
+  "Lo/iF;": {
+   "name": "DiskLruCacheUtil",
+   "note": "DiskLruCache Util: US_ASCII/UTF_8 charsets, deleteContents(File), closeQuietly(Closeable)"
+  },
+  "Lo/if;": {
+   "name": "DiskCache",
+   "note": "interface: get(String)File, save(String,Bitmap), save(String,InputStream,listener)"
+  },
+  "Lo/ʻ;": {
+   "name": "ImageLoader",
+   "note": "singleton with init(configuration) log 'Initialize ImageLoader with configuration' (UIL ImageLoader)"
+  },
+  "Lo/ʻॱ$3;": {
+   "name": "BaseImageDownloaderSwitchMap",
+   "note": "synthetic switch map over Scheme enum ordinals used in getStream"
+  },
+  "Lo/ʻॱ;": {
+   "name": "BaseImageDownloader",
+   "note": "ImageDownloader using HttpURLConnection, content resolver, assets, raw resources; message 'UIL doesn't support scheme'"
+  },
+  "Lo/ʼ$2;": {
+   "name": "ImageLoaderConfigurationSwitchMap",
+   "note": "synthetic switch map over Scheme (HTTP/HTTPS) used by network-denied and slow-network downloaders"
+  },
+  "Lo/ʼ$If;": {
+   "name": "ImageLoaderConfigurationBuilder",
+   "note": "Builder of ImageLoaderConfiguration (ctor takes Context, defaults threadPoolSize=3, priority=4)"
+  },
+  "Lo/ʼ$ˊ;": {
+   "name": "NetworkDeniedImageDownloader",
+   "note": "wrapper that throws IllegalStateException for http/https"
+  },
+  "Lo/ʼ$ˋ;": {
+   "name": "SlowNetworkImageDownloader",
+   "note": "wrapper wrapping http/https streams in FlushedInputStream"
+  },
+  "Lo/ʼ;": {
+   "name": "ImageLoaderConfiguration",
+   "note": "immutable config copied from Builder: executors, caches, downloader, decoder, sizes"
+  },
+  "Lo/ʼॱ;": {
+   "name": "SimpleImageLoadingListener",
+   "note": "empty-ctor listener used as default listener in ImageLoader"
+  },
+  "Lo/ʽ$3;": {
+   "name": "ImageLoaderEngineSubmitRunnable",
+   "note": "engine.submit anonymous Runnable: checks disk cache file exists, then picks cached-images or normal executor"
+  },
+  "Lo/ʽ;": {
+   "name": "ImageLoaderEngine",
+   "note": "holds executors, pause/denied flags, uri locks, cacheKeysForImageAwares map ('uil-pool-d-' distributor)"
+  },
+  "Lo/ʽॱ$if;": {
+   "name": "CopyListener",
+   "note": "single-method interface polled in copyStream, implemented by LoadAndDisplayImageTask"
+  },
+  "Lo/ʽॱ;": {
+   "name": "DisplayBitmapTask",
+   "note": "Runnable: checks ImageAware collected/reused then displayer.display; also hosts IoUtils.copyStream"
+  },
+  "Lo/ʾ;": {
+   "name": "BitmapProcessor",
+   "note": "interface single method returning Bitmap; preProcessor/postProcessor type"
+  },
+  "Lo/ʿ;": {
+   "name": "L",
+   "note": "UIL logging helper wrapping android.util.Log.println with format; tag from ImageLoader.TAG"
+  },
+  "Lo/ˈ$2;": {
+   "name": "ImageSizeUtilsSwitchMap",
+   "note": "synthetic switch map over ViewScaleType constants in computeImageSampleSize/computeImageScale"
+  },
+  "Lo/ˈ;": {
+   "name": "ImageSizeUtils",
+   "note": "static: GLES10 GL_MAX_TEXTURE_SIZE (3379) maxBitmapSize, defineTargetSizeForView, computeImageSampleSize, computeImageScale"
+  },
+  "Lo/ˉ;": {
+   "name": "ArticleFragment",
+   "note": "Fragment; queries provider with title/author/body/url columns and renders in WebView ('MMMM d, yyyy')"
+  },
+  "Lo/ˊ$If;": {
+   "name": "NavUtilsImplJB",
+   "note": "JB impl extends base; delegates to Activity.navigateUpTo"
+  },
+  "Lo/ˊ$if;": {
+   "name": "NavUtilsImplBase",
+   "note": "base impl of NavUtilsImpl (startActivity + finish)"
+  },
+  "Lo/ˊ$ॱ;": {
+   "name": "NavUtilsImpl",
+   "note": "interface navigateUp(Activity, Intent) of support NavUtils"
+  },
+  "Lo/ˊ;": {
+   "name": "HashCodeFileNameGenerator",
+   "note": "implements FileNameGenerator (generate = uri hashCode string); class also contains NavUtils.IMPL and StorageUtils cache-dir helpers"
+  },
+  "Lo/ˊˊ;": {
+   "name": "CommentsFragment",
+   "note": "Fragment showing Disqus thread in WebView (disqus_shortname '2buntu')"
+  },
+  "Lo/ˊˋ;": {
+   "name": "ImageLoadingInfo",
+   "note": "value holder: uri, imageAware, targetSize, memoryCacheKey, options, listener, lock"
+  },
+  "Lo/ˊॱ;": {
+   "name": "LoadedFrom",
+   "note": "enum NETWORK, DISC_CACHE, MEMORY_CACHE (string constants in clinit)"
+  },
+  "Lo/ˊᐝ;": {
+   "name": "CommentsActivity",
+   "note": "manifest activity hosting CommentsFragment; up navigation goes to article activity"
+  },
+  "Lo/ˋ;": {
+   "name": "NavUtilsJBHelper",
+   "note": "helper calling Activity.navigateUpTo(Intent) (ActivityCompatJB-style)"
+  },
+  "Lo/ˋˊ;": {
+   "name": "ArticleActivity",
+   "note": "manifest activity hosting ArticleFragment with 'article_id' extra; up goes to ArticleListActivity"
+  },
+  "Lo/ˋˋ;": {
+   "name": "SettingsActivity",
+   "note": "manifest activity that replaces content with the preference fragment c67"
+  },
+  "Lo/ˋॱ$ॱ;": {
+   "name": "FailType",
+   "note": "FailReason.FailType enum compiled to int consts 1..5 (IO_ERROR, DECODING_ERROR, NETWORK_DENIED, OUT_OF_MEMORY, UNKNOWN)"
+  },
+  "Lo/ˋॱ;": {
+   "name": "FailReason",
+   "note": "(type int, Throwable cause) created in LoadAndDisplayImageTask fail runnable"
+  },
+  "Lo/ˋᐝ$1;": {
+   "name": "ArticleListAdapter",
+   "note": "SimpleCursorAdapter subclass that sets the Ubuntu Typeface on text1/text2 of each row"
+  },
+  "Lo/ˋᐝ$3;": {
+   "name": "AvatarViewBinder",
+   "note": "SimpleCursorAdapter.ViewBinder that loads gravatar.com avatar (?s=48&d=identicon) into icon view via UIL"
+  },
+  "Lo/ˋᐝ$if;": {
+   "name": "ArticleSelectedListener",
+   "note": "callback interface; error string 'Activity must implement ArticleSelectedListener.'"
+  },
+  "Lo/ˋᐝ;": {
+   "name": "ArticleListFragment",
+   "note": "ListFragment with CursorLoader over articles (creation_date DESC), Ubuntu.ttf font, settings menu"
+  },
+  "Lo/ˌ;": {
+   "name": "StoryApplication",
+   "note": "Application; onCreate builds ImageLoaderConfiguration (48x48 memory cache size) and calls ImageLoader.init"
+  },
+  "Lo/ˍ;": {
+   "name": "SettingsFragment",
+   "note": "PreferenceFragment, addPreferencesFromResource only"
+  },
+  "Lo/ˎ$1;": {
+   "name": "DiskLruCacheCleanupCallable",
+   "note": "Callable running trimToSize/trimToFileCount/rebuildJournal; class was also given an unrelated static article-JSON helper (m278)"
+  },
+  "Lo/ˎ$4;": {
+   "name": "NullOutputStream",
+   "note": "OutputStream with empty write(int); DiskLruCache.NULL_OUTPUT_STREAM"
+  },
+  "Lo/ˎ$If;": {
+   "name": "Snapshot",
+   "note": "DiskLruCache.Snapshot Closeable holding key, sequenceNumber, files, input streams, lengths"
+  },
+  "Lo/ˎ$ˊ$If;": {
+   "name": "FaultHidingOutputStream",
+   "note": "FilterOutputStream that sets Editor.hasErrors on IOException in write/flush/close"
+  },
+  "Lo/ˎ$ˊ;": {
+   "name": "Editor",
+   "note": "DiskLruCache.Editor: newOutputStream wraps FaultHidingOutputStream, commit/abort"
+  },
+  "Lo/ˎ$ॱ;": {
+   "name": "Entry",
+   "note": "DiskLruCache.Entry: key, lengths[], readable, currentEditor, 'unexpected journal line'"
+  },
+  "Lo/ˎ;": {
+   "name": "DiskLruCache",
+   "note": "journal-based LRU file cache: files journal/journal.tmp/journal.bkp, key regex [a-z0-9_-]{1,64}, 'DiskLruCache ... is corrupt'"
+  },
+  "Lo/ˎˎ;": {
+   "name": "ArticleDatabaseHelper",
+   "note": "SQLiteOpenHelper for DB 'twobuntu' version 3, table article"
+  },
+  "Lo/ˎˏ;": {
+   "name": "UpdateService",
+   "note": "IntentService 'UpdateService': fetches https://2buntu.com/api/1.2/articles/?min=&max=, stores to DB, reschedules via AlarmManager (refresh_interval)"
+  },
+  "Lo/ˏ;": {
+   "name": "FileNameGenerator",
+   "note": "interface String->String used by BaseDiskCache.getFile"
+  },
+  "Lo/ˏˎ;": {
+   "name": "StringBuilderWriter",
+   "note": "commons-io StringBuilderWriter: Writer+Serializable backed by StringBuilder"
+  },
+  "Lo/ˏˏ;": {
+   "name": "ArticleProvider",
+   "note": "ContentProvider authority com.twobuntu.articleprovider, paths articles and articles/#, backed by SQLite table article"
+  },
+  "Lo/ˏॱ;": {
+   "name": "ImageSize",
+   "note": "width/height pair (ctor (II)V), used for maxBitmapSize and target sizes"
+  },
+  "Lo/ˑ;": {
+   "name": "IoUtils",
+   "note": "commons-io style: toString(InputStream, charset) via InputStreamReader + StringBuilderWriter; used by UpdateService"
+  },
+  "Lo/ͺ$ˊ;": {
+   "name": "Itr",
+   "note": "ascending iterator starting from deque.first"
+  },
+  "Lo/ͺ$ˋ;": {
+   "name": "Node",
+   "note": "LinkedBlockingDeque.Node: item, prev, next"
+  },
+  "Lo/ͺ$ॱ;": {
+   "name": "AbstractItr",
+   "note": "abstract Iterator over deque nodes with firstNode/nextNode hooks"
+  },
+  "Lo/ͺ;": {
+   "name": "LinkedBlockingDeque",
+   "note": "AbstractQueue + BlockingDeque with ReentrantLock, notEmpty/notFull conditions and doubly linked nodes (Doug Lea / UIL copy)"
+  },
+  "Lo/ͺॱ;": {
+   "name": "Charsets",
+   "note": "commons-io Charsets.toCharset(String)/toCharset(Charset)"
+  },
+  "Lo/ॱ;": {
+   "name": "UnlimitedDiskCache",
+   "note": "BaseDiskCache subclass with only (cacheDir, reserveDir, nameGenerator) ctor"
+  },
+  "Lo/ॱˊ;": {
+   "name": "BlockingDeque",
+   "note": "interface extending Queue and BlockingQueue, implemented by LinkedBlockingDeque"
+  },
+  "Lo/ॱˋ;": {
+   "name": "ImageDecodingInfo",
+   "note": "holder built in LoadAndDisplayImageTask.decodeImage: keys, targetSize, scale types, downloader, BitmapFactory.Options copy of options.decodingOptions"
+  },
+  "Lo/ॱˎ;": {
+   "name": "ImageDecoder",
+   "note": "interface decode(ImageDecodingInfo) -> Bitmap"
+  },
+  "Lo/ॱॱ;": {
+   "name": "LruMemoryCache",
+   "note": "MemoryCache with access-order LinkedHashMap, string 'LruCache[maxSize=%d]', bitmap byte size via rowBytes*height"
+  },
+  "Lo/ॱᐝ$if;": {
+   "name": "ExifInfo",
+   "note": "(int rotation, boolean flipHorizontal) from ExifInterface orientation switch"
+  },
+  "Lo/ॱᐝ$ˊ;": {
+   "name": "ImageFileInfo",
+   "note": "pair (ImageSize imageSize, ExifInfo exif) returned by defineImageSizeAndRotation in BaseImageDecoder.decode"
+  },
+  "Lo/ॱᐝ;": {
+   "name": "BaseImageDecoder",
+   "note": "ImageDecoder: BitmapFactory decode with inJustDecodeBounds, sample size by ImageScaleType, EXIF orientation"
+  },
+  "Lo/ᐝ;": {
+   "name": "MemoryCache",
+   "note": "interface get/keys/remove/put of Bitmaps by String key, implemented by LruMemoryCache and FuzzyKeyMemoryCache"
+  },
+  "Lo/ᐝॱ;": {
+   "name": "ImageViewAware",
+   "note": "ViewAware for ImageView; reads mMaxWidth/mMaxHeight fields via reflection"
+  }
+ },
+ "fields": {
+  "Lcom/nsr/story/ArticleListActivity;->ˎ:Z": {
+   "name": "twoPane",
+   "note": "set true when the detail container view (article_detail_container) exists; onArticleSelected then uses fragment replace instead of starting ArticleActivity"
+  },
+  "Lo/AUx;->ˋ:I": {
+   "name": "length",
+   "note": "returned by available()"
+  },
+  "Lo/AUx;->ˎ:Ljava/io/BufferedInputStream;": {
+   "name": "stream",
+   "note": "wrapped BufferedInputStream"
+  },
+  "Lo/AuX$2;->ˎ:Lo/AuX;": {
+   "name": "task",
+   "note": "outer LoadAndDisplayImageTask (this$0)"
+  },
+  "Lo/AuX$5;->ˊ:I": {
+   "name": "failType",
+   "note": "passed to FailReason ctor"
+  },
+  "Lo/AuX$5;->ˎ:Ljava/lang/Throwable;": {
+   "name": "failCause",
+   "note": "Throwable passed to FailReason ctor"
+  },
+  "Lo/AuX$5;->ॱ:Lo/AuX;": {
+   "name": "task",
+   "note": "outer task (this$0)"
+  },
+  "Lo/AuX$ˋ;->ˊ:Lo/AuX;": {
+   "name": "task",
+   "note": "outer task (this$0)"
+  },
+  "Lo/AuX;->ʻ:Lo/ʻॱ;": {
+   "name": "downloader",
+   "note": "configuration.downloader in task ctor"
+  },
+  "Lo/AuX;->ʼ:Lo/ʼ$ˊ;": {
+   "name": "networkDeniedDownloader",
+   "note": "copied from configuration"
+  },
+  "Lo/AuX;->ʽ:Lo/ʼ$ˋ;": {
+   "name": "slowNetworkDownloader",
+   "note": "copied from configuration"
+  },
+  "Lo/AuX;->ˊ:Lo/Aux;": {
+   "name": "options",
+   "note": "DisplayImageOptions from ImageLoadingInfo"
+  },
+  "Lo/AuX;->ˊॱ:Lo/ʼॱ;": {
+   "name": "listener",
+   "note": "ImageLoadingListener from ImageLoadingInfo"
+  },
+  "Lo/AuX;->ˋ:Ljava/lang/String;": {
+   "name": "uri",
+   "note": "copied from ImageLoadingInfo.uri (first String)"
+  },
+  "Lo/AuX;->ˋॱ:Lo/ˏॱ;": {
+   "name": "targetSize",
+   "note": "ImageSize passed to ImageDecodingInfo"
+  },
+  "Lo/AuX;->ˎ:Lo/ᐝॱ;": {
+   "name": "imageAware",
+   "note": "ImageAware target view"
+  },
+  "Lo/AuX;->ˏ:Lo/ʼ;": {
+   "name": "configuration",
+   "note": "ImageLoaderConfiguration from engine"
+  },
+  "Lo/AuX;->ˏॱ:Lo/ॱᐝ;": {
+   "name": "decoder",
+   "note": "ImageDecoder from configuration"
+  },
+  "Lo/AuX;->ॱ:Lo/ʽ;": {
+   "name": "engine",
+   "note": "ImageLoaderEngine ctor arg"
+  },
+  "Lo/AuX;->ॱˊ:Ljava/lang/String;": {
+   "name": "memoryCacheKey",
+   "note": "key for memoryCache.get/put and in log messages"
+  },
+  "Lo/AuX;->ॱॱ:Lo/ˊˋ;": {
+   "name": "imageLoadingInfo",
+   "note": "ctor arg"
+  },
+  "Lo/AuX;->ॱᐝ:Lo/ˊॱ;": {
+   "name": "loadedFrom",
+   "note": "LoadedFrom enum value"
+  },
+  "Lo/AuX;->ᐝ:Landroid/os/Handler;": {
+   "name": "handler",
+   "note": "Handler ctor arg"
+  },
+  "Lo/AuX;->ᐝॱ:Z": {
+   "name": "syncLoading",
+   "note": "from options.isSyncLoading"
+  },
+  "Lo/Aux$If;->ʻ:I": {
+   "name": "imageScaleType",
+   "note": "default aUX.IN_SAMPLE_POWER_OF_2; copied to DisplayImageOptions.imageScaleType"
+  },
+  "Lo/Aux$If;->ʻॱ:Z": {
+   "name": "isSyncLoading",
+   "note": "copied to options.isSyncLoading read in task ctor"
+  },
+  "Lo/Aux$If;->ʼ:Z": {
+   "name": "cacheOnDisk",
+   "note": "positional: boolean flags order resetView/cacheInMemory/cacheOnDisk"
+  },
+  "Lo/Aux$If;->ʽ:Z": {
+   "name": "resetViewBeforeLoading",
+   "note": "copied to options field read before loading"
+  },
+  "Lo/Aux$If;->ˊ:Landroid/graphics/drawable/Drawable;": {
+   "name": "imageForEmptyUri",
+   "note": "Drawable, second of three drawables"
+  },
+  "Lo/Aux$If;->ˊॱ:Ljava/lang/Object;": {
+   "name": "extraForDownloader",
+   "note": "Object passed to downloader.getStream"
+  },
+  "Lo/Aux$If;->ˋ:I": {
+   "name": "imageResOnLoading",
+   "note": "first resource int"
+  },
+  "Lo/Aux$If;->ˋॱ:Lo/ʾ;": {
+   "name": "preProcessor",
+   "note": "BitmapProcessor"
+  },
+  "Lo/Aux$If;->ˎ:I": {
+   "name": "imageResOnFail",
+   "note": "copied to options.ˋ used in fail runnable"
+  },
+  "Lo/Aux$If;->ˏ:Landroid/graphics/drawable/Drawable;": {
+   "name": "imageOnLoading",
+   "note": "Drawable"
+  },
+  "Lo/Aux$If;->ˏॱ:Landroid/graphics/BitmapFactory$Options;": {
+   "name": "decodingOptions",
+   "note": "BitmapFactory.Options, inPurgeable set in ctor"
+  },
+  "Lo/Aux$If;->ͺ:I": {
+   "name": "delayBeforeLoading",
+   "note": "int slept in delayIfNeed"
+  },
+  "Lo/Aux$If;->ॱ:I": {
+   "name": "imageResForEmptyUri",
+   "note": "second resource int"
+  },
+  "Lo/Aux$If;->ॱˊ:Z": {
+   "name": "considerExifParams",
+   "note": "boolean passed to ImageDecodingInfo"
+  },
+  "Lo/Aux$If;->ॱˋ:Lo/ʾ;": {
+   "name": "postProcessor",
+   "note": "BitmapProcessor"
+  },
+  "Lo/Aux$If;->ॱˎ:Landroid/os/Handler;": {
+   "name": "handler",
+   "note": "Handler"
+  },
+  "Lo/Aux$If;->ॱॱ:Z": {
+   "name": "cacheInMemory",
+   "note": "options field tested before 'Cache image in memory'"
+  },
+  "Lo/Aux$If;->ᐝ:Landroid/graphics/drawable/Drawable;": {
+   "name": "imageOnFail",
+   "note": "Drawable set in fail runnable"
+  },
+  "Lo/Aux$If;->ᐝॱ:Lo/coN;": {
+   "name": "displayer",
+   "note": "default new SimpleBitmapDisplayer, type BitmapDisplayer"
+  },
+  "Lo/Aux;->ʻ:Z": {
+   "name": "resetViewBeforeLoading",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ʻॱ:Landroid/os/Handler;": {
+   "name": "handler",
+   "note": "copied from Builder.handler"
+  },
+  "Lo/Aux;->ʼ:I": {
+   "name": "imageScaleType",
+   "note": "copied from Builder.imageScaleType"
+  },
+  "Lo/Aux;->ʽ:Z": {
+   "name": "cacheOnDisk",
+   "note": "copied from Builder.cacheOnDisk"
+  },
+  "Lo/Aux;->ˊ:Landroid/graphics/drawable/Drawable;": {
+   "name": "imageForEmptyUri",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ˊॱ:I": {
+   "name": "delayBeforeLoading",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ˋ:I": {
+   "name": "imageResOnFail",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ˋॱ:Ljava/lang/Object;": {
+   "name": "extraForDownloader",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ˎ:I": {
+   "name": "imageResOnLoading",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ˏ:Landroid/graphics/drawable/Drawable;": {
+   "name": "imageOnLoading",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ˏॱ:Lo/ʾ;": {
+   "name": "preProcessor",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ͺ:Landroid/graphics/BitmapFactory$Options;": {
+   "name": "decodingOptions",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ॱ:I": {
+   "name": "imageResForEmptyUri",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ॱˊ:Z": {
+   "name": "considerExifParams",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ॱˋ:Lo/coN;": {
+   "name": "displayer",
+   "note": "copied from Builder; used by DisplayBitmapTask"
+  },
+  "Lo/Aux;->ॱˎ:Z": {
+   "name": "isSyncLoading",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ॱॱ:Z": {
+   "name": "cacheInMemory",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ॱᐝ:Lo/ʾ;": {
+   "name": "postProcessor",
+   "note": "copied from Builder"
+  },
+  "Lo/Aux;->ᐝ:Landroid/graphics/drawable/Drawable;": {
+   "name": "imageOnFail",
+   "note": "copied from Builder"
+  },
+  "Lo/CON$if;->ʻ:Lo/CON$if;": {
+   "name": "UNKNOWN",
+   "note": "7th switch case / fallback in ofUri"
+  },
+  "Lo/CON$if;->ʼ:[Lo/CON$if;": {
+   "name": "VALUES",
+   "note": "synthetic enum values array"
+  },
+  "Lo/CON$if;->ʽ:Ljava/lang/String;": {
+   "name": "uriPrefix",
+   "note": "scheme + ://"
+  },
+  "Lo/CON$if;->ˊ:Lo/CON$if;": {
+   "name": "HTTPS",
+   "note": "switch map case 2 in BaseImageDownloader.getStream"
+  },
+  "Lo/CON$if;->ˋ:Lo/CON$if;": {
+   "name": "FILE",
+   "note": "switch case 3"
+  },
+  "Lo/CON$if;->ˎ:Lo/CON$if;": {
+   "name": "HTTP",
+   "note": "switch case 1; also checked by Network denied downloader"
+  },
+  "Lo/CON$if;->ˏ:Lo/CON$if;": {
+   "name": "ASSETS",
+   "note": "branch calls AssetManager.open"
+  },
+  "Lo/CON$if;->ॱ:Lo/CON$if;": {
+   "name": "CONTENT",
+   "note": "branch uses ContentResolver"
+  },
+  "Lo/CON$if;->ॱॱ:Lo/CON$if;": {
+   "name": "DRAWABLE",
+   "note": "branch parseInt + openRawResource"
+  },
+  "Lo/CON$if;->ᐝ:Ljava/lang/String;": {
+   "name": "scheme",
+   "note": "scheme string"
+  },
+  "Lo/Con$3;->ˎ:[I": {
+   "name": "switchMap",
+   "note": "int[] indexed by ScaleType ordinal"
+  },
+  "Lo/Con;->ˎ:I": {
+   "name": "FIT_INSIDE",
+   "note": "=1, returned for default fit scale types"
+  },
+  "Lo/Con;->ˏ:I": {
+   "name": "CROP",
+   "note": "=2 returned in default branch of fromImageView"
+  },
+  "Lo/Con;->ॱ:[I": {
+   "name": "VALUES",
+   "note": "int[] of values"
+  },
+  "Lo/IF;->ˊ:Ljava/nio/charset/Charset;": {
+   "name": "charset",
+   "note": "Charset ctor arg"
+  },
+  "Lo/IF;->ˋ:I": {
+   "name": "pos",
+   "note": "buffer position"
+  },
+  "Lo/IF;->ˎ:I": {
+   "name": "end",
+   "note": "buffer end"
+  },
+  "Lo/IF;->ˏ:[B": {
+   "name": "buf",
+   "note": "byte buffer"
+  },
+  "Lo/IF;->ॱ:Ljava/io/FileInputStream;": {
+   "name": "in",
+   "note": "FileInputStream ctor arg"
+  },
+  "Lo/If;->ʼ:Landroid/graphics/Bitmap$CompressFormat;": {
+   "name": "compressFormat",
+   "note": "init from DEFAULT_COMPRESS_FORMAT"
+  },
+  "Lo/If;->ˊ:Ljava/io/File;": {
+   "name": "reserveCacheDir",
+   "note": "second File ctor arg"
+  },
+  "Lo/If;->ˋ:I": {
+   "name": "bufferSize",
+   "note": "32768 default"
+  },
+  "Lo/If;->ˎ:Landroid/graphics/Bitmap$CompressFormat;": {
+   "name": "DEFAULT_COMPRESS_FORMAT",
+   "note": "static Bitmap.CompressFormat"
+  },
+  "Lo/If;->ˏ:Lo/ˏ;": {
+   "name": "fileNameGenerator",
+   "note": "'fileNameGenerator argument must be not null'"
+  },
+  "Lo/If;->ॱ:Ljava/io/File;": {
+   "name": "cacheDir",
+   "note": "'cacheDir argument must be not null'"
+  },
+  "Lo/If;->ᐝ:I": {
+   "name": "compressQuality",
+   "note": "100 default"
+  },
+  "Lo/aUX;->ʻ:[I": {
+   "name": "VALUES",
+   "note": "int[] of values"
+  },
+  "Lo/aUX;->ˊ:I": {
+   "name": "NONE",
+   "note": "=1 first const"
+  },
+  "Lo/aUX;->ˋ:I": {
+   "name": "IN_SAMPLE_INT",
+   "note": "=4"
+  },
+  "Lo/aUX;->ˎ:I": {
+   "name": "IN_SAMPLE_POWER_OF_2",
+   "note": "=3, Builder default scale type"
+  },
+  "Lo/aUX;->ˏ:I": {
+   "name": "NONE_SAFE",
+   "note": "=2"
+  },
+  "Lo/aUX;->ॱ:I": {
+   "name": "EXACTLY",
+   "note": "=5"
+  },
+  "Lo/aUX;->ᐝ:I": {
+   "name": "EXACTLY_STRETCHED",
+   "note": "=6"
+  },
+  "Lo/aUx$If;->ˊ:Ljava/lang/ThreadGroup;": {
+   "name": "group",
+   "note": "ThreadGroup"
+  },
+  "Lo/aUx$If;->ˋ:Ljava/util/concurrent/atomic/AtomicInteger;": {
+   "name": "threadNumber",
+   "note": "AtomicInteger instance counter"
+  },
+  "Lo/aUx$If;->ˎ:Ljava/util/concurrent/atomic/AtomicInteger;": {
+   "name": "poolNumber",
+   "note": "static AtomicInteger"
+  },
+  "Lo/aUx$If;->ˏ:I": {
+   "name": "threadPriority",
+   "note": "int ctor arg"
+  },
+  "Lo/aUx$If;->ॱ:Ljava/lang/String;": {
+   "name": "namePrefix",
+   "note": "String ctor arg e.g. uil-pool-d-"
+  },
+  "Lo/aUx;->ˏ:Ljava/util/Comparator;": {
+   "name": "keyComparator",
+   "note": "Comparator<String>"
+  },
+  "Lo/aUx;->ॱ:Lo/ᐝ;": {
+   "name": "cache",
+   "note": "wrapped MemoryCache"
+  },
+  "Lo/auX;->ˋ:Landroid/os/Handler;": {
+   "name": "handler",
+   "note": "ctor arg Handler"
+  },
+  "Lo/auX;->ˎ:Landroid/graphics/Bitmap;": {
+   "name": "bitmap",
+   "note": "ctor arg Bitmap"
+  },
+  "Lo/auX;->ˏ:Lo/ˊˋ;": {
+   "name": "imageLoadingInfo",
+   "note": "ctor arg"
+  },
+  "Lo/auX;->ॱ:Lo/ʽ;": {
+   "name": "engine",
+   "note": "ctor arg ImageLoaderEngine"
+  },
+  "Lo/aux;->ˊ:Ljava/io/File;": {
+   "name": "reserveCacheDir",
+   "note": "File"
+  },
+  "Lo/aux;->ˎ:Lo/ˎ;": {
+   "name": "cache",
+   "note": "DiskLruCache instance"
+  },
+  "Lo/aux;->ˏ:Landroid/graphics/Bitmap$CompressFormat;": {
+   "name": "DEFAULT_COMPRESS_FORMAT",
+   "note": "static CompressFormat"
+  },
+  "Lo/aux;->ॱ:Lo/ˊ;": {
+   "name": "fileNameGenerator",
+   "note": "ctor arg"
+  },
+  "Lo/aux;->ᐝ:Landroid/graphics/Bitmap$CompressFormat;": {
+   "name": "compressFormat",
+   "note": "CompressFormat"
+  },
+  "Lo/cON;->ˋ:Z": {
+   "name": "checkActualViewSize",
+   "note": "boolean flag in ViewAware"
+  },
+  "Lo/cON;->ˏ:Ljava/lang/ref/WeakReference;": {
+   "name": "viewRef",
+   "note": "WeakReference to the view"
+  },
+  "Lo/con;->ˋ:I": {
+   "name": "FIFO",
+   "note": "=1 default in builder"
+  },
+  "Lo/con;->ˏ:I": {
+   "name": "LIFO",
+   "note": "=2 compared in createExecutor"
+  },
+  "Lo/con;->ॱ:[I": {
+   "name": "VALUES",
+   "note": "int[] values"
+  },
+  "Lo/iF;->ॱ:Ljava/nio/charset/Charset;": {
+   "name": "US_ASCII",
+   "note": "Charset.forName US-ASCII"
+  },
+  "Lo/ʻ;->ˊ:Ljava/lang/String;": {
+   "name": "TAG",
+   "note": "class simple name, used as log tag in L"
+  },
+  "Lo/ʻ;->ˋ:Lo/ʽ;": {
+   "name": "engine",
+   "note": "ImageLoaderEngine created in init"
+  },
+  "Lo/ʻ;->ˎ:Lo/ʼ;": {
+   "name": "configuration",
+   "note": "set in init"
+  },
+  "Lo/ʻ;->ˏ:Lo/ʼॱ;": {
+   "name": "defaultListener",
+   "note": "final SimpleImageLoadingListener instance"
+  },
+  "Lo/ʻ;->ॱ:Lo/ʻ;": {
+   "name": "instance",
+   "note": "double-checked singleton"
+  },
+  "Lo/ʻॱ$3;->ˊ:[I": {
+   "name": "switchMap",
+   "note": "int[] by Scheme ordinal"
+  },
+  "Lo/ʻॱ;->ˊ:Landroid/content/Context;": {
+   "name": "context",
+   "note": "application context"
+  },
+  "Lo/ʻॱ;->ˋ:I": {
+   "name": "connectTimeout",
+   "note": "5000 ms"
+  },
+  "Lo/ʻॱ;->ॱ:I": {
+   "name": "readTimeout",
+   "note": "20000 ms"
+  },
+  "Lo/ʼ$2;->ˎ:[I": {
+   "name": "switchMap",
+   "note": "int[] by Scheme ordinal"
+  },
+  "Lo/ʼ$If;->ʻ:I": {
+   "name": "threadPoolSize",
+   "note": "default 3; copied to config.threadPoolSize"
+  },
+  "Lo/ʼ$If;->ʻॱ:I": {
+   "name": "maxImageHeightForDiskCache",
+   "note": "int default 0, fourth size"
+  },
+  "Lo/ʼ$If;->ʼ:Z": {
+   "name": "customExecutorForCachedImages",
+   "note": "boolean -> config.customExecutorForCachedImages"
+  },
+  "Lo/ʼ$If;->ʼॱ:I": {
+   "name": "diskCacheFileCount",
+   "note": "int default 0"
+  },
+  "Lo/ʼ$If;->ʽ:I": {
+   "name": "threadPriority",
+   "note": "default 4 -> config.threadPriority"
+  },
+  "Lo/ʼ$If;->ʽॱ:J": {
+   "name": "diskCacheSize",
+   "note": "long default 0"
+  },
+  "Lo/ʼ$If;->ʾ:I": {
+   "name": "memoryCacheSize",
+   "note": "int default 0"
+  },
+  "Lo/ʼ$If;->ʿ:Z": {
+   "name": "writeLogs",
+   "note": "boolean false; passed to L.writeDebugLogs through config"
+  },
+  "Lo/ʼ$If;->ˈ:Z": {
+   "name": "denyCacheImageMultipleSizesInMemory",
+   "note": "boolean default false"
+  },
+  "Lo/ʼ$If;->ˊ:Ljava/util/concurrent/ThreadPoolExecutor;": {
+   "name": "taskExecutorForCachedImages",
+   "note": "-> config.taskExecutorForCachedImages"
+  },
+  "Lo/ʼ$If;->ˊॱ:Lo/if;": {
+   "name": "diskCache",
+   "note": "DiskCache"
+  },
+  "Lo/ʼ$If;->ˋ:Landroid/content/Context;": {
+   "name": "context",
+   "note": "application context from ctor"
+  },
+  "Lo/ʼ$If;->ˋॱ:Lo/ॱᐝ;": {
+   "name": "decoder",
+   "note": "ImageDecoder"
+  },
+  "Lo/ʼ$If;->ˎ:I": {
+   "name": "maxImageWidthForMemoryCache",
+   "note": "-> config.ˋ"
+  },
+  "Lo/ʼ$If;->ˏ:Ljava/util/concurrent/ThreadPoolExecutor;": {
+   "name": "taskExecutor",
+   "note": "-> config.taskExecutor"
+  },
+  "Lo/ʼ$If;->ˏॱ:Lo/ˊ;": {
+   "name": "diskCacheFileNameGenerator",
+   "note": "type is the FileNameGenerator implementation"
+  },
+  "Lo/ʼ$If;->ͺ:Lo/ʻॱ;": {
+   "name": "downloader",
+   "note": "BaseImageDownloader"
+  },
+  "Lo/ʼ$If;->ॱ:I": {
+   "name": "maxImageHeightForMemoryCache",
+   "note": "-> config.ˎ"
+  },
+  "Lo/ʼ$If;->ॱˊ:Lo/ॱॱ;": {
+   "name": "memoryCache",
+   "note": "MemoryCache"
+  },
+  "Lo/ʼ$If;->ॱˋ:Lo/Aux;": {
+   "name": "defaultDisplayImageOptions",
+   "note": "DisplayImageOptions"
+  },
+  "Lo/ʼ$If;->ॱˎ:I": {
+   "name": "maxImageWidthForDiskCache",
+   "note": "int default 0"
+  },
+  "Lo/ʼ$If;->ॱॱ:Z": {
+   "name": "customExecutor",
+   "note": "boolean -> config.customExecutor"
+  },
+  "Lo/ʼ$If;->ॱᐝ:I": {
+   "name": "DEFAULT_TASK_PROCESSING_TYPE",
+   "note": "static = QueueProcessingType.FIFO"
+  },
+  "Lo/ʼ$If;->ᐝ:I": {
+   "name": "tasksProcessingType",
+   "note": "init from default; -> config.tasksProcessingType"
+  },
+  "Lo/ʼ$If;->ᐝॱ:Lo/ʾ;": {
+   "name": "processorForDiskCache",
+   "note": "BitmapProcessor default null"
+  },
+  "Lo/ʼ$ˊ;->ˊ:Lo/CON;": {
+   "name": "wrappedDownloader",
+   "note": "delegate"
+  },
+  "Lo/ʼ$ˋ;->ˋ:Lo/CON;": {
+   "name": "wrappedDownloader",
+   "note": "delegate"
+  },
+  "Lo/ʼ;->ʻ:Ljava/util/concurrent/ThreadPoolExecutor;": {
+   "name": "taskExecutorForCachedImages",
+   "note": "copied from Builder.taskExecutorForCachedImages (second executor, used by engine.executorForCachedImages)"
+  },
+  "Lo/ʼ;->ʻॱ:Lo/ʻॱ;": {
+   "name": "downloader",
+   "note": "BaseImageDownloader from Builder"
+  },
+  "Lo/ʼ;->ʼ:Z": {
+   "name": "customExecutor",
+   "note": "checked in engine.initExecutorsIfNeed"
+  },
+  "Lo/ʼ;->ʽ:Ljava/util/concurrent/ThreadPoolExecutor;": {
+   "name": "taskExecutor",
+   "note": "copied to engine.taskExecutor"
+  },
+  "Lo/ʼ;->ˊ:I": {
+   "name": "maxImageHeightForDiskCache",
+   "note": "last int from Builder.ʻॱ"
+  },
+  "Lo/ʼ;->ˊॱ:I": {
+   "name": "threadPriority",
+   "note": "passed to createExecutor"
+  },
+  "Lo/ʼ;->ˋ:I": {
+   "name": "maxImageWidthForMemoryCache",
+   "note": "Builder first int"
+  },
+  "Lo/ʼ;->ˋॱ:I": {
+   "name": "tasksProcessingType",
+   "note": "QueueProcessingType passed to createExecutor"
+  },
+  "Lo/ʼ;->ˎ:I": {
+   "name": "maxImageHeightForMemoryCache",
+   "note": "Builder second int"
+  },
+  "Lo/ʼ;->ˏ:I": {
+   "name": "maxImageWidthForDiskCache",
+   "note": "Builder third int"
+  },
+  "Lo/ʼ;->ˏॱ:Lo/if;": {
+   "name": "diskCache",
+   "note": "DiskCache; used by engine submit runnable via get()"
+  },
+  "Lo/ʼ;->ͺ:I": {
+   "name": "threadPoolSize",
+   "note": "passed to createExecutor"
+  },
+  "Lo/ʼ;->ॱ:Landroid/content/res/Resources;": {
+   "name": "resources",
+   "note": "context.getResources()"
+  },
+  "Lo/ʼ;->ॱˊ:Lo/ॱॱ;": {
+   "name": "memoryCache",
+   "note": "MemoryCache from Builder"
+  },
+  "Lo/ʼ;->ॱˋ:Lo/ॱᐝ;": {
+   "name": "decoder",
+   "note": "ImageDecoder from Builder"
+  },
+  "Lo/ʼ;->ॱˎ:Lo/Aux;": {
+   "name": "defaultDisplayImageOptions",
+   "note": "DisplayImageOptions from Builder"
+  },
+  "Lo/ʼ;->ॱॱ:Lo/ʾ;": {
+   "name": "processorForDiskCache",
+   "note": "BitmapProcessor, null by default"
+  },
+  "Lo/ʼ;->ॱᐝ:Lo/ʼ$ˋ;": {
+   "name": "slowNetworkDownloader",
+   "note": "new SlowNetworkImageDownloader(downloader)"
+  },
+  "Lo/ʼ;->ᐝ:Z": {
+   "name": "customExecutorForCachedImages",
+   "note": "checked in engine.initExecutorsIfNeed"
+  },
+  "Lo/ʼ;->ᐝॱ:Lo/ʼ$ˊ;": {
+   "name": "networkDeniedDownloader",
+   "note": "new NetworkDeniedImageDownloader(downloader)"
+  },
+  "Lo/ʽ$3;->ˎ:Lo/AuX;": {
+   "name": "task",
+   "note": "LoadAndDisplayImageTask ctor arg"
+  },
+  "Lo/ʽ$3;->ˏ:Lo/ʽ;": {
+   "name": "engine",
+   "note": "outer ImageLoaderEngine"
+  },
+  "Lo/ʽ;->ʻ:Ljava/util/concurrent/atomic/AtomicBoolean;": {
+   "name": "networkDenied",
+   "note": "AtomicBoolean second created"
+  },
+  "Lo/ʽ;->ʼ:Ljava/util/concurrent/atomic/AtomicBoolean;": {
+   "name": "paused",
+   "note": "AtomicBoolean first created; read by waitIfPaused"
+  },
+  "Lo/ʽ;->ʽ:Ljava/util/concurrent/atomic/AtomicBoolean;": {
+   "name": "slowNetwork",
+   "note": "AtomicBoolean third created"
+  },
+  "Lo/ʽ;->ˊ:Ljava/util/concurrent/ThreadPoolExecutor;": {
+   "name": "taskExecutor",
+   "note": "from configuration.taskExecutor"
+  },
+  "Lo/ʽ;->ˋ:Ljava/util/concurrent/ExecutorService;": {
+   "name": "taskDistributor",
+   "note": "cached thread pool with 'uil-pool-d-' thread names"
+  },
+  "Lo/ʽ;->ˎ:Lo/ʼ;": {
+   "name": "configuration",
+   "note": "ctor arg"
+  },
+  "Lo/ʽ;->ˏ:Ljava/util/Map;": {
+   "name": "cacheKeysForImageAwares",
+   "note": "synchronized HashMap<Integer,String> keyed by ImageAware.getId (DisplayBitmapTask)"
+  },
+  "Lo/ʽ;->ॱ:Ljava/util/concurrent/ThreadPoolExecutor;": {
+   "name": "taskExecutorForCachedImages",
+   "note": "from configuration"
+  },
+  "Lo/ʽ;->ॱॱ:Ljava/lang/Object;": {
+   "name": "pauseLock",
+   "note": "plain Object lock"
+  },
+  "Lo/ʽ;->ᐝ:Ljava/util/WeakHashMap;": {
+   "name": "uriLocks",
+   "note": "WeakHashMap<String,ReentrantLock>; see getLockForUri"
+  },
+  "Lo/ʽॱ;->ʻ:Lo/ʽ;": {
+   "name": "engine",
+   "note": "ImageLoaderEngine"
+  },
+  "Lo/ʽॱ;->ʼ:Lo/ʼॱ;": {
+   "name": "listener",
+   "note": "from ImageLoadingInfo"
+  },
+  "Lo/ʽॱ;->ʽ:Lo/ˊॱ;": {
+   "name": "loadedFrom",
+   "note": "logged 'loaded from %1$s'"
+  },
+  "Lo/ʽॱ;->ˊ:Ljava/lang/String;": {
+   "name": "memoryCacheKey",
+   "note": "compared with engine.cacheKeysForImageAwares value (view reuse check)"
+  },
+  "Lo/ʽॱ;->ˋ:Lo/coN;": {
+   "name": "displayer",
+   "note": "options.displayer"
+  },
+  "Lo/ʽॱ;->ˎ:Lo/ᐝॱ;": {
+   "name": "imageAware",
+   "note": "from ImageLoadingInfo"
+  },
+  "Lo/ʽॱ;->ˏ:Landroid/graphics/Bitmap;": {
+   "name": "bitmap",
+   "note": "ctor arg"
+  },
+  "Lo/ʽॱ;->ॱ:Ljava/lang/String;": {
+   "name": "imageUri",
+   "note": "from ImageLoadingInfo.uri"
+  },
+  "Lo/ʿ;->ˊ:Z": {
+   "name": "writeDebugLogs",
+   "note": "gate for debug (level 3) logs, set by m195"
+  },
+  "Lo/ʿ;->ˎ:Z": {
+   "name": "writeLogs",
+   "note": "gate for all logs, default true"
+  },
+  "Lo/ˈ$2;->ˎ:[I": {
+   "name": "switchMap",
+   "note": "int[]"
+  },
+  "Lo/ˈ;->ˋ:Lo/ˏॱ;": {
+   "name": "maxBitmapSize",
+   "note": "ImageSize from glGetIntegerv(GL_MAX_TEXTURE_SIZE) max 2048"
+  },
+  "Lo/ˉ;->ˋ:[Ljava/lang/String;": {
+   "name": "PROJECTION",
+   "note": "column array title, author_email_hash, creation_date, author_name, body, url"
+  },
+  "Lo/ˉ;->ˏ:J": {
+   "name": "articleId",
+   "note": "long put as 'article_id' extra for comments activity"
+  },
+  "Lo/ˉ;->ॱ:Ljava/lang/String;": {
+   "name": "articleUrl",
+   "note": "String sent as EXTRA_TEXT in share intent"
+  },
+  "Lo/ˊ;->ˊ:Lo/ˊ$if;": {
+   "name": "IMPL",
+   "note": "static NavUtils implementation chosen by SDK_INT"
+  },
+  "Lo/ˊˋ;->ʼ:Ljava/util/concurrent/locks/ReentrantLock;": {
+   "name": "loadFromUriLock",
+   "note": "ReentrantLock locked in task run"
+  },
+  "Lo/ˊˋ;->ʽ:Lo/ʼॱ;": {
+   "name": "listener",
+   "note": "SimpleImageLoadingListener"
+  },
+  "Lo/ˊˋ;->ˊ:Lo/ᐝॱ;": {
+   "name": "imageAware",
+   "note": "ImageViewAware"
+  },
+  "Lo/ˊˋ;->ˋ:Ljava/lang/String;": {
+   "name": "uri",
+   "note": "first String ctor arg; copied to task.uri"
+  },
+  "Lo/ˊˋ;->ˎ:Lo/ˏॱ;": {
+   "name": "targetSize",
+   "note": "ImageSize"
+  },
+  "Lo/ˊˋ;->ˏ:Lo/Aux;": {
+   "name": "options",
+   "note": "DisplayImageOptions"
+  },
+  "Lo/ˊˋ;->ॱ:Ljava/lang/String;": {
+   "name": "memoryCacheKey",
+   "note": "fourth ctor arg; copied to task memoryCacheKey used for memory cache"
+  },
+  "Lo/ˊˋ;->ᐝ:Lo/ʾ;": {
+   "name": "progressProcessor",
+   "note": "BitmapProcessor field, always null"
+  },
+  "Lo/ˊॱ;->ˊ:[Lo/ˊॱ;": {
+   "name": "VALUES",
+   "note": "enum values array"
+  },
+  "Lo/ˊॱ;->ˎ:Lo/ˊॱ;": {
+   "name": "DISC_CACHE",
+   "note": "constant name string in clinit"
+  },
+  "Lo/ˊॱ;->ˏ:Lo/ˊॱ;": {
+   "name": "MEMORY_CACHE",
+   "note": "constant name string in clinit"
+  },
+  "Lo/ˊॱ;->ॱ:Lo/ˊॱ;": {
+   "name": "NETWORK",
+   "note": "constant name string in clinit; initial loadedFrom"
+  },
+  "Lo/ˋॱ$ॱ;->ˊ:I": {
+   "name": "DECODING_ERROR",
+   "note": "=2"
+  },
+  "Lo/ˋॱ$ॱ;->ˋ:I": {
+   "name": "IO_ERROR",
+   "note": "=1 first const (UIL order)"
+  },
+  "Lo/ˋॱ$ॱ;->ˎ:I": {
+   "name": "OUT_OF_MEMORY",
+   "note": "=4"
+  },
+  "Lo/ˋॱ$ॱ;->ˏ:I": {
+   "name": "NETWORK_DENIED",
+   "note": "=3"
+  },
+  "Lo/ˋॱ$ॱ;->ॱ:I": {
+   "name": "UNKNOWN",
+   "note": "=5"
+  },
+  "Lo/ˋॱ$ॱ;->ॱॱ:[I": {
+   "name": "VALUES",
+   "note": "int[] values"
+  },
+  "Lo/ˋॱ;->ˋ:I": {
+   "name": "type",
+   "note": "int FailType ctor arg"
+  },
+  "Lo/ˋॱ;->ˏ:Ljava/lang/Throwable;": {
+   "name": "cause",
+   "note": "Throwable ctor arg"
+  },
+  "Lo/ˋᐝ$1;->ॱ:Lo/ˋᐝ;": {
+   "name": "fragment",
+   "note": "outer ArticleListFragment (typeface source)"
+  },
+  "Lo/ˋᐝ$3;->ॱ:Lo/ˋᐝ;": {
+   "name": "fragment",
+   "note": "outer ArticleListFragment"
+  },
+  "Lo/ˋᐝ;->ʼ:Landroid/graphics/Typeface;": {
+   "name": "typeface",
+   "note": "createFromAsset fonts/Ubuntu.ttf"
+  },
+  "Lo/ˋᐝ;->ˊ:[I": {
+   "name": "TO_VIEWS",
+   "note": "int[] of android.R.id.icon/text1/text2 view ids for the adapter"
+  },
+  "Lo/ˋᐝ;->ˋ:Lo/ˋᐝ$if;": {
+   "name": "listener",
+   "note": "ArticleSelectedListener set in onAttach, cleared in onDetach"
+  },
+  "Lo/ˋᐝ;->ˎ:I": {
+   "name": "activatedPosition",
+   "note": "saved under 'activated_position'"
+  },
+  "Lo/ˋᐝ;->ˏ:[Ljava/lang/String;": {
+   "name": "PROJECTION",
+   "note": "_id, author_email_hash, title, author_name"
+  },
+  "Lo/ˋᐝ;->ॱ:Lo/ˋᐝ$1;": {
+   "name": "adapter",
+   "note": "ArticleListAdapter swapped with cursor in onLoadFinished"
+  },
+  "Lo/ˎ$1;->ˏ:Lo/ˎ;": {
+   "name": "cache",
+   "note": "outer DiskLruCache (this$0)"
+  },
+  "Lo/ˎ$If;->ʼ:Lo/ˎ;": {
+   "name": "cache",
+   "note": "outer DiskLruCache (this$0)"
+  },
+  "Lo/ˎ$If;->ˊ:Ljava/lang/String;": {
+   "name": "key",
+   "note": "String ctor arg"
+  },
+  "Lo/ˎ$If;->ˋ:[Ljava/io/InputStream;": {
+   "name": "ins",
+   "note": "InputStream[] closed in close()"
+  },
+  "Lo/ˎ$If;->ˎ:J": {
+   "name": "sequenceNumber",
+   "note": "long ctor arg"
+  },
+  "Lo/ˎ$If;->ˏ:[J": {
+   "name": "lengths",
+   "note": "long[] ctor arg"
+  },
+  "Lo/ˎ$If;->ॱ:[Ljava/io/File;": {
+   "name": "files",
+   "note": "File[] ctor arg"
+  },
+  "Lo/ˎ$ˊ$If;->ॱ:Lo/ˎ$ˊ;": {
+   "name": "editor",
+   "note": "outer Editor (this$1)"
+  },
+  "Lo/ˎ$ˊ;->ˊ:Lo/ˎ$ॱ;": {
+   "name": "entry",
+   "note": "Entry ctor arg"
+  },
+  "Lo/ˎ$ˊ;->ˋ:[Z": {
+   "name": "written",
+   "note": "boolean[] set true in newOutputStream when entry not yet readable"
+  },
+  "Lo/ˎ$ˊ;->ˎ:Z": {
+   "name": "hasErrors",
+   "note": "set by FaultHidingOutputStream, branch in commit"
+  },
+  "Lo/ˎ$ˊ;->ˏ:Z": {
+   "name": "committed",
+   "note": "set true at end of commit"
+  },
+  "Lo/ˎ$ˊ;->ॱ:Lo/ˎ;": {
+   "name": "cache",
+   "note": "outer DiskLruCache (this$0)"
+  },
+  "Lo/ˎ$ॱ;->ʼ:Lo/ˎ;": {
+   "name": "cache",
+   "note": "outer DiskLruCache (this$0)"
+  },
+  "Lo/ˎ$ॱ;->ˊ:Z": {
+   "name": "readable",
+   "note": "Editor ctor: if readable, written=null"
+  },
+  "Lo/ˎ$ॱ;->ˋ:Lo/ˎ$ˊ;": {
+   "name": "currentEditor",
+   "note": "compared with this in newOutputStream"
+  },
+  "Lo/ˎ$ॱ;->ˎ:Ljava/lang/String;": {
+   "name": "key",
+   "note": "String ctor arg"
+  },
+  "Lo/ˎ$ॱ;->ˏ:J": {
+   "name": "sequenceNumber",
+   "note": "long field"
+  },
+  "Lo/ˎ$ॱ;->ॱ:[J": {
+   "name": "lengths",
+   "note": "long[] of size valueCount, parsed from journal line"
+  },
+  "Lo/ˎ;->ʻ:I": {
+   "name": "maxFileCount",
+   "note": "ctor arg 'maxFileCount <= 0' checked in open; trimToFileCount compares fileCount with it"
+  },
+  "Lo/ˎ;->ʻॱ:Lo/ˎ$1;": {
+   "name": "cleanupCallable",
+   "note": "new DiskLruCache$1 Callable"
+  },
+  "Lo/ˎ;->ʼ:I": {
+   "name": "appVersion",
+   "note": "constant 1 set in ctor"
+  },
+  "Lo/ˎ;->ʽ:J": {
+   "name": "size",
+   "note": "long = 0 in ctor; compared to maxSize in trimToSize"
+  },
+  "Lo/ˎ;->ˊ:Ljava/util/regex/Pattern;": {
+   "name": "LEGAL_KEY_PATTERN",
+   "note": "Pattern [a-z0-9_-]{1,64}"
+  },
+  "Lo/ˎ;->ˊॱ:I": {
+   "name": "fileCount",
+   "note": "int = 0 in ctor; compared to maxFileCount in trimToFileCount"
+  },
+  "Lo/ˎ;->ˋ:Ljava/io/File;": {
+   "name": "journalFile",
+   "note": "new File(dir, 'journal')"
+  },
+  "Lo/ˎ;->ˋॱ:Ljava/util/LinkedHashMap;": {
+   "name": "lruEntries",
+   "note": "LinkedHashMap access-order (0, 0.75f, true)"
+  },
+  "Lo/ˎ;->ˎ:Ljava/io/File;": {
+   "name": "directory",
+   "note": "ctor File; contents deleted when corrupt"
+  },
+  "Lo/ˎ;->ˏ:Ljava/io/File;": {
+   "name": "journalFileTmp",
+   "note": "new File(dir, 'journal.tmp')"
+  },
+  "Lo/ˎ;->ˏॱ:I": {
+   "name": "redundantOpCount",
+   "note": "int counter used by journalRebuildRequired"
+  },
+  "Lo/ˎ;->ͺ:J": {
+   "name": "nextSequenceNumber",
+   "note": "long = 0 in ctor"
+  },
+  "Lo/ˎ;->ॱ:Ljava/io/File;": {
+   "name": "journalFileBackup",
+   "note": "new File(dir, 'journal.bkp')"
+  },
+  "Lo/ˎ;->ॱˊ:Ljava/io/BufferedWriter;": {
+   "name": "journalWriter",
+   "note": "BufferedWriter (US-ASCII) on journal file, append"
+  },
+  "Lo/ˎ;->ॱˋ:Lo/ˎ$4;": {
+   "name": "NULL_OUTPUT_STREAM",
+   "note": "static new DiskLruCache$4 (discarding OutputStream)"
+  },
+  "Lo/ˎ;->ॱˎ:Ljava/util/concurrent/ThreadPoolExecutor;": {
+   "name": "executorService",
+   "note": "ThreadPoolExecutor(0,1,60s,LinkedBlockingQueue)"
+  },
+  "Lo/ˎ;->ॱॱ:J": {
+   "name": "maxSize",
+   "note": "long ctor arg; 'maxSize <= 0' check"
+  },
+  "Lo/ˎ;->ᐝ:I": {
+   "name": "valueCount",
+   "note": "constant 1 in ctor; sizes array length"
+  },
+  "Lo/ˎˏ;->ˊ:Landroid/content/SharedPreferences;": {
+   "name": "preferences",
+   "note": "default SharedPreferences: last_update, refresh_interval"
+  },
+  "Lo/ˎˏ;->ˋ:Lo/ˎˎ;": {
+   "name": "databaseHelper",
+   "note": "ArticleDatabaseHelper created in onCreate"
+  },
+  "Lo/ˎˏ;->ˏ:Ljava/lang/String;": {
+   "name": "EXTRA_NOTIFICATIONS",
+   "note": "static String 'notifications' read via getBooleanExtra in onHandleIntent"
+  },
+  "Lo/ˏˎ;->ॱ:Ljava/lang/StringBuilder;": {
+   "name": "builder",
+   "note": "StringBuilder buffer"
+  },
+  "Lo/ˏˏ;->ˊ:Landroid/net/Uri;": {
+   "name": "ARTICLE_URI",
+   "note": "content://com.twobuntu.articleprovider/articles, used with appended id in fragments"
+  },
+  "Lo/ˏˏ;->ˎ:Landroid/net/Uri;": {
+   "name": "ARTICLES_URI",
+   "note": "same Uri, used by CursorLoader for the list"
+  },
+  "Lo/ˏˏ;->ˏ:Lo/ˎˎ;": {
+   "name": "databaseHelper",
+   "note": "created in onCreate"
+  },
+  "Lo/ˏˏ;->ॱ:Landroid/content/UriMatcher;": {
+   "name": "uriMatcher",
+   "note": "UriMatcher for articles (1) and articles/# (2)"
+  },
+  "Lo/ˏॱ;->ˋ:I": {
+   "name": "height",
+   "note": "used with ImageAware.getHeight fallback"
+  },
+  "Lo/ˏॱ;->ˎ:I": {
+   "name": "width",
+   "note": "used with ImageAware.getWidth fallback"
+  },
+  "Lo/ͺ$ˋ;->ˊ:Lo/ͺ$ˋ;": {
+   "name": "prev",
+   "note": "unlink code relinks prev.next"
+  },
+  "Lo/ͺ$ˋ;->ˏ:Ljava/lang/Object;": {
+   "name": "item",
+   "note": "set from ctor arg, nulled on unlink"
+  },
+  "Lo/ͺ$ˋ;->ॱ:Lo/ͺ$ˋ;": {
+   "name": "next",
+   "note": "unlinkFirst moves first = first.next"
+  },
+  "Lo/ͺ;->ʻ:Ljava/util/concurrent/locks/Condition;": {
+   "name": "notEmpty",
+   "note": "awaited in takeFirst when empty, signalled on link (second condition notFull signalled on unlink)"
+  },
+  "Lo/ͺ;->ˊ:I": {
+   "name": "count",
+   "note": "int element count compared with Integer.MAX_VALUE capacity"
+  },
+  "Lo/ͺ;->ˋ:Lo/ͺ$ˋ;": {
+   "name": "first",
+   "note": "head node"
+  },
+  "Lo/ͺ;->ˎ:Lo/ͺ$ˋ;": {
+   "name": "last",
+   "note": "tail node"
+  },
+  "Lo/ͺ;->ˏ:Ljava/util/concurrent/locks/ReentrantLock;": {
+   "name": "lock",
+   "note": "ReentrantLock"
+  },
+  "Lo/ͺ;->ॱ:I": {
+   "name": "capacity",
+   "note": "int final = Integer.MAX_VALUE default"
+  },
+  "Lo/ͺ;->ᐝ:Ljava/util/concurrent/locks/Condition;": {
+   "name": "notFull",
+   "note": "signalled in unlinkFirst/unlink"
+  },
+  "Lo/ॱˋ;->ʻ:Lo/CON;": {
+   "name": "downloader",
+   "note": "ImageDownloader ctor arg"
+  },
+  "Lo/ॱˋ;->ʼ:Landroid/graphics/BitmapFactory$Options;": {
+   "name": "decodingOptions",
+   "note": "BitmapFactory.Options copied field by field from options.decodingOptions"
+  },
+  "Lo/ॱˋ;->ʽ:Ljava/lang/Object;": {
+   "name": "extraForDownloader",
+   "note": "copied from options.extraForDownloader"
+  },
+  "Lo/ॱˋ;->ˊ:Lo/ˏॱ;": {
+   "name": "targetSize",
+   "note": "ImageSize ctor arg"
+  },
+  "Lo/ॱˋ;->ˋ:Ljava/lang/String;": {
+   "name": "imageUri",
+   "note": "second String ctor arg"
+  },
+  "Lo/ॱˋ;->ˎ:I": {
+   "name": "imageScaleType",
+   "note": "copied from options.imageScaleType"
+  },
+  "Lo/ॱˋ;->ˏ:Ljava/lang/String;": {
+   "name": "imageKey",
+   "note": "first String ctor arg"
+  },
+  "Lo/ॱˋ;->ॱ:I": {
+   "name": "viewScaleType",
+   "note": "int ctor arg from ImageAware.getScaleType"
+  },
+  "Lo/ॱˋ;->ॱॱ:Ljava/lang/String;": {
+   "name": "originalImageUri",
+   "note": "third String ctor arg"
+  },
+  "Lo/ॱˋ;->ᐝ:Z": {
+   "name": "considerExifParams",
+   "note": "copied from options.considerExifParams"
+  },
+  "Lo/ॱॱ;->ˎ:I": {
+   "name": "maxSize",
+   "note": "'maxSize <= 0' check in ctor"
+  },
+  "Lo/ॱॱ;->ˏ:Ljava/util/LinkedHashMap;": {
+   "name": "map",
+   "note": "LinkedHashMap(0,0.75f,true) of Bitmaps"
+  },
+  "Lo/ॱॱ;->ॱ:I": {
+   "name": "size",
+   "note": "running byte size, 'sizeOf() is reporting inconsistent results!'"
+  },
+  "Lo/ॱᐝ$if;->ˊ:I": {
+   "name": "rotation",
+   "note": "0/90/180/270 set in defineExifOrientation"
+  },
+  "Lo/ॱᐝ$if;->ˋ:Z": {
+   "name": "flipHorizontal",
+   "note": "boolean set in defineExifOrientation"
+  },
+  "Lo/ॱᐝ$ˊ;->ˊ:Lo/ˏॱ;": {
+   "name": "imageSize",
+   "note": "ImageSize ctor arg"
+  },
+  "Lo/ॱᐝ$ˊ;->ॱ:Lo/ॱᐝ$if;": {
+   "name": "exif",
+   "note": "ExifInfo ctor arg"
+  },
+  "Lo/ॱᐝ;->ˊ:Z": {
+   "name": "loggingEnabled",
+   "note": "boolean = false in ctor"
+  }
+ },
+ "methods": {
+  "Lcom/nsr/story/ArticleListActivity;->ॱ(J)V": {
+   "name": "onArticleSelected",
+   "note": "called from onListItemClick with long id; ArticleListActivity implements"
+  },
+  "Lo/AuX;->ˊ()Z": {
+   "name": "delayIfNeed",
+   "note": "sleeps options.delayBeforeLoading"
+  },
+  "Lo/AuX;->ˋ()Z": {
+   "name": "tryCacheImageOnDisk",
+   "note": "downloads and saves to disk cache"
+  },
+  "Lo/AuX;->ˎ()Z": {
+   "name": "waitIfPaused",
+   "note": "waits on engine pause lock"
+  },
+  "Lo/AuX;->ˏ()Z": {
+   "name": "onBytesCopied",
+   "note": "returns boolean continue-flag in copyStream loop"
+  },
+  "Lo/AuX;->ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "decodeImage",
+   "note": "builds ImageDecodingInfo and calls decoder"
+  },
+  "Lo/AuX;->ॱ()Landroid/graphics/Bitmap;": {
+   "name": "tryLoadBitmap",
+   "note": "tries disk cache then network"
+  },
+  "Lo/AuX;->ॱ(ILjava/lang/Throwable;)V": {
+   "name": "fireFailEvent",
+   "note": "posts FailRunnable via handler"
+  },
+  "Lo/AuX;->ᐝ()Lo/CON;": {
+   "name": "getDownloader",
+   "note": "selects among network denied/slow/normal downloader"
+  },
+  "Lo/CON$if;->ˎ(Ljava/lang/String;)Ljava/lang/String;": {
+   "name": "crop",
+   "note": "strips uriPrefix from uri"
+  },
+  "Lo/CON$if;->ˏ(Ljava/lang/String;)Lo/CON$if;": {
+   "name": "ofUri",
+   "note": "maps uri string to scheme enum"
+  },
+  "Lo/CON;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+   "name": "getStream",
+   "note": "returns InputStream for uri"
+  },
+  "Lo/COn;->ˏ(Landroid/graphics/Bitmap;Lo/ᐝॱ;)V": {
+   "name": "display",
+   "note": "called by DisplayBitmapTask.run with bitmap and imageAware"
+  },
+  "Lo/CoN;->ʽ()I": {
+   "name": "getId",
+   "note": "key into engine.cacheKeysForImageAwares map (DisplayBitmapTask.run)"
+  },
+  "Lo/CoN;->ˊ()I": {
+   "name": "getHeight",
+   "note": "ImageViewAware reads height / maxHeight"
+  },
+  "Lo/CoN;->ˋ()Landroid/view/View;": {
+   "name": "getWrappedView",
+   "note": "returns View from WeakReference"
+  },
+  "Lo/CoN;->ˋ(Landroid/graphics/drawable/Drawable;)Z": {
+   "name": "setImageDrawable",
+   "note": "takes Drawable, returns boolean, used for imageOnFail"
+  },
+  "Lo/CoN;->ˎ()I": {
+   "name": "getScaleType",
+   "note": "returns ViewScaleType int passed to ImageDecodingInfo"
+  },
+  "Lo/CoN;->ˏ()Z": {
+   "name": "isCollected",
+   "note": "log 'ImageAware was collected by GC'"
+  },
+  "Lo/CoN;->ˏ(Landroid/graphics/Bitmap;)Z": {
+   "name": "setImageBitmap",
+   "note": "takes Bitmap, boolean result"
+  },
+  "Lo/CoN;->ॱ()I": {
+   "name": "getWidth",
+   "note": "ImageViewAware reads width / maxWidth"
+  },
+  "Lo/Con;->ˊ(Landroid/widget/ImageView;)I": {
+   "name": "fromImageView",
+   "note": "switch on ImageView.getScaleType"
+  },
+  "Lo/IF;->ˎ()Ljava/lang/String;": {
+   "name": "readLine",
+   "note": "returns String line"
+  },
+  "Lo/IF;->ˏ()V": {
+   "name": "fillBuf",
+   "note": "refills buf from stream"
+  },
+  "Lo/If;->ˊ(Ljava/lang/String;)Ljava/io/File;": {
+   "name": "get",
+   "note": "String -> File"
+  },
+  "Lo/If;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+   "name": "saveBitmap",
+   "note": "String, Bitmap -> boolean (compress to file)"
+  },
+  "Lo/If;->ˎ(Ljava/lang/String;Ljava/io/InputStream;Lo/AuX;)Z": {
+   "name": "saveStream",
+   "note": "String, InputStream, LoadAndDisplayImageTask(listener) -> boolean"
+  },
+  "Lo/If;->ॱ(Ljava/lang/String;)Ljava/io/File;": {
+   "name": "getFile",
+   "note": "builds File from generated name in cacheDir or reserve dir"
+  },
+  "Lo/aUx;->ˊ(Landroid/content/Context;Lo/ˊ;)Lo/if;": {
+   "name": "createDiskCache",
+   "note": "static (Context, filenameGenerator) -> DiskCache"
+  },
+  "Lo/aUx;->ˎ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "get",
+   "note": "interface get(String)->Bitmap"
+  },
+  "Lo/aUx;->ˏ()Ljava/util/Collection;": {
+   "name": "keys",
+   "note": "interface -> Collection of keys (HashSet copy of keySet)"
+  },
+  "Lo/aUx;->ˏ(III)Ljava/util/concurrent/ThreadPoolExecutor;": {
+   "name": "createExecutor",
+   "note": "builds ThreadPoolExecutor, LIFO deque if QueueProcessingType.LIFO"
+  },
+  "Lo/aUx;->ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "remove",
+   "note": "interface remove(String)->Bitmap, delegates to removeBitmap"
+  },
+  "Lo/aUx;->ॱ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+   "name": "put",
+   "note": "interface put(String,Bitmap)->boolean"
+  },
+  "Lo/aux;->ˊ(Ljava/lang/String;)Ljava/io/File;": {
+   "name": "get",
+   "note": "String -> File"
+  },
+  "Lo/aux;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+   "name": "saveBitmap",
+   "note": "String, Bitmap -> boolean (compress to file)"
+  },
+  "Lo/aux;->ˎ(Ljava/lang/String;Ljava/io/InputStream;Lo/AuX;)Z": {
+   "name": "saveStream",
+   "note": "String, InputStream, LoadAndDisplayImageTask(listener) -> boolean"
+  },
+  "Lo/aux;->ˏ(Ljava/io/File;Ljava/io/File;JI)V": {
+   "name": "initCache",
+   "note": "opens DiskLruCache (File,File,long,int), falls back to reserve dir"
+  },
+  "Lo/cON;->ʽ()I": {
+   "name": "getId",
+   "note": "key into engine.cacheKeysForImageAwares map (DisplayBitmapTask.run)"
+  },
+  "Lo/cON;->ˊ()I": {
+   "name": "getHeight",
+   "note": "ImageViewAware reads height / maxHeight"
+  },
+  "Lo/cON;->ˋ()Landroid/view/View;": {
+   "name": "getWrappedView",
+   "note": "returns View from WeakReference"
+  },
+  "Lo/cON;->ˋ(Landroid/graphics/drawable/Drawable;)Z": {
+   "name": "setImageDrawable",
+   "note": "takes Drawable, returns boolean, used for imageOnFail"
+  },
+  "Lo/cON;->ˎ()I": {
+   "name": "getScaleType",
+   "note": "returns ViewScaleType int passed to ImageDecodingInfo"
+  },
+  "Lo/cON;->ˏ()Z": {
+   "name": "isCollected",
+   "note": "log 'ImageAware was collected by GC'"
+  },
+  "Lo/cON;->ˏ(Landroid/graphics/Bitmap;)Z": {
+   "name": "setImageBitmap",
+   "note": "takes Bitmap, boolean result"
+  },
+  "Lo/cON;->ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V": {
+   "name": "setImageBitmapInto",
+   "note": "abstract (Bitmap, View) hook"
+  },
+  "Lo/cON;->ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V": {
+   "name": "setImageDrawableInto",
+   "note": "abstract (Drawable, View) hook"
+  },
+  "Lo/cON;->ॱ()I": {
+   "name": "getWidth",
+   "note": "ImageViewAware reads width / maxWidth"
+  },
+  "Lo/coN;->ˏ(Landroid/graphics/Bitmap;Lo/ᐝॱ;)V": {
+   "name": "display",
+   "note": "called by DisplayBitmapTask.run with bitmap and imageAware"
+  },
+  "Lo/iF;->ˊ(Ljava/io/File;)V": {
+   "name": "deleteContents",
+   "note": "recursive delete, 'failed to delete file: '"
+  },
+  "Lo/iF;->ˏ(Ljava/io/Closeable;)V": {
+   "name": "closeQuietly",
+   "note": "Closeable.close null-safe"
+  },
+  "Lo/if;->ˊ(Ljava/lang/String;)Ljava/io/File;": {
+   "name": "get",
+   "note": "String -> File"
+  },
+  "Lo/if;->ˊ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+   "name": "saveBitmap",
+   "note": "String, Bitmap -> boolean (compress to file)"
+  },
+  "Lo/if;->ˎ(Ljava/lang/String;Ljava/io/InputStream;Lo/AuX;)Z": {
+   "name": "saveStream",
+   "note": "String, InputStream, LoadAndDisplayImageTask(listener) -> boolean"
+  },
+  "Lo/ʻ;->ˊ()Lo/ʻ;": {
+   "name": "getInstance",
+   "note": "singleton accessor"
+  },
+  "Lo/ʻ;->ˏ(Lo/Aux;)Landroid/os/Handler;": {
+   "name": "defineHandler",
+   "note": "returns options.handler or new Handler on main looper unless sync loading"
+  },
+  "Lo/ʻ;->ˏ(Lo/ʼ;)V": {
+   "name": "init",
+   "note": "creates engine, warns if already initialized"
+  },
+  "Lo/ʻॱ;->ˊ(Ljava/lang/String;)Lo/AUx;": {
+   "name": "getStreamFromNetwork",
+   "note": "opens connection, follows up to 5 redirects, wraps in ContentLengthInputStream"
+  },
+  "Lo/ʻॱ;->ˏ(Ljava/lang/String;)Ljava/net/HttpURLConnection;": {
+   "name": "createConnection",
+   "note": "Uri.encode + URL.openConnection with timeouts"
+  },
+  "Lo/ʻॱ;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+   "name": "getStream",
+   "note": "returns InputStream for uri"
+  },
+  "Lo/ʼ$ˊ;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+   "name": "getStream",
+   "note": "returns InputStream for uri"
+  },
+  "Lo/ʼ$ˋ;->ॱ(Ljava/lang/String;Ljava/lang/Object;)Ljava/io/InputStream;": {
+   "name": "getStream",
+   "note": "returns InputStream for uri"
+  },
+  "Lo/ʽ;->ˊ()V": {
+   "name": "initExecutorsIfNeed",
+   "note": "recreates shut-down executors if not custom"
+  },
+  "Lo/ʽ;->ˏ(Ljava/lang/String;)Ljava/util/concurrent/locks/ReentrantLock;": {
+   "name": "getLockForUri",
+   "note": "returns ReentrantLock per uri from WeakHashMap"
+  },
+  "Lo/ʽॱ$if;->ˏ()Z": {
+   "name": "onBytesCopied",
+   "note": "returns boolean continue-flag in copyStream loop"
+  },
+  "Lo/ʽॱ;->ˎ(Ljava/io/InputStream;Ljava/io/BufferedOutputStream;Lo/AuX;I)Z": {
+   "name": "copyStream",
+   "note": "static IoUtils.copyStream: 512000 default length, polls listener at 75%"
+  },
+  "Lo/ʾ;->ˏ()Landroid/graphics/Bitmap;": {
+   "name": "process",
+   "note": "returns Bitmap"
+  },
+  "Lo/ʿ;->ˊ(ILjava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V": {
+   "name": "log",
+   "note": "private varargs (priority, Throwable, format, args) -> Log.println"
+  },
+  "Lo/ʿ;->ˊ(Ljava/lang/String;[Ljava/lang/Object;)V": {
+   "name": "w",
+   "note": "priority 5 (WARN)"
+  },
+  "Lo/ʿ;->ˎ(Ljava/lang/String;[Ljava/lang/Object;)V": {
+   "name": "i",
+   "note": "priority 4 (INFO)"
+  },
+  "Lo/ʿ;->ˎ(Ljava/lang/Throwable;)V": {
+   "name": "eThrowable",
+   "note": "priority 6 (ERROR) with Throwable only"
+  },
+  "Lo/ʿ;->ˏ(Ljava/lang/String;[Ljava/lang/Object;)V": {
+   "name": "e",
+   "note": "priority 6 (ERROR) with format args"
+  },
+  "Lo/ʿ;->ˏ(Z)V": {
+   "name": "writeDebugLogsEnabled",
+   "note": "setter for writeDebugLogs, called from ImageLoaderConfiguration ctor"
+  },
+  "Lo/ʿ;->ॱ(Ljava/lang/String;[Ljava/lang/Object;)V": {
+   "name": "d",
+   "note": "priority 3 (DEBUG) gated by writeDebugLogs"
+  },
+  "Lo/ˈ;->ˊ(Lo/ᐝॱ;Lo/ˏॱ;)Lo/ˏॱ;": {
+   "name": "defineTargetSizeForView",
+   "note": "takes ImageAware width/height with fallback to max size"
+  },
+  "Lo/ˈ;->ˎ(Lo/ˏॱ;Lo/ˏॱ;IZ)I": {
+   "name": "computeImageSampleSize",
+   "note": "switch on ViewScaleType; power-of-two or int sample size"
+  },
+  "Lo/ˈ;->ॱ(Lo/ˏॱ;)I": {
+   "name": "computeMinImageSampleSize",
+   "note": "ceil(w/maxW), ceil(h/maxH) max"
+  },
+  "Lo/ˈ;->ॱ(Lo/ˏॱ;Lo/ˏॱ;IZ)F": {
+   "name": "computeImageScale",
+   "note": "float returning scale ratio"
+  },
+  "Lo/ˊ$If;->ॱ(Landroid/app/Activity;Landroid/content/Intent;)V": {
+   "name": "navigateUp",
+   "note": "(Activity, Intent) interface method"
+  },
+  "Lo/ˊ$if;->ॱ(Landroid/app/Activity;Landroid/content/Intent;)V": {
+   "name": "navigateUp",
+   "note": "(Activity, Intent) interface method"
+  },
+  "Lo/ˊ$ॱ;->ॱ(Landroid/app/Activity;Landroid/content/Intent;)V": {
+   "name": "navigateUp",
+   "note": "(Activity, Intent) interface method"
+  },
+  "Lo/ˊ;->ˏ(Landroid/content/Context;)Ljava/io/File;": {
+   "name": "getExternalCacheDir",
+   "note": "Android/data/<pkg>/cache dir creation with .nomedia"
+  },
+  "Lo/ˊ;->ˏ(Landroid/content/Context;Z)Ljava/io/File;": {
+   "name": "getCacheDirectory",
+   "note": "(Context, boolean preferExternal) -> File; external 'mounted' check, 'Can't define system cache directory!'"
+  },
+  "Lo/ˊ;->ˏ(Ljava/lang/String;)Ljava/lang/String;": {
+   "name": "generate",
+   "note": "imageUri -> file name"
+  },
+  "Lo/ˋᐝ$if;->ॱ(J)V": {
+   "name": "onArticleSelected",
+   "note": "called from onListItemClick with long id; ArticleListActivity implements"
+  },
+  "Lo/ˋᐝ;->ˋ(Lo/ˋᐝ;)Landroid/graphics/Typeface;": {
+   "name": "getTypeface",
+   "note": "synthetic accessor for typeface field"
+  },
+  "Lo/ˎ$1;->ˎ()Ljava/lang/Void;": {
+   "name": "cleanup",
+   "note": "synchronized: if journalWriter != null trimToSize, trimToFileCount, rebuild if needed"
+  },
+  "Lo/ˎ$1;->ˏ(Lorg/json/JSONObject;)Landroid/content/ContentValues;": {
+   "name": "articleJsonToContentValues",
+   "note": "maps JSON (id, author{name,email_hash}, title, body, date, url) to ContentValues _id/author_name/...; read=false"
+  },
+  "Lo/ˎ$ˊ;->ˊ()Ljava/io/OutputStream;": {
+   "name": "newOutputStream",
+   "note": "returns FaultHidingOutputStream or NULL_OUTPUT_STREAM"
+  },
+  "Lo/ˎ$ˊ;->ˎ()V": {
+   "name": "commit",
+   "note": "completeEdit(false/true) then remove on error"
+  },
+  "Lo/ˎ$ॱ;->ˊ(I)Ljava/io/File;": {
+   "name": "getCleanFile",
+   "note": "File(dir, key.i)"
+  },
+  "Lo/ˎ$ॱ;->ˎ()Ljava/lang/String;": {
+   "name": "getLengths",
+   "note": "string of ' length' values"
+  },
+  "Lo/ˎ$ॱ;->ˎ([Ljava/lang/String;)V": {
+   "name": "setLengths",
+   "note": "parseLong strings, 'unexpected journal line: '"
+  },
+  "Lo/ˎ$ॱ;->ˏ(I)Ljava/io/File;": {
+   "name": "getDirtyFile",
+   "note": "File(dir, key.i.tmp) used in newOutputStream"
+  },
+  "Lo/ˎ;->ˊ(Ljava/lang/String;)Lo/ˎ$If;": {
+   "name": "get",
+   "note": "(String)->Snapshot"
+  },
+  "Lo/ˎ;->ˋ(Ljava/lang/String;)Z": {
+   "name": "remove",
+   "note": "String->boolean, used by trim loops and Editor.commit on failure"
+  },
+  "Lo/ˎ;->ˎ()V": {
+   "name": "readJournal",
+   "note": "called in open after journal exists"
+  },
+  "Lo/ˎ;->ˎ(Ljava/lang/String;)Lo/ˎ$ˊ;": {
+   "name": "edit",
+   "note": "(String)->Editor"
+  },
+  "Lo/ˎ;->ˏ()V": {
+   "name": "rebuildJournal",
+   "note": "called in open when journal missing"
+  },
+  "Lo/ˎ;->ॱ()V": {
+   "name": "processJournal",
+   "note": "called after readJournal in open"
+  },
+  "Lo/ˎ;->ॱ(Ljava/io/File;JI)Lo/ˎ;": {
+   "name": "open",
+   "note": "static factory (dir,maxSize,maxFileCount): journal.bkp handling, readJournal, 'is corrupt, removing'"
+  },
+  "Lo/ˎ;->ॱ(Ljava/lang/String;)V": {
+   "name": "validateKey",
+   "note": "private static void ॱ(String)"
+  },
+  "Lo/ˎ;->ॱ(Lo/ˎ$ˊ;Z)V": {
+   "name": "completeEdit",
+   "note": "private synchronized (Editor, boolean)"
+  },
+  "Lo/ˎ;->ॱॱ()V": {
+   "name": "trimToSize",
+   "note": "removes eldest entries while size > maxSize"
+  },
+  "Lo/ˎ;->ᐝ()V": {
+   "name": "trimToFileCount",
+   "note": "removes eldest entries while fileCount > maxFileCount"
+  },
+  "Lo/ˎˏ;->ˎ(ZLjava/lang/String;J)V": {
+   "name": "processArticles",
+   "note": "parses JSONArray, inserts new articles (query '_id = ' count 0), logs 'New article'"
+  },
+  "Lo/ˏ;->ˏ(Ljava/lang/String;)Ljava/lang/String;": {
+   "name": "generate",
+   "note": "imageUri -> file name"
+  },
+  "Lo/ˑ;->ˎ(Ljava/io/InputStream;Ljava/lang/String;)Ljava/lang/String;": {
+   "name": "toString",
+   "note": "static (InputStream, String encoding) -> String"
+  },
+  "Lo/ˑ;->ˎ(Ljava/io/InputStreamReader;Lo/ˏˎ;[C)J": {
+   "name": "copyLarge",
+   "note": "private static (InputStreamReader, StringBuilderWriter, char[]) -> long char count"
+  },
+  "Lo/ͺ$ˊ;->ॱ()Lo/ͺ$ˋ;": {
+   "name": "firstNode",
+   "note": "Itr returns deque.first"
+  },
+  "Lo/ͺ$ˊ;->ॱ(Lo/ͺ$ˋ;)Lo/ͺ$ˋ;": {
+   "name": "nextNode",
+   "note": "(Node)->Node hook"
+  },
+  "Lo/ͺ$ॱ;->ॱ()Lo/ͺ$ˋ;": {
+   "name": "firstNode",
+   "note": "Itr returns deque.first"
+  },
+  "Lo/ͺ$ॱ;->ॱ(Lo/ͺ$ˋ;)Lo/ͺ$ˋ;": {
+   "name": "nextNode",
+   "note": "(Node)->Node hook"
+  },
+  "Lo/ͺ;->ˊ()Ljava/lang/Object;": {
+   "name": "unlinkFirst",
+   "note": "removes head node, nulls item, signals"
+  },
+  "Lo/ͺ;->ˊ(Ljava/lang/Object;)Z": {
+   "name": "offerFirst",
+   "note": "locks and links new node at head"
+  },
+  "Lo/ͺ;->ˊ(Lo/ͺ$ˋ;)V": {
+   "name": "unlink",
+   "note": "removes arbitrary node"
+  },
+  "Lo/ͺ;->ˋ()Ljava/lang/Object;": {
+   "name": "takeFirst",
+   "note": "awaits notEmpty then unlinkFirst"
+  },
+  "Lo/ͺ;->ˎ()Ljava/lang/Object;": {
+   "name": "peekFirst",
+   "note": "locked read of first.item"
+  },
+  "Lo/ͺ;->ॱ()Ljava/lang/Object;": {
+   "name": "pollFirst",
+   "note": "locked unlinkFirst"
+  },
+  "Lo/ͺ;->ॱ(Lo/ͺ$ˋ;)Z": {
+   "name": "linkLast",
+   "note": "appends node at tail with capacity check"
+  },
+  "Lo/ॱˎ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;": {
+   "name": "decode",
+   "note": "(ImageDecodingInfo) -> Bitmap"
+  },
+  "Lo/ॱॱ;->ˋ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "getBitmapInternal",
+   "note": "private synchronized map.get with 'key == null' check"
+  },
+  "Lo/ॱॱ;->ˎ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "get",
+   "note": "interface get(String)->Bitmap"
+  },
+  "Lo/ॱॱ;->ˏ()Ljava/util/Collection;": {
+   "name": "keys",
+   "note": "interface -> Collection of keys (HashSet copy of keySet)"
+  },
+  "Lo/ॱॱ;->ˏ(I)V": {
+   "name": "trimToSize",
+   "note": "evicts eldest while size > maxSize"
+  },
+  "Lo/ॱॱ;->ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "remove",
+   "note": "interface remove(String)->Bitmap, delegates to removeBitmap"
+  },
+  "Lo/ॱॱ;->ˏ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+   "name": "putBitmap",
+   "note": "'key == null || value == null', adds size then trims"
+  },
+  "Lo/ॱॱ;->ॱ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "removeBitmap",
+   "note": "map.remove with size adjustment"
+  },
+  "Lo/ॱॱ;->ॱ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+   "name": "put",
+   "note": "interface put(String,Bitmap)->boolean"
+  },
+  "Lo/ॱᐝ;->ˊ(Ljava/io/InputStream;Lo/ॱˋ;)Ljava/io/InputStream;": {
+   "name": "resetStream",
+   "note": "stream.reset(), on IOException closes and reopens via downloader.getStream"
+  },
+  "Lo/ॱᐝ;->ˋ(Ljava/lang/String;)Lo/ॱᐝ$if;": {
+   "name": "defineExifOrientation",
+   "note": "ExifInterface 'Orientation' switch, log 'Can't read EXIF tags from file [%s]'"
+  },
+  "Lo/ॱᐝ;->ˎ(Lo/ॱˋ;)Landroid/graphics/Bitmap;": {
+   "name": "decode",
+   "note": "(ImageDecodingInfo) -> Bitmap"
+  },
+  "Lo/ᐝ;->ˎ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "get",
+   "note": "interface get(String)->Bitmap"
+  },
+  "Lo/ᐝ;->ˏ()Ljava/util/Collection;": {
+   "name": "keys",
+   "note": "interface -> Collection of keys (HashSet copy of keySet)"
+  },
+  "Lo/ᐝ;->ˏ(Ljava/lang/String;)Landroid/graphics/Bitmap;": {
+   "name": "remove",
+   "note": "interface remove(String)->Bitmap, delegates to removeBitmap"
+  },
+  "Lo/ᐝ;->ॱ(Ljava/lang/String;Landroid/graphics/Bitmap;)Z": {
+   "name": "put",
+   "note": "interface put(String,Bitmap)->boolean"
+  },
+  "Lo/ᐝॱ;->ˊ()I": {
+   "name": "getHeight",
+   "note": "ImageViewAware reads height / maxHeight"
+  },
+  "Lo/ᐝॱ;->ˋ()Landroid/view/View;": {
+   "name": "getWrappedView",
+   "note": "returns View from WeakReference"
+  },
+  "Lo/ᐝॱ;->ˎ()I": {
+   "name": "getScaleType",
+   "note": "returns ViewScaleType int passed to ImageDecodingInfo"
+  },
+  "Lo/ᐝॱ;->ˎ(Landroid/widget/ImageView;Ljava/lang/String;)I": {
+   "name": "getImageViewFieldValue",
+   "note": "reflective field read on ImageView (name string arg)"
+  },
+  "Lo/ᐝॱ;->ˏ(Landroid/graphics/Bitmap;Landroid/view/View;)V": {
+   "name": "setImageBitmapInto",
+   "note": "abstract (Bitmap, View) hook"
+  },
+  "Lo/ᐝॱ;->ˏ(Landroid/graphics/drawable/Drawable;Landroid/view/View;)V": {
+   "name": "setImageDrawableInto",
+   "note": "abstract (Drawable, View) hook"
+  },
+  "Lo/ᐝॱ;->ॱ()I": {
+   "name": "getWidth",
+   "note": "ImageViewAware reads width / maxWidth"
+  }
+ }
+}

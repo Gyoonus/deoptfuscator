@@ -1,0 +1,366 @@
+{
+ "classes": {
+  "Lo/AUX;": {
+   "name": "FlushedInputStream",
+   "note": "UIL: FilterInputStream overriding skip",
+   "package": "o"
+  },
+  "Lo/AUx;": {
+   "name": "ContentLengthInputStream",
+   "note": "UIL: InputStream wrapper with length, available()",
+   "package": "o"
+  },
+  "Lo/AuX$ˋ;": {
+   "name": "TaskCancelledException",
+   "note": "Exception nested in LoadAndDisplayImageTask (task cancelled strings)"
+  },
+  "Lo/AuX;": {
+   "name": "LoadAndDisplayImageTask",
+   "note": "UIL: Runnable, strings 'Load image from network [%s]' etc",
+   "package": "o"
+  },
+  "Lo/Aux$If;": {
+   "name": "Builder",
+   "note": "DisplayImageOptions.Builder"
+  },
+  "Lo/Aux;": {
+   "name": "DisplayImageOptions",
+   "note": "UIL: drawables, BitmapFactory.Options, processors, displayer fields",
+   "package": "o"
+  },
+  "Lo/CON$if;": {
+   "name": "Scheme",
+   "note": "UIL ImageDownloader.Scheme enum (HTTP/HTTPS/FILE/CONTENT/ASSETS/DRAWABLE/UNKNOWN strings)"
+  },
+  "Lo/CON;": {
+   "name": "ImageDownloader",
+   "note": "UIL: interface getStream(String,Object); impl is BaseImageDownloader",
+   "package": "o"
+  },
+  "Lo/COn;": {
+   "name": "SimpleBitmapDisplayer",
+   "note": "UIL: BitmapDisplayer impl that just sets bitmap",
+   "package": "o"
+  },
+  "Lo/CoN;": {
+   "name": "ImageAware",
+   "note": "UIL: interface getWidth/getHeight/getWrappedView/setImageBitmap",
+   "package": "o"
+  },
+  "Lo/Con;": {
+   "name": "ViewScaleType",
+   "note": "UIL: two-value type derived from ImageView scale type",
+   "package": "o"
+  },
+  "Lo/IF;": {
+   "name": "StrictLineReader",
+   "note": "DiskLruCache helper; 'LineReader is closed'",
+   "package": "o"
+  },
+  "Lo/If;": {
+   "name": "BaseDiskCache",
+   "note": "UIL: abstract DiskCache with cacheDir/reserveDir/compress format",
+   "package": "o"
+  },
+  "Lo/aUx$If;": {
+   "name": "DefaultThreadFactory",
+   "note": "ThreadFactory 'uil-pool-'"
+  },
+  "Lo/aUx;": {
+   "name": "DefaultConfigurationFactory",
+   "note": "UIL: createExecutor/createDiskCache; also thread factory c21",
+   "package": "o"
+  },
+  "Lo/auX;": {
+   "name": "ProcessAndDisplayImageTask",
+   "note": "UIL: Runnable with Handler, bitmap, ImageLoadingInfo, engine",
+   "package": "o"
+  },
+  "Lo/aux;": {
+   "name": "LruDiskCache",
+   "note": "UIL: DiskCache wrapping DiskLruCache (o.ˎ), size/count limits",
+   "package": "o"
+  },
+  "Lo/cON;": {
+   "name": "ViewAware",
+   "note": "UIL: abstract ImageAware with WeakReference view",
+   "package": "o"
+  },
+  "Lo/cOn;": {
+   "name": "LIFOLinkedBlockingDeque",
+   "note": "UIL: extends LinkedBlockingDeque (o.ͺ), offer->offerFirst, remove->removeLast",
+   "package": "o"
+  },
+  "Lo/coN;": {
+   "name": "BitmapDisplayer",
+   "note": "UIL: interface display(Bitmap, ImageAware...)",
+   "package": "o"
+  },
+  "Lo/iF;": {
+   "name": "DiskLruCacheUtil",
+   "note": "Util: US_ASCII charset, deleteContents, closeQuietly",
+   "package": "o"
+  },
+  "Lo/if;": {
+   "name": "DiskCache",
+   "note": "UIL: interface get(File)/save(Bitmap)/save(stream)",
+   "package": "o"
+  },
+  "Lo/ʻ;": {
+   "name": "ImageLoader",
+   "note": "UIL singleton, init(config), strings 'ImageLoader must be init...'",
+   "package": "o"
+  },
+  "Lo/ʻॱ;": {
+   "name": "BaseImageDownloader",
+   "note": "UIL: implements ImageDownloader, HttpURLConnection",
+   "package": "o"
+  },
+  "Lo/ʼ$If;": {
+   "name": "Builder",
+   "note": "ImageLoaderConfiguration.Builder"
+  },
+  "Lo/ʼ;": {
+   "name": "ImageLoaderConfiguration",
+   "note": "UIL: built by Builder in App.onCreate",
+   "package": "o"
+  },
+  "Lo/ʼॱ;": {
+   "name": "ImageLoadingListener",
+   "note": "UIL listener type held by ImageLoadingInfo/ImageLoader",
+   "package": "o"
+  },
+  "Lo/ʽ;": {
+   "name": "ImageLoaderEngine",
+   "note": "UIL: executors, paused/networkDenied/slowNetwork AtomicBooleans, per-uri locks",
+   "package": "o"
+  },
+  "Lo/ʽॱ;": {
+   "name": "DisplayBitmapTask",
+   "note": "UIL: Runnable showing bitmap; 'ImageAware is reused' string",
+   "package": "o"
+  },
+  "Lo/ʾ;": {
+   "name": "BitmapProcessor",
+   "note": "UIL: interface process(Bitmap) used for pre/post processing",
+   "package": "o"
+  },
+  "Lo/ʿ;": {
+   "name": "L",
+   "note": "UIL logging helper (d/i/w/e with format args)",
+   "package": "o"
+  },
+  "Lo/ˈ;": {
+   "name": "ImageSizeUtils",
+   "note": "UIL: computeImageSampleSize etc with ImageSize",
+   "package": "o"
+  },
+  "Lo/ˉ;": {
+   "name": "ArticleFragment",
+   "note": "article view fragment, article_id arg, share/html",
+   "package": "o"
+  },
+  "Lo/ˊ;": {
+   "name": "HashCodeFileNameGenerator",
+   "note": "implements FileNameGenerator; also contains storage cache-dir helpers (.nomedia)",
+   "package": "o"
+  },
+  "Lo/ˊˊ;": {
+   "name": "CommentsFragment",
+   "note": "WebView loading Disqus thread",
+   "package": "o"
+  },
+  "Lo/ˊˋ;": {
+   "name": "ImageLoadingInfo",
+   "note": "UIL: uri, memoryCacheKey, imageAware, targetSize, options, listener, loadFromUriLock",
+   "package": "o"
+  },
+  "Lo/ˊॱ;": {
+   "name": "LoadedFrom",
+   "note": "UIL enum with 3 values (NETWORK/DISC_CACHE/MEMORY_CACHE strings)",
+   "package": "o"
+  },
+  "Lo/ˊᐝ;": {
+   "name": "CommentsActivity",
+   "note": "hosts comments fragment, up goes to detail",
+   "package": "o"
+  },
+  "Lo/ˋ;": {
+   "name": "NavUtils",
+   "note": "helper navigateUpTo(Activity,Intent) for ActivityCompat-style compat",
+   "package": "o"
+  },
+  "Lo/ˋˊ;": {
+   "name": "ArticleDetailActivity",
+   "note": "launched with article_id from list; up-nav target",
+   "package": "o"
+  },
+  "Lo/ˋˋ;": {
+   "name": "SettingsActivity",
+   "note": "hosts PreferenceFragment",
+   "package": "o"
+  },
+  "Lo/ˋॱ$ॱ;": {
+   "name": "FailType",
+   "note": "FailReason.FailType int-constants set"
+  },
+  "Lo/ˋॱ;": {
+   "name": "FailReason",
+   "note": "UIL: (type int, Throwable)",
+   "package": "o"
+  },
+  "Lo/ˋᐝ$1;": {
+   "name": "ArticleAdapter",
+   "note": "SimpleCursorAdapter inner to ArticleListFragment overriding getView"
+  },
+  "Lo/ˋᐝ;": {
+   "name": "ArticleListFragment",
+   "note": "ListFragment with cursor loader, creation_date DESC",
+   "package": "o"
+  },
+  "Lo/ˌ;": {
+   "name": "App",
+   "note": "Application; initializes ImageLoader config",
+   "package": "o"
+  },
+  "Lo/ˍ;": {
+   "name": "SettingsFragment",
+   "note": "PreferenceFragment shown by settings activity",
+   "package": "o"
+  },
+  "Lo/ˎ$If;": {
+   "name": "Snapshot",
+   "note": "DiskLruCache.Snapshot (returned by get())"
+  },
+  "Lo/ˎ$ˊ;": {
+   "name": "Editor",
+   "note": "DiskLruCache.Editor (returned by edit(), commits entry)"
+  },
+  "Lo/ˎ$ॱ;": {
+   "name": "Entry",
+   "note": "DiskLruCache.Entry: key, lengths, readable, getCleanFile/getDirtyFile"
+  },
+  "Lo/ˎ;": {
+   "name": "DiskLruCache",
+   "note": "journal strings 'libcore.io.DiskLruCache', DIRTY/CLEAN/REMOVE/READ",
+   "package": "o"
+  },
+  "Lo/ˎˎ;": {
+   "name": "DatabaseHelper",
+   "note": "SQLiteOpenHelper creating article table",
+   "package": "o"
+  },
+  "Lo/ˎˏ;": {
+   "name": "UpdateService",
+   "note": "tag 'UpdateService', fetches 2buntu API",
+   "package": "o"
+  },
+  "Lo/ˏ;": {
+   "name": "FileNameGenerator",
+   "note": "interface implemented by o.ˊ with generate(String)",
+   "package": "o"
+  },
+  "Lo/ˏˎ;": {
+   "name": "StringBuilderWriter",
+   "note": "Writer wrapping StringBuilder (commons-io style)",
+   "package": "o"
+  },
+  "Lo/ˏˏ;": {
+   "name": "ArticleProvider",
+   "note": "authority com.twobuntu.articleprovider",
+   "package": "o"
+  },
+  "Lo/ˏॱ;": {
+   "name": "ImageSize",
+   "note": "UIL: width/height holder (used by ImageSizeUtils)",
+   "package": "o"
+  },
+  "Lo/ˑ;": {
+   "name": "IOUtils",
+   "note": "commons-io style toString(InputStream, charset) copying to StringBuilderWriter",
+   "package": "o"
+  },
+  "Lo/ͺ$ॱ;": {
+   "name": "AbstractItr",
+   "note": "LinkedBlockingDeque abstract iterator"
+  },
+  "Lo/ͺ;": {
+   "name": "LinkedBlockingDeque",
+   "note": "AbstractQueue with 'Deque full'",
+   "package": "o"
+  },
+  "Lo/ͺॱ;": {
+   "name": "Charsets",
+   "note": "commons-io style toCharset()",
+   "package": "o"
+  },
+  "Lo/ॱ;": {
+   "name": "UnlimitedDiscCache",
+   "note": "UIL: trivial BaseDiskCache subclass with (cacheDir, reserveDir, nameGenerator)",
+   "package": "o"
+  },
+  "Lo/ॱˊ;": {
+   "name": "BlockingDeque",
+   "note": "interface extends Queue and BlockingQueue",
+   "package": "o"
+  },
+  "Lo/ॱˋ;": {
+   "name": "ImageDecodingInfo",
+   "note": "UIL: ctor(imageKey, uri, cacheKey, targetSize, scaleType, downloader, options)",
+   "package": "o"
+  },
+  "Lo/ॱˎ;": {
+   "name": "ImageDecoder",
+   "note": "interface decode(ImageDecodingInfo) implemented by BaseImageDecoder",
+   "package": "o"
+  },
+  "Lo/ॱॱ;": {
+   "name": "LruMemoryCache",
+   "note": "LinkedHashMap LRU, 'LruCache[maxSize=%d]', sizeOf message",
+   "package": "o"
+  },
+  "Lo/ॱᐝ;": {
+   "name": "BaseImageDecoder",
+   "note": "UIL: decodes stream, EXIF orientation, 'Image can't be decoded'",
+   "package": "o"
+  },
+  "Lo/ᐝ;": {
+   "name": "MemoryCache",
+   "note": "interface implemented by LruMemoryCache (put/get/keys)",
+   "package": "o"
+  },
+  "Lo/ᐝॱ;": {
+   "name": "ImageViewAware",
+   "note": "UIL: ViewAware for ImageView, mMaxWidth/mMaxHeight reflection",
+   "package": "o"
+  }
+ },
+ "fields": {
+  "Lo/ˈ;->ॱ:I": {
+   "name": "EXTRA_FORCE",
+   "note": "boolean extra put on UpdateService intent (guess)"
+  },
+  "Lo/ˉ;->ˋ:[Ljava/lang/String;": {
+   "name": "CONTENT_URI",
+   "note": "content://com.twobuntu.articleprovider/articles"
+  }
+ },
+ "methods": {
+  "Lo/ʻ;->ˊ()Lo/ʻ;": {
+   "name": "getInstance",
+   "note": "static singleton accessor of ImageLoader"
+  },
+  "Lo/ʻ;->ˏ(Lo/ʼ;)V": {
+   "name": "init",
+   "note": "'Initialize ImageLoader with configuration' string"
+  },
+  "Lo/ˎ;->ॱ(Ljava/io/File;JI)Lo/ˎ;": {
+   "name": "open",
+   "note": "DiskLruCache.open(dir,size,fileCount) with journal/maxSize checks"
+  },
+  "Lo/ˎˏ;->ˎ(ZLjava/lang/String;J)V": {
+   "name": "showNotification",
+   "note": "builds notification 'New article', vibrate/sound prefs"
+  }
+ }
+}

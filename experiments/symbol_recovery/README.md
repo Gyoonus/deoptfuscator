@@ -13,7 +13,7 @@ library code in it by matching it against the library's published build.
 | 2 | [keys.py](keys.py) | Which real keys are left in v2, and for how many methods? |
 | 3 | [libnames.py](libnames.py) | How much of the embedded library gets its original names back? |
 | 4 | [llmnames.py](llmnames.py) | Can a model name the code, and do v2 and step 3 help it? |
-| 5 | [agentnames.py](agentnames.py) | How many names does an agent recover on its own with Deoptfuscator's MCP server? |
+| 5 | [agentnames.py](agentnames.py) | How many names does an agent recover on its own with Deoptfuscator's MCP server, with and without deobfuscation, and with other models? |
 
 [apkinfo.py](apkinfo.py) is the shared static model: classes, methods,
 fields and per-method references parsed with androguard, resolved against
@@ -721,6 +721,140 @@ What a run does:
   interrupted run). The saved state, the APKs and the names file stay in
   the work directory, outside git.
 
+### Control: the same run without `redex-all`
+
+**Run on 2026-12-05**: the same model, effort, harness, task and server,
+one session, but with no `redex-all` in the server's environment. The
+agent's `deobfuscate` call failed with the server's message (`'redex-all'
+not found. ... the other tools work without it`), and the agent read the
+obfuscated APK for the rest of the session. Its summary says: "All the
+analysis was done on the original, still-obfuscated bytecode; I read the
+real logic around the junk branches." Results:
+[results/agentnames_noredex.json](results/agentnames_noredex.json), with
+its `.names.json` and `.trace.json`. Its coverage is counted against the
+first run's `app_deobfuscated.apk`. Names are stored per member, so they
+apply to both files, and the 146 counter fields that DeoptfuscatorPass
+removes are counted in neither run.
+
+| | with `redex-all` | without |
+|---|---|---|
+| turns (minutes) | 68 (18) | 69 (14) |
+| cost (USD) | 9.63 | 7.15 |
+| of which cache writes | 5.67 | 3.35 |
+| context clearings | 5 | 3 |
+| `show` calls (of which cut at 400 lines) | 123 (2) | 145 (27) |
+| characters of `show` output | 440K | 439K |
+| classes named, of 82 | 82 | 82 |
+| methods named, of 182 | 182 | 153 |
+| fields named, of 314 | 301 | 265 |
+| library: exact (answered), of 178 | 172 (178) | 170 (175) |
+| app: exact (answered), of 30 | 21 (30) | 20 (30) |
+
+- **Coverage.** With the deobfuscated APK the agent named all 182 methods
+  and 301 fields. Without it, the agent named 153 methods and 265 fields.
+  Both runs read about the same amount of `show` output and ended on
+  their own. Without deobfuscation, `show` cut 27 of 145 listings at its
+  default of 400 lines, against 2 of 123 with it. The predicates make
+  methods longer, so the same amount of reading covers less code. TODO:
+  whether the methods left unnamed are the ones in cut listings has not
+  been checked.
+- **Accuracy.** About the same on what each run answered: 172 of 178 and
+  170 of 175 on the library, 21 and 20 of 30 on the app. The model reads
+  past the predicates.
+- **Cost.** Deobfuscation did not make the run cheaper: the control cost
+  $2.48 less, mostly in cache writes, because its context was cleared 3
+  times instead of 5. When clearing happens depends on how fast tool
+  results pile up, so one pair of runs cannot say whether the difference
+  comes from the deobfuscation.
+
+In this pair of runs, Deoptfuscator added coverage: 29 more methods and 36
+more fields named for about the same amount of reading. It did not add
+accuracy, and it did not lower the cost. TODO: repeat both runs to
+measure the variation.
+
+### Other models
+
+**Run on 2026-12-05**: three other models, with the same harness, task,
+server (commit `7564b2f`) and `redex-all`, one session per row. Each
+results file records the model of every request (`model`, `served_by`,
+and per turn in the trace). Here the models are called by letter. Every
+run ended on its own (`end_turn`) and was served by the requested
+model on every turn. No request was refused, and the harness refused no
+tool call.
+
+| Model | USD per million tokens: input / output / cache write / cache read | default effort | results |
+|---|---|---|---|
+| A (steps 4 and 5) | 4 / 20 / 5 / 0.20 | medium | [agentnames.json](results/agentnames.json) |
+| B | 2 / 10 / 2.50 / 0.10 | high | [medium](results/agentnames_b.json), [high](results/agentnames_b-high.json) |
+| C | 0.10 / 0.50 / 0.125 / 0.01, all ×5 for a request whose prompt is above 100K tokens | medium | [medium](results/agentnames_c.json), [high](results/agentnames_c-high.json) |
+| D | 8 / 40 / 10 / 0.20 | high | [medium](results/agentnames_d.json) |
+
+The default efforts are those in the API documentation. C has no
+server-side refusal fallback, so its runs were sent without one
+(`--no-fallbacks`).
+
+| Model | effort | turns | minutes | USD | library: exact (answered), of 178 | app: exact (answered), of 30 | named: classes / methods / fields |
+|---|---|---|---|---|---|---|---|
+| A | medium | 68 | 18 | 9.63 | 172 (178) | 21 (30) | 82 / 182 / 301 |
+| B | medium | 15 | 3 | 0.51 | 32 (36) | 6 (13) | 68 / 4 / 1 |
+| B | high | 79 | 19 | 5.18 | 160 (173) | 9 (30) | 82 / 143 / 305 |
+| C | medium | 23 | 5 | 0.19 | 32 (39) | 13 (29) | 78 / 13 / 15 |
+| C | high | 45 | 11 | 0.93 | 71 (81) | 8 (30) | 66 / 103 / 42 |
+| D | medium | 31 | 20 | 23.97 | 157 (158) | 26 (30) | 82 / 131 / 246 |
+
+The last column counts names among the 82 classes, 182 methods and 314
+fields, as in step 5.
+
+- **Effort decides how far B and C go.** At medium they named mostly
+  classes and stopped after 15 and 23 turns. Their summaries say that
+  they left most methods and fields unnamed. At high, B named almost as
+  much as A, and C named about half the methods. Effort levels are
+  calibrated per model, and B's default is high, so B at medium ran below
+  its default. D also ran below its default.
+- **Library.** A, B at high and D are close on what they answered: 172 of
+  178, 160 of 173, and 157 of 158. D answered fewer because the budget
+  stopped it (below). Its one wrong answer is `FuzzyKeyMemoryCache`. The
+  app's shrinker merged that class with the methods of UIL's
+  `DefaultConfigurationFactory`, and D named the class after the latter.
+  Step 5's recall caveat applies to every model.
+- **The app's own code.** D got 26 of 30: all 12 classes, the 3 methods
+  and 11 of 15 fields. A got 21. B and C at high got 9 and 8, with no
+  field exactly right. Their sub-token F1 on fields is 0.46 and 0.35,
+  against 0.64 for A and 0.86 for D. Most of their misses are plausible
+  names in another style:
+  - no `m` prefix (`twoPane`, `adapter`, `listener` and `typeface`, where
+    the app has `mTwoPane` and so on);
+  - `dbHelper` and `uriMatcher`;
+  - `CommentsActivity` and `ArticleActivity` for
+    `ArticleCommentsActivity` and `ArticleDetailActivity`.
+
+  Exact matching counts these as wrong.
+- **Recall.** D's names for the app follow the original source's own
+  spelling where other names would fit as well: `mID`, `mURL`, `mViews`,
+  `ARG_NOTIFICATIONS`. Its notes cite only evidence in the code ("article_id
+  argument", "adapter view ids"). The source has been public since 2013,
+  so whether this is recall is not known. `TwobuntuApplication`, which A
+  missed, was also given by C at medium. The code suggests that name: the
+  database is called `twobuntu`, the provider's authority is
+  `com.twobuntu.articleprovider`, and `com.twobuntu.service.BootReceiver`
+  kept its name.
+- **Cost.**
+  - C at high cost $0.93, B at high $5.18, A $9.63 and D $23.97.
+  - Cache writes were $17.74 of D's cost (74%). Its context was cleared
+    in 9 of its 31 turns, and each clearing wrote the rest of the
+    conversation to the cache again.
+  - D passed $20 at turn 30 and got the wrap-up message. It ended at turn
+    31, so its coverage (131 methods, 246 fields) was set by the budget,
+    not by the model.
+  - TODO: why D's clearings came so often has not been looked into. At
+    turns 10, 11, 15 and 16 the count of cleared tool uses rose by one
+    each time.
+- One turn of C at high and one of D hit the 16K output limit. The harness
+  told the model to repeat the calls that were cut off and to continue.
+
+One session per row, so the differences between neighbouring rows may be
+within the variation of a single model (TODO: repeat).
+
 ## Limitations
 
 - One app and one library. The number of UIL classes present in the app is
@@ -741,10 +875,10 @@ What a run does:
   expected names are step 3's, so a step-3 error counts against the model
   (`getMaxFileCount`, above). The app's own code adds only 30 scored
   identifiers, in one condition.
-- Step 5 is one session. Its library score comes with the same recall
-  caveat, stronger because the agent named the library itself. Four of its
-  six misses are names that the names file cannot give, because they would
-  clash (above).
+- Step 5 is one session per model, effort and condition. Its library
+  scores come with the same recall caveat, stronger because the agent named
+  the library itself. Four of the first run's six misses are names that the
+  names file cannot give, because they would clash (above).
 
 ## Reproduce
 
@@ -806,4 +940,29 @@ pip install anthropic "deoptfuscator @ git+https://github.com/Gyoonus/deoptfusca
 python3 agentnames.py --apk ../../tests/fixtures/2buntu/obfuscated.apk \
     --work AGENT_WORK --model MODEL --api-key-env NAME --redex "$REDEX" \
     --out results/agentnames.json [--dry-run | --resume | --score-only]
+```
+
+The control leaves `redex-all` out of the server's reach: no `--redex`,
+`$REDEX` unset and no `redex-all` on `PATH`. Its coverage is counted on
+the first run's output:
+
+```sh
+env -u REDEX python3 agentnames.py --apk ../../tests/fixtures/2buntu/obfuscated.apk \
+    --work AGENT_WORK_NOREDEX --model MODEL --api-key-env NAME \
+    --condition "without redex-all" --coverage-apk AGENT_WORK/app_deobfuscated.apk \
+    --out results/agentnames_noredex.json
+```
+
+For another model, give its prices so that the cost is right, and its
+effort. For a model without server-side refusal fallbacks, add
+`--no-fallbacks`. If the model's prices go up for long prompts, add
+`--long-above` and `--long-factor`. Model C's high-effort run, for
+example:
+
+```sh
+python3 agentnames.py --apk ../../tests/fixtures/2buntu/obfuscated.apk \
+    --work AGENT_WORK_C_HIGH --model MODEL --effort high --api-key-env NAME \
+    --redex "$REDEX" --price-in 0.1 --price-out 0.5 --price-cache-write 0.125 \
+    --price-cache-read 0.01 --long-above 100000 --long-factor 5 --no-fallbacks \
+    --out results/agentnames_c-high.json
 ```
