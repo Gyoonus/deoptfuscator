@@ -41,9 +41,11 @@ Then, for each release:
    and runs the smoke test on the wheel. Last, it uploads the package with
    trusted publishing, so no token is stored. `release.yml` publishes the
    Docker image and the Linux tarball for the same tag.
-3. After the first upload, change the install commands in the README from
+3. After the first upload, change the install commands in the README and
+   in `plugin/.mcp.json` from
    `uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp`
-   to `uvx deoptfuscator mcp`.
+   to `uvx deoptfuscator mcp` (`tests/test_agent.py` checks that the two
+   match).
 
 While Actions is locked, the package can be uploaded by hand with a PyPI
 API token:

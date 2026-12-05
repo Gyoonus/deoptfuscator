@@ -22,6 +22,7 @@ ART libraries, Git LFS).
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
+| `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx` from GitHub) and the `analyze-apk` skill |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`) |
 | `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
@@ -53,6 +54,25 @@ Rules:
   from in public files of this repository; describe the technique instead.
 - Do not commit secrets (keystores other than the bundled debug key, API
   keys, tokens).
+
+## Branches and roles
+
+Development and research run in separate sessions, on separate branches.
+
+| Branch | What it holds |
+|---|---|
+| `main` | The released tool: the pass, the driver, the agent tools, the plugin, packaging, CI, user docs and tests |
+| a branch off `main` (a Claude Code session's own branch is fine) | Development work on the above, merged into `main` by pull request |
+| `research/experiments` | Experiments and their write-ups under `experiments/` (formerly `exp/oss-cfg-matching`) |
+| `research/native` | Deobfuscation of native code (ARM64 `.so`): `deobfuscate-so` |
+
+- A new research topic gets its own `research/<topic>` branch off `main`.
+  Do not create `exp/` branches.
+- Changes reach `main` only through pull requests, research code included.
+- A session pushes only to its own role's branches. Work for the other role
+  goes to it as a note, not a commit: for example, experiment numbers in the
+  README that a code change affects, or a tool feature an experiment needs.
+- Links from `main` to research work use the `research/` branch names.
 
 ## Build
 
@@ -98,10 +118,12 @@ python3 tests/test_golden.py
   e.g. `pip install -e .`; its deobfuscate test needs `redex-all`). It
   parses the 2buntu fixture, checks renaming rules and drives the MCP server
   over stdio.
+- Plugin: `claude plugin validate .` (the missing `version` is deliberate:
+  users follow commits, as `uvx` installs from the default branch).
 
-When changing the pass, also check its report (`--keep-workdir`, then
-`out/meta/deoptfuscator-report.json`): every removed field must be justified,
-and kept candidates must have a reason.
+When changing the pass, also check its report (`--report FILE`, or
+`--keep-workdir` and then `out/meta/deoptfuscator-report.json`): every
+removed field must be justified, and kept candidates must have a reason.
 
 ## Conventions
 

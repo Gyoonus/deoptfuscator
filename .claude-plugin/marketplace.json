@@ -1,0 +1,15 @@
+{
+  "name": "deoptfuscator",
+  "owner": {
+    "name": "Gyoosik Kim",
+    "url": "https://github.com/Gyoonus"
+  },
+  "description": "Deoptfuscator for Claude Code: static Android app analysis tools and a skill that uses them",
+  "plugins": [
+    {
+      "name": "deoptfuscator",
+      "source": "./plugin",
+      "description": "Remove counter-based opaque predicates from Android apps, read their bytecode and record recovered names. MCP server and a skill; everything is static."
+    }
+  ]
+}

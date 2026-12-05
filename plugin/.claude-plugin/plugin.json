@@ -1,0 +1,12 @@
+{
+  "name": "deoptfuscator",
+  "description": "Remove counter-based opaque predicates from Android apps, read their bytecode and record recovered names. MCP server and a skill; everything is static.",
+  "author": {
+    "name": "Gyoosik Kim",
+    "url": "https://github.com/Gyoonus"
+  },
+  "homepage": "https://github.com/Gyoonus/deoptfuscator",
+  "repository": "https://github.com/Gyoonus/deoptfuscator",
+  "license": "MIT",
+  "keywords": ["android", "apk", "dex", "deobfuscation", "reverse-engineering", "mcp", "redex"]
+}

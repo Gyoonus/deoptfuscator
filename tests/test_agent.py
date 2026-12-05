@@ -9,6 +9,7 @@ Run: python3 tests/test_agent.py
 """
 
 import asyncio
+import json
 import os
 import shutil
 import sys
@@ -27,6 +28,9 @@ except ImportError as e:  # androguard or mcp missing
     raise unittest.SkipTest(f"agent tools not importable: {e}") from e
 
 FIXTURE = os.path.join(HERE, "fixtures", "2buntu", "obfuscated.apk")
+# No counter-based predicates (Obfuscapk's are of another kind).
+NO_COUNTERS = os.path.join(HERE, "fixtures", "obfuscapk", "ringdroid",
+                           "obfuscated.apk")
 HELPER = "Lo/ˎˎ;"  # SQLiteOpenHelper of the "twobuntu" database
 PROVIDER = "Lo/ˏˏ;"  # the manifest's ContentProvider
 LISTENER = "Lo/ˋᐝ$if;"  # interface implemented by ArticleListActivity
@@ -201,6 +205,97 @@ class ToolsTest(unittest.TestCase):
         self.assertIn("counter fields removed: 146", out.getvalue())
         self.assertTrue(os.path.exists(
             os.path.join(self.tmp, "app_deobfuscated.apk")))
+
+    @unittest.skipUnless(REDEX, "needs redex-all")
+    def test_deobfuscate_command_json(self):
+        os.environ.setdefault("REDEX", REDEX)
+        code, out, _ = run_cli(["deobfuscate", self.apk, "--json"])
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual(result["output"],
+                         os.path.join(self.tmp, "app_deobfuscated.apk"))
+        self.assertFalse(result["signed"])
+        self.assertEqual(result["summary"]["counter_fields_removed"], 146)
+        self.assertEqual(result["summary"]["opaque_predicates_resolved"],
+                         585)
+        with open(result["report"], encoding="utf-8") as f:
+            self.assertEqual(len(json.load(f)["removed_fields"]), 146)
+
+    @unittest.skipUnless(REDEX, "needs redex-all")
+    def test_driver_json_and_report(self):
+        # deoptfuscator APK ... is the driver (deoptfuscator.py).
+        report = os.path.join(self.tmp, "pass-report.json")
+        out_apk = os.path.join(self.tmp, "out.apk")
+        code, out, err = run_cli([self.apk, "-o", out_apk, "--no-sign",
+                                  "--redex", REDEX, "--json",
+                                  "--report", report])
+        self.assertEqual(code, 0, err)
+        result = json.loads(out)  # stdout holds the JSON object only
+        self.assertEqual(result["output"], out_apk)
+        self.assertEqual(result["report"], report)
+        self.assertEqual(result["summary"]["counter_fields_removed"], 146)
+        self.assertIn("[1/3] redex", err)  # progress goes to stderr
+        with open(report, encoding="utf-8") as f:
+            self.assertEqual(len(json.load(f)["removed_fields"]), 146)
+
+    @unittest.skipUnless(REDEX, "needs redex-all")
+    def test_deobfuscate_without_counters(self):
+        os.environ.setdefault("REDEX", REDEX)
+        apk = os.path.join(self.tmp, "ringdroid.apk")
+        shutil.copyfile(NO_COUNTERS, apk)
+        text = self.ws.deobfuscate(apk)
+        self.assertIn("counter fields removed: 0", text)
+        self.assertIn("No counter field was removed", text)
+
+    def test_json_errors(self):
+        missing = os.path.join(self.tmp, "missing.apk")
+        code, out, err = run_cli(["deobfuscate", missing, "--json"])
+        self.assertEqual(code, 1)
+        self.assertIn("error", json.loads(out))
+        self.assertIn("error:", err)
+        code, out, _ = run_cli([self.apk, "--no-sign", "--json", "--redex",
+                                os.path.join(self.tmp, "no-redex-all")])
+        self.assertEqual(code, 1)
+        self.assertIn("no-redex-all", json.loads(out)["error"])
+
+
+def run_cli(argv):
+    """The deoptfuscator command: (exit status, stdout, stderr)."""
+    import contextlib
+    import io
+
+    from deopt.cli import main
+
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+class PluginTest(unittest.TestCase):
+    """The Claude Code plugin: the marketplace entry finds it, and it starts
+    the server the README documents."""
+
+    def test_plugin_matches_readme(self):
+        def load(*path):
+            with open(os.path.join(ROOT, *path), encoding="utf-8") as f:
+                return json.load(f)
+
+        entry, = load(".claude-plugin", "marketplace.json")["plugins"]
+        plugin = os.path.normpath(entry["source"])
+        self.assertEqual(
+            load(plugin, ".claude-plugin", "plugin.json")["name"],
+            entry["name"])
+        server = load(plugin, ".mcp.json")["mcpServers"]["deoptfuscator"]
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        self.assertIn(" ".join([server["command"], *server["args"]]), readme)
+        self.assertIn(f"/plugin install {entry['name']} --marketplace "
+                      "Gyoonus/deoptfuscator", readme)
+        skill = os.path.join(ROOT, plugin, "skills", "analyze-apk",
+                             "SKILL.md")
+        with open(skill, encoding="utf-8") as f:
+            self.assertTrue(f.read().startswith("---\nname: analyze-apk\n"))
 
 
 class ServerTest(unittest.TestCase):

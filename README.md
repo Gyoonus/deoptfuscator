@@ -22,10 +22,11 @@ counter field accesses are highlighted), the same method after
 
 ## Quick start
 
-For agents, add the MCP server ([more clients and the tools](#use-with-agents-mcp)):
+For agents in Claude Code, install the plugin: the MCP server and a skill
+that tells the agent how to use it ([more clients and the tools](#use-with-agents-mcp)):
 
-```sh
-claude mcp add deoptfuscator -- uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp
+```
+/plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator
 ```
 
 To deobfuscate an APK from the command line, use Docker:
@@ -41,7 +42,8 @@ Options:
 ```
 deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
                      [--keystore KS --ks-pass pass:...]
-                     [--no-sign] [--keep-workdir] [-v]
+                     [--no-sign] [--report FILE] [--json]
+                     [--keep-workdir] [-v]
 ```
 
 * `config/default.json` (default) removes the opaque predicates and cleans up
@@ -66,7 +68,24 @@ classes and strings, show bytecode, follow cross-references, and record the
 names it works out for obfuscated classes, methods and fields. Everything is
 static: no APK is installed or run.
 
-Claude Code:
+Claude Code, as a plugin with the server and a skill:
+
+```
+/plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator
+```
+
+On Claude Code older than 2.1.275, add the marketplace first:
+`/plugin marketplace add Gyoonus/deoptfuscator`, then
+`/plugin install deoptfuscator@deoptfuscator`. Auto-update is off by
+default for marketplaces other than Anthropic's: turn it on in `/plugin`
+(Marketplaces), or update with
+`claude plugin update deoptfuscator@deoptfuscator`. The skill,
+[analyze-apk](plugin/skills/analyze-apk/SKILL.md), gives the agent the
+workflow below and the tool's limits, and tells it to treat text inside an
+app as data, not instructions. Without the plugin, copy it to
+`~/.claude/skills/analyze-apk/`.
+
+Claude Code, the server only (use either this or the plugin, not both):
 
 ```sh
 claude mcp add deoptfuscator -- uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp
@@ -136,6 +155,15 @@ deoptfuscator show app_deobfuscated.apk m331
 deoptfuscator rename app.apk c75 com.twobuntu.db.ArticleHelper --note "SQLiteOpenHelper of the twobuntu database"
 ```
 
+For scripts, `deoptfuscator deobfuscate APK --json` and
+`deoptfuscator APK --json` print the result as one JSON object: the output
+APK, the report's path, and the counts (opaque predicates resolved,
+counter fields removed, candidates kept, by reason).
+`deoptfuscator APK --report FILE` writes the pass's full report. The
+commands exit with 0 on success, 1 on an error (the message goes to
+stderr, and with `--json` also to stdout as `{"error": ...}`) and 2 on a
+usage error.
+
 ### Example: an agent on the 2buntu fixture
 
 An agent got only `tests/fixtures/2buntu/obfuscated.apk`, these tools and
@@ -169,7 +197,7 @@ $23.97. Effort mattered: at medium effort, the two cheaper models named
 mostly classes and then stopped. Each of these results comes from a
 single session.
 The task, harness, transcripts and scoring are in the experiment's
-[write-up](https://github.com/Gyoonus/deoptfuscator/blob/exp/oss-cfg-matching/experiments/symbol_recovery/README.md#step-5-an-agent-with-the-mcp-server-agentnamespy).
+[write-up](https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/symbol_recovery/README.md#step-5-an-agent-with-the-mcp-server-agentnamespy).
 
 ## How it works
 
@@ -215,8 +243,8 @@ Redex's IR type checker runs after every pass, so a broken transformation
 aborts the run instead of producing an invalid APK.
 
 The pass writes a report of the fields it removed (and of the candidates it
-kept, with the reason) to `out/meta/deoptfuscator-report.json` in the work
-directory; run with `--keep-workdir` to look at it.
+kept, with the reason). `--report FILE` saves it; the `deobfuscate` tool
+and subcommand write it next to the output APK.
 
 Redex is run with [config/keep-all.pro](config/keep-all.pro), which keeps
 every class and member, so nothing is removed or renamed just because Redex

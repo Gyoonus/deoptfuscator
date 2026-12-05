@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Claude Code plugin and marketplace (`.claude-plugin/`, `plugin/`):
+  `/plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator`
+  installs the MCP server and the `analyze-apk` skill (workflow, limits,
+  app text treated as data). `tests/test_agent.py` checks that it starts
+  the server the README documents.
+- `--json` for `deoptfuscator deobfuscate` and for the driver
+  (`deoptfuscator APK`, `deoptfuscator.py`): the result as one JSON object
+  with the pass's counts. `--report FILE` saves the pass's report from the
+  driver. The exit status (0, 1 on errors, 2 on usage errors) is documented.
+- The `deobfuscate` tool says when no counter field was removed, and the MCP
+  server's instructions list what Deoptfuscator does not undo.
 - MCP server for agents, `deoptfuscator mcp` (`src/deopt/`): `deobfuscate`,
   `overview`, `list_classes`, `search`, `show` (bytecode with ids and
   recovered names), `xrefs`, `rename` (names kept in `app.names.json`,
@@ -44,7 +55,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 - `deoptfuscator.py`: the work is in `deobfuscate()`, which returns the
-  output path and the pass's report; the command line is unchanged.
+  output path and the pass's report. With `-v`, the output of `redex-all`,
+  `zipalign` and `apksigner` now goes to stderr, so stdout only carries the
+  result.
 - `scripts/build_redex.sh` and `scripts/package_release.sh` also work on
   macOS; tarballs are named after the platform.
 - Release workflow: can be run by hand for an existing tag
