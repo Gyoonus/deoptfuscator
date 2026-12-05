@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Native libraries (research prototype): `deoptfuscator deobfuscate-so` and the
+  MCP tool `deobfuscate_so` remove O-LLVM-style bogus control flow from
+  ARM64 ELF files (`src/deopt/native/`). A conditional branch is patched
+  to `b` or `nop` only when angr proves, from a state that assumes nothing
+  about registers or memory, that it goes one way on every path; the
+  report lists every branch with its proof or the reason it was kept, and
+  the assumptions. On cJSON with bogus control flow on every block, 1,008
+  of 1,901 conditional branches are patched and no junk block stays
+  reachable. Needs the new `[native]` extra (angr).
+- `tests/fixtures/native/`: cJSON v1.7.18 built for ARM64 with and without
+  the O-LLVM bogus control flow pass, and `cases.c`, soundness cases whose
+  data-dependent branches must never be patched. Built by
+  `scripts/make_native_fixtures.sh` from pinned sources.
+- `tests/test_native.py` and `tests/elfmetrics.py` (static ARM64 metrics
+  with capstone).
 - MCP server for agents, `deoptfuscator mcp` (`src/deopt/`): `deobfuscate`,
   `overview`, `list_classes`, `search`, `show` (bytecode with ids and
   recovered names), `xrefs`, `rename` (names kept in `app.names.json`,

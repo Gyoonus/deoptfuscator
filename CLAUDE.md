@@ -12,6 +12,11 @@ after proving, with a parity (mod 2) analysis over the whole program, that the
 rewrite preserves the app's behaviour. Redex's constant propagation and dead
 code elimination then fold the predicates.
 
+Native libraries (research prototype): `deoptfuscator deobfuscate-so` removes
+O-LLVM-style bogus control flow from ARM64 ELF files. It patches only the
+conditional branches that symbolic execution (angr) proves constant for
+every input ([src/deopt/native/](src/deopt/native/)).
+
 The original ART-based implementation described in the IEEE Access 2022 paper
 is kept at tag `v1`. Do not reintroduce its dependencies (AOSP build, prebuilt
 ART libraries, Git LFS).
@@ -21,10 +26,11 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, branch patcher (`[native]` extra) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
-| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`) |
-| `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
+| `tests/` | `dexmetrics.py`, `elfmetrics.py`, `test_golden.py`, `test_agent.py`, `test_native.py`, `smoke_package.py` (installed wheel), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
 
 ## Scope of work
@@ -99,6 +105,12 @@ python3 tests/test_golden.py
   parses the 2buntu fixture, checks renaming rules and drives the MCP server
   over stdio.
 
+- Native: `python3 tests/test_native.py` (needs angr: `pip install -e
+  '.[native]'`). The soundness cases in `tests/fixtures/native/cases/` must
+  never have a `keep_*` branch patched. The cJSON fixture takes minutes;
+  `DEOPT_NATIVE_QUICK=1` skips it. Regenerate the fixtures with
+  `scripts/make_native_fixtures.sh` (`--fetch` first).
+
 When changing the pass, also check its report (`--keep-workdir`, then
 `out/meta/deoptfuscator-report.json`): every removed field must be justified,
 and kept candidates must have a reason.
@@ -109,3 +121,8 @@ and kept candidates must have a reason.
 - Keep the README's results table in sync with `tests/test_golden.py`.
 - The DeoptfuscatorPass must stay sound: never rewrite a field the analysis
   cannot prove safe. Prefer leaving a predicate in place over guessing.
+- The same holds for the native provers: patch a branch only when every
+  execution is covered by the proof. Add a `keep_*` case to
+  `tests/fixtures/native/cases/cases.c` for every unsoundness found. Do not
+  use claripy's `identical()` to compare expressions: it also holds for
+  distinct symbols of one size (use `common.same()`).

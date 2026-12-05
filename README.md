@@ -11,7 +11,9 @@ and is described in the IEEE Access paper
 "[Deoptfuscator: Defeating Advanced Control-flow Obfuscation Using Android Runtime (ART)](https://ieeexplore.ieee.org/document/9791370)".
 Coding agents can use it too: an MCP server lets them deobfuscate an APK,
 read its code and record the names they work out. Everything is static,
-and no APK is installed or run.
+and no APK is installed or run. A research prototype also removes
+O-LLVM-style bogus control flow from ARM64 native libraries
+([Native libraries](#native-libraries-research-prototype)).
 
 ![The deoptfuscator command on the obfuscated 2buntu fixture: a method full of opaque predicates, the same method after deobfuscate, and a recorded class name](docs/demo.gif)
 
@@ -95,6 +97,7 @@ Other MCP clients:
 | `xrefs` | Callers of a method, readers and writers of a field, subclasses and users of a class |
 | `rename` | Records a name, with the evidence, for a class, method or field (see below) |
 | `export_names` | Writes the names as a ProGuard mapping |
+| `deobfuscate_so` | Removes bogus control flow from an ARM64 `.so`; writes `lib_deobfuscated.so` and a JSON report (research prototype, needs the `[native]` extra; see [Native libraries](#native-libraries-research-prototype)) |
 
 Classes, methods and fields are referred to by short ids (`c12`, `m345`,
 `f6`) that stay the same for a given file, or by descriptor or Java name.
@@ -257,6 +260,81 @@ branches: constant propagation, dead code elimination and the other
 cleanup passes. The obfuscated app ends with as many branches as
 the original one after the same cleanup.
 
+## Native libraries (research prototype)
+
+`deoptfuscator deobfuscate-so lib.so`, and the MCP tool `deobfuscate_so`,
+remove bogus control flow from ARM64 ELF libraries. Bogus control flow is
+O-LLVM's opaque predicates, such as `y < 10 || x * (x - 1) % 2 == 0` over
+two global variables, each guarding a junk copy of a block. The tool needs
+angr: `pip install 'deoptfuscator[native]'`. For an app, unzip
+`lib/arm64-v8a/*.so` from the APK first.
+
+It changes only conditional branches. Each `b.cond`, `cbz`/`cbnz` or
+`tbz`/`tbnz` that it proves goes the same way for every possible input
+becomes `b` (always taken) or `nop` (never taken). Every other byte stays
+the same, so addresses do not move, and a disassembler that follows the
+branches no longer reaches the junk blocks. The code that computes the
+predicates stays in place, its result unused (TODO: check how Ghidra and
+IDA show it).
+
+How it proves a branch constant: angr executes the code symbolically, from
+a state that assumes nothing. Registers start unknown, every memory load
+returns an unknown value, and stores are forgotten. A branch side that no
+such state can take cannot be taken in any real run. Two provers share the
+work:
+
+- **Paths.** Short paths that end at the branch, up to 3 blocks back. Each
+  path is analysed as a whole: the conditions of the edges along it are
+  kept.
+- **Propagation.** Register values carried over the whole control-flow
+  graph. This proves predicates whose inputs were computed many blocks
+  earlier, or were carried around a loop that never changes them.
+
+Each proven branch makes code unreachable, and that can make more branches
+provable. The tool repeats until nothing changes. It also turns into a
+`nop` any branch whose two sides now lead to the same instruction, such as
+the `y < 10` half of the predicate. The report (`lib_deobfuscated.report.json`)
+lists every branch: how each patched branch was proven, and why each kept
+branch was kept.
+
+The proofs rest on three assumptions, which are repeated in every report:
+
+- code is entered only where angr can see a way in: function starts,
+  addresses that code or data refer to, and blocks without a known
+  predecessor;
+- calls return to the next instruction with x19–x29 and sp unchanged, as
+  AAPCS64 requires;
+- angr's VEX lifter models the instructions correctly.
+
+### Results on cJSON
+
+[cJSON](https://github.com/DaveGamble/cJSON) v1.7.18, built for ARM64 with
+clang 18 at `-O2`, without and with bogus control flow on every basic block
+(the O-LLVM pass ported to LLVM 18; see
+[tests/fixtures/README.md](tests/fixtures/README.md#native-bogus-control-flow-in-arm64-libraries)).
+Counts are what is reachable from the function symbols, measured
+statically by [tests/elfmetrics.py](tests/elfmetrics.py):
+
+|                         | plain build | with bogus control flow | after `deobfuscate-so` |
+|-------------------------|------------:|------------------------:|-----------------------:|
+| conditional branches    |         694 |                   1,901 |                **778** |
+| instructions            |       4,406 |                  11,863 |                  8,689 |
+| junk self-loops (`b .`) |           0 |                     210 |                  **0** |
+
+It patched 1,008 branches: 727 proven by propagation, 15 by paths, and 266
+whose two sides then led to the same place. It took 795 s on one core of a
+2.1 GHz Xeon (442 s on the plain build). The obfuscated build still has 84
+more conditional branches than the plain one, and its function symbols
+differ (102 against 90: the compiler inlined differently). TODO: classify
+those 84 branches; some may be predicates that the tool cannot prove.
+
+On the plain build the tool patches 14 branches. Each of them is constant
+on every path into it, for example a comparison that the code before it
+has already decided. They were checked by hand, and
+[tests/test_native.py](tests/test_native.py) pins that list. In
+`tests/fixtures/native/cases/`, functions whose branches depend on data
+must keep all of them, at `-O0` and at `-O2`.
+
 ## Building without Docker
 
 You need the Redex build dependencies (Ubuntu 22.04 or later):
@@ -291,6 +369,12 @@ changing the pass, re-running the script only recompiles the pass.
   through reflection or JNI would see them gone.
 * The output is signed with the debug key in `deoptfuscator.keystore`
   (password `123456`) and is meant for analysis.
+* Native libraries (research prototype): ARM64 ELF only. Only bogus control flow
+  is undone, not control-flow flattening, instruction substitution or
+  string encryption. Values kept on the stack are not tracked, so code
+  built at `-O0` keeps its predicates. Only the O-LLVM pass above has been
+  tested; other obfuscators' predicates may not be proven. A library of a
+  few thousand branches takes minutes.
 
 ## Publication
 

@@ -2,7 +2,8 @@
 
     deoptfuscator mcp
 
-Every tool is static: APKs are parsed, never installed or run.
+Every tool is static: APKs and libraries are parsed, never installed or
+run.
 """
 
 import inspect
@@ -42,6 +43,11 @@ Workflow:
    and are shared by the APK and its deobfuscated copy (one names file next
    to them). Rename only what the code supports; leave the rest.
    export_names writes them as a ProGuard mapping.
+
+Native code: deobfuscate_so(path) takes an ARM64 ELF shared library (for
+an app, unzip lib/arm64-v8a/*.so first) and patches the conditional
+branches it proves constant (O-LLVM-style bogus control flow) into
+<name>_deobfuscated.so, for a disassembler or decompiler to read.
 """
 
 APK = Annotated[str, Field(description="Path of the APK (or dex file)")]
@@ -91,6 +97,27 @@ def build(workspace=None):
         were removed and which candidates were kept and why. Takes seconds
         to minutes."""
         return _call(ws.deobfuscate, apk, output, config, sign)
+
+    @tool(WRITE)
+    def deobfuscate_so(
+            path: Annotated[str, Field(description=(
+                "Path of an ARM64 (AArch64) ELF shared library or "
+                "executable"))],
+            output: Annotated[str | None, Field(description=(
+                "Output file (default: <name>_deobfuscated.so next to the "
+                "input)"))] = None,
+            depth: Annotated[int, Field(description=(
+                "How many blocks back the path prover looks (default 3; "
+                "more is slower)"), ge=0, le=8)] = 3) -> str:
+        """Remove bogus control flow (opaque predicates such as O-LLVM's
+        `y < 10 || x * (x - 1) % 2 == 0`) from native code, statically.
+        Each conditional branch that symbolic execution proves goes one
+        way for every possible input becomes `b` or `nop`; nothing else
+        changes. Writes a new file (the input is not changed) and a JSON
+        report of every branch. A research prototype; needs the [native]
+        extra (angr). Takes minutes for a library of a few thousand
+        branches."""
+        return _call(ws.deobfuscate_so, path, output, depth)
 
     @tool(READ)
     def list_classes(

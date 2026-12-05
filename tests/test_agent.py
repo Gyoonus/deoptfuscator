@@ -229,9 +229,9 @@ class ServerTest(unittest.TestCase):
                 return tools, ok, bad
 
         tools, ok, bad = asyncio.run(session())
-        self.assertEqual(tools, {"overview", "deobfuscate", "list_classes",
-                                 "show", "search", "xrefs", "rename",
-                                 "export_names"})
+        self.assertEqual(tools, {"overview", "deobfuscate", "deobfuscate_so",
+                                 "list_classes", "show", "search", "xrefs",
+                                 "rename", "export_names"})
         self.assertIn("CREATE TABLE article", ok.content[0].text)
         self.assertTrue(getattr(bad, "is_error", getattr(bad, "isError",
                                                          None)))

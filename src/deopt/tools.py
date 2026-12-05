@@ -319,6 +319,55 @@ class Workspace:
         return "\n".join(lines)
 
 
+    def deobfuscate_so(self, path, output=None, depth=3):
+        """Patch the provably constant branches of an ARM64 ELF file."""
+        from .native import NativeError, deobfuscate_so
+
+        src = os.path.abspath(os.path.expanduser(path))
+        if not os.path.isfile(src):
+            raise ToolError(f"{src}: no such file")
+        with open(src, "rb") as f:
+            if f.read(4) != b"\x7fELF":
+                raise ToolError(f"{src}: not an ELF file (for an APK, "
+                                "unzip lib/arm64-v8a/*.so first)")
+        if output is None:
+            stem, ext = os.path.splitext(os.path.basename(src))
+            output = os.path.join(os.path.dirname(src),
+                                  f"{stem}_deobfuscated{ext or '.so'}")
+        output = os.path.abspath(os.path.expanduser(output))
+        if output == src:
+            raise ToolError("the output must not overwrite the input")
+        try:
+            report = deobfuscate_so(src, output, depth=depth)
+        except NativeError as e:
+            raise ToolError(str(e)) from None
+        report_path = os.path.splitext(output)[0] + ".report.json"
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=1)
+        patched = report["patched"]
+        by = collections.Counter(p["verdict"] for p in patched)
+        lines = [
+            f"wrote {output} ({report['seconds']} s)",
+            (f"conditional branches: {report['conditional_branches']}; "
+             f"patched {len(patched)}: {by['taken']} always taken (now b), "
+             f"{by['not-taken']} never taken (now nop), "
+             f"{by['same-destination']} with both sides at the same place "
+             "(now nop)"),
+            f"kept: {len(report['kept'])}",
+        ]
+        reasons = collections.Counter(k["reason"] for k in report["kept"])
+        lines += [f"  {n} x {r}" for r, n in reasons.most_common(6)]
+        funcs = collections.Counter(p["function"] or "?" for p in patched)
+        if funcs:
+            lines.append("most patched functions: " + ", ".join(
+                f"{f} ({n})" for f, n in funcs.most_common(8)))
+        lines.append(f"full report (every branch, proofs' assumptions): "
+                     f"{report_path}")
+        lines.append("The code computing the predicates stays in place, "
+                     "its result unused.")
+        return "\n".join(lines)
+
+
 REDEX_HELP = """
 redex-all (Redex with the DeoptfuscatorPass) is needed to deobfuscate; the
 other tools work without it. Get it from the release tarball (Linux x86_64),

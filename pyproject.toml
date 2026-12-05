@@ -27,6 +27,11 @@ dependencies = [
     "mcp>=1.21.2",
 ]
 
+[project.optional-dependencies]
+# deobfuscate-so (native code). angr's API changes between majors; the
+# provers use state.inspect.attrs, which 10.x has.
+native = ["angr>=10.0,<11"]
+
 [project.urls]
 Homepage = "https://github.com/Gyoonus/deoptfuscator"
 Issues = "https://github.com/Gyoonus/deoptfuscator/issues"

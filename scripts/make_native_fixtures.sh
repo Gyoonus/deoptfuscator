@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Build the native fixtures in tests/fixtures/native/:
+#
+#   cjson/libcjson.plain.so  cJSON at a pinned tag, ARM64, -O2
+#   cjson/libcjson.bcf.so    the same with bogus control flow on every block
+#                            (the original O-LLVM pass, run by the ollvm-pass
+#                            plugin for LLVM 18)
+#   cases/libcases.O{0,2}.so the soundness cases in cases/cases.c
+#
+#   scripts/make_native_fixtures.sh --fetch   # download sources (network)
+#   scripts/make_native_fixtures.sh           # build (offline)
+#
+# Needs clang-18, lld-18, llvm-18-dev (for the plugin), cmake, ninja and
+# an AArch64 glibc sysroot (Ubuntu: libc6-dev-arm64-cross
+# libgcc-13-dev-arm64-cross). The plugin seeds its random numbers from
+# /dev/urandom; two builds on Ubuntu 24.04 with clang 18.1.3 still gave
+# byte-identical libraries (with bcf_prob 100 every block is chosen).
+# Nothing is executed: the libraries are only compiled.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SRC=${SRC:-$ROOT/build/native-src}
+BUILD=${BUILD:-$ROOT/build/native-build}
+OUT=$ROOT/tests/fixtures/native
+
+CJSON_REPO=https://github.com/DaveGamble/cJSON
+CJSON_TAG=v1.7.18
+CJSON_COMMIT=acc76239bee01d8e9c858ae2cab296704e52d916
+OLLVM_REPO=https://github.com/lich4/ollvm-pass
+OLLVM_COMMIT=592f215f852e3957da01b2b15024dc63713a462e
+
+fetch() {  # repo commit dir
+    rm -rf "$3"
+    git init -q "$3"
+    git -C "$3" fetch -q --depth 1 "$1" "$2"
+    git -C "$3" checkout -q FETCH_HEAD
+}
+
+if [ "${1:-}" = --fetch ]; then
+    mkdir -p "$SRC"
+    fetch "$CJSON_REPO" "$CJSON_COMMIT" "$SRC/cjson"
+    fetch "$OLLVM_REPO" "$OLLVM_COMMIT" "$SRC/ollvm-pass"
+    echo "fetched into $SRC; now run $0 without --fetch"
+    exit 0
+fi
+
+for d in cjson ollvm-pass; do
+    [ -d "$SRC/$d" ] || { echo "missing $SRC/$d: run $0 --fetch" >&2; exit 1; }
+done
+[ "$(git -C "$SRC/cjson" rev-parse HEAD)" = "$CJSON_COMMIT" ]
+[ "$(git -C "$SRC/ollvm-pass" rev-parse HEAD)" = "$OLLVM_COMMIT" ]
+
+# The plugin. Its headers use std::filesystem without including it (they
+# build on macOS's libc++), hence -include.
+mkdir -p "$BUILD"
+LLVM_DIR=$(llvm-config-18 --cmakedir)
+cmake -G Ninja -S "$SRC/ollvm-pass/obfuscator" -B "$BUILD/plugin" \
+    -DLLVM_DIR="$LLVM_DIR" -DCMAKE_C_COMPILER=clang-18 \
+    -DCMAKE_CXX_COMPILER=clang++-18 "-DCMAKE_CXX_FLAGS=-include filesystem" \
+    > "$BUILD/plugin.log" 2>&1
+ninja -C "$BUILD/plugin" >> "$BUILD/plugin.log" 2>&1
+PLUGIN=$BUILD/plugin/Obfuscator.so
+
+CC=(clang-18 --target=aarch64-linux-gnu -fPIC -shared -fuse-ld=lld -g0)
+
+# The plugin reads policy.json from the working directory: bogus control
+# flow on every basic block of every function, once.
+WORK=$BUILD/work
+rm -rf "$WORK" && mkdir -p "$WORK"
+cp "$SRC/cjson/cJSON.c" "$SRC/cjson/cJSON.h" "$WORK/"
+cat > "$WORK/policy.json" <<'EOF'
+{
+  "policy_map": {
+    "bcf": {"enable_bcf": true, "bcf_prob": 100, "bcf_times": 1}
+  },
+  "policies": [{"module": "/.*", "func": ".*", "policy": "bcf"}]
+}
+EOF
+
+mkdir -p "$OUT/cjson" "$OUT/cases"
+(cd "$WORK" && "${CC[@]}" -O2 cJSON.c -o "$OUT/cjson/libcjson.plain.so")
+(cd "$WORK" && "${CC[@]}" -O2 -fpass-plugin="$PLUGIN" cJSON.c \
+    -o "$OUT/cjson/libcjson.bcf.so" 2> "$BUILD/bcf.log")
+grep -c "run bcf" "$BUILD/bcf.log" | sed 's/^/functions obfuscated: /'
+cp "$SRC/cjson/LICENSE" "$OUT/cjson/LICENSE"
+
+for opt in O0 O2; do
+    "${CC[@]}" "-$opt" "$OUT/cases/cases.c" -o "$OUT/cases/libcases.$opt.so"
+done
+ls -l "$OUT"/cjson/*.so "$OUT"/cases/*.so

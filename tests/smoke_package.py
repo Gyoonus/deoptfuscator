@@ -3,8 +3,9 @@
 from `python -m build`), not of the source tree: it runs the `deoptfuscator`
 command found next to this Python, or on PATH, on a copy of the 2buntu
 fixture, and talks to `deoptfuscator mcp` over stdio as an agent's client
-does. `deobfuscate` is checked too when redex-all is on PATH or in $REDEX.
-Nothing is executed on a device: the fixture is only parsed.
+does. `deobfuscate` is checked too when redex-all is on PATH or in $REDEX,
+and `deobfuscate-so` on a native fixture (or its message when the [native]
+extra is not installed). Nothing is executed: the fixtures are only parsed.
 
 Run: python -m pip install dist/*.whl && python tests/smoke_package.py
 """
@@ -18,6 +19,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE = os.path.join(HERE, "fixtures", "2buntu", "obfuscated.apk")
+NATIVE = os.path.join(HERE, "fixtures", "native", "cases", "libcases.O2.so")
 HELPER = "Lo/ˎˎ;"  # SQLiteOpenHelper of the "twobuntu" database
 
 
@@ -73,7 +75,7 @@ def main():
         expect(run(cmd, "show", apk, HELPER, "--outline"),
                "Lcom/twobuntu/db/ArticleHelper;", "rename")
         tools, text = asyncio.run(mcp_session(cmd, apk))
-        expect(" ".join(sorted(tools)), "deobfuscate", "mcp: tools listed")
+        expect(" ".join(sorted(tools)), "deobfuscate_so", "mcp: tools listed")
         expect(text, "CREATE TABLE article", "mcp: show")
         if os.environ.get("REDEX") or shutil.which("redex-all"):
             expect(run(cmd, "deobfuscate", apk), "counter fields removed: 146",
@@ -84,6 +86,15 @@ def main():
                    "deobfuscated copy keeps the names")
         else:
             print("skip deobfuscate (no redex-all)")
+        lib = os.path.join(tmp, "libcases.so")
+        shutil.copyfile(NATIVE, lib)
+        out = subprocess.run([cmd, "deobfuscate-so", lib], capture_output=True,
+                             text=True, check=False)
+        if out.returncode == 0:
+            expect(out.stdout, "patched", "deobfuscate-so")
+        else:
+            expect(out.stderr, "pip install 'deoptfuscator[native]'",
+                   "deobfuscate-so without the [native] extra")
     finally:
         shutil.rmtree(tmp)
     print("all ok")

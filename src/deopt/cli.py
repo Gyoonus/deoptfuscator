@@ -11,8 +11,8 @@ import sys
 
 from . import __version__
 
-COMMANDS = ("mcp", "deobfuscate", "overview", "classes", "show", "search",
-            "xrefs", "rename", "export")
+COMMANDS = ("mcp", "deobfuscate", "deobfuscate-so", "overview", "classes",
+            "show", "search", "xrefs", "rename", "export")
 
 HELP = f"""\
 Deoptfuscator {__version__}: undo counter-based control-flow obfuscation in
@@ -25,6 +25,10 @@ Android apps and read their code. Nothing is installed or run.
   deoptfuscator deobfuscate APK [-o OUT] [--config default|aggressive|FILE]
       As the agent's tool: writes APK_deobfuscated.apk (unsigned) and a
       report next to APK, and prints a summary.
+  deoptfuscator deobfuscate-so LIB.so [-o OUT] [--depth N]
+      Native code (ARM64 ELF, research prototype; needs deoptfuscator[native]):
+      patches the conditional branches it proves constant (O-LLVM-style
+      bogus control flow) into LIB_deobfuscated.so, with a report.
   deoptfuscator overview APK
   deoptfuscator classes APK [QUERY]
   deoptfuscator show APK TARGET [--outline]
@@ -61,6 +65,11 @@ def main(argv=None):
     s.add_argument("-o", "--output")
     s.add_argument("--config", default="default",
                    help="default, aggressive or a Redex config file")
+    s = sub.add_parser("deobfuscate-so")
+    s.add_argument("lib")
+    s.add_argument("-o", "--output")
+    s.add_argument("--depth", type=int, default=3,
+                   help="blocks the path prover goes back (default 3)")
     s = sub.add_parser("overview")
     s.add_argument("apk")
     s = sub.add_parser("classes")
@@ -107,6 +116,8 @@ def main(argv=None):
     calls = {
         "deobfuscate": lambda: ws.deobfuscate(args.apk, args.output,
                                               args.config),
+        "deobfuscate-so": lambda: ws.deobfuscate_so(args.lib, args.output,
+                                                    args.depth),
         "overview": lambda: ws.overview(args.apk),
         "classes": lambda: ws.list_classes(args.apk, args.query, args.limit,
                                            args.offset),

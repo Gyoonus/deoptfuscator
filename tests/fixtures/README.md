@@ -1,7 +1,8 @@
 # Test fixtures
 
 All fixtures are used for static analysis only: they are rewritten by
-Deoptfuscator and disassembled with `dexdump`, never executed.
+Deoptfuscator and disassembled (`dexdump` for apps, capstone for native
+libraries), never executed.
 
 ## `2buntu/`: counter-based control-flow obfuscation
 
@@ -85,3 +86,35 @@ Full commit hashes are in `apps.tsv`.
   uses (`scripts/fixtures/compat/`), plus a placeholder for
   `BundleDecompiler`. Obfuscapk only checks that it exists; it is needed for
   `.aab` inputs only.
+
+## `native/`: bogus control flow in ARM64 libraries
+
+Made by [scripts/make_native_fixtures.sh](../../scripts/make_native_fixtures.sh)
+(`--fetch` downloads the sources, then a run without it builds offline).
+Used by [../test_native.py](../test_native.py).
+
+| File | What it is |
+|---|---|
+| `cjson/libcjson.plain.so` | [cJSON](https://github.com/DaveGamble/cJSON) v1.7.18 (`acc7623`), `cJSON.c` built for ARM64 Linux (glibc) with clang 18, `-O2 -fPIC -shared` |
+| `cjson/libcjson.bcf.so` | The same, with bogus control flow on every basic block of every function (`bcf_prob` 100, `bcf_times` 1). It has 102 function symbols in `.text` against the plain build's 90: the compiler inlined differently |
+| `cjson/expected.json` | Metrics of both (`tests/elfmetrics.py`) and the results the test holds the tool to |
+| `cjson/LICENSE` | cJSON's MIT license |
+| `cases/cases.c` | Soundness cases written for this repository (MIT, as the repository) |
+| `cases/libcases.O0.so`, `libcases.O2.so` | `cases.c` built at `-O0` and `-O2` |
+
+- The obfuscator is the original O-LLVM bogus control flow pass, as ported
+  to LLVM 18's new pass manager by
+  [lich4/ollvm-pass](https://github.com/lich4/ollvm-pass) (its
+  `obfuscator` plugin, commit `592f215`). It is used as a build tool only;
+  none of its code is in this repository. That repository has no license
+  file; the pass's source files carry the University of Illinois/NCSA
+  header of O-LLVM.
+- The pass replaces always-true branches with
+  `y < 10 || x * (x - 1) % 2 == 0` over two global `int`s, and adds a
+  copy of the block with junk instructions on the never-taken side. After
+  `-O2` the junk side usually becomes a self-loop (`b .`), which
+  `elfmetrics.py` counts.
+- The libraries keep their symbol tables so that reports name functions.
+  The test does not need them. TODO: check the tool on a stripped build.
+- The plugin seeds its random numbers from `/dev/urandom`, but two builds
+  gave byte-identical libraries (Ubuntu 24.04, clang 18.1.3).
