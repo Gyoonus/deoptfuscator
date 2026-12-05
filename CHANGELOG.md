@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format follows
 - `tests/fixtures/2buntu/`: `LICENSE` (the app's MIT license),
   `LICENSE.Apache-2.0` and `NOTICE.txt` (the upstream source, bundled
   libraries and fonts, and what is still unknown).
+- README: results on the Obfuscapk fixture. Redex's own cleanup removes
+  every branch that `ArithmeticBranch`, `Goto` and `Reorder` insert, and
+  the Limitations section now says so.
 - README: an animated demo on the first screen (`docs/demo.gif`), made from
   real output by `scripts/make_demo.py`. The agent setup now comes first in
   the quick start.

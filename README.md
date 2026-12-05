@@ -241,6 +241,22 @@ On the obfuscated 2buntu app in
 v2 proves all 585 predicates safe to fold and leaves one candidate field
 alone, a real program field.
 
+On an app obfuscated with [Obfuscapk](https://github.com/ClaudiuGeorgiu/Obfuscapk)'s
+control-flow obfuscators (`ArithmeticBranch`, `Goto`, `Reorder`):
+ringdroid, in [tests/fixtures/obfuscapk](tests/fixtures/obfuscapk/RESULTS.md):
+
+|                       | original | obfuscated | v2 on original | v2 on obfuscated |
+|-----------------------|---------:|-----------:|---------------:|-----------------:|
+| conditional branches  |      394 |        592 |            388 |          **388** |
+| instructions          |    9,424 |     32,231 |          9,062 |            9,064 |
+| mean method size      |     21.8 |       74.4 |           20.9 |             20.9 |
+
+These predicates are not counter-based, so DeoptfuscatorPass resolves none
+of them. The rest of the default pipeline removes all 198 inserted
+branches: constant propagation, dead code elimination and the other
+cleanup passes. The obfuscated app ends with as many branches as
+the original one after the same cleanup.
+
 ## Building without Docker
 
 You need the Redex build dependencies (Ubuntu 22.04 or later):
@@ -264,9 +280,13 @@ changing the pass, re-running the script only recompiles the pass.
 
 ## Limitations
 
-* Only the counter-based opaque predicates described above are handled.
-  Other control-flow obfuscation techniques, identifier renaming, string
-  encryption, class encryption and layout obfuscation are not.
+* DeoptfuscatorPass handles the counter-based opaque predicates described
+  above. Predicates that constant propagation can fold on its own, such as
+  Obfuscapk's `ArithmeticBranch`, are removed by the rest of the pipeline
+  (see [Results](#results)). Other control-flow obfuscation (for example
+  control-flow flattening), identifier renaming, string encryption, class
+  encryption and layout obfuscation are not undone. The agent tools help
+  recover names, but they do not undo renaming in the APK.
 * The safety argument covers bytecode only: code that reads the counter fields
   through reflection or JNI would see them gone.
 * The output is signed with the debug key in `deoptfuscator.keystore`
