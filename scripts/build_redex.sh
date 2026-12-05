@@ -9,6 +9,7 @@
 # after changing the pass only recompiles the pass and relinks.
 #
 # Needs the Redex build dependencies; see the Dockerfile for the package list.
+# On macOS: Xcode command line tools and `brew install cmake ninja boost jsoncpp`.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,13 +27,19 @@ fi
 rm -rf "$SRC/opt/deoptfuscator"
 cp -r "$ROOT/redex-pass" "$SRC/opt/deoptfuscator"
 
-GENERATOR=()
+ARGS=()
 if command -v ninja > /dev/null; then
-  GENERATOR=(-G Ninja)
+  ARGS+=(-G Ninja)
+fi
+# Without ZLIB_HOME, Redex's FindZlib only looks for libz.a and libz.so. On
+# macOS, point it at the SDK, whose zlib is libz.tbd (the system library).
+if [ "$(uname -s)" = Darwin ] && [ -z "${ZLIB_HOME:-}" ]; then
+  ARGS+=("-DZLIB_HOME=$(xcrun --show-sdk-path)/usr")
 fi
 # Redex collects its sources with file(GLOB), so configure again to pick up
 # the pass.
-cmake -S "$SRC" -B "$BUILD" "${GENERATOR[@]}" -DCMAKE_BUILD_TYPE=Release \
+cmake -S "$SRC" -B "$BUILD" "${ARGS[@]}" -DCMAKE_BUILD_TYPE=Release \
   ${REDEX_CMAKE_ARGS:-}
-cmake --build "$BUILD" --target redex-all -j "${JOBS:-$(nproc)}"
+cmake --build "$BUILD" --target redex-all \
+  -j "${JOBS:-$(getconf _NPROCESSORS_ONLN)}"
 echo "built: $BUILD/redex-all"
