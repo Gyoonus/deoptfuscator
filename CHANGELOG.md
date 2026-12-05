@@ -25,8 +25,8 @@ All notable changes to this project are documented here. The format follows
   `deoptfuscator` subcommand (`deoptfuscator deobfuscate APK` included).
   `tests/test_agent.py` covers them.
 - PyPI packaging: the `pypi` workflow publishes the package for a `v2*` tag
-  with trusted publishing (not run yet: Actions is locked for the account;
-  see `docs/releasing.md`). The `package` job in `ci` builds the wheel and
+  with trusted publishing (not run yet: it runs for the next `v2*` tag; see
+  `docs/releasing.md`). The `package` job in `ci` builds the wheel and
   runs `tests/smoke_package.py` on it. The README is rewritten for PyPI at
   build time (relative links to GitHub).
 - `tests/fixtures/2buntu/`: `LICENSE` (the app's MIT license),
@@ -41,8 +41,7 @@ All notable changes to this project are documented here. The format follows
 - `pyproject.toml`: the `deoptfuscator` Python package and command,
   installable with `uvx --from git+https://github.com/Gyoonus/deoptfuscator`.
 - `macos` workflow: builds and packages `redex-all` on Apple silicon and runs
-  the golden test with the packaged binary (not run yet: Actions is locked
-  for the account).
+  the golden test with the packaged binary (first passed on 2026-12-05).
 - `CLAUDE.md` with the project's scope of work, build and test notes.
 - `scripts/sandbox/`: scripts for an isolated KVM analysis VM whose egress is
   limited to `api.anthropic.com` (not yet run; see its README).
@@ -62,7 +61,9 @@ All notable changes to this project are documented here. The format follows
   macOS; tarballs are named after the platform.
 - Release workflow: can be run by hand for an existing tag
   (`workflow_dispatch`), lowercases the GHCR image name, uses
-  `RELEASE_NOTES_<tag>.md` for new releases when present.
+  `RELEASE_NOTES_<tag>.md` for new releases when present. It also builds
+  the macOS (Apple silicon) tarball with the `macos` workflow and attaches
+  it to the release.
 
 ## [v2] - 2026-12-01
 

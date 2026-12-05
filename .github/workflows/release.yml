@@ -1,8 +1,9 @@
 name: release
 
 # Publishes a release for a tag such as v2 or v2.1: the Docker image to GHCR
-# (ghcr.io/<owner>/<repo>:<tag> and :latest) and a Linux x86_64 tarball on
-# the GitHub Release. Runs when such a tag is pushed, or by hand for an
+# (ghcr.io/<owner>/<repo>:<tag> and :latest), and a Linux x86_64 and a macOS
+# (Apple silicon) tarball on the GitHub Release. Runs when such a tag is
+# pushed, or by hand for an
 # existing tag (Actions > release > Run workflow), e.g. when the release was
 # created on the web while Actions could not run. The workflow file comes from
 # the branch it is run from; the source that is built comes from the tag.
@@ -87,3 +88,32 @@ jobs:
             gh release create "$TAG" dist/*.tar.gz \
               --title "Deoptfuscator $TAG" "${notes[@]}"
           fi
+
+  # The macOS tarball, built, packaged and golden-tested on Apple silicon by
+  # macos.yml (tags from v2.1 on: v2's scripts do not build on macOS). It is
+  # attached to the release by the next job, so a failure here leaves the
+  # Linux tarball and the image published.
+  macos:
+    uses: ./.github/workflows/macos.yml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ inputs.tag || github.ref }}
+      version: ${{ inputs.tag || github.ref_name }}
+
+  macos-upload:
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: deoptfuscator-macos-arm64
+          path: dist
+
+      - name: Attach the macOS tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: gh release upload "$TAG" dist/*.tar.gz --clobber
