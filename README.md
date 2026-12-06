@@ -144,12 +144,14 @@ if `/mcp` shows the server failed or still reconnecting, run
 `uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator --version`
 once in a terminal, then reconnect.
 `deobfuscate` also needs `redex-all` on `PATH` or in `$REDEX`, from the
-release tarball (Linux x86_64) or [built from source](#building-without-docker).
-There is no macOS build of `redex-all` yet: on a Mac, deobfuscate with the
-Docker image (not yet tested on macOS) and point the other tools at its
-output. Platform overrides are recognized with the Android SDK's
-`android.jar`, found through `ANDROID_HOME` (without it, only
-`java.lang.Object`'s methods are known).
+[release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
+for Linux x86_64 or macOS (Apple silicon, macOS 15 or later), or
+[built from source](#building-without-docker). The macOS binaries are not
+notarized: download the tarball with `curl` or `gh`, or after a browser
+download run `xattr -dr com.apple.quarantine` on the extracted directory.
+Platform overrides are recognized with the Android SDK's `android.jar`,
+found through `ANDROID_HOME` (without it, only `java.lang.Object`'s
+methods are known).
 
 Every tool is also a command, for agents that only have a shell:
 
