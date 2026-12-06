@@ -34,8 +34,9 @@ Set up once (done on 2026-12-06; v2.1 was the first upload):
 
 Then, for each release:
 
-1. Set `__version__` in `src/deopt/__init__.py` to the release, for example
-   `2.1.0`, and move the CHANGELOG's Unreleased entries under it.
+1. Set `__version__` in `src/deopt/__init__.py` and both versions in
+   `server.json` to the release, for example `2.1.0`, and move the
+   CHANGELOG's Unreleased entries under it.
 2. Commit, tag `v2.1` and push the tag. Creating the release on the web
    with a new tag works too (v2.1 was released that way from a phone):
    `release.yml` then fills its notes from `RELEASE_NOTES_<tag>.md` if
@@ -65,17 +66,28 @@ number.
 
 ## 2. MCP Registry
 
-TODO: not done. The official MCP Registry lists a server from a
-`server.json` that is published with the registry's `mcp-publisher` tool,
-and it checks that the PyPI package belongs to the publisher. Three things
-have not been checked against the registry's current documentation:
+The official MCP Registry (registry.modelcontextprotocol.io, in preview)
+lists the server from `server.json`, as `io.github.Gyoonus/deoptfuscator`.
+The `mcp-registry` job of `pypi.yml` publishes it after each PyPI upload,
+following the registry's docs (`docs/modelcontextprotocol-io/` in
+github.com/modelcontextprotocol/registry, read on 2026-12-06):
 
-- the exact `server.json` schema;
-- how it checks ownership of a PyPI package (it may need a line in the
-  README, which would then have to be in the package before upload);
-- the namespace (`io.github.<user>/deoptfuscator`).
+- It logs in with GitHub's OIDC token (`mcp-publisher login github-oidc`),
+  which grants `io.github.<repository_owner>/*`. The registry compares
+  names as they are, so the name must spell the owner `Gyoonus`; the job
+  checks this first.
+- The registry checks that the PyPI release's description, which is the
+  README, contains `mcp-name: io.github.Gyoonus/deoptfuscator`. The README
+  carries it in an HTML comment. 2.1.0 was uploaded without it, so 2.1.1
+  is the first version that can be listed.
+- `mcp-publisher` is pinned (v1.8.1) and its signature is checked with
+  cosign, as in the docs' example workflow.
+- `server.json`'s versions must equal `__version__`: the `build` job
+  refuses the tag otherwise, and `tests/test_agent.py` checks it.
 
-The package has to be on PyPI first: it is since v2.1.
+If only the `mcp-registry` job fails, re-run that job alone: PyPI refuses a
+second upload of the same version. Not checked: whether the registry
+accepts the same version twice.
 
 ## 3. macOS tarball and Homebrew
 
@@ -98,8 +110,18 @@ at a time, until each was approved. `xattr -dr com.apple.quarantine <dir>`
 clears them all at once. `INSTALL.txt` says so first, and the driver adds that
 command to the error when `redex-all` fails on a quarantined bundle.
 
-- TODO: a Homebrew tap that installs from that tarball (brew downloads are
-  not quarantined).
+The Homebrew tap is [Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap):
+`brew install gyoonus/tap/deoptfuscator`. Its formula installs the macOS
+tarball, puts `redex-all` on `PATH` (where the agent tools find it) and
+adds a `deoptfuscator` command that runs the PyPI package at the formula's
+version with `uvx`. Brew downloads are not quarantined. For each release,
+set the formula's `url`, `version` (the PyPI version) and `sha256` (of the
+macOS tarball) and push to the tap's `main`.
+
+- TODO: not yet installed on a Mac. The formula's Ruby syntax was checked,
+  but not `brew audit` or `brew style`; it points at v2.1 (PyPI 2.1.0).
+- TODO: update the tap from `release.yml`. That needs a token that can
+  push to the tap, stored as a secret; none is set up.
 - TODO: notarization would remove the dialogs for browser downloads too. It
   needs an Apple Developer account (Developer ID certificate) and its
   credentials as secrets of the `macos` workflow; nothing is set up.

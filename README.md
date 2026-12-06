@@ -1,5 +1,7 @@
 # Deoptfuscator
 
+<!-- mcp-name: io.github.Gyoonus/deoptfuscator -->
+
 [![CI](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Gyoonus/deoptfuscator)](https://github.com/Gyoonus/deoptfuscator/releases/latest)
 
