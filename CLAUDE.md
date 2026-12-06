@@ -27,7 +27,7 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher (`[native]` extra) |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher (`[native]` extra) |
 | `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the fold's rules (`mutate.py`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
@@ -155,7 +155,9 @@ and kept candidates must have a reason.
   writing w8 and reading nothing (use `Liveness.effects()`, from VEX).
   Each rule of a fold needs a `keep_*` case in `cases/fold.S` (ARM64) or
   `cases/fold_x86_64.S` that fails when the rule is removed, and a mutation
-  in `experiments/native_bcf/mutate.py` that shows it. On x86-64, a partial
+  in `experiments/native_bcf/mutate.py` that shows it. The same holds for
+  each rule of `stack.py`, with its cases in `cases/stack.S` and
+  `cases/stack_x86_64.S`. On x86-64, a partial
   register write (`mov cl, 1`) reads the rest of the register and changes
   it; do not let CFGFast scan gaps there (it decodes from the middle of
   instructions). Add a function to `libc.py` only with its C11 prototype

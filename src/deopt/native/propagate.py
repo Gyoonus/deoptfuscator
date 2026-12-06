@@ -1,14 +1,18 @@
 """Propagation prover: symbolic register values carried over the CFG.
 
 Every live block entry gets, for each register, either one expression that
-holds on every live way in, or a fresh symbol phi_<block>_<reg>. Memory
-loads give symbols ld_<insn>_<n>; stores are dropped. A symbol made at a
-block names the value of that block's latest execution, so on entry to the
-block any value that mentions one of its symbols is replaced by a phi (it
-would be a copy from an earlier execution). The branch at the end of a
-block is constant if its guard over these expressions is valid or
-unsatisfiable; no path condition is used, so the result holds on every
-path.
+holds on every live way in, or a fresh symbol phi_<block>_<reg> (fphi_ if
+one of the values may be an address in the function's stack frame). So
+does every stack slot (stack.py): memory at a known offset from the stack
+pointer at the function's start, while the frame's addresses stay in the
+function. Other memory loads give symbols ld_<insn>_<n> (fld_ if the value
+may be an address in the frame), and other stores are dropped. A symbol
+made at a block names the value of that block's latest execution, so on
+entry to the block any value that mentions one of its symbols is replaced
+by a phi (it would be a copy from an earlier execution). The branch at
+the end of a block is constant if its guard over these expressions is
+valid or unsatisfiable; no path condition is used, so the result holds on
+every path.
 
 This proves predicates whose inputs are computed blocks earlier and carried
 through loops that do not change them, which bounded paths cannot reach.
@@ -20,6 +24,7 @@ from angr import claripy
 
 from .arch import arch_of
 from .common import blank_state, feasible_sides, registers, same
+from .stack import Frames
 
 TOP = object()
 MAX_DEPTH = 48  # larger expressions become a phi
@@ -37,6 +42,21 @@ class Propagator:
         self.consts = {}  # expression hash -> its only value, or None
         self.errors = collections.Counter()  # blocks angr could not run
         self.load_address = {}  # ld_ symbol -> the constant address read
+        # Stack slots (stack.py) on entry to each block, and whether the
+        # frame may have escaped.
+        self.frames = Frames(self.sp, self.arch.callee_saved)
+        self.slots = {}
+        self.escaped = {}
+        # Blocks where a frame starts: function starts entered with a new
+        # frame (the target of a call, or a function symbol).
+        obj = proj.loader.main_object
+        calls = {m.addr for n, m, d in graph.cfg.model.graph.edges(data=True)
+                 if d.get("jumpkind") == "Ijk_Call"}
+        symbols = {sym.rebased_addr for sym in obj.symbols
+                   if sym.is_function and sym.rebased_addr}
+        self.frame_starts = {a for a in graph.func_starts
+                             if (a in calls or a in symbols)
+                             and a not in graph.unsafe}
 
     def _fold(self, v):
         """v, or the constant it equals for every assignment. Two paths
@@ -52,8 +72,9 @@ class Propagator:
         c = self.consts[key]
         return v if c is None else claripy.BVV(c, v.size())
 
-    def _phi(self, addr, reg):
-        return claripy.BVS(f"phi_{addr:x}_{reg.name}", reg.size * 8,
+    def _phi(self, addr, reg, derived=False):
+        prefix = "fphi_" if derived else "phi_"
+        return claripy.BVS(f"{prefix}{addr:x}_{reg.name}", reg.size * 8,
                            explicit_name=True)
 
     def _known_op(self, addr, vals):
@@ -66,31 +87,35 @@ class Propagator:
         return vals
 
     def _loads(self):
-        """A load_symbol for one execution of a block: the n-th load of an
-        instruction is ld_<insn>_<n> (ldp loads twice). Constant addresses
-        are recorded in load_address."""
+        """A load_symbol for one execution of a block: a stack slot's
+        value, or a symbol; the n-th load of an instruction is
+        ld_<insn>_<n> (ldp loads twice). Constant addresses are recorded in
+        load_address."""
         counts = {}
 
         def load(s, n, address):
             ins = s.scratch.ins_addr
             k = counts.get(ins, 0)
             counts[ins] = k + 1
-            name = f"ld_{ins:x}_{k}"
-            if not address.symbolic:
-                self.load_address[name] = (address.concrete_value, n)
-            return claripy.BVS(name, n * 8, explicit_name=True)
+
+            def symbol(prefix):
+                name = f"{prefix}{ins:x}_{k}"
+                if not address.symbolic:
+                    self.load_address[name] = (address.concrete_value, n)
+                return claripy.BVS(name, n * 8, explicit_name=True)
+            return self.frames.load(s, n, address, symbol)
         return load
 
     @staticmethod
     def _made_at(node):
         lo, hi = node.addr, node.addr + node.size
-        tag = f"phi_{node.addr:x}_"
+        tags = (f"phi_{node.addr:x}_", f"fphi_{node.addr:x}_")
 
         def made_here(v):
             for name in v.variables:
-                if name.startswith(tag):
+                if name.startswith(tags):
                     return True
-                if (name.startswith("ld_")
+                if (name.startswith(("ld_", "fld_"))
                         and lo <= int(name.split("_")[1], 16) < hi):
                     return True
             return False
@@ -99,7 +124,9 @@ class Propagator:
     def _step(self, node):
         self.steps += 1
         st = blank_state(self.proj, node.addr, self.entry[node.addr],
-                         self._loads())
+                         self._loads(), self.frames.store,
+                         self.frames.below_sp)
+        Frames.start(st, self.slots[node.addr], self.escaped[node.addr])
         try:
             return self.proj.factory.successors(
                 st, num_inst=len(node.instruction_addrs))
@@ -107,24 +134,55 @@ class Propagator:
             self.errors[f"{type(e).__module__}.{type(e).__name__}"] += 1
             return None
 
-    def _merge(self, node, incoming):
-        """Merge incoming {register: expression or TOP} into the entry of
-        node. True if the entry changed."""
+    def _merge(self, node, incoming, slots, escaped):
+        """Merge incoming {register: expression or TOP} and stack slots
+        into the entry of node. True if the entry changed."""
         made_here = self._made_at(node)
+        derived = self.frames.derived
         cur = self.entry.get(node.addr)
         new = {}
         for r in self.regs:
             v = incoming[r.name]
             if v is TOP or v.depth > MAX_DEPTH or made_here(v):
-                v = self._phi(node.addr, r)
+                v = self._phi(node.addr, r, v is not TOP and derived(v))
             if cur is not None and not same(cur[r.name], v):
-                v = self._phi(node.addr, r)
+                v = self._phi(node.addr, r,
+                              derived(cur[r.name]) or derived(v))
             new[r.name] = v
         new = self._known_op(node.addr, new)
-        if cur is not None and all(same(cur[k], new[k]) for k in new):
+
+        def phi(prefix, key, size):
+            return Frames.phi_symbol(prefix, node.addr, key, size)
+        escaped = escaped or (cur is not None and self.escaped[node.addr])
+        new_slots = {}
+        if not escaped:
+            slots = {k: (phi("fphi_" if derived(v) else "phi_", k, v.size())
+                         if v.depth > MAX_DEPTH or made_here(v) else v)
+                     for k, v in slots.items()}
+            new_slots = (slots if cur is None
+                         else self.frames.merge(self.slots[node.addr], slots,
+                                                phi))
+            if new_slots is None:
+                escaped, new_slots = True, {}
+        if (cur is not None and all(same(cur[k], new[k]) for k in new)
+                and escaped == self.escaped[node.addr]
+                and new_slots.keys() == self.slots[node.addr].keys()
+                and all(same(self.slots[node.addr][k], v)
+                        for k, v in new_slots.items())):
             return False
         self.entry[node.addr] = new
+        self.slots[node.addr] = new_slots
+        self.escaped[node.addr] = escaped
         return True
+
+    def _out(self, s):
+        """Register values, slots and whether the frame escaped, at the
+        end of successor s."""
+        self.frames.below_sp(s)
+        vals = {r.name: self._fold(s.registers.load(r.name))
+                for r in self.regs}
+        slots = {k: self._fold(v) for k, v in s.globals["slots"].items()}
+        return vals, slots, s.globals["escaped"]
 
     def solve(self):
         g = self.g
@@ -133,6 +191,12 @@ class Propagator:
             if n.addr in g.live and n.addr in g.roots and n.block:
                 self.entry[n.addr] = self._known_op(
                     n.addr, {r.name: self._phi(n.addr, r) for r in self.regs})
+                self.slots[n.addr] = {}
+                # Other roots may be entered with addresses in the frame
+                # anywhere.
+                self.escaped[n.addr] = n.addr not in self.frame_starts
+                if n.addr in self.frame_starts:
+                    self.frames.bases.add(f"phi_{n.addr:x}_{self.sp}")
                 work.append(n)
         queued = {n.addr for n in work}
         while work:
@@ -142,32 +206,36 @@ class Propagator:
             out = {}
             if succs is not None:
                 for s in succs.all_successors:
-                    vals = {r.name: self._fold(s.registers.load(r.name))
-                            for r in self.regs}
                     if s.history.jumpkind == "Ijk_Call":
-                        out["call"] = vals
+                        out["call"] = self._out(s)
                     elif (s.history.jumpkind == "Ijk_Boring"
                           and not s.regs.pc.symbolic):
-                        out[s.regs.pc.concrete_value] = vals
+                        out[s.regs.pc.concrete_value] = self._out(s)
+            top = {r.name: TOP for r in self.regs}
             for m, kind in g.cfg.model.get_successors_and_jumpkinds(
                     n, excluding_fakeret=False):
                 if (m.addr not in g.live or m.addr in g.roots
                         or (n.addr, m.addr) in g.dead or not m.block):
                     continue
                 if kind == "Ijk_Boring":
-                    vals = out.get(m.addr)
-                    inc = vals or {r.name: TOP for r in self.regs}
+                    # Unknown if angr could not run the block.
+                    inc, slots, escaped = out.get(m.addr, (top, {}, True))
                 elif kind == "Ijk_FakeRet":
-                    vals = out.get("call")
+                    vals, slots, escaped = out.get("call", (None, {}, True))
                     inc = {r.name: (vals[r.name] if vals and
                                     r.name in self.arch.callee_saved else TOP)
                            for r in self.regs}
                     if vals and self.arch.ret_sp:  # the return pops it
                         inc[self.sp] = self._fold(
                             vals[self.sp] + self.arch.ret_sp)
+                    # The callee may write every slot.
+                    escaped = (escaped or vals is None
+                               or self.frames.call_escapes(vals, slots))
+                    slots = {}
                 else:
                     continue
-                if self._merge(m, inc) and m.addr not in queued:
+                if (self._merge(m, inc, slots, escaped)
+                        and m.addr not in queued):
                     work.append(m)
                     queued.add(m.addr)
 

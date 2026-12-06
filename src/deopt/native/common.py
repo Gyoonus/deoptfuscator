@@ -31,10 +31,12 @@ def same(a, b):
                       and a.depth == b.depth)
 
 
-def blank_state(proj, addr, values, load_symbol):
+def blank_state(proj, addr, values, load_symbol, store=None, insn=None):
     """A state at addr with the given register values. Every load returns
     load_symbol(state, nbytes, address), where address is the expression
-    the code computed; stores go nowhere that is read."""
+    the code computed; stores go nowhere that is read, but are passed to
+    store(state, address, data, nbytes, condition) if given. insn(state)
+    is called at the start of every instruction."""
     st = proj.factory.blank_state(
         addr=addr,
         add_options={o.SYMBOL_FILL_UNCONSTRAINED_REGISTERS,
@@ -55,11 +57,17 @@ def blank_state(proj, addr, values, load_symbol):
         s.inspect.attrs.mem_read_expr = load_symbol(s, n, address.pop())
 
     def before_write(s):
+        if store is not None:
+            data = s.inspect.attrs.mem_write_expr
+            store(s, s.inspect.attrs.mem_write_address, data,
+                  data.size() // 8, s.inspect.attrs.mem_write_condition)
         s.inspect.attrs.mem_write_address = claripy.BVV(SCRATCH, 64)
 
     st.inspect.b("mem_read", when=BP_BEFORE, action=before_read)
     st.inspect.b("mem_read", when=BP_AFTER, action=after_read)
     st.inspect.b("mem_write", when=BP_BEFORE, action=before_write)
+    if insn is not None:
+        st.inspect.b("instruction", when=BP_BEFORE, action=insn)
     return st
 
 

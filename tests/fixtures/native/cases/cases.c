@@ -68,9 +68,10 @@ EXPORT int keep_reload_after_call(void)
     return 0;
 }
 
-/* A stack slot written then read: constant here, but proving it needs
- * memory, which the prover does not model; it must just leave it. */
-EXPORT int keep_volatile_stack(int a)
+/* A stack slot written then read (volatile, so that the compiler keeps
+ * the store and the load): nothing else can write it, as its address
+ * stays in the function (src/deopt/native/stack.py). */
+EXPORT int opaque_volatile_stack(int a)
 {
     volatile int v = 3;
     if (v == 3)

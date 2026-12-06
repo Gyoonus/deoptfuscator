@@ -1,0 +1,251 @@
+"""Stack slots: what a function stored in its own frame, for the
+propagation prover.
+
+A function's frame is the memory below the stack pointer at its start (a
+function start, a root in propagate.py, whose stack pointer is the symbol
+phi_<start>_<sp>). An address in it is that symbol plus a constant. A
+store there records the value in a slot; a load from a slot returns the
+value recorded, or a symbol that it records (memory nobody writes keeps
+its value). The slots of an execution are kept in its angr state
+(state.globals), so that each successor of a block has its own.
+
+Slots are dropped ("killed") where the memory may change in a way the
+prover does not follow:
+
+- below the stack pointer, at every instruction boundary: a signal handler
+  may write there (the red zone of x86-64 is not relied on);
+- at a call, all of them: the callee may write its stack arguments, which
+  the caller passes in its own frame;
+- at a store whose address is in the frame but not at a known offset (a
+  local array indexed by a register), all of them.
+
+This is sound only while no address in the frame exists outside the
+function's registers and slots: otherwise another thread, a signal handler
+or a callee may write the frame through it, and a load from memory may
+return it. Values that may be such addresses are recognized by their
+symbols: the frame's stack pointer, and the symbols named fphi_ (a merge
+of values one of which may be an address in a frame) and fld_ (a load that
+may return one). The frame "escapes", and no slot is kept on the paths
+that follow, when such a value
+
+- is stored outside the slots (heap, globals, or the frame at an unknown
+  offset);
+- is in a register a call may read (any but the callee-saved ones and the
+  flags), or in a slot at a call (it may be a stack argument);
+- is in a slot that is killed.
+
+Blocks entered from an unknown state (any other root, or an edge angr
+could not run) start escaped.
+
+What else this assumes (STACK in bcf.py): a function starts with nothing
+below its stack pointer in use; it uses no value left in memory it has not
+written as a pointer (a load from such memory is a plain ld_ symbol, even
+in the frame or above it); callees use the callee-saved registers only to
+restore them (a call does not count them as read), and keep no address in
+the caller's frame that it did not pass to them, such as that of a stack
+argument, after they return (the stack pointer is not counted as passed).
+"""
+
+from angr import claripy
+
+from .common import same
+
+FRAME_PREFIXES = ("fphi_", "fld_")
+MASK = (1 << 64) - 1
+
+
+def split(e):
+    """(symbol name, signed offset) if e is a 64-bit symbol plus a
+    constant, else None."""
+    if e.size() != 64:
+        return None
+    off, base = 0, None
+    work = [(e, 1)]
+    while work:
+        x, sign = work.pop()
+        if x.op == "BVV":
+            off += sign * x.concrete_value
+        elif x.op == "BVS":
+            if base is not None or sign != 1:
+                return None
+            base = next(iter(x.variables))
+        elif x.op == "__add__":
+            work.extend((a, sign) for a in x.args)
+        elif x.op == "__sub__" and len(x.args) == 2:
+            work.append((x.args[0], sign))
+            work.append((x.args[1], -sign))
+        else:
+            return None
+    if base is None:
+        return None
+    off &= MASK
+    return base, off - (1 << 64) if off >> 63 else off
+
+
+def _size(v):
+    return v.size() // 8
+
+
+class Frames:
+    """The frames of one solve: which symbols are the stack pointers at
+    function starts, and the rules above."""
+
+    def __init__(self, sp, callee_saved):
+        self.sp = sp                    # angr name of the stack pointer
+        self.callee_saved = callee_saved
+        self.bases = set()              # stack pointer symbols of frames
+
+    def derived(self, v):
+        """v may be an address in a frame."""
+        return any(n in self.bases or n.startswith(FRAME_PREFIXES)
+                   for n in v.variables)
+
+    # The state of one execution: state.globals["slots"] is a dict
+    # {(base, offset): value}, replaced and never changed in place (angr
+    # copies globals shallowly), and state.globals["escaped"] a bool.
+
+    @staticmethod
+    def start(st, slots, escaped):
+        st.globals["slots"] = {} if escaped else dict(slots)
+        st.globals["escaped"] = escaped
+
+    @staticmethod
+    def _escape(s):
+        s.globals["slots"] = {}
+        s.globals["escaped"] = True
+
+    def _kill(self, s, keys):
+        """Drop the slots at keys; the frame escapes if one may hold an
+        address in a frame."""
+        if not keys:
+            return
+        slots = s.globals["slots"]
+        if any(self.derived(slots[k]) for k in keys):
+            self._escape(s)
+        else:
+            s.globals["slots"] = {k: v for k, v in slots.items()
+                                  if k not in keys}
+
+    def _locate(self, address):
+        """(base, offset) if address is at a known offset from the stack
+        pointer at a function start."""
+        loc = split(address)
+        if loc is None or loc[0] not in self.bases:
+            return None
+        return loc
+
+    @staticmethod
+    def _overlapping(slots, base, off, n):
+        return [k for k, v in slots.items()
+                if k[0] == base and k[1] < off + n
+                and off < k[1] + _size(v)]
+
+    def store(self, s, address, data, n, condition):
+        if s.globals["escaped"]:
+            return
+        slots = s.globals["slots"]
+        derived = self.derived(data)
+        loc = self._locate(address)
+        if loc is not None:
+            base, off = loc
+            hit = self._overlapping(slots, base, off, n)
+            if off + n > 0 or not (condition is None or condition.is_true()):
+                # Above the frame (the return address, stack arguments,
+                # the caller's frame), or perhaps not written.
+                self._kill(s, hit)
+                if derived:
+                    self._escape(s)
+                return
+            # A slot overwritten in part keeps the rest, unknown.
+            self._kill(s, [k for k in hit
+                           if k[1] < off or off + n < k[1] + _size(slots[k])])
+            if s.globals["escaped"]:
+                return
+            slots = {k: v for k, v in s.globals["slots"].items()
+                     if k not in hit}
+            slots[(base, off)] = data
+            s.globals["slots"] = slots
+        elif self.derived(address):
+            self._kill(s, list(slots))
+            if derived:
+                self._escape(s)
+        elif derived:
+            self._escape(s)
+
+    def load(self, s, n, address, symbol):
+        """The value of an n-byte load at address; symbol(prefix) makes a
+        fresh one, named prefix + a name for the load."""
+        if s.globals["escaped"]:
+            return symbol("ld_")
+        slots = s.globals["slots"]
+        loc = self._locate(address)
+        if loc is not None:
+            base, off = loc
+            if off + n > 0:  # above the frame: no slot there
+                return symbol("ld_")
+            for (b, o), v in slots.items():
+                if b == base and o <= off and off + n <= o + _size(v):
+                    if _size(v) == n:
+                        return v
+                    lo = (off - o) * 8
+                    return v[lo + n * 8 - 1:lo]
+            hit = self._overlapping(slots, base, off, n)
+            if hit:
+                derived = any(self.derived(slots[k]) for k in hit)
+                return symbol("fld_" if derived else "ld_")
+            # Memory nobody wrote: it keeps the value read (below the
+            # stack pointer, the slot is dropped at the next instruction).
+            v = symbol("ld_")
+            s.globals["slots"] = {**slots, (base, off): v}
+            return v
+        if self.derived(address) and any(self.derived(v)
+                                         for v in slots.values()):
+            # In a frame at an unknown offset: it may read any slot.
+            return symbol("fld_")
+        return symbol("ld_")
+
+    def below_sp(self, s):
+        """Kill the slots below the stack pointer."""
+        if s.globals["escaped"] or not s.globals["slots"]:
+            return
+        sp = split(s.regs.sp)
+        self._kill(s, [k for k in s.globals["slots"]
+                       if sp is None or k[0] != sp[0] or k[1] < sp[1]])
+
+    def call_escapes(self, values, slots):
+        """True if the frame escapes at a call made with these register
+        values and slots."""
+        if any(self.derived(v) for v in slots.values()):
+            return True
+        return any(self.derived(v) for r, v in values.items()
+                   if r not in self.callee_saved and r != self.sp
+                   and not r.startswith("cc_"))
+
+    def merge(self, cur, inc, phi):
+        """The slots on entry to a block whose ways in so far give cur and
+        a new way gives inc; phi(prefix, key, size) makes a merged value.
+        None if the frame escapes."""
+        out = {}
+        for k in cur.keys() | inc.keys():
+            a, b = cur.get(k), inc.get(k)
+            derived = any(v is not None and self.derived(v) for v in (a, b))
+            if a is not None and b is not None:
+                if a.size() != b.size():
+                    # TODO: a slot written with two sizes (not seen yet).
+                    if derived:
+                        return None
+                    continue
+                out[k] = a if same(a, b) else phi(
+                    "fphi_" if derived else "phi_", k, a.size())
+            elif derived:
+                # Recorded on one way only: unknown, but it may hold an
+                # address in a frame.
+                v = a if a is not None else b
+                out[k] = phi("fphi_", k, v.size())
+        return out
+
+    @staticmethod
+    def phi_symbol(prefix, block, key, size):
+        base, off = key
+        return claripy.BVS(f"{prefix}{block:x}_{base}@{off}", size,
+                           explicit_name=True)

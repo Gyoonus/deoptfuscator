@@ -7,6 +7,8 @@ subdirectories).
 - cases: hand-written soundness cases. No branch of a keep_* function may
   be patched; the opaque predicates in opaque_* must be (at -O2), and the
   branches of fold_* (fold.S, fold_x86_64.S) folded as dead computations.
+  The stack cases (stack.S, stack_x86_64.S) have one branch in each
+  opaque_* function, decided by a stack slot.
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
@@ -49,6 +51,8 @@ FOLDS = {
                "fold_libc_prototype", "fold_long_jcc",
                "fold_side_on_target"},
 }
+STACK = {"opaque_stack_spill", "opaque_stack_other_memory",
+         "opaque_stack_frame_pointer", "opaque_stack_slot_part"}
 
 
 def changed_bytes(a, b):
@@ -143,7 +147,8 @@ class CasesTest(NativeTestCase):
         for arch in ARCHS:
             with self.subTest(arch=arch):
                 patched = self.check(arch, "libcases.O2.so")
-                for func in ("opaque_bcf", "opaque_across_call"):
+                for func in ("opaque_bcf", "opaque_across_call",
+                             "opaque_volatile_stack"):
                     self.assertIn(func, patched)
                     self.assertEqual({p["verdict"] for p in patched[func]},
                                      {"not-taken"}, patched[func])
@@ -157,6 +162,16 @@ class CasesTest(NativeTestCase):
                 for func in folds:
                     self.assertEqual({p["by"] for p in patched[func]},
                                      {"dead-computation"}, patched[func])
+
+    def test_stack_slots(self):
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched = self.check(arch, "libstack.so")
+                self.assertEqual(set(patched), STACK)
+                for func in STACK:
+                    self.assertEqual(
+                        [(p["verdict"], p["by"]) for p in patched[func]],
+                        [("not-taken", "propagation")], patched[func])
 
 
 @unittest.skipIf(os.environ.get("DEOPT_NATIVE_QUICK"), "DEOPT_NATIVE_QUICK")

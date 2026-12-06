@@ -7,8 +7,10 @@
 #                            plugin for LLVM 18)
 #   cases/libcases.O{0,2}.so the soundness cases in cases/cases.c
 #   cases/libfold.so          the folding cases in cases/fold.S
-#   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the folding cases in
-#                            cases/fold_x86_64.S)
+#   cases/libstack.so         the stack slot cases in cases/stack.S
+#   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the folding and
+#                            stack cases in cases/fold_x86_64.S and
+#                            cases/stack_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
@@ -102,5 +104,8 @@ done
 "${CC[@]}" -nostdlib "$OUT/cases/fold.S" -o "$OUT/cases/libfold.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/fold_x86_64.S" \
     -o "$OUT/cases/x86_64/libfold.so"
+"${CC[@]}" -nostdlib "$OUT/cases/stack.S" -o "$OUT/cases/libstack.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/stack_x86_64.S" \
+    -o "$OUT/cases/x86_64/libstack.so"
 ls -l "$OUT"/cjson/*.so "$OUT"/cjson/x86_64/*.so "$OUT"/cases/*.so \
     "$OUT"/cases/x86_64/*.so

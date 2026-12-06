@@ -29,12 +29,23 @@ ENTRY = (
     "anywhere.")
 LOADS = ("Loads from the GOT, and from the data objects its slots point to "
          "(within the size of their symbol), do not fault.")
+STACK = (
+    "A function's frame (the memory below the stack pointer at its start) "
+    "changes only by the function's own stores, and during its calls, "
+    "until an address in it is stored outside the frame or passed to a "
+    "call; memory below the current stack pointer may change at any time. "
+    "This holds when a function starts with nothing below its stack "
+    "pointer in use and uses no value left in memory it has not written "
+    "as a pointer, and when its callees use the callee-saved registers "
+    "only to restore them and keep no address in its frame that it did "
+    "not pass to them (such as that of a stack argument) after they "
+    "return.")
 
 
 def assumptions(arch):
     """The assumptions of a run on arch (an arch.Arch class)."""
     return [x for x in (ENTRY, arch.decoding, arch.calling_convention,
-                        arch.by_definition_assumption,
+                        STACK, arch.by_definition_assumption,
                         arch.prototype_assumption, LOADS, arch.lifter)
             if x]
 

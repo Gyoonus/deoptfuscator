@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Mutation tests of the dead-computation fold's rules.
+"""Mutation tests of the rules of the dead-computation fold and of the
+stack slots.
 
 Each mutation removes one rule from src/deopt/native (by editing the source
-text of liveness.py or arch.py in memory) and runs deobfuscate-so on the
-folding cases. A rule is covered when some keep_* branch gets patched
-without it. Some rules have no effect on one instruction set, and their
-mutations are expected to patch nothing there:
+text of arch.py, liveness.py, stack.py or propagate.py in memory) and runs
+deobfuscate-so on the folding cases (libfold.so) and the stack cases
+(libstack.so). A rule is covered when some keep_* branch gets patched
+without it (a fold mutation may also be caught by a stack case, as the
+stack cases have branches whose sides differ by a store). Some rules have
+no effect on one instruction set, or on any case, and their mutations are
+expected to patch nothing:
 
 - ARM64: division does not trap; no instruction writes part of a general
   register; no call reads al (trap-allowed, partial-as-write,
@@ -13,8 +17,15 @@ mutations are expected to patch nothing there:
 - Both: no instruction the fold allows on a skipped side writes a vector
   register (proto-no-vector); keep_libc_vector_argument in fold.S is
   there for when one does.
+- Both, stack slots: no case is a block entered from an unknown state
+  with addresses in the frame already out (stack-other-roots,
+  stack-unknown-edge: that needs a jump table or code angr cannot run);
+  a value made at a block cannot reach that block's entry on every way in
+  (stack-made-here: the first way in to be merged comes from outside the
+  loop, as for registers).
 
-Usage: mutate.py [LIB.so ...]   (default: both libfold.so fixtures)
+Usage: mutate.py [LIB.so ...]   (default: the libfold.so and libstack.so
+fixtures)
 """
 
 import os
@@ -24,8 +35,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CASES = os.path.join(ROOT, "tests", "fixtures", "native", "cases")
-LIBS = [os.path.join(CASES, "libfold.so"),
-        os.path.join(CASES, "x86_64", "libfold.so")]
+LIBS = [os.path.join(CASES, d, f"lib{n}.so")
+        for n in ("fold", "stack") for d in ("", "x86_64")]
+# Executed in this order: a module takes names from the ones before it.
+MODULES = ("arch", "stack", "liveness", "propagate")
 
 # name -> [(module, old source text, new)] or [("attr", class, name, added)]
 MUTATIONS = {
@@ -131,14 +144,131 @@ MUTATIONS = {
          ('    prototype_base = frozenset({"rsp", "d", "fs"}\n'
           '                               | {f"zmm{i}" for i in range(8)})'),
          '    prototype_base = frozenset({"rsp", "d", "fs"})')],
+    # Stack slots (stack.py). Slots kept across a call; below the stack
+    # pointer; at a store at an unknown offset in the frame.
+    "stack-call-keeps": [("propagate",
+                          ("                               or self.frames."
+                           "call_escapes(vals, slots))\n"
+                           "                    slots = {}\n"),
+                          ("                               or self.frames."
+                           "call_escapes(vals, slots))\n"))],
+    "stack-below-sp": [("stack",
+                        ("        if s.globals[\"escaped\"] or not "
+                         "s.globals[\"slots\"]:\n            return\n"
+                         "        sp = split(s.regs.sp)"),
+                        "        return\n        sp = split(s.regs.sp)")],
+    "stack-unknown-offset": [("stack",
+                              ("        elif self.derived(address):\n"
+                               "            self._kill(s, list(slots))"),
+                              ("        elif self.derived(address):\n"
+                               "            self._kill(s, [])"))],
+    # Slots above the frame (the caller's).
+    "stack-track-above": [
+        ("stack",
+         ("            if off + n > 0 or not (condition is None or "
+          "condition.is_true()):"),
+         "            if not (condition is None or condition.is_true()):"),
+        ("stack",
+         ("            if off + n > 0:  # above the frame: no slot there\n"
+          "                return symbol(\"ld_\")\n"), "")],
+    # The extraction of part of a slot taken from the wrong end.
+    "stack-endianness": [("stack", "                    return v[lo + n * "
+                          "8 - 1:lo]",
+                          ("                    return v[v.size() - lo - 1:"
+                           "v.size() - lo - n * 8]"))],
+    # Merges: two values kept as one.
+    "stack-merge-keeps": [("stack", "out[k] = a if same(a, b) else phi(",
+                           "out[k] = a if True else phi(")],
+    # Escapes: an address in the frame stored outside it (elsewhere, or
+    # above the frame), passed to a call in a register or a slot, in a
+    # slot that is dropped (or overwritten in part); and the values that
+    # may be such an address: a merge of registers or of slots, a slot on
+    # one way only, a load at an unknown offset or across slots.
+    "stack-escape-store": [("stack",
+                            ("        elif derived:\n            "
+                             "self._escape(s)\n\n    def load"),
+                            ("        elif derived:\n            pass\n\n"
+                             "    def load"))],
+    "stack-escape-above": [("stack",
+                            ("                self._kill(s, hit)\n"
+                             "                if derived:\n"
+                             "                    self._escape(s)\n"
+                             "                return\n"),
+                            ("                self._kill(s, hit)\n"
+                             "                return\n"))],
+    "stack-escape-call-regs": [("stack",
+                                ("        return any(self.derived(v) for r, "
+                                 "v in values.items()"),
+                                ("        return False and any(self.derived("
+                                 "v) for r, v in values.items()"))],
+    "stack-escape-call-slots": [("stack",
+                                 ("        if any(self.derived(v) for v in "
+                                  "slots.values()):\n            return True\n"
+                                  "        return any("),
+                                 "        return any(")],
+    "stack-kill-escapes": [("stack",
+                            ("        if any(self.derived(slots[k]) for k in "
+                             "keys):\n            self._escape(s)"),
+                            "        if False:\n            self._escape(s)")],
+    "stack-partial-escape": [("stack",
+                              ("            self._kill(s, [k for k in hit\n"
+                               "                           if k[1] < off or "
+                               "off + n < k[1] + _size(slots[k])])"),
+                              ("            s.globals[\"slots\"] = {\n"
+                               "                k: v for k, v in "
+                               "slots.items() if k not in hit\n"
+                               "                or off <= k[1] and k[1] + "
+                               "_size(v) <= off + n}"))],
+    "stack-fphi-regs": [("propagate",
+                         "        prefix = \"fphi_\" if derived else \"phi_\"",
+                         "        prefix = \"phi_\"")],
+    "stack-fphi-slots": [("stack",
+                          ("                    \"fphi_\" if derived else "
+                           "\"phi_\", k, a.size())"),
+                          "                    \"phi_\", k, a.size())")],
+    "stack-merge-one-way": [("stack",
+                             ("            elif derived:\n"
+                              "                # Recorded on one way only"),
+                             ("            elif False:\n"
+                              "                # Recorded on one way only"))],
+    "stack-fld-unknown": [("stack",
+                           ("            return symbol(\"fld_\")\n"
+                            "        return symbol(\"ld_\")"),
+                           ("            return symbol(\"ld_\")\n"
+                            "        return symbol(\"ld_\")"))],
+    "stack-fld-across": [("stack",
+                          ("                return symbol(\"fld_\" if "
+                           "derived else \"ld_\")"),
+                          "                return symbol(\"ld_\")")],
+    # Expected to have no effect (see above).
+    "stack-other-roots": [
+        ("propagate",
+         "                self.escaped[n.addr] = n.addr not in "
+         "self.frame_starts\n"
+         "                if n.addr in self.frame_starts:",
+         "                self.escaped[n.addr] = False\n"
+         "                if True:")],
+    "stack-unknown-edge": [("propagate",
+                            "out.get(m.addr, (top, {}, True))",
+                            "out.get(m.addr, (top, {}, False))")],
+    "stack-made-here": [("propagate",
+                         "if v.depth > MAX_DEPTH or made_here(v) else v)",
+                         "if v.depth > MAX_DEPTH else v)")],
 }
 
 
 def run_one(name, lib, out):
     sys.path.insert(0, os.path.join(ROOT, "src"))
-    from deopt.native import arch, deobfuscate_so, liveness
+    from deopt.native import (
+        arch,
+        deobfuscate_so,
+        liveness,
+        propagate,
+        stack,
+    )
 
-    modules = {"arch": arch, "liveness": liveness}
+    modules = {"arch": arch, "liveness": liveness, "stack": stack,
+               "propagate": propagate}
     srcs = {}
     for m in MUTATIONS[name]:
         if m[0] == "attr":
@@ -152,8 +282,12 @@ def run_one(name, lib, out):
             raise SystemExit(f"{name}: the code to mutate is not there: "
                              f"{old!r}")
         srcs[mod] = src.replace(old, new)
-    # arch first: liveness takes names from it.
-    for mod in sorted(srcs):
+    # A module after a changed one takes names from it again.
+    changed = [m for m in MODULES if m in srcs]
+    for mod in MODULES[MODULES.index(changed[0]):] if changed else ():
+        if mod not in srcs:
+            with open(modules[mod].__file__) as f:
+                srcs[mod] = f.read()
         exec(compile(srcs[mod], modules[mod].__file__, "exec"),  # noqa: S102
              modules[mod].__dict__)
     for m in MUTATIONS[name]:
