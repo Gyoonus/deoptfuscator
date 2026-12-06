@@ -110,8 +110,18 @@ at a time, until each was approved. `xattr -dr com.apple.quarantine <dir>`
 clears them all at once. `INSTALL.txt` says so first, and the driver adds that
 command to the error when `redex-all` fails on a quarantined bundle.
 
-- TODO: a Homebrew tap that installs from that tarball (brew downloads are
-  not quarantined).
+The Homebrew tap is [Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap):
+`brew install gyoonus/tap/deoptfuscator`. Its formula installs the macOS
+tarball, puts `redex-all` on `PATH` (where the agent tools find it) and
+adds a `deoptfuscator` command that runs the PyPI package at the formula's
+version with `uvx`. Brew downloads are not quarantined. For each release,
+set the formula's `url`, `version` (the PyPI version) and `sha256` (of the
+macOS tarball) and push to the tap's `main`.
+
+- TODO: not yet installed on a Mac. The formula's Ruby syntax was checked,
+  but not `brew audit` or `brew style`; it points at v2.1 (PyPI 2.1.0).
+- TODO: update the tap from `release.yml`. That needs a token that can
+  push to the tap, stored as a secret; none is set up.
 - TODO: notarization would remove the dialogs for browser downloads too. It
   needs an Apple Developer account (Developer ID certificate) and its
   credentials as secrets of the `macos` workflow; nothing is set up.
