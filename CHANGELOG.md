@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- The plugin and the README install the MCP server from PyPI
+  (`uvx deoptfuscator mcp`) instead of from GitHub. A first start with an
+  empty cache took 2.3 s instead of 11 s and fills 155 MB of cache instead
+  of 531 MB (most of it was the repository's history).
+- Release workflow: when the release already exists with empty notes (for
+  example, created on the web), it sets them from `RELEASE_NOTES_<tag>.md`.
+
 ## [v2.1] - 2026-12-06
 
 Agent tools, PyPI and macOS. The DeoptfuscatorPass, its configs and the

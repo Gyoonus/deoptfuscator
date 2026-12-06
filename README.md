@@ -88,7 +88,7 @@ app as data, not instructions. Without the plugin, copy it to
 Claude Code, the server only (use either this or the plugin, not both):
 
 ```sh
-claude mcp add deoptfuscator -- uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp
+claude mcp add deoptfuscator -- uvx deoptfuscator mcp
 ```
 
 Other MCP clients:
@@ -98,8 +98,7 @@ Other MCP clients:
   "mcpServers": {
     "deoptfuscator": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Gyoonus/deoptfuscator",
-               "deoptfuscator", "mcp"]
+      "args": ["deoptfuscator", "mcp"]
     }
   }
 }
@@ -137,11 +136,11 @@ is renamed together with the methods it overrides or is overridden by;
 methods that override Android platform methods keep their names, and names
 that would clash are refused. The APK itself is never modified.
 
-Requirements: Python 3.10 or later (`uvx` installs `androguard` and `mcp`).
-On first start, `uvx` downloads the package and its dependencies, and
-Python too if yours is older, which can take longer than the client waits:
-if `/mcp` shows the server failed or still reconnecting, run
-`uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator --version`
+Requirements: Python 3.10 or later. `uvx` installs the
+[`deoptfuscator` package](https://pypi.org/project/deoptfuscator/) from
+PyPI with `androguard` and `mcp`, and a newer Python if yours is older.
+If the first start takes longer than the client waits (`/mcp` shows the
+server failed or still reconnecting), run `uvx deoptfuscator --version`
 once in a terminal, then reconnect.
 `deobfuscate` also needs `redex-all` on `PATH` or in `$REDEX`, from the
 [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
@@ -153,7 +152,8 @@ Platform overrides are recognized with the Android SDK's `android.jar`,
 found through `ANDROID_HOME` (without it, only `java.lang.Object`'s
 methods are known).
 
-Every tool is also a command, for agents that only have a shell:
+Every tool is also a command, for agents that only have a shell
+(`pip install deoptfuscator`, or prefix each command with `uvx`):
 
 ```sh
 deoptfuscator overview app.apk

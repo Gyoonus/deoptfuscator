@@ -2,8 +2,7 @@
   "mcpServers": {
     "deoptfuscator": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Gyoonus/deoptfuscator",
-               "deoptfuscator", "mcp"]
+      "args": ["deoptfuscator", "mcp"]
     }
   }
 }
