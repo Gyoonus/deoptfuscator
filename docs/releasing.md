@@ -7,8 +7,8 @@ The steps that make Deoptfuscator easy to install, and where each one stands.
 Until 2026-12-05, GitHub rejected every job before it started: "The job
 was not started because your account is locked due to a billing issue."
 The lock was lifted in the account's billing settings that day. Since
-then, `ci` and `macos` have passed on `main`. `release` and `pypi` have
-not run yet: they run for a new `v2*` tag.
+then, every workflow has passed: `ci` and `macos` on `main`, and
+`release` and `pypi` for v2.1 on 2026-12-06.
 
 ## 1. PyPI
 
@@ -20,7 +20,7 @@ checks an installed wheel: the CLI, an MCP session over stdio, and
 `deobfuscate` when `redex-all` is available. The `package` job in `ci` runs
 it on every pull request.
 
-Set up once:
+Set up once (done on 2026-12-06; v2.1 was the first upload):
 
 1. On PyPI, add a pending trusted publisher (Account settings, Publishing)
    with these values:
@@ -36,15 +36,16 @@ Then, for each release:
 
 1. Set `__version__` in `src/deopt/__init__.py` to the release, for example
    `2.1.0`, and move the CHANGELOG's Unreleased entries under it.
-2. Commit, tag `v2.1` and push the tag. `pypi.yml` checks that the tag
+2. Commit, tag `v2.1` and push the tag. Creating the release on the web
+   with a new tag works too (v2.1 was released that way from a phone):
+   `release.yml` then fills its notes from `RELEASE_NOTES_<tag>.md` if
+   they are empty. `pypi.yml` checks that the tag
    matches the version and is not a dev release. It then builds the package
    and runs the smoke test on the wheel. Last, it uploads the package with
    trusted publishing, so no token is stored. `release.yml` publishes the
    Docker image and the Linux tarball for the same tag.
-3. After the first upload, change the install commands in the README and
-   in `plugin/.mcp.json` from
-   `uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator mcp`
-   to `uvx deoptfuscator mcp` (`tests/test_agent.py` checks that the two
+3. Done after v2.1: the README and `plugin/.mcp.json` install with
+   `uvx deoptfuscator mcp` (`tests/test_agent.py` checks that the two
    match).
 
 Without the workflow, the package can be uploaded by hand with a PyPI API
@@ -74,7 +75,7 @@ have not been checked against the registry's current documentation:
   README, which would then have to be in the package before upload);
 - the namespace (`io.github.<user>/deoptfuscator`).
 
-The package has to be on PyPI first.
+The package has to be on PyPI first: it is since v2.1.
 
 ## 3. macOS tarball and Homebrew
 
@@ -85,8 +86,8 @@ packaged binary. It first passed on `main` on 2026-12-05 (macOS 15).
 `release.yml` calls it for each release tag and attaches
 `deoptfuscator-<tag>-macos-arm64.tar.gz` to the release, in a separate job
 so that a macOS failure leaves the Linux tarball and the image published.
-v2's scripts do not build on macOS, so the first release with a macOS
-tarball is the next tag (v2.1).
+v2's scripts do not build on macOS; v2.1 (2026-12-06) is the first
+release with a macOS tarball.
 
 The binaries are signed ad hoc, not notarized. Tested on a Mac on
 2026-12-06 with an artifact of the workflow: downloaded with `gh`, the
@@ -102,7 +103,3 @@ command to the error when `redex-all` fails on a quarantined bundle.
 - TODO: notarization would remove the dialogs for browser downloads too. It
   needs an Apple Developer account (Developer ID certificate) and its
   credentials as secrets of the `macos` workflow; nothing is set up.
-
-Until a release has the macOS tarball, `deobfuscate` needs Linux (the
-tarball or Docker). The other tools are plain Python and work on macOS from
-the package.

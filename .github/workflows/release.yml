@@ -71,15 +71,20 @@ jobs:
           docker rm "$id"
           scripts/package_release.sh redex-all "$TAG" dist
 
-      # If the release already exists (e.g. created on the web), only
-      # (re)upload the tarball and leave its notes alone. Otherwise create it,
-      # with RELEASE_NOTES_<tag>.md as the notes when that file exists.
+      # If the release already exists (e.g. created on the web, which also
+      # creates the tag), (re)upload the tarball. Its notes are kept, unless
+      # they are empty and RELEASE_NOTES_<tag>.md exists. Otherwise create
+      # the release, with that file as the notes when it exists.
       - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/*.tar.gz --clobber
+            if [ -f "RELEASE_NOTES_${TAG}.md" ] &&
+               [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+              gh release edit "$TAG" --notes-file "RELEASE_NOTES_${TAG}.md"
+            fi
           else
             notes=(--generate-notes)
             if [ -f "RELEASE_NOTES_${TAG}.md" ]; then
