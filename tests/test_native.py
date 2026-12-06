@@ -42,10 +42,12 @@ FIXTURES = os.path.join(HERE, "fixtures", "native")
 ARCHS = {"AArch64": "", "x86-64": "x86_64"}
 FOLDS = {
     "AArch64": {"fold_dead_mul", "fold_overwritten", "fold_got_load",
-                "fold_callee_ignores", "fold_plt_local_ignores_x8"},
+                "fold_callee_ignores", "fold_plt_local_ignores_x8",
+                "fold_libc_prototype"},
     "x86-64": {"fold_dead_mul", "fold_overwritten", "fold_got_load",
                "fold_callee_ignores", "fold_plt_local_ignores_rax",
-               "fold_long_jcc", "fold_side_on_target"},
+               "fold_libc_prototype", "fold_long_jcc",
+               "fold_side_on_target"},
 }
 
 

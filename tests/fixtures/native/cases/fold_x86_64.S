@@ -177,6 +177,54 @@ func exported_reads_rax
         ret
 endfunc exported_reads_rax
 
+// rcx is an argument register, but strlen, a standard C library function,
+// takes one argument and is not variadic: it reads rdi only.
+func fold_libc_prototype
+        push    rbx
+        cmp     edi, 10
+        jl      1f
+        mov     ecx, 3
+1:      call    strlen@PLT
+        pop     rbx
+        ret
+endfunc fold_libc_prototype
+
+// memset takes three arguments: it reads rdx.
+func keep_libc_argument
+        push    rbx
+        cmp     edi, 10
+        jl      1f
+        mov     edx, 3
+1:      call    memset@PLT
+        xor     edx, edx
+        pop     rbx
+        ret
+endfunc keep_libc_argument
+
+// sprintf is variadic: it may read every argument register, not only the
+// two named arguments.
+func keep_libc_variadic
+        push    rbx
+        cmp     edi, 10
+        jl      1f
+        mov     ecx, 3
+1:      call    sprintf@PLT
+        pop     rbx
+        ret
+endfunc keep_libc_variadic
+
+// A variadic function reads al.
+func keep_libc_variadic_al
+        push    rbx
+        cmp     edi, 10
+        jl      1f
+        mov     eax, 3
+1:      call    sprintf@PLT
+        mov     eax, 0
+        pop     rbx
+        ret
+endfunc keep_libc_variadic_al
+
 // rcx is read after the join.
 func keep_read_after_join
         cmp     edi, 10

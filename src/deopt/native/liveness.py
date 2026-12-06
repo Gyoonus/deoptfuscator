@@ -15,9 +15,10 @@ function of the library reads what that function's code reads before
 writing (followed a few calls deep); either may leave every other
 register as it was. A call through the PLT to a function the library
 defines reads the registers in Arch.by_definition (x8 on ARM64, al on
-x86-64) only if that definition does. A return is read by the caller only
-through the registers the convention returns or preserves. Indirect jumps
-count as reading every register.
+x86-64) only if that definition does; one to a standard C library
+function reads only the arguments of its prototype (libc.py). A return is
+read by the caller only through the registers the convention returns or
+preserves. Indirect jumps count as reading every register.
 
 Loads are allowed in the skipped instructions only when they cannot fault:
 from a constant address inside the library's segments, or from the object
@@ -38,18 +39,20 @@ Effects = collections.namedtuple("Effects", "reads writes changes mem exits")
 
 class Liveness:
     def __init__(self, proj, code, func_starts, local_funcs=(),
-                 plt_local=None, limit=4096, depth=3):
+                 plt_local=None, prototypes=None, limit=4096, depth=3):
         """code: {address: patched bytes} applied on top of the file;
         func_starts: addresses of function entries (a jump to one is a
         tail call); local_funcs: those whose code is in the library (not
         PLT stubs), which calls are followed into; plt_local: {PLT stub:
-        the library's own definition of the function it calls}."""
+        the library's own definition of the function it calls};
+        prototypes: {PLT stub: its standard prototype (libc.py)}."""
         self.proj = proj
         self.arch = arch_of(proj)
         self.code = code
         self.func_starts = func_starts
         self.local_funcs = set(local_funcs)
         self.plt_local = plt_local or {}
+        self.prototypes = prototypes or {}
         self.limit = limit
         self.depth = depth
         obj = proj.loader.main_object
@@ -205,6 +208,9 @@ class Liveness:
         if target in self.local_funcs and callee < self.depth:
             return self.live(target, pending, callee + 1)
         reads = self.arch.call_reads
+        if target in self.prototypes:
+            # A standard library function: its prototype (ASSUMPTIONS).
+            reads = self.arch.prototype_reads(self.prototypes[target])
         by_def = pending & self.arch.by_definition
         if (target in self.plt_local and by_def and callee < self.depth
                 and not self.live(self.plt_local[target], by_def,

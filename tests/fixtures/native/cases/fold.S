@@ -176,6 +176,60 @@ func keep_callee_saved
         ret
 endfunc keep_callee_saved
 
+// x8 is an argument register, but strlen, a standard C library function,
+// takes one argument and returns no structure: it reads x0 only.
+func fold_libc_prototype
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     x8, #3
+1:      bl      strlen
+        mov     x8, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc fold_libc_prototype
+
+// memset takes three arguments: it reads x2.
+func keep_libc_argument
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     x2, #3
+1:      bl      memset
+        mov     x2, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_libc_argument
+
+// sprintf is variadic: it may read every argument register, not only the
+// two named arguments.
+func keep_libc_variadic
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     x3, #3
+1:      bl      sprintf
+        mov     x3, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_libc_variadic
+
+// sqrt takes no integer argument, but its double argument is in d0.
+// (The fold does not allow loads into vector registers yet: this case
+// guards the rule for when it does.)
+func keep_libc_vector_argument
+        stp     x29, x30, [sp, #-16]!
+        adrp    x9, :got:gvar
+        ldr     x9, [x9, :got_lo12:gvar]
+        cmp     w0, #10
+        b.lt    1f
+        ldr     s0, [x9]
+1:      bl      sqrt
+        fmov    d0, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_libc_vector_argument
+
 // x8 (the indirect result register) is an argument of the call. After the
 // call, x8 is not read again: only the call reads it.
 func keep_call_argument

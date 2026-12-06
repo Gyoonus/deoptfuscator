@@ -5,7 +5,8 @@
   "test_native.py fails if a change makes it worse.",
   "plain.patched: branches of the unobfuscated build that the tool",
   "patches; each was checked by hand to be constant on every path",
-  "into it (redundant comparisons left by the compiler)."
+  "into it (redundant comparisons left by the compiler).",
+  "seconds: measured while other runs shared the machine's 4 cores."
  ],
  "bcf": {
   "before": {
@@ -15,19 +16,19 @@
    "functions": 102
   },
   "after": {
-   "instructions": 7937,
-   "conditional_branches": 562,
+   "instructions": 7916,
+   "conditional_branches": 557,
    "self_loops": 0,
    "functions": 102
   },
-  "patched": 1280,
+  "patched": 1289,
   "patched_by": {
    "propagation": 727,
    "same-destination": 265,
-   "dead-computation": 272,
+   "dead-computation": 281,
    "paths": 16
   },
-  "seconds": 653.8
+  "seconds": 831.5
  },
  "plain": {
   "before": {
@@ -58,6 +59,6 @@
    "0x16b60",
    "0x16bb8"
   ],
-  "seconds": 442.0
+  "seconds": 470.0
  }
 }

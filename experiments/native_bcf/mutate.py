@@ -8,8 +8,11 @@ without it. Some rules have no effect on one instruction set, and their
 mutations are expected to patch nothing there:
 
 - ARM64: division does not trap; no instruction writes part of a general
-  register (trap-allowed, partial-as-write, partial-side-ignored,
-  partial-keeps-value).
+  register; no call reads al (trap-allowed, partial-as-write,
+  partial-side-ignored, partial-keeps-value, proto-no-al).
+- Both: no instruction the fold allows on a skipped side writes a vector
+  register (proto-no-vector); keep_libc_vector_argument in fold.S is
+  there for when one does.
 
 Usage: mutate.py [LIB.so ...]   (default: both libfold.so fixtures)
 """
@@ -107,6 +110,27 @@ MUTATIONS = {
     "partial-keeps-value": [("liveness",
                              "            for r in eff.changes:\n",
                              "            for r in eff.writes:\n")],
+    # Standard library calls (libc.py): one argument fewer, a variadic call
+    # taken to read its named arguments only, without al, or without the
+    # vector argument registers.
+    "proto-one-short": [("arch", "set(self.args[:n_args])",
+                         "set(self.args[:n_args - 1])")],
+    "proto-variadic-named": [("arch",
+                              ("            return self.prototype_base | "
+                               "set(self.args) | self.variadic_reads"),
+                              ("            return self.prototype_base | "
+                               "set(self.args[:2]) | self.variadic_reads"))],
+    "proto-no-al": [("arch", "set(self.args) | self.variadic_reads",
+                     "set(self.args)")],
+    "proto-no-vector": [
+        ("arch",
+         ('    prototype_base = frozenset({"x18", "sp"} | {f"v{i}" for i in '
+          'range(8)})'),
+         '    prototype_base = frozenset({"x18", "sp"})'),
+        ("arch",
+         ('    prototype_base = frozenset({"rsp", "d", "fs"}\n'
+          '                               | {f"zmm{i}" for i in range(8)})'),
+         '    prototype_base = frozenset({"rsp", "d", "fs"})')],
 }
 
 

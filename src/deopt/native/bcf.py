@@ -34,7 +34,8 @@ LOADS = ("Loads from the GOT, and from the data objects its slots point to "
 def assumptions(arch):
     """The assumptions of a run on arch (an arch.Arch class)."""
     return [x for x in (ENTRY, arch.decoding, arch.calling_convention,
-                        arch.by_definition_assumption, LOADS, arch.lifter)
+                        arch.by_definition_assumption,
+                        arch.prototype_assumption, LOADS, arch.lifter)
             if x]
 
 
@@ -220,6 +221,7 @@ def deobfuscate_so(path, output, depth=3, log=None):
 
     from .arch import arch_of
     from .common import BOTH, TAKEN
+    from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
     from .paths import PathProver
     from .propagate import Propagator
@@ -251,7 +253,8 @@ def deobfuscate_so(path, output, depth=3, log=None):
              if not f.is_plt and not f.is_simprocedure
              and obj.contains_addr(a)}
     lv = Liveness(proj, {}, graph.func_starts, local,
-                  plt_local_functions(obj, cfg.kb.functions, local))
+                  plt_local_functions(obj, cfg.kb.functions, local),
+                  plt_prototypes(cfg.kb.functions))
 
     def record(node, last, verdict, code, by):
         assert len(code) == last.size

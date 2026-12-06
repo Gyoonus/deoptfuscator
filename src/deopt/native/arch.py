@@ -28,8 +28,15 @@ class Arch:
     call_reads = frozenset()     # what a callee may read
     ret_reads = frozenset()      # what a caller may read after a return
     by_definition = frozenset()  # call_reads a function's definition decides
+    args = ()                    # integer argument registers, in order
+    # Read by any call with a prototype: the vector argument registers, the
+    # stack pointer and the like; and by a variadic call besides its
+    # arguments.
+    prototype_base = frozenset()
+    variadic_reads = frozenset()
     pure = frozenset()           # mnemonics that only write registers
     calling_convention = ""      # the assumption, for reports
+    prototype_assumption = ""    # of calls to standard library functions
     decoding = None              # an assumption on instruction decoding
     lifter = ""
     # angr's CFGFast also decodes the gaps between the code it finds (its
@@ -52,6 +59,13 @@ class Arch:
 
     def rename(self, name):
         return name
+
+    def prototype_reads(self, n_args):
+        """What a callee with a known prototype may read: n_args integer
+        arguments (None: variadic, see libc.py)."""
+        if n_args is None:
+            return self.prototype_base | set(self.args) | self.variadic_reads
+        return self.prototype_base | set(self.args[:n_args])
 
     def register(self, cs_name):
         """The canonical name of a capstone register name, or None."""
@@ -89,6 +103,8 @@ class Arm64(Arch):
     # x8 carries the address of a returned structure: only a function that
     # returns one reads it.
     by_definition = frozenset({"x8"})
+    args = tuple(f"x{i}" for i in range(8))
+    prototype_base = frozenset({"x18", "sp"} | {f"v{i}" for i in range(8)})
     # No memory access, no system registers, cannot trap.
     pure = frozenset({
         "mov", "movz", "movn", "movk", "mvn", "adr", "adrp", "add", "sub",
@@ -113,6 +129,12 @@ class Arm64(Arch):
         "(the indirect result register) only if the library's definition "
         "does: a definition that interposes it at load time has the same "
         "prototype.")
+    prototype_assumption = (
+        "A call through the PLT to a function named like a C11 standard "
+        "library function (or like one of the glibc functions listed in "
+        "libc.py) has that function's prototype, as C11 7.1.3 reserves "
+        "these names: it reads its integer arguments and no other of x0-x8 "
+        "(none of them returns a structure in memory).")
     lifter = "angr's VEX lifter models the ARM64 instructions correctly."
 
     def rename(self, name):
@@ -203,6 +225,10 @@ class Amd64(Arch):
                            "r12", "r13", "r14", "r15", "rsp", "d", "fs"})
     # al is read only by a variadic function.
     by_definition = frozenset({"rax"})
+    args = ("rdi", "rsi", "rdx", "rcx", "r8", "r9")
+    prototype_base = frozenset({"rsp", "d", "fs"}
+                               | {f"zmm{i}" for i in range(8)})
+    variadic_reads = frozenset({"rax"})
     # No store, cannot trap (no division). A memory operand is a load,
     # allowed only where it cannot fault (liveness.py).
     pure = frozenset({
@@ -229,6 +255,12 @@ class Amd64(Arch):
         "(the number of vector registers of a variadic call) only if the "
         "library's definition does: a definition that interposes it at "
         "load time has the same prototype.")
+    prototype_assumption = (
+        "A call through the PLT to a function named like a C11 standard "
+        "library function (or like one of the glibc functions listed in "
+        "libc.py) has that function's prototype, as C11 7.1.3 reserves "
+        "these names: it reads its integer arguments and no other of rdi, "
+        "rsi, rdx, rcx, r8, r9 and r10, and al only if it is variadic.")
     decoding = (
         "Instructions do not overlap: the code runs the instructions angr "
         "decodes from function starts, references and branch targets. A "
