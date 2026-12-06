@@ -30,7 +30,7 @@ a{color:var(--sky);text-underline-offset:3px}
 a:hover{color:var(--ink)}
 img{max-width:100%;height:auto;display:block}
 code,pre,.mono{font-family:var(--mono);font-size:13.5px}
-p code,li code,td code{background:var(--well);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+p code,li code,td code{background:var(--well);padding:1px 5px;border-radius:4px;overflow-wrap:break-word}
 pre{margin:0;overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:14px 16px;line-height:1.55;color:#dbe7f3}
 .wrap{max-width:1240px;margin:0 auto}
 .band{padding-block:clamp(40px,6vw,88px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
@@ -180,18 +180,32 @@ td.zero .b{background:transparent;border:1px dashed var(--sky);height:5px;width:
 .install h3{margin-bottom:6px}
 .install p{color:var(--soft);font-size:15.5px;margin-bottom:10px}
 
-.research{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:start}
 .pubs{display:grid;gap:0}
 .pub{padding:18px 0;border-top:1px solid var(--line)}
 .pub .y{font-family:var(--mono);font-size:13px;color:var(--pink)}
 .pub h3{margin:4px 0 6px}
 .pub p{color:var(--soft);font-size:15.5px;margin:0}
-.next{display:grid;gap:14px}
-.next a{display:block;text-decoration:none;color:var(--ink);padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--well)}
-.next a:hover{border-color:var(--sky)}
-.next b{display:block;font-weight:600;font-size:17px;margin-bottom:4px}
-.next span{color:var(--soft);font-size:15px}
-.next code{font-size:12.5px;color:var(--sky);background:none;padding:0}
+.study{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);padding-block:clamp(28px,3.5vw,44px);border-top:1px solid var(--line);align-items:start}
+.study:last-child{padding-bottom:0}
+.study h3{font-weight:300;font-size:clamp(24px,2.4vw,32px);letter-spacing:-.02em;line-height:1.12;margin-bottom:14px}
+.study p{color:var(--soft);font-size:15.5px}
+.study .src{font-size:14.5px}
+.chart{display:grid;gap:18px}
+.chart h4{margin:0 0 8px;font-size:15px;font-weight:600}
+.hb{display:grid;grid-template-columns:7.2em minmax(0,1fr) 4.6em;gap:10px;align-items:center;font-size:14.5px;color:var(--soft);margin-top:7px}
+.hb .tr{height:14px;background:var(--well);border-radius:4px;overflow:hidden;display:flex}
+.hb .f{height:100%;background:var(--slate)}
+.hb .f.v2{background:var(--sky)}
+.hb .f.fake{background:var(--pink)}
+.hb .val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.hb.win{color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--soft);margin-top:10px}
+.key span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.key i{width:14px;height:10px;border-radius:3px;display:inline-block}
+.big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 16px}
+.big b{font-size:clamp(44px,5vw,64px);font-weight:300;letter-spacing:-.02em;line-height:1;color:var(--sky)}
+.big span{color:var(--soft);font-size:15.5px;max-width:30ch}
+.papers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
 .limits{margin:0;padding-left:20px;color:var(--soft)}
 .limits li{margin-bottom:8px;max-width:72ch}
 
@@ -204,9 +218,9 @@ footer{border-top:1px solid var(--line)}
 .ack{font-size:13.5px;color:var(--dim);margin-top:28px;max-width:none}
 
 @media (max-width:1080px){.hero{grid-template-columns:minmax(0,1fr);gap:20px}.hero .text{display:contents}.hero h1{order:1}.lede{order:2;max-width:46ch;margin:0}.view{order:3;min-height:600px}.hero .text>.soft{order:4;margin:0}.cta{order:5;margin:0}.creds{order:6}}
-@media (max-width:900px){.sec-head,.two,.results,.agents,.research{grid-template-columns:minmax(0,1fr)}.foot{grid-template-columns:repeat(2,minmax(0,1fr))}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs>div:nth-child(3){border-left:0}.figs>div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media (max-width:900px){.sec-head,.two,.results,.agents,.study,.papers{grid-template-columns:minmax(0,1fr)}.foot{grid-template-columns:repeat(2,minmax(0,1fr))}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs>div:nth-child(3){border-left:0}.figs>div:nth-child(n+3){border-top:1px solid var(--line)}}
 @media (max-width:720px){nav a.l.x{display:none}nav{gap:18px}}
-@media (max-width:600px){nav a.l{display:none}.lede{font-size:18px}.hero{gap:16px}.canvas{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(320px,1.5fr) 28px minmax(170px,1fr)}.arrow svg{transform:rotate(90deg);width:26px;height:26px}.view{min-height:740px}.steps button,.tabs button{font-size:13.5px;padding:0 9px}.figs>div{padding:16px 12px 14px}.install{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 5px}th{font-size:12.5px}.proof li{grid-template-columns:64px minmax(0,1fr);gap:12px}.glyph{width:64px;height:44px}.run .v{font-size:24px}}
+@media (max-width:600px){nav a.l{display:none}.lede{font-size:18px}.hero{gap:16px}.canvas{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(320px,1.5fr) 28px minmax(170px,1fr)}.arrow svg{transform:rotate(90deg);width:26px;height:26px}.view{min-height:740px}.steps button,.tabs button{font-size:13.5px;padding:0 9px}.figs>div{padding:16px 12px 14px}.install{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 5px}th{font-size:12.5px}.proof li{grid-template-columns:64px minmax(0,1fr);gap:12px}.glyph{width:64px;height:44px}.run .v{font-size:24px}.hb{grid-template-columns:6.2em minmax(0,1fr) 4.4em;font-size:13.5px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -459,7 +473,95 @@ python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy
 </section>
 
 <section class="band deep" id="research">
-  <div class="wrap research">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>What removing the predicates unlocks</h2>
+      <p>Experiments on the research branches measure what deobfuscation changes for the analyses that come after it, on the same test app. The numbers are from their write-ups, which give the method, the result files and the caveats.</p>
+    </div>
+
+    <article class="study">
+      <div>
+        <h3>CFG matching finds the hidden library again</h3>
+        <p>The test app embeds Universal Image Loader (UIL), renamed and obfuscated. This experiment re-implements the CFG matching of Gyoosik Kim's M.S. thesis (Dankook University, 2017) and looks for UIL's methods in the app, with gson, which the app does not contain, as a control.</p>
+        <p>The obfuscation inflates CFGs about 5×: the 300 methods with five or more blocks have 8,264 basic blocks obfuscated and 1,685 after v2. The thesis' size filter then rejects 95% of them before matching starts. Looser filters and tolerant matching do not rescue the obfuscated app: the inserted blocks break the graph match itself.</p>
+        <p class="src"><a href="https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/oss_matching/README.md">Write-up</a> on <code>research/experiments</code></p>
+      </div>
+      <div class="chart">
+        <div>
+          <h4>UIL methods found, thesis method (θ = 0.6)</h4>
+          <div class="hb"><span>Obfuscated</span><span class="tr"><span class="f" style="width:3.6%"></span></span><span class="val">5 / 140</span></div>
+          <div class="hb"><span>v1 (2020)</span><span class="tr"><span class="f" style="width:5.7%"></span></span><span class="val">8 / 140</span></div>
+          <div class="hb win"><span>v2</span><span class="tr"><span class="f v2" style="width:31.4%"></span></span><span class="val">44 / 140</span></div>
+        </div>
+        <div>
+          <h4>Tolerant matching (maximum common subgraph, one-sided size filter), reference prepared with ProGuard and Redex</h4>
+          <div class="hb"><span>Obfuscated</span><span class="tr"><span class="f" style="width:6%"></span></span><span class="val">8 / 134</span></div>
+          <div class="hb"><span>v1 (2020)</span><span class="tr"><span class="f" style="width:13.4%"></span></span><span class="val">18 / 134</span></div>
+          <div class="hb win"><span>v2</span><span class="tr"><span class="f v2" style="width:44.8%"></span></span><span class="val">60 / 134</span></div>
+        </div>
+        <p class="tcap" style="margin:0">A method is found when some app method matches it with similarity 0.8 or more. False positives on gson: 0, 0 and 2 of 199 with the thesis method; 1, 1 and 3 of 191 with tolerant matching. Lowering the threshold on the obfuscated app adds detections only together with false positives.</p>
+      </div>
+    </article>
+
+    <article class="study">
+      <div>
+        <h3>Names come back once the fake relations are gone</h3>
+        <p>Recovering names, with a statistical model or an LLM, reads relations that renaming cannot touch. The counters fake them: 327 of the 437 methods read and write the 146 counters, so 3,182 method pairs look related through a shared field. v2 removes every one. v1 removes none, and Redex without the pass adds new fake evidence, by rewriting junk branches into synthesized <code>NullPointerException</code> throws.</p>
+        <p>Matching the deobfuscated CFGs against UIL's published build, then propagating through descriptors and class relations, names about 7× more of the library, with no name given to gson. Shown the same library, a model was about as accurate on obfuscated code (87.6% exact) as on v2 (89.3%), but v2's prompts took 47% fewer input tokens. UIL is open source, so the model may recall it: these are upper bounds.</p>
+        <p class="src"><a href="https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/symbol_recovery/README.md">Write-up</a> on <code>research/experiments</code></p>
+      </div>
+      <div class="chart">
+        <div>
+          <h4>Method pairs that share a field</h4>
+          <div class="hb"><span>Obfuscated</span><span class="tr"><span class="f fake" style="width:63.3%"></span><span class="f" style="width:36.7%"></span></span><span class="val">5,023</span></div>
+          <div class="hb"><span>v1 (2020)</span><span class="tr"><span class="f fake" style="width:63.3%"></span><span class="f" style="width:36.4%"></span></span><span class="val">5,011</span></div>
+          <div class="hb win"><span>v2</span><span class="tr"><span class="f v2" style="width:36.4%"></span></span><span class="val">1,829</span></div>
+          <div class="key"><span><i style="background:var(--pink)"></i>through a counter field (3,182)</span><span><i style="background:var(--slate)"></i>through another field</span></div>
+        </div>
+        <div>
+          <h4>UIL names recovered by matching</h4>
+          <div class="scroll">
+            <table>
+              <thead><tr><th scope="col"></th><th scope="col">Obfuscated</th><th scope="col">v1 (2020)</th><th scope="col">v2</th></tr></thead>
+              <tbody>
+                <tr><td>Classes</td><td>7<span class="b" style="width:17.9%"></span></td><td>17<span class="b" style="width:43.6%"></span></td><td class="win">39<span class="b" style="width:100%"></span></td></tr>
+                <tr><td>Methods</td><td>22<span class="b" style="width:15%"></span></td><td>67<span class="b" style="width:45.6%"></span></td><td class="win">147<span class="b" style="width:100%"></span></td></tr>
+                <tr><td>Fields</td><td>12<span class="b" style="width:15.8%"></span></td><td>34<span class="b" style="width:44.7%"></span></td><td class="win">76<span class="b" style="width:100%"></span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="tcap">Checked against evidence the matcher does not use: 25 of 26 string-anchored methods and all 23 kept names agree. The one conflict is an inlined call, not a wrong name.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="study">
+      <div>
+        <h3>The same idea for ARM64 native libraries</h3>
+        <p>A prototype removes O-LLVM-style bogus control flow from ARM64 <code>.so</code> files. With angr, starting from a state that assumes nothing, it proves that a conditional branch goes the same way for every input, or that both its sides do the same thing, and turns it into <code>b</code> or <code>nop</code>. No other byte changes, so no address moves.</p>
+        <p>Tested on cJSON 1.7.18, built with clang 18 at <code>-O2</code>, with bogus control flow on every basic block. On the plain build it patches 14 branches, each constant on every path into it, checked by hand. It needs angr and is not in the release.</p>
+        <p class="src"><a href="https://github.com/Gyoonus/deoptfuscator/tree/research/native#native-libraries-research-prototype">Write-up</a> on <code>research/native</code></p>
+      </div>
+      <div class="chart">
+        <div class="big"><b>99.5%</b><span>of the obfuscator's 1,275 branches removed. In the 6 left, the ARM64 calling convention lets a later call or return read a register the predicate writes.</span></div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th scope="col">cJSON</th><th scope="col">Plain build</th><th scope="col">Obfuscated</th><th scope="col">After the tool</th></tr></thead>
+            <tbody>
+              <tr><td>Conditional branches</td><td>694<span class="b" style="width:36.5%"></span></td><td>1,901<span class="b" style="width:100%"></span></td><td class="win">562<span class="b" style="width:29.6%"></span></td></tr>
+              <tr><td>Instructions</td><td>4,406<span class="b" style="width:37.1%"></span></td><td>11,863<span class="b" style="width:100%"></span></td><td class="win">7,937<span class="b" style="width:66.9%"></span></td></tr>
+              <tr><td>Junk self-loops</td><td>0</td><td>210<span class="b" style="width:100%"></span></td><td class="win zero">0<span class="b"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tcap">Counted statically over the code reachable from the function symbols. The plain build inlines differently (90 function symbols against 102), so it has more branches. 1,280 branches patched in 654 s on one core.</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="band" id="papers">
+  <div class="wrap papers">
     <div>
       <h2 style="margin-bottom:10px">From a paper to a proof</h2>
       <p class="soft">v1 fixed the counters and let ART's optimizing compiler fold the predicates, assuming the rewrite was safe. v2 is a re-implementation as one Redex pass that rewrites a counter only when it can prove the app behaves the same. It builds with one script and needs no AOSP checkout. v1 is kept at tag <a href="https://github.com/Gyoonus/deoptfuscator/tree/v1"><code>v1</code></a>.</p>
@@ -475,7 +577,9 @@ python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy
           <p>Black Hat Arsenal USA 2020.</p>
         </div>
       </div>
-      <div class="copy" style="margin-top:8px"><pre id="bib">@article{you2022deoptfuscator,
+    </div>
+    <div>
+      <div class="copy"><pre id="bib">@article{you2022deoptfuscator,
   title   = "Deoptfuscator: Defeating Advanced Control-flow Obfuscation Using Android Runtime (ART)",
   journal = "IEEE Access",
   volume  = "10",
@@ -486,14 +590,6 @@ python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy
   url     = "https://ieeexplore.ieee.org/document/9791370",
   author  = "You, Geunha and Kim, Gyoosik and Han, Sangchul and Park, Minkyu and Cho, Seong-je"
 }</pre><button type="button" class="cp" data-copy="bib">Copy</button></div>
-    </div>
-    <div>
-      <h3 style="margin-bottom:14px">Research in progress</h3>
-      <div class="next">
-        <a href="https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/symbol_recovery/README.md"><b>Recovering names</b><span>Which evidence survives renaming, how much of a bundled library gets its names back, and what an agent recovers with the MCP server.</span><br><code>research/experiments</code></a>
-        <a href="https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/oss_matching/README.md"><b>Finding open-source libraries by CFG matching</b><span>Can control-flow graph matching find a library inside an obfuscated app, and does deobfuscation help?</span><br><code>research/experiments</code></a>
-        <a href="https://github.com/Gyoonus/deoptfuscator/tree/research/native#native-libraries-research-prototype"><b>Native libraries</b><span>A prototype that removes O-LLVM-style bogus control flow from ARM64 <code style="color:inherit">.so</code> files, proving branches constant with angr.</span><br><code>research/native</code></a>
-      </div>
       <h3 style="margin:28px 0 10px">Limits</h3>
       <ul class="limits">
         <li>Only counter-based opaque predicates are proven and removed by the pass. Control-flow flattening, renaming, string and class encryption are not undone.</li>

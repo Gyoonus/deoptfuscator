@@ -131,6 +131,9 @@ removed field must be justified, and kept candidates must have a reason.
 - Commit messages: imperative subject, wrapped body explaining why.
 - Keep the README's results table in sync with `tests/test_golden.py`, and
   the project page (`site/index.html`) in sync with the README's numbers.
-  After a change to the pass, re-run `scripts/make_cfg.py`.
+  After a change to the pass, re-run `scripts/make_cfg.py`. The page's
+  research section quotes the write-ups on the `research/` branches: when
+  their numbers change, the research session sends a note and the page is
+  updated on `main`.
 - The DeoptfuscatorPass must stay sound: never rewrite a field the analysis
   cannot prove safe. Prefer leaving a predicate in place over guessing.
