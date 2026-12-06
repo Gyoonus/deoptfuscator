@@ -61,6 +61,25 @@ Rules:
 - Do not commit secrets (keystores other than the bundled debug key, API
   keys, tokens).
 
+## Branches and roles
+
+Development and research run in separate sessions, on separate branches.
+
+| Branch | What it holds |
+|---|---|
+| `main` | The released tool: the pass, the driver, the agent tools, the plugin, packaging, CI, user docs and tests |
+| a branch off `main` (a Claude Code session's own branch is fine) | Development work on the above, merged into `main` by pull request |
+| `research/experiments` | Experiments and their write-ups under `experiments/` (formerly `exp/oss-cfg-matching`) |
+| `research/native` | Deobfuscation of native code (ARM64 `.so`): `deobfuscate-so` |
+
+- A new research topic gets its own `research/<topic>` branch off `main`.
+  Do not create `exp/` branches.
+- Changes reach `main` only through pull requests, research code included.
+- A session pushes only to its own role's branches. Work for the other role
+  goes to it as a note, not a commit: for example, experiment numbers in the
+  README that a code change affects, or a tool feature an experiment needs.
+- Links from `main` to research work use the `research/` branch names.
+
 ## Build
 
 Redex is built from source at the commit in `REDEX_COMMIT`, with the pass
