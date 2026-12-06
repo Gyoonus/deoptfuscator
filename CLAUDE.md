@@ -24,7 +24,8 @@ ART libraries, Git LFS).
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx` from GitHub) and the `analyze-apk` skill |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
-| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`) |
+| `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), and `cfg-data.js`, made by `scripts/make_cfg.py` |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs) |
 | `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
 
@@ -128,6 +129,8 @@ removed field must be justified, and kept candidates must have a reason.
 ## Conventions
 
 - Commit messages: imperative subject, wrapped body explaining why.
-- Keep the README's results table in sync with `tests/test_golden.py`.
+- Keep the README's results table in sync with `tests/test_golden.py`, and
+  the project page (`site/index.html`) in sync with the README's numbers.
+  After a change to the pass, re-run `scripts/make_cfg.py`.
 - The DeoptfuscatorPass must stay sound: never rewrite a field the analysis
   cannot prove safe. Prefer leaving a predicate in place over guessing.

@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deoptfuscator</title>
+<meta name="description" content="Deoptfuscator removes counter-based opaque predicates from Android apps, after proving each removal safe. A Redex pass, a command-line tool and an MCP server for coding agents.">
+<meta property="og:title" content="Deoptfuscator">
+<meta property="og:description" content="Undo counter-based control-flow obfuscation in Android apps, with a proof for every field it rewrites.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gyoonus.github.io/deoptfuscator/">
+<meta property="og:image" content="https://gyoonus.github.io/deoptfuscator/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a2540'/%3E%3Crect x='11' y='5' width='10' height='6' rx='2' fill='%238fd3ff'/%3E%3Crect x='4' y='21' width='10' height='6' rx='2' fill='%23ff5c8a'/%3E%3Crect x='18' y='21' width='10' height='6' rx='2' fill='%238fd3ff'/%3E%3Cpath d='M16 11v4M16 15l-7 6M16 15l7 6' stroke='%23fff' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a research tool shown to reverse engineers, precise and quiet
+   IDEA a disassembler's graph view: blocks, edges, and the code inside them
+   PICTURE a real CFG from the test app, obfuscated beside deobfuscated, that steps from one to the other
+   COLOUR deep sea ground, sky for original code, signal pink for what is removed, white ink
+   TYPE Hanken Grotesk light for display, Hanken Grotesk text, JetBrains Mono for code
+   LAYOUT laptop: title column left, graph view right; phone: title, graph view, figures */
+:root{color-scheme:dark;--sea:#0a2540;--deep:#061b31;--well:#0d2d4d;--line:#21466b;--ink:#ffffff;--soft:#b9cde2;--dim:#7d99b8;--sky:#8fd3ff;--pink:#ff5c8a;--pale:#ffb8cb;--slate:#58779a;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--sky);text-underline-offset:3px}
+a:hover{color:var(--ink)}
+img{max-width:100%;height:auto;display:block}
+code,pre,.mono{font-family:var(--mono);font-size:13.5px}
+p code,li code,td code{background:var(--well);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{margin:0;overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:14px 16px;line-height:1.55;color:#dbe7f3}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(40px,6vw,88px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.deep{background:var(--deep)}
+h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.08}
+h1{font-weight:300;font-size:clamp(44px,5vw,68px)}
+h2{font-weight:300;font-size:clamp(32px,3.6vw,48px);max-width:22ch}
+h3{font-weight:600;font-size:19px;letter-spacing:-.01em;line-height:1.3}
+p{margin:0 0 14px;max-width:68ch}
+.soft{color:var(--soft)}
+.small{font-size:14px;color:var(--soft)}
+
+nav{display:flex;align-items:center;gap:28px;padding:16px max(5vw,16px);max-width:calc(1240px + 10vw);margin:0 auto}
+nav .mark{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:600;font-size:18px;margin-right:auto}
+nav .mark svg{width:26px;height:26px}
+nav a.l{color:var(--soft);text-decoration:none;font-size:15px}
+nav a.l:hover{color:var(--ink)}
+.gh{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--ink);text-decoration:none;font-size:15px;white-space:nowrap}
+.gh:hover{border-color:var(--sky);color:var(--ink)}
+.gh svg{width:17px;height:17px;fill:currentColor}
+
+.hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(24px,3.5vw,56px);align-items:stretch;padding-top:clamp(16px,3vw,40px)}
+.hero .text{display:flex;flex-direction:column;justify-content:center;padding-bottom:12px}
+.lede{font-size:clamp(19px,1.6vw,22px);line-height:1.45;margin:22px 0 14px;max-width:30ch}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 26px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;text-decoration:none;font-size:15.5px;border:1px solid var(--line);color:var(--ink);white-space:nowrap}
+.btn.primary{background:var(--sky);border-color:var(--sky);color:var(--sea)}
+.btn.primary:hover{background:#c2e8ff;color:var(--sea)}
+.btn:hover{border-color:var(--sky)}
+.creds{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--soft)}
+.creds a{color:var(--soft)}
+.creds b{color:var(--ink);font-weight:600}
+
+/* the graph view */
+.view{position:relative;background:var(--deep);border:1px solid var(--line);border-radius:14px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:clamp(560px,calc(100svh - 120px),760px);overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tabs,.steps{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button,.steps button,.ctabs button{font:inherit;font-size:14px;color:var(--soft);background:transparent;border:1px solid transparent;border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}
+.tabs button:hover,.steps button:hover,.ctabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true],.ctabs button[aria-selected=true]{background:var(--well);color:var(--ink);border-color:var(--line)}
+.steps{background:var(--sea);border:1px solid var(--line);border-radius:10px;padding:3px}
+.steps button{min-height:32px}
+.steps button[aria-pressed=true]{background:var(--sky);color:var(--sea);font-weight:600}
+button:focus-visible,a:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.meth{font-family:var(--mono);font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
+.canvas{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1.3fr);gap:0;padding:8px 10px 6px;min-height:0}
+.col{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.col .cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;padding:4px 4px 6px;font-size:14px;color:var(--soft)}
+.col .cap b{color:var(--ink);font-weight:600}
+.col .cap .n{font-family:var(--mono);font-size:13px;white-space:nowrap}
+.fig{position:relative;min-height:260px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.arrow{display:flex;align-items:center;justify-content:center}
+.arrow svg{width:36px;height:36px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--soft)}
+.legend span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.legend i{width:14px;height:10px;border-radius:3px;display:inline-block}
+.k-predicate{fill:var(--pink)}
+.k-switch{fill:var(--deep);stroke:var(--pale);stroke-width:1.4}
+.k-goto{fill:var(--slate)}
+.k-code{fill:var(--sky)}
+.node rect.box{transition:opacity .45s,fill-opacity .45s}
+.node .bars rect{fill:var(--deep);opacity:.55}
+.k-switch+.bars rect{fill:var(--pale);opacity:.8}
+.edge{fill:none;stroke:var(--slate);stroke-width:1.2;transition:stroke .45s,opacity .45s}
+.edge.catch{stroke-dasharray:3 3}
+.view[data-step="2"] .before .dead,.view[data-step="3"] .before .dead{opacity:.13}
+.view[data-step="2"] .before .edge.off,.view[data-step="3"] .before .edge.off{opacity:.12}
+.view[data-step="2"] .before .edge.on,.view[data-step="3"] .before .edge.on{stroke:var(--ink);stroke-width:1.6}
+.view[data-step="3"] .before .node.live:not(.k-code-node){opacity:.3}
+.after{transition:opacity .6s}
+.view[data-step="1"] .after,.view[data-step="2"] .after{opacity:.22}
+.after .box{fill:var(--well);stroke:var(--sky);stroke-width:1.3}
+.after text{font-family:var(--mono);font-size:11.5px;fill:#e6f1fb}
+.after .edge{stroke:var(--sky);opacity:.85}
+.node{cursor:default;transition:opacity .45s}
+.before .node:hover rect.box,.before .node:focus rect.box{stroke:var(--ink);stroke-width:2}
+.node:focus{outline:none}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--sea);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:var(--mono);font-size:12.5px;line-height:1.5;color:#dbe7f3;white-space:pre;max-width:min(420px,90vw);overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transition:opacity .12s}
+.tip.on{opacity:1}
+.tip .h{font-family:"Hanken Grotesk",sans-serif;font-size:13px;color:var(--soft);white-space:normal;margin-bottom:4px}
+.foot-v{padding:10px 14px 8px;border-top:1px solid var(--line);display:grid;gap:4px}
+.about{font-size:14px;color:var(--soft);margin:0;max-width:none}
+.stepnote{font-size:15px;color:var(--ink);margin:0;min-height:1.6em;max-width:none}
+
+/* figures */
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.figs>div{padding:22px 20px 20px;border-left:1px solid var(--line)}
+.figs>div:first-child{border-left:0}
+.figs .v{font-size:clamp(30px,3.2vw,44px);font-weight:300;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
+.figs .v s{color:var(--dim);text-decoration-thickness:1.5px}
+.figs .v em{font-style:normal;color:var(--sky)}
+.figs .t{font-size:14.5px;color:var(--soft);margin-top:6px;max-width:28ch}
+
+/* sections */
+.sec-head{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,64px);align-items:end;margin-bottom:clamp(26px,3.5vw,44px)}
+.sec-head p{margin:0;color:var(--soft);font-size:17px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.proof{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.proof li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;padding:18px 0;border-top:1px solid var(--line)}
+.proof li:last-child{border-bottom:1px solid var(--line)}
+.proof p{margin:6px 0 0;color:var(--soft);font-size:15.5px}
+.glyph{width:96px;height:64px}
+.glyph rect,.glyph circle{stroke-width:1.3}
+.ann{display:grid;gap:10px;margin-top:16px}
+.ann div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline;font-size:15px;color:var(--soft)}
+.chip{font-family:var(--mono);font-size:12.5px;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.chip.even{background:var(--sky);color:var(--sea)}
+.chip.odd{background:var(--pink);color:var(--sea)}
+.chip.k{background:var(--well);color:var(--ink);border:1px solid var(--line)}
+.hl-c{color:var(--pink)}
+.hl-t{color:var(--sky)}
+.hl-d{color:var(--dim)}
+.report{margin-top:22px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--well)}
+.report .row{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}
+.report .row b{font-weight:600;font-size:22px;font-variant-numeric:tabular-nums;margin-right:6px}
+
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:bottom}
+th{font-weight:600;color:var(--soft);font-size:14px}
+th:first-child,td:first-child{text-align:left;color:var(--soft)}
+td .b{display:block;height:5px;border-radius:3px;background:var(--slate);margin-top:6px;margin-left:auto;min-width:2px}
+td.win{color:var(--ink);font-weight:600}
+td.win .b{background:var(--sky)}
+td.zero .b{background:transparent;border:1px dashed var(--sky);height:5px;width:100%!important;opacity:.5}
+.tcap{font-size:14px;color:var(--soft);margin-top:12px;max-width:none}
+.results{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:start}
+.results h3{margin-bottom:12px}
+
+.agents{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.ctabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.copy{position:relative}
+.copy button.cp{position:absolute;top:8px;right:8px;font:inherit;font-size:13px;background:var(--well);color:var(--soft);border:1px solid var(--line);border-radius:7px;min-height:30px;padding:0 10px;cursor:pointer}
+.copy button.cp:hover{color:var(--ink)}
+.copy pre{padding-right:72px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tools{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:20px 0 0;font-size:15px}
+.tools dt{font-family:var(--mono);font-size:13.5px;color:var(--sky);white-space:nowrap}
+.tools dd{margin:0;color:var(--soft)}
+.term{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1117}
+.run{margin-top:22px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
+.run>div{padding:14px 14px 4px 0}
+.run .v{font-size:30px;font-weight:300;letter-spacing:-.02em;white-space:nowrap}
+.run .t{font-size:14px;color:var(--soft)}
+
+.install{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,4vw,56px)}
+.install h3{margin-bottom:6px}
+.install p{color:var(--soft);font-size:15.5px;margin-bottom:10px}
+
+.research{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:start}
+.pubs{display:grid;gap:0}
+.pub{padding:18px 0;border-top:1px solid var(--line)}
+.pub .y{font-family:var(--mono);font-size:13px;color:var(--pink)}
+.pub h3{margin:4px 0 6px}
+.pub p{color:var(--soft);font-size:15.5px;margin:0}
+.next{display:grid;gap:14px}
+.next a{display:block;text-decoration:none;color:var(--ink);padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--well)}
+.next a:hover{border-color:var(--sky)}
+.next b{display:block;font-weight:600;font-size:17px;margin-bottom:4px}
+.next span{color:var(--soft);font-size:15px}
+.next code{font-size:12.5px;color:var(--sky);background:none;padding:0}
+.limits{margin:0;padding-left:20px;color:var(--soft)}
+.limits li{margin-bottom:8px;max-width:72ch}
+
+footer{border-top:1px solid var(--line)}
+.foot{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:24px}
+.foot h3{font-size:15px;color:var(--soft);font-weight:600;margin-bottom:8px}
+.foot ul{list-style:none;margin:0;padding:0;font-size:15px;line-height:1.9}
+.foot a{color:var(--ink);text-decoration:none}
+.foot a:hover{color:var(--sky)}
+.ack{font-size:13.5px;color:var(--dim);margin-top:28px;max-width:none}
+
+@media (max-width:1080px){.hero{grid-template-columns:minmax(0,1fr);gap:20px}.hero .text{display:contents}.hero h1{order:1}.lede{order:2;max-width:46ch;margin:0}.view{order:3;min-height:600px}.hero .text>.soft{order:4;margin:0}.cta{order:5;margin:0}.creds{order:6}}
+@media (max-width:900px){.sec-head,.two,.results,.agents,.research{grid-template-columns:minmax(0,1fr)}.foot{grid-template-columns:repeat(2,minmax(0,1fr))}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs>div:nth-child(3){border-left:0}.figs>div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media (max-width:720px){nav a.l.x{display:none}nav{gap:18px}}
+@media (max-width:600px){nav a.l{display:none}.lede{font-size:18px}.hero{gap:16px}.canvas{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(320px,1.5fr) 28px minmax(170px,1fr)}.arrow svg{transform:rotate(90deg);width:26px;height:26px}.view{min-height:740px}.steps button,.tabs button{font-size:13.5px;padding:0 9px}.figs>div{padding:16px 12px 14px}.install{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 5px}th{font-size:12.5px}.proof li{grid-template-columns:64px minmax(0,1fr);gap:12px}.glyph{width:64px;height:44px}.run .v{font-size:24px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav aria-label="Main">
+  <a class="mark" href="#top" id="top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#061b31" stroke="#21466b"/><rect x="11" y="5" width="10" height="6" rx="2" fill="#8fd3ff"/><rect x="4" y="21" width="10" height="6" rx="2" fill="#ff5c8a"/><rect x="18" y="21" width="10" height="6" rx="2" fill="#8fd3ff"/><path d="M16 11v4M16 15l-7 6M16 15l7 6" stroke="#fff" stroke-width="1.6" fill="none"/></svg>
+    Deoptfuscator
+  </a>
+  <a class="l" href="#how">How it works</a>
+  <a class="l x" href="#results">Results</a>
+  <a class="l" href="#agents">Agents</a>
+  <a class="l x" href="#research">Research</a>
+  <a class="gh" href="https://github.com/Gyoonus/deoptfuscator"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</nav>
+
+<header class="band" style="padding-top:0">
+  <div class="wrap hero">
+    <div class="text">
+      <h1>Deoptfuscator</h1>
+      <p class="lede">Removes counter-based opaque predicates from Android apps, and proves that each removal keeps the app's behaviour.</p>
+      <p class="soft">A <a href="https://github.com/facebook/redex">Redex</a> pass, a command-line tool and an MCP server for coding agents. Everything is static: no APK is installed or run.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Install</a>
+        <a class="btn" href="#agents">Use with agents</a>
+        <a class="btn" href="https://ieeexplore.ieee.org/document/9791370">Read the paper</a>
+      </div>
+      <div class="creds">
+        <span><b>Black Hat Arsenal</b> <a href="https://www.blackhat.com/us-20/arsenal/schedule/#deoptfuscator-automated-deobfuscation-of-android-bytecode-using-compilation-optimization-19958">USA 2020</a></span>
+        <span><b>IEEE Access</b> <a href="https://doi.org/10.1109/ACCESS.2022.3181373">vol. 10, 2022</a></span>
+        <span><b>MIT</b> licensed</span>
+      </div>
+    </div>
+
+    <figure class="view" id="view" data-step="1" style="margin:0" aria-label="Control-flow graph of a method from the test app, before and after deobfuscation">
+      <div class="bar">
+        <div class="tabs" role="tablist" aria-label="Example method" id="tabs"></div>
+        <div class="steps" role="group" aria-label="Step" id="steps">
+          <button type="button" data-s="1" aria-pressed="true">Obfuscated</button>
+          <button type="button" data-s="2" aria-pressed="false">Counters fixed</button>
+          <button type="button" data-s="3" aria-pressed="false">Deobfuscated</button>
+        </div>
+      </div>
+      <div class="canvas">
+        <div class="col">
+          <div class="cap"><b>Obfuscated</b><span class="n" id="nb"></span></div>
+          <div class="fig before" id="before"><svg aria-hidden="true"></svg></div>
+        </div>
+        <div class="arrow" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M6 18h22M21 11l7 7-7 7" stroke="#8fd3ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="col">
+          <div class="cap"><b>After v2</b><span class="n" id="na"></span></div>
+          <div class="fig after" id="after"><svg aria-hidden="true"></svg></div>
+        </div>
+      </div>
+      <figcaption>
+        <div class="foot-v">
+          <p class="stepnote" id="stepnote" aria-live="polite"></p>
+          <p class="about"><span id="about"></span> <span class="meth" id="meth"></span></p>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--pink)"></i>Counter update or parity test</span>
+          <span><i style="border:1.4px solid var(--pale)"></i>Switch</span>
+          <span><i style="background:var(--slate)"></i>Goto only</span>
+          <span><i style="background:var(--sky)"></i>Other code</span>
+          <span class="small">Hover a block to read it</span>
+        </div>
+      </figcaption>
+      <div class="tip" id="tip" role="tooltip"></div>
+    </figure>
+  </div>
+</header>
+
+<section class="band" style="padding-top:0" aria-label="Key figures">
+  <div class="wrap figs">
+    <div><div class="v"><s>585</s> <em>0</em></div><div class="t">opaque branches left in the 2buntu test app</div></div>
+    <div><div class="v"><s>19,940</s> <em>7,345</em></div><div class="t">instructions, with the default config</div></div>
+    <div><div class="v"><em>146</em></div><div class="t">counter fields removed, each one proven safe first</div></div>
+    <div><div class="v"><em>437</em> of 437</div><div class="t">methods kept: classes and methods stay as they are</div></div>
+  </div>
+</section>
+
+<section class="band deep" id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>The counters always keep their parity</h2>
+      <p>The obfuscation adds <code>private static int</code> counters to a class, updates them from each other with arithmetic that keeps their parity, and branches on that parity. Only one side of each branch is the original code. The other side is junk, such as a division by zero.</p>
+    </div>
+    <div class="two">
+      <div>
+        <h3 style="margin-bottom:10px">What a predicate looks like</h3>
+<pre><span class="hl-d"># &lt;clinit&gt;: a = 0 (even), b = 1 (odd)</span>
+<span class="hl-c">sget v1, Lo/AuX;-&gt;ॱˎ:I</span>        <span class="hl-d"># a, always even</span>
+<span class="hl-c">add-int/lit8 v1, v1, 0xf</span>
+<span class="hl-c">rem-int/lit16 v2, v1, 0x80</span>
+<span class="hl-c">sput v2, Lo/AuX;-&gt;ॱˋ:I</span>        <span class="hl-d"># b = (a + 15) % 128, always odd</span>
+<span class="hl-c">rem-int/lit8 v1, v1, 0x2</span>
+<span class="hl-t">if-nez v1, :cond_22</span>           <span class="hl-d"># always odd: always taken</span></pre>
+        <div class="ann">
+          <div><span class="chip even">a even</span><span>after any number of updates, because every write to <code>a</code> keeps it even</span></div>
+          <div><span class="chip odd">a + 15 odd</span><span>so <code>(a + 15) % 2</code> is never 0 and the branch always goes the same way</span></div>
+          <div><span class="chip k">static</span><span>but to an analyser the counters are global mutable state, so the branch looks data-dependent, and no compiler folds it</span></div>
+        </div>
+        <p class="tcap">Real code from the obfuscated 2buntu app. The obfuscated names are as the obfuscator left them. The app has 585 such predicates.</p>
+        <div class="report">
+          <div class="small" style="margin-bottom:6px">From the pass's report on the test app</div>
+          <div class="row">
+            <span><b>585</b>parity tests resolved</span>
+            <span><b>146</b>fields removed</span>
+            <span><b>731</b>writes deleted</span>
+            <span><b>1</b>field kept, written from a non-counter value</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3 style="margin-bottom:4px">What DeoptfuscatorPass proves before it rewrites a field</h3>
+        <ol class="proof">
+          <li>
+            <svg class="glyph" viewBox="0 0 96 64" aria-hidden="true"><rect x="8" y="10" width="80" height="44" rx="6" fill="none" stroke="#58779a"/><rect x="18" y="20" width="26" height="9" rx="2" fill="#ff5c8a"/><rect x="18" y="35" width="42" height="9" rx="2" fill="#58779a"/><rect x="50" y="20" width="28" height="9" rx="2" fill="#ff5c8a"/></svg>
+            <div><h3>Pick candidates</h3><p>Non-final, non-volatile <code>private static int</code> fields. Nothing outside the class can touch them.</p></div>
+          </li>
+          <li>
+            <svg class="glyph" viewBox="0 0 96 64" aria-hidden="true"><rect x="6" y="24" width="20" height="16" rx="3" fill="#ff5c8a"/><path d="M26 32h18M58 26l14-12M58 38l14 12" stroke="#b9cde2" stroke-width="1.4" fill="none"/><circle cx="51" cy="32" r="7" fill="none" stroke="#b9cde2"/><text x="51" y="35.5" text-anchor="middle" font-size="9" fill="#b9cde2" font-family="monospace">%2</text><rect x="72" y="6" width="18" height="14" rx="3" fill="none" stroke="#8fd3ff"/><rect x="72" y="44" width="18" height="14" rx="3" fill="#ff5c8a"/></svg>
+            <div><h3>Follow every value</h3><p>A value read from a candidate may only go through parity-preserving arithmetic into an <code>if-eqz</code> or <code>if-nez</code> on <code>x % 2</code> or <code>x &amp; 1</code>, or into another candidate. Any call, return or other store rejects the field.</p></div>
+          </li>
+          <li>
+            <svg class="glyph" viewBox="0 0 96 64" aria-hidden="true"><rect x="6" y="12" width="22" height="16" rx="3" fill="#8fd3ff"/><text x="17" y="24" text-anchor="middle" font-size="10" fill="#0a2540" font-family="monospace">0</text><rect x="6" y="36" width="22" height="16" rx="3" fill="#ff5c8a"/><text x="17" y="48" text-anchor="middle" font-size="10" fill="#0a2540" font-family="monospace">1</text><path d="M30 20h14M30 44h14" stroke="#b9cde2" stroke-width="1.4"/><text x="64" y="24" text-anchor="middle" font-size="10" fill="#b9cde2" font-family="monospace">+15</text><text x="64" y="48" text-anchor="middle" font-size="10" fill="#b9cde2" font-family="monospace">%128</text><path d="M80 20l4 4 8-9" stroke="#8fd3ff" stroke-width="2" fill="none"/><path d="M80 44l4 4 8-9" stroke="#8fd3ff" stroke-width="2" fill="none"/></svg>
+            <div><h3>Check the parity of every write</h3><p>Each written expression is evaluated over parities and must give the field's initial parity. No read may happen before <code>&lt;clinit&gt;</code> stores the initial value.</p></div>
+          </li>
+          <li>
+            <svg class="glyph" viewBox="0 0 96 64" aria-hidden="true"><rect x="8" y="6" width="22" height="12" rx="3" fill="#8fd3ff"/><rect x="8" y="26" width="22" height="12" rx="3" fill="#ff5c8a" opacity=".25"/><rect x="8" y="46" width="22" height="12" rx="3" fill="#8fd3ff"/><path d="M19 18v28" stroke="#b9cde2" stroke-width="1.4"/><path d="M40 32h16M51 27l5 5-5 5" stroke="#8fd3ff" stroke-width="1.6" fill="none"/><rect x="64" y="14" width="26" height="36" rx="4" fill="#8fd3ff"/></svg>
+            <div><h3>Fix and fold</h3><p>Every read becomes the initial value, and every write and the field are deleted. Redex's constant propagation and dead code elimination fold the predicates. Its IR type checker runs after every pass, so a broken rewrite stops the run.</p></div>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="results">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>v2 removes every opaque branch that v1 left behind</h2>
+      <p>Measured with <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/tests/dexmetrics.py">tests/dexmetrics.py</a> from static <code>dexdump</code> disassembly, and checked by the golden test on every commit.</p>
+    </div>
+    <div class="results">
+      <div>
+        <h3>The 2buntu app, obfuscated with counter-based predicates</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th scope="col"></th><th scope="col">Obfuscated</th><th scope="col">v1 (2020)</th><th scope="col">v2 default</th><th scope="col">v2 aggressive</th></tr></thead>
+            <tbody>
+              <tr><td>Opaque branches</td><td>585<span class="b" style="width:100%"></span></td><td>56<span class="b" style="width:9.6%"></span></td><td class="win zero">0<span class="b"></span></td><td class="win zero">0<span class="b"></span></td></tr>
+              <tr><td>Counter updates</td><td>585<span class="b" style="width:100%"></span></td><td>577<span class="b" style="width:98.6%"></span></td><td class="win zero">0<span class="b"></span></td><td class="win zero">0<span class="b"></span></td></tr>
+              <tr><td>Switches</td><td>434<span class="b" style="width:100%"></span></td><td>11<span class="b" style="width:2.5%"></span></td><td class="win">9<span class="b" style="width:2.1%"></span></td><td class="win">9<span class="b" style="width:2.1%"></span></td></tr>
+              <tr><td>Instructions</td><td>19,940<span class="b" style="width:100%"></span></td><td>13,406<span class="b" style="width:67.2%"></span></td><td class="win">7,345<span class="b" style="width:36.8%"></span></td><td class="win">7,010<span class="b" style="width:35.2%"></span></td></tr>
+              <tr><td>Methods</td><td>437<span class="b" style="width:100%"></span></td><td>437<span class="b" style="width:100%"></span></td><td class="win">437<span class="b" style="width:100%"></span></td><td>380<span class="b" style="width:87%"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tcap">Opaque branches count <code>rem-int …, 2</code> results that decide an <code>if-eqz</code> or <code>if-nez</code>; counter updates count <code>rem-int …, 128</code>. The aggressive config also runs inlining, CSE and peephole passes, which is why methods disappear.</p>
+      </div>
+      <div>
+        <h3>ringdroid, obfuscated with <a href="https://github.com/ClaudiuGeorgiu/Obfuscapk">Obfuscapk</a></h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th scope="col"></th><th scope="col">Original</th><th scope="col">Obfuscated</th><th scope="col">v2</th></tr></thead>
+            <tbody>
+              <tr><td>Branches</td><td>394</td><td>592</td><td class="win">388</td></tr>
+              <tr><td>Instructions</td><td>9,424</td><td>32,231</td><td class="win">9,064</td></tr>
+              <tr><td>Mean method size</td><td>21.8</td><td>74.4</td><td class="win">20.9</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tcap">These predicates (<code>ArithmeticBranch</code>, <code>Goto</code>, <code>Reorder</code>) are not counter-based, so the pass rewrites nothing. The rest of the default pipeline removes all 198 inserted branches. v2 on the original app gives 388 branches too.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band deep" id="agents">
+  <div class="wrap agents">
+    <div>
+      <h2 style="margin-bottom:18px">Give an agent the APK and the tools</h2>
+      <p class="soft"><code>deoptfuscator mcp</code> serves the tool to coding agents over MCP. An agent can deobfuscate an APK, search its classes and strings, read bytecode, follow cross-references, and record the names it works out. The APK itself is never modified. The server is listed in the <a href="https://registry.modelcontextprotocol.io/v0/servers?search=deoptfuscator">MCP Registry</a> as <code>io.github.Gyoonus/deoptfuscator</code>.</p>
+      <div class="ctabs" role="tablist" aria-label="Client" id="ctabs">
+        <button type="button" role="tab" aria-selected="true" data-c="0">Claude Code plugin</button>
+        <button type="button" role="tab" aria-selected="false" data-c="1">Server only</button>
+        <button type="button" role="tab" aria-selected="false" data-c="2">Other MCP clients</button>
+      </div>
+      <div class="copy"><pre id="cfg">/plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator</pre><button type="button" class="cp" data-copy="cfg">Copy</button></div>
+      <p class="tcap" id="cfgnote">The plugin adds the server and the analyze-apk skill, which tells the agent the workflow, the tool's limits, and to treat text inside an app as data, not instructions.</p>
+      <dl class="tools">
+        <dt>overview</dt><dd>Package, components, permissions, share of obfuscated-looking names</dd>
+        <dt>deobfuscate</dt><dd>Removes the predicates; writes the new APK and a JSON report</dd>
+        <dt>search</dt><dd>String constants with the methods using them, and names</dd>
+        <dt>show</dt><dd>A class or method as Dalvik bytecode, every reference tagged with its id</dd>
+        <dt>xrefs</dt><dd>Callers, field readers and writers, subclasses</dd>
+        <dt>rename</dt><dd>Records a name with its evidence; clashes are refused</dd>
+        <dt>export_names</dt><dd>Writes the names as a ProGuard mapping</dd>
+      </dl>
+    </div>
+    <div>
+      <div class="term"><img src="demo.gif" width="832" height="702" alt="The deoptfuscator command on the obfuscated 2buntu fixture: a method full of opaque predicates, the same method after deobfuscate, and a recorded class name" loading="lazy"></div>
+      <p class="tcap">Real output on the test app, made with <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_demo.py">scripts/make_demo.py</a>.</p>
+      <h3 style="margin-top:26px">One agent session on the 2buntu app</h3>
+      <div class="run">
+        <div><div class="v">82 / 82</div><div class="t">obfuscated classes named</div></div>
+        <div><div class="v">182 / 182</div><div class="t">methods named, platform overrides aside</div></div>
+        <div><div class="v">301 / 314</div><div class="t">fields named</div></div>
+      </div>
+      <p class="tcap">68 turns, 18 minutes, $9.63 of API use, from one session. Checked against the original names it got 172 of 178 right in the bundled image loader and 21 of 30 in the app's own code. Both are open source, so a model may remember them: take these as an upper bound. <a href="https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/symbol_recovery/README.md#step-5-an-agent-with-the-mcp-server-agentnamespy">Task, transcripts and scoring</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Install</h2>
+      <p>The Docker image has every tool. The agent tools need Python 3.10 or later; their <code>deobfuscate</code> also needs <code>redex-all</code> from the release tarball or a source build.</p>
+    </div>
+    <div class="install">
+      <div>
+        <h3>Docker (linux/amd64)</h3>
+        <p>Writes <code>app_deobfuscated.apk</code>, zipaligned and signed with a debug key.</p>
+        <div class="copy"><pre id="i1">docker run --rm -v "$PWD:/work" ghcr.io/gyoonus/deoptfuscator app.apk</pre><button type="button" class="cp" data-copy="i1">Copy</button></div>
+      </div>
+      <div>
+        <h3>Claude Code</h3>
+        <p>The MCP server and the analyze-apk skill, as a plugin.</p>
+        <div class="copy"><pre id="i2">/plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator</pre><button type="button" class="cp" data-copy="i2">Copy</button></div>
+      </div>
+      <div>
+        <h3>PyPI</h3>
+        <p>Every MCP tool is also a command, for agents that only have a shell.</p>
+        <div class="copy"><pre id="i3">pip install deoptfuscator
+deoptfuscator overview app.apk
+deoptfuscator deobfuscate app.apk --json</pre><button type="button" class="cp" data-copy="i3">Copy</button></div>
+      </div>
+      <div>
+        <h3>Release tarball or source</h3>
+        <p><a href="https://github.com/Gyoonus/deoptfuscator/releases/latest">Linux x86_64 and macOS (Apple silicon)</a> builds of <code>redex-all</code>, or build Redex with the pass at the pinned commit. The first build takes about an hour on 4 cores.</p>
+        <div class="copy"><pre id="i4">scripts/build_redex.sh
+export REDEX=$PWD/build/redex-build/redex-all
+python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy="i4">Copy</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band deep" id="research">
+  <div class="wrap research">
+    <div>
+      <h2 style="margin-bottom:10px">From a paper to a proof</h2>
+      <p class="soft">v1 fixed the counters and let ART's optimizing compiler fold the predicates, assuming the rewrite was safe. v2 is a re-implementation as one Redex pass that rewrites a counter only when it can prove the app behaves the same. It builds with one script and needs no AOSP checkout. v1 is kept at tag <a href="https://github.com/Gyoonus/deoptfuscator/tree/v1"><code>v1</code></a>.</p>
+      <div class="pubs">
+        <div class="pub">
+          <div class="y">2022</div>
+          <h3><a href="https://ieeexplore.ieee.org/document/9791370" style="color:var(--ink)">Deoptfuscator: Defeating Advanced Control-flow Obfuscation Using Android Runtime (ART)</a></h3>
+          <p>Geunha You, Gyoosik Kim, Sangchul Han, Minkyu Park and Seong-je Cho. IEEE Access, vol. 10, pp. 61426–61440.</p>
+        </div>
+        <div class="pub">
+          <div class="y">2020</div>
+          <h3><a href="https://www.blackhat.com/us-20/arsenal/schedule/#deoptfuscator-automated-deobfuscation-of-android-bytecode-using-compilation-optimization-19958" style="color:var(--ink)">Deoptfuscator: Automated Deobfuscation of Android Bytecode Using Compilation Optimization</a></h3>
+          <p>Black Hat Arsenal USA 2020.</p>
+        </div>
+      </div>
+      <div class="copy" style="margin-top:8px"><pre id="bib">@article{you2022deoptfuscator,
+  title   = "Deoptfuscator: Defeating Advanced Control-flow Obfuscation Using Android Runtime (ART)",
+  journal = "IEEE Access",
+  volume  = "10",
+  pages   = "61426-61440",
+  year    = "2022",
+  issn    = "2169-3536",
+  doi     = "10.1109/ACCESS.2022.3181373",
+  url     = "https://ieeexplore.ieee.org/document/9791370",
+  author  = "You, Geunha and Kim, Gyoosik and Han, Sangchul and Park, Minkyu and Cho, Seong-je"
+}</pre><button type="button" class="cp" data-copy="bib">Copy</button></div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:14px">Research in progress</h3>
+      <div class="next">
+        <a href="https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/symbol_recovery/README.md"><b>Recovering names</b><span>Which evidence survives renaming, how much of a bundled library gets its names back, and what an agent recovers with the MCP server.</span><br><code>research/experiments</code></a>
+        <a href="https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/oss_matching/README.md"><b>Finding open-source libraries by CFG matching</b><span>Can control-flow graph matching find a library inside an obfuscated app, and does deobfuscation help?</span><br><code>research/experiments</code></a>
+        <a href="https://github.com/Gyoonus/deoptfuscator/tree/research/native#native-libraries-research-prototype"><b>Native libraries</b><span>A prototype that removes O-LLVM-style bogus control flow from ARM64 <code style="color:inherit">.so</code> files, proving branches constant with angr.</span><br><code>research/native</code></a>
+      </div>
+      <h3 style="margin:28px 0 10px">Limits</h3>
+      <ul class="limits">
+        <li>Only counter-based opaque predicates are proven and removed by the pass. Control-flow flattening, renaming, string and class encryption are not undone.</li>
+        <li>The proof covers bytecode: code that reads the counters through reflection or JNI would see them gone.</li>
+        <li>The output is signed with a debug key and is meant for analysis.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <h3>Deoptfuscator</h3>
+        <p class="small" style="max-width:36ch">Static deobfuscation of Android apps. Contact: gyoonus at gmail dot com (Gyoosik Kim).</p>
+      </div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/Gyoonus/deoptfuscator">GitHub</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/releases/latest">Releases</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+      <div><h3>Packages</h3><ul><li><a href="https://pypi.org/project/deoptfuscator/">PyPI</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/pkgs/container/deoptfuscator">Docker image</a></li><li><a href="https://registry.modelcontextprotocol.io/v0/servers?search=deoptfuscator">MCP Registry</a></li></ul></div>
+      <div><h3>Read</h3><ul><li><a href="https://ieeexplore.ieee.org/document/9791370">Paper</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/docs/roadmap.md">Roadmap</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/LICENSE">MIT License</a></li></ul></div>
+    </div>
+    <p class="ack">This research was supported by the Basic Science Research Program through the National Research Foundation of Korea (NRF), funded by the Ministry of Science and ICT (no. 2018R1A2B2004830). The control-flow graphs above are drawn from the test app by <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_cfg.py">scripts/make_cfg.py</a>.</p>
+  </div>
+</footer>
+
+<script src="cfg-data.js"></script>
+<script>
+{
+const NS = "http://www.w3.org/2000/svg";
+const DATA = window.CFG_DATA || [];
+const T = window.CFG_TEXT || {charW: 7, lineH: 15, padX: 10, padY: 8, miniBar: 4, miniPad: 6, maxCols: 34};
+const view = document.getElementById("view");
+const tip = document.getElementById("tip");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NOTES = {
+  1: "As shipped: real code wrapped in counter updates, parity tests, switches and gotos.",
+  2: "Each counter fixed to its initial value: the parity tests now always go one way, and the blocks no path reaches are dead.",
+  3: "Redex folds the constants and drops the dead code. What is left is the original logic."
+};
+const KIND = {predicate: "counter update or parity test", "switch": "switch", "goto": "goto only", code: "code"};
+let cur = 0, step = 1, timers = [];
+
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function pick(g, W, H) {
+  let best = null;
+  for (const k of ["TB", "LR"]) {
+    const L = g.layouts[k], s = Math.min(W / L.width, H / L.height);
+    if (!best || s > best.s) best = {L, s};
+  }
+  return best;
+}
+
+function draw(box, g, mini) {
+  const svg = box.querySelector("svg");
+  const W = box.clientWidth, H = box.clientHeight;
+  svg.textContent = "";
+  if (!W || !H) return;
+  const {L, s: fit} = pick(g, W - 8, H - 8);
+  const s = Math.min(fit, mini ? 1.5 : 1.2);
+  const ox = (W - L.width * s) / 2, oy = (H - L.height * s) / 2;
+  const defs = el("defs", {}, svg);
+  const id = mini ? "ah-b" : "ah-a";
+  const m = el("marker", {id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse"}, defs);
+  el("path", {d: "M0,0 L10,5 L0,10 z", fill: mini ? "#58779a" : "#8fd3ff"}, m);
+  const root = el("g", {transform: `translate(${ox.toFixed(1)},${oy.toFixed(1)}) scale(${s.toFixed(4)})`}, svg);
+  g.edges.forEach((e, i) => {
+    const cls = ["edge", e.kind === "catch" ? "catch" : "", mini ? (e.live ? "on" : "off") : ""].join(" ");
+    el("path", {d: L.paths[i], class: cls, "marker-end": `url(#${id})`, "vector-effect": "non-scaling-stroke"}, root);
+  });
+  g.nodes.forEach((n, i) => {
+    const [x, y] = L.pos[i];
+    const live = !mini || n.live;
+    const cls = ["node", live ? "live" : "dead", n.kind === "code" ? "k-code-node" : ""].join(" ");
+    const gn = el("g", {class: cls, transform: `translate(${x},${y})`}, root);
+    if (mini) {
+      el("rect", {class: `box k-${n.kind}`, width: n.w, height: n.h, rx: 4, "vector-effect": "non-scaling-stroke"}, gn);
+      const bars = el("g", {class: "bars"}, gn);
+      n.lines.forEach((t, j) => {
+        const w = Math.max(6, Math.min(t.length, 30) / 30 * (n.w - 2 * T.miniPad));
+        el("rect", {x: T.miniPad, y: T.miniPad + j * T.miniBar, width: w.toFixed(1), height: T.miniBar - 1.6, rx: 1}, bars);
+      });
+      gn.setAttribute("tabindex", "0");
+      gn.addEventListener("mouseenter", () => show(n, gn));
+      gn.addEventListener("focus", () => show(n, gn));
+      gn.addEventListener("click", () => show(n, gn));
+      gn.addEventListener("mouseleave", hide);
+      gn.addEventListener("blur", hide);
+    } else {
+      el("rect", {class: "box", width: n.w, height: n.h, rx: 6, "vector-effect": "non-scaling-stroke"}, gn);
+      n.lines.forEach((t, j) => {
+        const tx = el("text", {x: T.padX, y: T.padY + j * T.lineH + 11}, gn);
+        tx.textContent = t;
+      });
+    }
+  });
+}
+
+function show(n, gn) {
+  const ex = DATA[cur];
+  tip.textContent = "";
+  const h = document.createElement("div");
+  h.className = "h";
+  h.textContent = `Block ${n.addr}: ${KIND[n.kind]}${step > 1 ? (n.live ? ", live" : ", dead once the counters are fixed") : ""}`;
+  tip.appendChild(h);
+  tip.appendChild(document.createTextNode(n.lines.join("\n")));
+  const vr = view.getBoundingClientRect(), r = gn.getBoundingClientRect();
+  tip.classList.add("on");
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let left = r.right - vr.left + 10, top = r.top - vr.top;
+  if (left + tw > vr.width - 8) left = Math.max(8, r.left - vr.left - tw - 10);
+  top = Math.min(Math.max(8, top), vr.height - th - 8);
+  tip.style.left = left + "px";
+  tip.style.top = top + "px";
+}
+function hide() { tip.classList.remove("on"); }
+
+function setStep(s) {
+  step = s;
+  view.dataset.step = s;
+  for (const b of document.querySelectorAll("#steps button")) b.setAttribute("aria-pressed", String(+b.dataset.s === s));
+  document.getElementById("stepnote").textContent = NOTES[s];
+}
+
+function play() {
+  timers.forEach(clearTimeout);
+  timers = [];
+  if (reduce) { setStep(3); return; }
+  setStep(1);
+  timers.push(setTimeout(() => setStep(2), 1800));
+  timers.push(setTimeout(() => setStep(3), 3800));
+}
+
+function render() {
+  const ex = DATA[cur];
+  if (!ex) return;
+  draw(document.getElementById("before"), ex.before, true);
+  draw(document.getElementById("after"), ex.after, false);
+}
+
+function select(i) {
+  cur = i;
+  const ex = DATA[i];
+  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(+b.dataset.i === i));
+  document.getElementById("meth").textContent = ex.method;
+  document.getElementById("about").textContent = ex.about;
+  const b = ex.before, a = ex.after;
+  document.getElementById("nb").textContent = `${b.blocks} blocks, ${b.instructions} instructions`;
+  document.getElementById("na").textContent = `${a.blocks} block${a.blocks === 1 ? "" : "s"}, ${a.instructions} instructions`;
+  hide();
+  render();
+}
+
+document.getElementById("tabs").innerHTML = DATA.map((ex, i) =>
+  `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}">${ex.title.replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";")}</button>`).join("");
+document.getElementById("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) { select(+b.dataset.i); play(); }
+});
+document.getElementById("steps").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) { timers.forEach(clearTimeout); setStep(+b.dataset.s); }
+});
+const ro = new ResizeObserver(() => render());
+ro.observe(document.getElementById("before"));
+ro.observe(document.getElementById("after"));
+if (DATA.length) { select(0); play(); }
+
+/* client configs */
+const CFG = [
+  ["/plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator",
+   "The plugin adds the server and the analyze-apk skill, which tells the agent the workflow, the tool's limits, and to treat text inside an app as data, not instructions."],
+  ["claude mcp add deoptfuscator -- uvx deoptfuscator mcp",
+   "The server alone, installed from PyPI by uvx. Use this or the plugin, not both."],
+  ['{\n  "mcpServers": {\n    "deoptfuscator": {\n      "command": "uvx",\n      "args": ["deoptfuscator", "mcp"]\n    }\n  }\n}',
+   "For any MCP client that takes a JSON config. The server speaks stdio."]
+];
+document.getElementById("ctabs").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const c = +b.dataset.c;
+  for (const x of document.querySelectorAll("#ctabs button")) x.setAttribute("aria-selected", String(x === b));
+  document.getElementById("cfg").textContent = CFG[c][0];
+  document.getElementById("cfgnote").textContent = CFG[c][1];
+});
+
+/* copy buttons */
+for (const b of document.querySelectorAll("button.cp")) {
+  b.addEventListener("click", async () => {
+    const text = document.getElementById(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+    catch (err) { b.textContent = "Select and copy"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 1600);
+  });
+}
+}
+</script>
+</body>
+</html>
