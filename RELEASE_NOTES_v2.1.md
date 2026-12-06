@@ -35,8 +35,8 @@ the pinned Redex commit are unchanged since v2, and so are its results
   download with `curl` or `gh`, or after a browser download run
   `xattr -dr com.apple.quarantine deoptfuscator-v2.1-macos-arm64` before
   the first run. Otherwise macOS asks about each bundled library in turn.
-- **Docker:** `docker build -t deoptfuscator .` then
-  `docker run --rm -v "$PWD:/work" deoptfuscator app.apk`.
+- **Docker** (linux/amd64):
+  `docker run --rm -v "$PWD:/work" ghcr.io/gyoonus/deoptfuscator:v2.1 app.apk`
 
 `deobfuscate` needs `redex-all` from a tarball, the Docker image or a
 source build. The other tools are plain Python and work without it.
