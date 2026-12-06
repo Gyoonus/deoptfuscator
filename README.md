@@ -280,17 +280,24 @@ the junk blocks. The code that computes the predicates stays in place,
 its result unused (TODO: check how Ghidra and IDA show it).
 
 How it proves a branch constant: angr executes the code symbolically, from
-a state that assumes nothing. Registers start unknown, every memory load
-returns an unknown value, and stores are forgotten. A branch side that no
-such state can take cannot be taken in any real run. Two provers share the
-work:
+a state that assumes nothing. Registers start unknown, a memory load
+returns an unknown value, and stores are forgotten, except in the
+function's own stack frame (below). A branch side that no such state can
+take cannot be taken in any real run. Two provers share the work:
 
 - **Paths.** Short paths that end at the branch, up to 3 blocks back. Each
   path is analysed as a whole: the conditions of the edges along it are
   kept.
 - **Propagation.** Register values carried over the whole control-flow
   graph. This proves predicates whose inputs were computed many blocks
-  earlier, or were carried around a loop that never changes them.
+  earlier, or were carried around a loop that never changes them. It
+  also carries the values a function stored in its own stack frame, at a
+  known offset from the stack pointer at its start, as long as no address
+  in the frame has left the function's registers and frame (stored
+  elsewhere or passed to a call). They are dropped at calls (the callee
+  may write its stack arguments), below the stack pointer, and at a store
+  at an unknown offset in the frame
+  ([stack.py](src/deopt/native/stack.py)).
 
 Each proven branch makes code unreachable, and that can make more branches
 provable. The tool repeats until nothing changes. It also folds branches
@@ -325,6 +332,14 @@ The proofs rest on these assumptions, which are repeated in every report:
   arguments (and sp, x18 / rsp, al, r10, fs, the direction flag), and a
   caller reads no register the callee wrote except the return and
   callee-saved registers;
+- a function's frame changes only by its own stores, and during its
+  calls, until an address in it is stored elsewhere or passed to a call;
+  memory below the stack pointer may change at any time (a signal handler
+  may write there). This needs functions to start with nothing below the
+  stack pointer in use and to use no value left in memory they have not
+  written as a pointer, and callees to use callee-saved registers only to
+  restore them and to keep no address in the caller's frame that it did
+  not pass to them (such as that of a stack argument) after they return;
 - a call through the PLT to a function the library defines reads x8 (the
   indirect result register) or al (the vector count of a variadic call)
   only if the library's definition does: a definition that interposes it
@@ -354,15 +369,15 @@ statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 
 | x86-64                    | plain build | with bogus control flow | after `deobfuscate-so` |
 |---------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches      |         577 |                   1,841 |                **687** |
-| instructions              |       4,123 |                  12,424 |                  8,192 |
-| junk self-loops (`jmp .`) |           0 |                     208 |                 **12** |
+| conditional branches      |         577 |                   1,841 |                **683** |
+| instructions              |       4,123 |                  12,424 |                  8,182 |
+| junk self-loops (`jmp .`) |           0 |                     208 |                 **11** |
 
 On ARM64 it patched 1,289 branches: 727 proven by propagation, 16 by paths,
 265 with the same destination on both sides and 281 with a dead
-computation on one side. On x86-64 it patched 1,132: 638 by propagation,
-17 by paths and 477 with a dead computation. It took 685 s (ARM64) and
-1,177 s (x86-64) on one core of a 2.3 GHz Xeon.
+computation on one side. On x86-64 it patched 1,136: 640 by propagation,
+17 by paths and 479 with a dead computation. It took 662 s (ARM64) and
+1,067 s (x86-64) on a 2.3 GHz Xeon whose four cores other runs shared.
 
 How many of the obfuscator's branches are left? The pass reads two global
 variables in every predicate it inserts, and the program never reads them.
@@ -373,14 +388,17 @@ share code with the provers:
 | Build | Obfuscator's branches | Left after the tool | Removed |
 |---|---:|---:|---:|
 | ARM64, O-LLVM (fixture) | 1,275 | 1 | 99.9% |
-| ARM64, Pluto (not a fixture yet) | 2,334 | 9 | 99.6% |
-| x86-64, O-LLVM (fixture) | 1,345 | 181 | 86.5% |
+| ARM64, Pluto (not a fixture yet) | 2,352 | 18 | 99.2% |
+| x86-64, O-LLVM (fixture) | 1,347 | 179 | 86.7% |
 
 The one left in the ARM64 O-LLVM build is a predicate whose computation
 writes x1, which then reaches a return: x1 may be part of the return
-value. In the 9 Pluto ones, the other side does more than write
+value. In 9 of the 18 Pluto ones, the other side does more than write
 registers (a store, a call, a load that may fault, or more than 16
-instructions), or a register it writes is read afterwards.
+instructions), or a register it writes is read afterwards. In the other
+9, the predicate's value went through a stack slot that the prover drops
+before the load: at a call (8, in `cJSON_Compare`), or at a store into a
+local array at an index it does not know (1, in `parse_number`).
 
 x86-64 keeps more because the compiler puts the predicate's junk
 computation mostly in ecx, edx, esi and eax. The ABI lets a callee read
@@ -388,21 +406,25 @@ rcx, rdx and rsi (arguments) and al (the vector count of a variadic
 call), and lets a caller read rax and rdx after a return (the return
 value). On ARM64 the same computation lands mostly in w8–w15, and of
 those only x8 is ever passed to a callee.
-Of the 181: in 54 the next call goes through a function pointer (cJSON's
+Of the 179: in 54 the next call goes through a function pointer (cJSON's
 allocator hooks), whose callee is unknown; in 37 a written register
 reaches a return of an exported function; in 21 another call may read
 it; in 17 it is read after the two sides meet (for example `setb cl`
-writes only part of rcx, so the rest counts as read). In the other 51,
-neither side is only register writes. In the ones examined, the
-predicate's value had been spilled to a stack slot and loaded again, and
-the provers forget stores (TODO: track stack slots soundly). One was not
-classified.
+writes only part of rcx, so the rest counts as read). In the other 50,
+neither side is only register writes: in 42 of them one side, or both,
+runs another conditional branch before the sides meet. This README used
+to put those down to predicates spilled to the stack, from the few
+examined; following stack slots removed 4 of them (in
+`cJSON_ParseWithLengthOpts`), so most are kept by something else (TODO:
+find what).
 
-The tool patched 15 (ARM64) and 5 (x86-64) branches that the taint
-analysis labels the program's own; they are constant on every path, like
-those of the plain builds. The taint analysis does not follow values
-through memory, so a predicate whose value went through the stack is
-labelled the program's own.
+The tool patched 15 (ARM64 O-LLVM), 6 (Pluto) and 5 (x86-64) branches
+that the taint analysis labels the program's own; they are constant on
+every path, like those of the plain builds. One of the Pluto ones is the
+obfuscator's, checked by hand (0x650f4 in `parse_hex4`): the taint
+analysis does not carry the page address that an `adrp` computes to a
+later block, so it loses the global read there (TODO: carry constants
+across blocks in the taint analysis).
 
 On the plain builds the tool patches 14 branches (ARM64) and 10 (x86-64).
 Each of them is constant on every path into it, for example a comparison

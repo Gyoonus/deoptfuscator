@@ -41,6 +41,19 @@ All notable changes to this project are documented here. The format follows
   only their arguments. The report lists both as assumptions. On the ARM64
   cJSON fixture, 1 of the obfuscator's 1,275 branches is left (99.9%
   removed; 557 conditional branches); on a Pluto build, 9 of 2,334.
+- deobfuscate-so follows stack slots in the propagation prover
+  (`src/deopt/native/stack.py`): a value that a function stores in its
+  own frame, at a known offset from the stack pointer at its start, keeps
+  its expression when loaded again. That holds only while no address in
+  the frame leaves the function's registers and slots (stored elsewhere,
+  or passed to a call); slots are dropped below the stack pointer (a
+  signal handler may write there), at calls, and at stores at an unknown
+  offset in the frame. The report lists the new assumption.
+  `tests/fixtures/native/cases/stack.S` and `stack_x86_64.S` have a
+  soundness case for each rule, and `mutate.py` removes each rule in turn.
+  On the cJSON fixtures, 4 more x86-64 branches are patched (683
+  conditional branches left) and none more on ARM64; on a Pluto build, 5
+  more. The ground truth follows stack slots too.
 - `experiments/native_bcf/mutate.py` removes each rule of the
   dead-computation fold in turn and lists the `keep_*` cases that fail.
 - `experiments/native_bcf/`: a ground truth for O-LLVM-style builds (taint

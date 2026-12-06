@@ -18,8 +18,10 @@ the program's own (*clean*). The label comes from a taint analysis that is
 independent of the provers: it follows register values (including GOT
 pointers hoisted out of loops, and across jump tables) through the
 control-flow graph, and treats calls as the calling convention does
-(AAPCS64 or the System V AMD64 ABI). It does not follow values through
-memory: a load gives a value as tainted as its address.
+(AAPCS64 or the System V AMD64 ABI). It follows values through the
+stack slots of a function's frame (stores and loads at a known offset from
+the stack pointer at the function's start), but through no other memory:
+any other load gives a value as tainted as its address.
 
 Check on the soundness cases (`tests/fixtures/native/cases/libcases.O2.so`
 and `cases/x86_64/libcases.O2.so`, with `--globals '^g_[xy]$'`): on both,
@@ -65,13 +67,13 @@ symbols after the tool (tests/elfmetrics.py):
 | ARM64 O-LLVM | `1bf4035` (provers, same-destination fold) | 222 of 1,275 | 82.6% | 778 | 1,008 |
 | ARM64 O-LLVM | `5a9b95f` (dead-computation fold) | 6 of 1,275 | 99.5% | 562 | 1,280 |
 | ARM64 O-LLVM | `c5d9769` (x8 from the library's definition) | 4 of 1,275 | 99.7% | 560 | 1,286 |
-| ARM64 O-LLVM | `8570ef9` (standard C prototypes) | **1** of 1,275 | **99.9%** | **557** | 1,289 |
+| ARM64 O-LLVM | `8570ef9` (standard C prototypes) | 1 of 1,275 | 99.9% | 557 | 1,289 |
 | ARM64 Pluto | dead-computation fold, before following local calls | 106 of 2,334 | 95.5% | 589 | 2,235 |
 | ARM64 Pluto | `5a9b95f` (dead-computation fold) | 55 of 2,334 | 97.6% | 538 | 2,289 |
 | ARM64 Pluto | `c5d9769` (x8 from the library's definition) | 22 of 2,334 | 99.1% | 505 | 2,324 |
-| ARM64 Pluto | `8570ef9` (standard C prototypes) | **9** of 2,334 | **99.6%** | **492** | 2,337 |
+| ARM64 Pluto | `8570ef9` (standard C prototypes) | 9 of 2,334 | 99.6% | 492 | 2,337 |
 | x86-64 O-LLVM | `671ade5` (x86-64 port) | 185 of 1,345 | 86.2% | 691 | 1,125 |
-| x86-64 O-LLVM | `8570ef9` (standard C prototypes) | **181** of 1,345 | **86.5%** | **687** | 1,132 |
+| x86-64 O-LLVM | `8570ef9` (standard C prototypes) | 181 of 1,345 | 86.5% | 687 | 1,132 |
 
 The x86-64 rows use the ground truth as fixed in `c1590df` (it now
 follows jump tables and treats a load through an unknown pointer as
@@ -79,31 +81,58 @@ unknown; before, 62 x86-64 branches that look exactly like the
 obfuscator's were labelled clean). The fix changes no ARM64 or Pluto
 count above.
 
+Since `6276158`, the ground truth also follows stack slots. It labels 18
+more branches of the Pluto build as the obfuscator's, and 2 more of the
+x86-64 build (none of the ARM64 O-LLVM build). With it:
+
+| Build | Version | Tainted left | Removed | Branches after | Patched |
+|---|---|---:|---:|---:|---:|
+| ARM64 O-LLVM | `8570ef9` (standard C prototypes) | 1 of 1,275 | 99.9% | 557 | 1,289 |
+| ARM64 O-LLVM | `f112565` (stack slots) | **1** of 1,275 | **99.9%** | **557** | 1,289 |
+| ARM64 Pluto | `8570ef9` (standard C prototypes) | 22 of 2,352 | 99.1% | 492 | 2,337 |
+| ARM64 Pluto | `f112565` (stack slots) | **18** of 2,352 | **99.2%** | **487** | 2,342 |
+| x86-64 O-LLVM | `8570ef9` (standard C prototypes) | 183 of 1,347 | 86.4% | 687 | 1,132 |
+| x86-64 O-LLVM | `f112565` (stack slots) | **179** of 1,347 | **86.7%** | **683** | 1,136 |
+
 Branches of the program itself (clean) that the tool patched: 15 in the
 ARM64 O-LLVM build, 10 in the Pluto build and 5 in the x86-64 O-LLVM
-build, the same in every version above. Each is sound like every patch (a
-proven constant or two equivalent sides), but not the obfuscator's. On
-the plain builds the tool patches the same 14 (ARM64) and 10 (x86-64)
+build, the same in every version of the first table. With the ground
+truth of `6276158`, the Pluto build has 5 (`8570ef9`) and 6 (`f112565`).
+Each is sound like every patch (a proven constant or two equivalent
+sides). One of the 6 is the obfuscator's all the same, checked by hand:
+0x650f4 in `parse_hex4`, whose predicate reads a global through a page
+address (`adrp`) computed many blocks earlier. The ground truth carries
+only the addresses of the obfuscator's globals across blocks, not page
+addresses, so it loses the global (TODO: carry constants across blocks).
+On the plain builds the tool patches the same 14 (ARM64) and 10 (x86-64)
 branches in every version, all checked by hand.
 
-Times for `8570ef9` on one core of a 2.3 GHz Xeon: 685 s for the ARM64
-O-LLVM build and 1,177 s for x86-64; 682 s for Pluto while other runs
-shared the machine's four cores. (Earlier versions: 654 s and 515 s on
-one core of a 2.1 GHz Xeon.)
+Times for `f112565` on a 2.3 GHz Xeon while other runs shared its four
+cores: 662 s for the ARM64 O-LLVM build, 1,067 s for x86-64 and 507 s
+for Pluto. For `8570ef9`, on one core of the same machine: 685 s and
+1,177 s; 682 s for Pluto with other runs. (Earlier versions: 654 s and
+515 s on one core of a 2.1 GHz Xeon.)
 
-What keeps the branches that are left:
+What keeps the branches that are left (`f112565`, ground truth of
+`6276158`):
 
 - ARM64 O-LLVM, 1: the computation writes x1, which reaches a return,
   where it may be part of the return value.
-- ARM64 Pluto, 9: the other side does more than write registers (a
-  store, a call, a load that may fault, or more than 16 instructions), or
-  a register it writes is read later.
-- x86-64 O-LLVM, 181. The compiler puts the junk computation mostly in
+- ARM64 Pluto, 18. In 9, the other side does more than write registers
+  (a store, a call, a load that may fault, or more than 16 instructions),
+  or a register it writes is read later. In the other 9, the predicate's
+  value went through a stack slot that the prover drops before the load:
+  at a call (8, in `cJSON_Compare`, whose loops call `get_object_item`
+  and `cJSON_Compare`: a diagnostic run that keeps slots across calls,
+  unsound in general, proves all 8), or at a store into a local array at
+  an index it does not know (1, in `parse_number`: the copy into
+  `number_c_string`; that run does not prove it).
+- x86-64 O-LLVM, 179. The compiler puts the junk computation mostly in
   ecx, edx, esi and eax, registers that the System V ABI passes to
   callees (rcx, rdx, rsi, al) or returns (rax, rdx); on ARM64 it uses
-  w8-w15, and only x8 of those is passed. Counted on the `8570ef9`
-  output with a diagnostic script (not in the repository) that asks the
-  fold why each side failed:
+  w8-w15, and only x8 of those is passed. Counted with a diagnostic
+  script (not in the repository) that asks the fold why each side
+  failed:
   - 54: the next call goes through a function pointer (cJSON's
     allocator hooks, inside `cJSON_New_Item` and elsewhere), which may
     read rcx and al;
@@ -113,16 +142,28 @@ What keeps the branches that are left:
     registers at PLT calls to cJSON's own exported functions);
   - 17: a written register is read after the sides meet, often by a
     partial write such as `setb cl`, which keeps the rest of rcx;
-  - 51: neither side is only register writes. In the ones examined, a
-    predicate's value (or its `y < 10` half) was spilled to a stack slot
-    and loaded again, so the other half was not proven either: the
-    provers forget stores;
-  - 1 not classified.
+  - 50: neither side is only register writes. In 42, one side or both
+    runs another conditional branch before the sides meet (20 both). In
+    the other 8, each side has a store, a load that may fault, another
+    instruction that does more than write registers (such as `pop`), or
+    more than 16 instructions.
+  The first four are the same branches as with `8570ef9`. Of the 51 that
+  `8570ef9` left in the last group, this file said that the ones examined
+  had the predicate spilled to the stack; following stack slots removed
+  only 4 (in `cJSON_ParseWithLengthOpts`), and the ground truth added 3.
+  TODO: find what keeps the other half of those predicates.
 
-Next: track stack slots in the propagation prover. That is sound only
-where no store through an unknown pointer, and no callee, can write the
-slot, which needs the frame's address not to escape. TODO: decide how to
-prove that from the binary.
+Next:
+
+- Keep stack slots across a call that takes no stack arguments: a call
+  through the PLT to a standard C function with at most 8 (ARM64) or 6
+  (x86-64) integer arguments, by its prototype (libc.py), or a call to
+  one of the library's functions whose code reads and writes nothing
+  above its own frame (through the PLT, if an interposing definition
+  takes the same arguments, as assumed for x8 and al). 8 of the Pluto
+  branches left need this.
+- In the ground truth, carry constants across blocks (see 0x650f4
+  above).
 
 ## What the misses were, and the fix
 
@@ -159,8 +200,10 @@ python3 experiments/native_bcf/evaluate.py \
 ```
 
 For x86-64, use `tests/fixtures/native/cjson/x86_64/libcjson.bcf.so`.
-The mutation tests of the fold's rules (`mutate.py`) run on both
-`libfold.so` fixtures in a few minutes.
+The mutation tests of the rules of the fold and of the stack slots
+(`mutate.py`) run on the `libfold.so` and `libstack.so` fixtures of both
+instruction sets in about 25 minutes (measured while other runs shared
+the machine's four cores).
 
 The Pluto and Hikari builds are not fixtures yet. Build the plugins from
 the same checkout as `scripts/make_native_fixtures.sh` does, add

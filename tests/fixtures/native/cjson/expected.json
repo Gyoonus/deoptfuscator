@@ -28,7 +28,7 @@
    "dead-computation": 281,
    "paths": 16
   },
-  "seconds": 831.5
+  "seconds": 661.5
  },
  "plain": {
   "before": {
@@ -59,6 +59,6 @@
    "0x16b60",
    "0x16bb8"
   ],
-  "seconds": 470.0
+  "seconds": 370.5
  }
 }

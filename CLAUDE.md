@@ -28,7 +28,7 @@ ART libraries, Git LFS).
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
 | `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher (`[native]` extra) |
-| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the fold's rules (`mutate.py`) |
+| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold and of the stack slots (`mutate.py`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
@@ -133,8 +133,9 @@ python3 tests/test_golden.py
   The cJSON fixtures take about 50 minutes; `DEOPT_NATIVE_QUICK=1` skips
   them. Regenerate the fixtures with `scripts/make_native_fixtures.sh`
   (`--fetch` first).
-- Fold rules: `python3 experiments/native_bcf/mutate.py` removes each rule
-  in turn and lists the `keep_*` branches that get patched without it.
+- Fold and stack rules: `python3 experiments/native_bcf/mutate.py` removes
+  each rule in turn and lists the `keep_*` branches that get patched
+  without it.
 
 When changing the pass, also check its report (`--keep-workdir`, then
 `out/meta/deoptfuscator-report.json`): every removed field must be justified,
