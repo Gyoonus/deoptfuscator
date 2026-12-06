@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v2.1.1] - 2026-12-06
+
+Packaging only: the MCP Registry entry, and the PyPI page's install
+commands. The package's code is the same as 2.1.0.
+
+### Added
+- MCP Registry entry, `server.json` (`io.github.Gyoonus/deoptfuscator`).
+  The `pypi` workflow publishes it after the PyPI upload, with GitHub's
+  OIDC token (no secret). The README carries the `mcp-name:` line the
+  registry looks for in the PyPI description. `tests/test_agent.py` checks
+  that the entry starts the server as the plugin does and names the
+  package's version.
+
 ### Changed
 - The plugin and the README install the MCP server from PyPI
   (`uvx deoptfuscator mcp`) instead of from GitHub. A first start with an
@@ -131,7 +144,8 @@ Control-flow Obfuscation Using Android Runtime (ART)", IEEE Access 10 (2022),
 and shown at BlackHat Arsenal USA 2020. Kept at tag `v1`; its Git LFS
 objects are no longer downloadable.
 
-[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1...HEAD
+[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1.1...HEAD
+[v2.1.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1...v2.1.1
 [v2.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2...v2.1
 [v2]: https://github.com/Gyoonus/deoptfuscator/compare/v1...v2
 [v1]: https://github.com/Gyoonus/deoptfuscator/tree/v1

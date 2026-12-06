@@ -325,6 +325,30 @@ class PluginTest(unittest.TestCase):
         with open(skill, encoding="utf-8") as f:
             self.assertTrue(f.read().startswith("---\nname: analyze-apk\n"))
 
+    def test_registry_entry(self):
+        # server.json is the MCP Registry entry, published by pypi.yml. The
+        # registry looks for "mcp-name: <name>" in the package's PyPI
+        # description, which is the README.
+        from deopt import __version__
+
+        def load(*path):
+            with open(os.path.join(ROOT, *path), encoding="utf-8") as f:
+                return f.read()
+
+        entry = json.loads(load("server.json"))
+        self.assertIn(f"<!-- mcp-name: {entry['name']} -->", load("README.md"))
+        self.assertLessEqual(len(entry["description"]), 100)
+        package, = entry["packages"]
+        self.assertEqual(entry["version"], __version__)
+        self.assertEqual(package["version"], __version__)
+        # It starts the server the way the plugin does.
+        server = json.loads(load("plugin", ".mcp.json"))["mcpServers"]
+        self.assertEqual(
+            [package["runtimeHint"], package["identifier"],
+             *(a["value"] for a in package["packageArguments"])],
+            [server["deoptfuscator"]["command"],
+             *server["deoptfuscator"]["args"]])
+
 
 class ServerTest(unittest.TestCase):
     """The MCP server over stdio, as an agent's client sees it."""
