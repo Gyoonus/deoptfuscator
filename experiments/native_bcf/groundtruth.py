@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Ground truth for the bogus control flow in an O-LLVM build.
+
+O-LLVM's pass reads two global ints, x.N and y.N, in every predicate it
+inserts, and the program itself never reads them. So a conditional branch
+whose condition depends on a value loaded from one of those globals was
+made by the pass (or derived from one by the compiler), and no other
+branch was. This script finds those branches with a static taint analysis
+of the binary, independently of the provers in src/deopt/native:
+
+- each register holds a taint level (0 clean, 1 unknown: downstream of a
+  block angr cannot run, 2 depends on x/y; merging takes the highest) and,
+  when every way in agrees, the address of one of the globals (so that a
+  GOT load hoisted out of a loop is still followed);
+- a load from a GOT slot of a global gives its address, a load from the
+  global gives a tainted value, any other load an untainted one;
+- stores are not followed (values spilled to the stack lose their taint);
+  calls keep x19-x29 and sp, as the provers assume;
+- only data flow counts, not control dependence.
+
+Blocks are those reachable from the function symbols, as in
+tests/elfmetrics.py. Run it on the obfuscated library and on the output of
+deobfuscate-so (same addresses), then compare with the report.
+
+Usage: groundtruth.py LIB.so [--json OUT] [--globals REGEX]
+"""
+
+import argparse
+import collections
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+
+import angr
+from angr import BP_AFTER, BP_BEFORE, claripy
+from angr import options as o
+from cle.backends.symbol import SymbolType
+
+from deopt.native.common import CALLEE_SAVED, SCRATCH, is_cond, registers
+
+GLOBAL = re.compile(r"^[xy](\.\d+)?$")  # the pass's names
+CLEAN, UNKNOWN, TAINTED = 0, 1, 2
+FLAGS = ("cc_op", "cc_dep1", "cc_dep2", "cc_ndep")
+
+
+def obfuscator_globals(obj, pattern=GLOBAL):
+    """{address: name} of the pass's x.N/y.N, and {GOT slot: address}."""
+    glob = {s.rebased_addr: s.name for s in obj.symbols
+            if pattern.match(s.name) and s.type == SymbolType.TYPE_OBJECT}
+    slots = {}
+    for r in obj.relocs:
+        if r.symbol is not None and r.symbol.rebased_addr in glob:
+            slots[r.rebased_addr] = r.symbol.rebased_addr
+    return glob, slots
+
+
+def function_starts(obj):
+    return {s.rebased_addr for s in obj.symbols
+            if s.is_function and s.rebased_addr and s.size
+            and obj.contains_addr(s.rebased_addr)}
+
+
+class Taint:
+    def __init__(self, path, pattern=GLOBAL):
+        self.proj = angr.Project(path, auto_load_libs=False,
+                                 main_opts={"base_addr": 0})
+        self.obj = self.proj.loader.main_object
+        self.glob, self.slots = obfuscator_globals(self.obj, pattern)
+        self.regs = [r.name for r in registers(self.proj.arch)]
+        self.cfg = self.proj.analyses.CFGFast(normalize=True)
+        self.graph = self.cfg.model.graph
+        self.starts = function_starts(self.obj)
+        self.entry = {}  # addr -> {reg: (taint, address or None)}
+        self.errors = collections.Counter()
+
+    def reachable(self):
+        seen, work = set(), [n for n in self.graph.nodes
+                             if n.addr in self.starts]
+        while work:
+            n = work.pop()
+            if n in seen:
+                continue
+            seen.add(n)
+            work.extend(self.graph.successors(n))
+        return seen
+
+    def _state(self, node):
+        ent = self.entry[node.addr]
+        st = self.proj.factory.blank_state(
+            addr=node.addr,
+            add_options={o.SYMBOL_FILL_UNCONSTRAINED_REGISTERS,
+                         o.SYMBOL_FILL_UNCONSTRAINED_MEMORY})
+        for r in self.regs:
+            _, addr = ent[r]
+            if r == "cc_op":
+                v = claripy.BVV(0, 64)  # COPY: the flags are cc_dep1
+            elif addr is not None:
+                v = claripy.BVV(addr, 64)
+            else:
+                v = claripy.BVS(f"in_{r}", self._size(r), explicit_name=True)
+            st.registers.store(r, v)
+        loaded = {}
+
+        def before(s):
+            a = s.inspect.attrs.mem_read_address
+            loaded["addr"] = (a.concrete_value if not a.symbolic else None)
+            s.inspect.attrs.mem_read_address = claripy.BVV(SCRATCH, 64)
+
+        def after(s):
+            n = s.inspect.attrs.mem_read_length
+            n = n if isinstance(n, int) else s.solver.eval_one(n)
+            a = loaded["addr"]
+            if a in self.slots and n == 8:
+                v = claripy.BVV(self.slots[a], 64)
+            elif a in self.glob:
+                v = claripy.BVS(f"G_{self.glob[a]}", n * 8,
+                                explicit_name=True)
+            else:
+                v = claripy.BVS("ld", n * 8)
+            s.inspect.attrs.mem_read_expr = v
+
+        def before_write(s):
+            s.inspect.attrs.mem_write_address = claripy.BVV(SCRATCH, 64)
+
+        st.inspect.b("mem_read", when=BP_BEFORE, action=before)
+        st.inspect.b("mem_read", when=BP_AFTER, action=after)
+        st.inspect.b("mem_write", when=BP_BEFORE, action=before_write)
+        return st
+
+    def _size(self, r):
+        return self.proj.arch.registers[r][1] * 8
+
+    def _tainted(self, expr, ent):
+        level = CLEAN
+        for v in expr.variables:
+            if v.startswith("G_"):
+                return TAINTED
+            if v.startswith("in_") and v[3:] in ent:
+                level = max(level, ent[v[3:]][0])
+        return level
+
+    def _step(self, node):
+        try:
+            return self.proj.factory.successors(
+                self._state(node), num_inst=len(node.instruction_addrs))
+        except Exception as e:  # noqa: BLE001
+            self.errors[type(e).__name__] += 1
+            return None
+
+    def _out(self, s, ent):
+        out = {}
+        for r in self.regs:
+            v = s.registers.load(r)
+            addr = (v.concrete_value if not v.symbolic
+                    and v.concrete_value in self.glob else None)
+            out[r] = (self._tainted(v, ent), addr)
+        flags = max(out[f][0] for f in FLAGS)
+        for f in FLAGS:
+            out[f] = (flags, None)
+        return out
+
+    def _merge(self, node, inc):
+        cur = self.entry.get(node.addr)
+        if cur is None:
+            self.entry[node.addr] = dict(inc)
+            return True
+        new = {}
+        for r in self.regs:
+            t = max(cur[r][0], inc[r][0])
+            a = cur[r][1] if cur[r][1] == inc[r][1] else None
+            new[r] = (t, a)
+        if new == cur:
+            return False
+        self.entry[node.addr] = new
+        return True
+
+    def solve(self):
+        nodes = self.reachable()
+        clean = {r: (CLEAN, None) for r in self.regs}
+        work = [n for n in nodes if n.addr in self.starts]
+        for n in work:
+            self.entry[n.addr] = dict(clean)
+        queued = {n.addr for n in work}
+        while work:
+            n = work.pop()
+            queued.discard(n.addr)
+            if not n.block:
+                continue
+            ent = self.entry[n.addr]
+            succs = self._step(n)
+            outs = {}
+            if succs is not None:
+                for s in succs.all_successors:
+                    jk = s.history.jumpkind
+                    if jk == "Ijk_Call":
+                        outs["call"] = self._out(s, ent)
+                    elif jk == "Ijk_Boring" and not s.regs.pc.symbolic:
+                        outs[s.regs.pc.concrete_value] = self._out(s, ent)
+            for m, kind in self.cfg.model.get_successors_and_jumpkinds(
+                    n, excluding_fakeret=False):
+                if m not in nodes or m.addr in self.starts:
+                    continue
+                if kind == "Ijk_Boring":
+                    inc = outs.get(m.addr)
+                    if inc is None:  # angr could not run the block
+                        inc = {r: (UNKNOWN, None) for r in self.regs}
+                elif kind == "Ijk_FakeRet":
+                    c = outs.get("call")
+                    inc = {r: (c[r] if c and r in CALLEE_SAVED
+                               else (CLEAN, None)) for r in self.regs}
+                    if c is None:
+                        inc = {r: (UNKNOWN, None) for r in self.regs}
+                else:
+                    continue
+                if self._merge(m, inc) and m.addr not in queued:
+                    work.append(m)
+                    queued.add(m.addr)
+        return nodes
+
+    def branches(self):
+        """{address of the branch: taint level of its condition, None if
+        angr cannot run its block}."""
+        nodes = self.solve()
+        out = {}
+        for n in sorted(nodes, key=lambda n: n.addr):
+            if not n.block or n.addr not in self.entry:
+                continue
+            last = n.block.capstone.insns[-1].insn
+            if not is_cond(last) or last.operands[-1].imm == last.address + 4:
+                continue
+            ent = self.entry[n.addr]
+            succs = self._step(n)
+            tainted = None
+            if succs is not None:
+                for s in succs.all_successors:
+                    if (s.history.jumpkind == "Ijk_Boring"
+                            and not s.regs.pc.symbolic
+                            and s.regs.pc.concrete_value
+                            == last.operands[-1].imm):
+                        tainted = self._tainted(s.history.jump_guard, ent)
+            out[last.address] = tainted
+        return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("lib")
+    ap.add_argument("--json")
+    ap.add_argument("--globals", default=GLOBAL.pattern,
+                    help="regex of the obfuscator's global names")
+    a = ap.parse_args()
+    t = Taint(a.lib, re.compile(a.globals))
+    br = t.branches()
+    c = collections.Counter(br.values())
+    print(f"{a.lib}: {len(t.glob)} globals, {len(t.slots)} GOT slots; "
+          f"{len(br)} reachable conditional branches: {c[TAINTED]} tainted, "
+          f"{c[CLEAN]} clean, {c[UNKNOWN]} unknown, {c[None]} not run; "
+          f"errors {dict(t.errors)}")
+    if a.json:
+        with open(a.json, "w") as f:
+            json.dump({f"{k:#x}": v for k, v in br.items()}, f, indent=0)
+
+
+if __name__ == "__main__":
+    main()

@@ -6,6 +6,7 @@
 #                            (the original O-LLVM pass, run by the ollvm-pass
 #                            plugin for LLVM 18)
 #   cases/libcases.O{0,2}.so the soundness cases in cases/cases.c
+#   cases/libfold.so          the folding cases in cases/fold.S
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
@@ -87,4 +88,6 @@ cp "$SRC/cjson/LICENSE" "$OUT/cjson/LICENSE"
 for opt in O0 O2; do
     "${CC[@]}" "-$opt" "$OUT/cases/cases.c" -o "$OUT/cases/libcases.$opt.so"
 done
+# Assembly: the instructions the cases are about stay where they are.
+"${CC[@]}" -nostdlib "$OUT/cases/fold.S" -o "$OUT/cases/libfold.so"
 ls -l "$OUT"/cjson/*.so "$OUT"/cases/*.so

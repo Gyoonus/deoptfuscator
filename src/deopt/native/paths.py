@@ -44,7 +44,7 @@ class PathProver:
         self.steps = 0
         self.errors = collections.Counter()  # paths angr could not run
 
-    def _load(self, s, n):
+    def _load(self, s, n, _address):
         return claripy.BVS("mem", n * 8)
 
     def entries(self, node):

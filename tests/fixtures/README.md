@@ -101,6 +101,7 @@ Used by [../test_native.py](../test_native.py).
 | `cjson/LICENSE` | cJSON's MIT license |
 | `cases/cases.c` | Soundness cases written for this repository (MIT, as the repository) |
 | `cases/libcases.O0.so`, `libcases.O2.so` | `cases.c` built at `-O0` and `-O2` |
+| `cases/fold.S`, `libfold.so` | Soundness cases for folding sides that differ only in dead registers, in assembly so that the instructions stay where they are (MIT, as the repository) |
 
 - The obfuscator is the original O-LLVM bogus control flow pass, as ported
   to LLVM 18's new pass manager by

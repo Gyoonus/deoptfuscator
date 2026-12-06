@@ -26,7 +26,8 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, branch patcher (`[native]` extra) |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), branch patcher (`[native]` extra) |
+| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals) and scorer for native runs |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
@@ -125,4 +126,8 @@ and kept candidates must have a reason.
   execution is covered by the proof. Add a `keep_*` case to
   `tests/fixtures/native/cases/cases.c` for every unsoundness found. Do not
   use claripy's `identical()` to compare expressions: it also holds for
-  distinct symbols of one size (use `common.same()`).
+  distinct symbols of one size (use `common.same()`). Do not use
+  capstone's `regs_access()` for liveness: 5.0.7 reports `cmp w8, #10` as
+  writing w8 and reading nothing (use `Liveness.effects()`, from VEX).
+  Each rule of a fold needs a `keep_*` case in `cases/fold.S` that fails
+  when the rule is removed.

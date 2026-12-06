@@ -2,9 +2,10 @@
 
 deobfuscate_so() patches every conditional branch it proves constant:
 `b.cond`, `cbz`/`cbnz` and `tbz`/`tbnz` become `b target` (always taken) or
-`nop` (never taken). A branch whose two sides reach the same instruction
-through nops and unconditional branches becomes a `nop` too. The code that
-computes the predicates stays in place, its result unused. Nothing is
+`nop` (never taken). So does a branch whose two sides do the same: they
+reach the same instruction, one of them perhaps after instructions that
+only write registers nothing reads afterwards (see liveness.py). The code
+that computes the predicates stays in place, its result unused. Nothing is
 executed: the proofs are symbolic, see common.py, paths.py and
 propagate.py.
 
@@ -22,8 +23,12 @@ ASSUMPTIONS = [
      "predecessor (such as exception landing pads); blocks of a function "
      "with an unresolved indirect jump are treated as entered from "
      "anywhere."),
-    ("Calls return to the instruction after the call with x19-x29 and sp "
-     "as they were (AAPCS64)."),
+    ("Calls follow AAPCS64: a call returns to the instruction after it with "
+     "x19-x29 and sp as they were; a callee reads no register but its "
+     "arguments (x0-x8, v0-v7), sp and x18; after a return, the caller reads "
+     "no register the callee wrote but x0-x7, v0-v15, x19-x29, sp and x18."),
+    ("Loads from the GOT, and from the data objects its slots point to "
+     "(within the size of their symbol), do not fault."),
     "angr's VEX lifter models the ARM64 instructions correctly.",
 ]
 __doc__ += "".join(f"\n- {a}" for a in ASSUMPTIONS)
@@ -102,18 +107,22 @@ def _branches(cfg, obj):
     return out
 
 
-def _fold_same_destination(proj, branches, patches, graph, record):
-    """Make a nop of every live branch whose two sides reach the same
-    instruction through nops and unconditional branches only. Repeated:
-    one fold can make another branch trivial."""
-    from .common import NOP, decode_b
-    words = {p["word_addr"]: p["word"] for p in patches.values()}
+def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
+    """Fold every live branch whose two sides do the same thing:
+
+    - both reach the same instruction through nops and unconditional
+      branches only (same-destination: the branch becomes a nop);
+    - one side reaches that instruction directly, the other after
+      instructions that only write registers that are dead there
+      (dead-computation: the branch skips them).
+
+    Repeated, as one fold can make another branch foldable."""
+    from .common import NOP, decode_b, encode_b
+    words = lv.words
 
     def canon(a):
         for _ in range(64):
-            w = words.get(a)
-            if w is None:
-                w = int.from_bytes(proj.loader.memory.load(a, 4), "little")
+            w = lv.word(a)
             if w == NOP:
                 a += 4
                 continue
@@ -131,12 +140,27 @@ def _fold_same_destination(proj, branches, patches, graph, record):
                 continue
             target, fall = last.operands[-1].imm, last.address + 4
             c = canon(target)
-            if c is None or c != canon(fall):
+            if c is not None and c == canon(fall):
+                record(node, last, "same-destination", NOP, "same-destination")
+                graph.dead.add((node.addr, target))
+                words[last.address] = NOP
+                n += 1
                 continue
-            record(node, last, "same-destination", NOP, "same-destination")
-            graph.dead.add((node.addr, target))
-            words[last.address] = NOP
-            n += 1
+            for direct, other, skip in ((target, fall, True),
+                                        (fall, target, False)):
+                join = canon(direct)
+                if join is None:
+                    continue
+                written = lv.dead_path(other, join, prop.entry.get(other),
+                                       prop.load_address)
+                if not written or lv.live(join, written):
+                    continue
+                word = encode_b(last.address, target) if skip else NOP
+                record(node, last, "equivalent", word, "dead-computation")
+                graph.dead.add((node.addr, other))
+                words[last.address] = word
+                n += 1
+                break
         total += n
         if not n:
             return total
@@ -149,6 +173,7 @@ def deobfuscate_so(path, output, depth=3, log=None):
     import angr
 
     from .common import BOTH, NOP, TAKEN, encode_b
+    from .liveness import Liveness
     from .paths import PathProver
     from .propagate import Propagator
 
@@ -172,8 +197,14 @@ def deobfuscate_so(path, output, depth=3, log=None):
     patches = {}
     rnd = 0
 
+    local = {a for a, f in cfg.kb.functions.items()
+             if not f.is_plt and not f.is_simprocedure
+             and obj.contains_addr(a)}
+    lv = Liveness(proj, {}, graph.func_starts, local)
+
     def record(node, last, verdict, word, by):
         f = cfg.kb.functions.get(node.function_address)
+        lv.words[last.address] = word
         patches[node.addr] = {
             "function": f.name if f else None,
             "addr": f"{last.address:#x}", "word_addr": last.address,
@@ -205,8 +236,10 @@ def deobfuscate_so(path, output, depth=3, log=None):
             record(node, last, verdict, word, by)
             graph.dead.add((node.addr, dead))
             new += 1
-        same = _fold_same_destination(proj, branches, patches, graph, record)
-        log(f"round {rnd}: {new} proven constant, {same} with one destination")
+        same = _fold_equivalent(proj, branches, patches, graph, record,
+                                prop, lv)
+        log(f"round {rnd}: {new} proven constant, {same} with equivalent "
+            "sides")
         if not new:
             break
         graph.update_live()

@@ -352,7 +352,8 @@ class Workspace:
              f"patched {len(patched)}: {by['taken']} always taken (now b), "
              f"{by['not-taken']} never taken (now nop), "
              f"{by['same-destination']} with both sides at the same place "
-             "(now nop)"),
+             f"(now nop), {by['equivalent']} with sides that differ only in "
+             "registers nothing reads afterwards (now skip them)"),
             f"kept: {len(report['kept'])}",
         ]
         reasons = collections.Counter(k["reason"] for k in report["kept"])

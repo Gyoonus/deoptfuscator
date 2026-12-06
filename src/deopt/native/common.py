@@ -63,7 +63,8 @@ def same(a, b):
 
 def blank_state(proj, addr, values, load_symbol):
     """A state at addr with the given register values. Every load returns
-    load_symbol(state, nbytes); stores go nowhere that is read."""
+    load_symbol(state, nbytes, address), where address is the expression
+    the code computed; stores go nowhere that is read."""
     st = proj.factory.blank_state(
         addr=addr,
         add_options={o.SYMBOL_FILL_UNCONSTRAINED_REGISTERS,
@@ -71,14 +72,17 @@ def blank_state(proj, addr, values, load_symbol):
     for name, v in values.items():
         st.registers.store(name, v)
 
+    address = []
+
     def before_read(s):
+        address.append(s.inspect.attrs.mem_read_address)
         s.inspect.attrs.mem_read_address = claripy.BVV(SCRATCH, 64)
 
     def after_read(s):
         n = s.inspect.attrs.mem_read_length
         if not isinstance(n, int):
             n = s.solver.eval_one(n)
-        s.inspect.attrs.mem_read_expr = load_symbol(s, n)
+        s.inspect.attrs.mem_read_expr = load_symbol(s, n, address.pop())
 
     def before_write(s):
         s.inspect.attrs.mem_write_address = claripy.BVV(SCRATCH, 64)

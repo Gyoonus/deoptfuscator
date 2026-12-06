@@ -1,0 +1,208 @@
+// Soundness cases for folding branches whose sides differ only in
+// registers nothing reads afterwards (dead-computation in
+// src/deopt/native/liveness.py). Written in assembly so that the compiler
+// cannot move the instructions the cases are about.
+//
+// The branch in each function depends on an argument, so it is not
+// constant. Patching it is sound only if both sides do the same thing:
+// fold_* functions must have their branch folded, keep_* functions must
+// keep it (tests/test_native.py).
+
+        .text
+
+        .macro func name
+        .globl \name
+        .type \name, %function
+        .p2align 2
+\name:
+        .endm
+
+        .macro endfunc name
+        .size \name, . - \name
+        .endm
+
+// A function of this library, called directly (not through the PLT).
+        .macro hfunc name
+        .globl \name
+        .hidden \name
+        .type \name, %function
+        .p2align 2
+\name:
+        .endm
+
+// x9 is written on one side only, and a caller does not read x9.
+func fold_dead_mul
+        cmp     w0, #10
+        b.lt    1f
+        mul     w9, w0, w0
+1:      mov     w0, #1
+        ret
+endfunc fold_dead_mul
+
+// x9 is written on both paths before it is read.
+func fold_overwritten
+        cmp     w0, #10
+        b.lt    1f
+        mul     w9, w0, w0
+1:      mov     w9, #2
+        add     w0, w9, #1
+        ret
+endfunc fold_overwritten
+
+// The load reads the object a GOT slot points to: it cannot fault.
+func fold_got_load
+        adrp    x8, :got:gvar
+        ldr     x8, [x8, :got_lo12:gvar]
+        cmp     w0, #10
+        b.lt    1f
+        ldr     w9, [x8]
+        mvn     w10, w9
+        mul     w9, w9, w10
+1:      mov     w0, #1
+        ret
+endfunc fold_got_load
+
+// x8 is an argument register, but the callee (in this library) writes it
+// before reading it.
+func fold_callee_ignores
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     x8, #3
+1:      bl      helper_writes_x8
+        mov     x8, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc fold_callee_ignores
+
+// x9 is not an argument register, but the callee (in this library) reads
+// it.
+func keep_callee_reads
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     w9, #3
+1:      bl      helper_reads_x9
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_callee_reads
+
+hfunc helper_writes_x8
+        mov     x8, #1
+        add     x0, x0, x8
+        ret
+endfunc helper_writes_x8
+
+hfunc helper_reads_x9
+        add     w0, w9, #1
+        ret
+endfunc helper_reads_x9
+
+// x9 is read after the join.
+func keep_read_after_join
+        cmp     w0, #10
+        b.lt    1f
+        mul     w9, w0, w0
+1:      add     w0, w9, #1
+        ret
+endfunc keep_read_after_join
+
+// x0 is the return value.
+func keep_returned
+        cmp     w0, #10
+        b.lt    1f
+        mov     w0, #5
+1:      ret
+endfunc keep_returned
+
+// A caller reads x19 (callee-saved) after the return.
+func keep_callee_saved
+        cmp     w0, #10
+        b.lt    1f
+        mov     x19, #3
+1:      mov     w0, #1
+        ret
+endfunc keep_callee_saved
+
+// x8 (the indirect result register) is an argument of the call. After the
+// call, x8 is not read again: only the call reads it.
+func keep_call_argument
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     x8, #3
+1:      bl      ext_call
+        mov     x8, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_call_argument
+
+// x9 is read after a call: the callee may leave it as it was.
+func keep_read_after_call
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     w9, #3
+1:      bl      ext_call
+        add     w0, w9, #1
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_read_after_call
+
+// x8 is an argument of the tail call (and not a register a caller reads
+// after a return).
+func keep_tail_call_argument
+        cmp     w0, #10
+        b.lt    1f
+        mov     x8, #3
+1:      mov     w0, #1
+        b       ext_call
+endfunc keep_tail_call_argument
+
+// The flags differ after the join and cset reads them.
+func keep_flags_read
+        cmp     w0, #10
+        b.lt    1f
+        cmp     w1, #0
+1:      cset    w0, eq
+        ret
+endfunc keep_flags_read
+
+// The load goes through an argument: it may fault.
+func keep_unknown_pointer_load
+        cmp     w0, #10
+        b.lt    1f
+        ldr     w9, [x1]
+1:      mov     w0, #1
+        ret
+endfunc keep_unknown_pointer_load
+
+// The load reads past the 4-byte object the GOT slot points to.
+func keep_got_load_past_object
+        adrp    x8, :got:gvar
+        ldr     x8, [x8, :got_lo12:gvar]
+        cmp     w0, #10
+        b.lt    1f
+        ldr     w9, [x8, #8]
+1:      mov     w0, #1
+        ret
+endfunc keep_got_load_past_object
+
+// A store is not only a register write (x9 is, and it is dead).
+func keep_store
+        cmp     w0, #10
+        b.lt    1f
+        str     w0, [x1]
+        mov     w9, #1
+1:      mov     w0, #1
+        ret
+endfunc keep_store
+
+        .bss
+        .globl  gvar
+        .type   gvar, %object
+        .size   gvar, 4
+        .p2align 2
+gvar:   .zero   4
+
+        .section .note.GNU-stack, "", %progbits

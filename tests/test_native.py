@@ -2,7 +2,8 @@
 """Tests of deobfuscate-so (src/deopt/native) on tests/fixtures/native/.
 
 - cases: hand-written soundness cases. No branch of a keep_* function may
-  be patched; the opaque predicates in opaque_* must be (at -O2).
+  be patched; the opaque predicates in opaque_* must be (at -O2), and the
+  branches of fold_* (fold.S) folded as dead computations.
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against cjson/expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
@@ -72,14 +73,14 @@ class NativeTestCase(unittest.TestCase):
 
 
 class CasesTest(NativeTestCase):
-    def check(self, opt):
-        src, out, report = self.run_on("cases", f"libcases.{opt}.so")
+    def check(self, lib):
+        src, out, report = self.run_on("cases", lib)
         patched = {}
         for p in report["patched"]:
             patched.setdefault(p["function"], []).append(p)
         for func, ps in patched.items():
             self.assertFalse((func or "").startswith("keep_"),
-                             f"-{opt}: data-dependent branch patched in "
+                             f"{lib}: data-dependent branch patched in "
                              f"{func}: {ps}")
         # Only the patched words changed, each to b or nop.
         obj = __import__("angr").Project(
@@ -94,14 +95,23 @@ class CasesTest(NativeTestCase):
         return patched
 
     def test_O0_patches_nothing_data_dependent(self):
-        self.check("O0")
+        self.check("libcases.O0.so")
 
     def test_O2_patches_the_opaque_predicates_only(self):
-        patched = self.check("O2")
+        patched = self.check("libcases.O2.so")
         for func in ("opaque_bcf", "opaque_across_call"):
             self.assertIn(func, patched)
             self.assertEqual({p["verdict"] for p in patched[func]},
                              {"not-taken"}, patched[func])
+
+    def test_fold_only_dead_computations(self):
+        patched = self.check("libfold.so")
+        folds = {f for f in patched if f.startswith("fold_")}
+        self.assertEqual(folds, {"fold_dead_mul", "fold_overwritten",
+                                 "fold_got_load", "fold_callee_ignores"})
+        for func in folds:
+            self.assertEqual({p["by"] for p in patched[func]},
+                             {"dead-computation"}, patched[func])
 
 
 @unittest.skipIf(os.environ.get("DEOPT_NATIVE_QUICK"), "DEOPT_NATIVE_QUICK")

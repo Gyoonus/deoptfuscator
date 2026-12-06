@@ -15,6 +15,18 @@ All notable changes to this project are documented here. The format follows
   the assumptions. On cJSON with bogus control flow on every block, 1,008
   of 1,901 conditional branches are patched and no junk block stays
   reachable. Needs the new `[native]` extra (angr).
+- deobfuscate-so folds branches whose sides differ only in registers
+  nothing reads afterwards (`src/deopt/native/liveness.py`), such as the
+  `y < 10` half of O-LLVM's predicate once the other half is proven. On
+  the cJSON fixture, conditional branches left go from 778 to 562.
+  Liveness comes from VEX: capstone's `regs_access()` is wrong for `cmp`.
+  The report lists two more assumptions (AAPCS64 register use at calls and
+  returns, GOT loads do not fault). `tests/fixtures/native/cases/fold.S`
+  has a soundness case for each rule.
+- `experiments/native_bcf/`: a ground truth for O-LLVM-style builds (taint
+  from the pass's globals) and a scorer. On the cJSON fixture, 6 of the
+  1,275 branches the obfuscator inserted are left (99.5% removed); on a
+  build with Pluto's bogus control flow, 55 of 2,334 (97.6%).
 - `tests/fixtures/native/`: cJSON v1.7.18 built for ARM64 with and without
   the O-LLVM bogus control flow pass, and `cases.c`, soundness cases whose
   data-dependent branches must never be patched. Built by

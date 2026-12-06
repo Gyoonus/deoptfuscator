@@ -291,19 +291,32 @@ work:
   earlier, or were carried around a loop that never changes them.
 
 Each proven branch makes code unreachable, and that can make more branches
-provable. The tool repeats until nothing changes. It also turns into a
-`nop` any branch whose two sides now lead to the same instruction, such as
-the `y < 10` half of the predicate. The report (`lib_deobfuscated.report.json`)
-lists every branch: how each patched branch was proven, and why each kept
-branch was kept.
+provable. The tool repeats until nothing changes. It also folds branches
+whose two sides now do the same thing, such as the `y < 10` half of the
+predicate once the other half is patched:
 
-The proofs rest on three assumptions, which are repeated in every report:
+- **Same destination.** Both sides lead to the same instruction.
+- **Dead computation.** One side leads there directly, the other after a
+  few instructions that only write registers, and nothing reads those
+  registers afterwards. Liveness comes from angr's VEX lifting of each
+  instruction; calls into the library are followed to see what they read.
+  A load may be skipped only if it cannot fault: from a constant address
+  in the library, or from the object a GOT slot points to.
+
+The report (`lib_deobfuscated.report.json`) lists every branch: how each
+patched branch was proven, and why each kept branch was kept.
+
+The proofs rest on four assumptions, which are repeated in every report:
 
 - code is entered only where angr can see a way in: function starts,
   addresses that code or data refer to, and blocks without a known
   predecessor;
-- calls return to the next instruction with x19–x29 and sp unchanged, as
-  AAPCS64 requires;
+- calls follow AAPCS64: they return to the next instruction with x19–x29
+  and sp unchanged, a callee outside the library reads no register but its
+  arguments (x0–x8, v0–v7), sp and x18, and a caller reads no register the
+  callee wrote except x0–x7, v0–v15, x19–x29, sp and x18;
+- loads from the GOT, and from the objects its slots point to, do not
+  fault;
 - angr's VEX lifter models the instructions correctly.
 
 ### Results on cJSON
@@ -317,16 +330,33 @@ statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 
 |                         | plain build | with bogus control flow | after `deobfuscate-so` |
 |-------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches    |         694 |                   1,901 |                **778** |
-| instructions            |       4,406 |                  11,863 |                  8,689 |
+| conditional branches    |         694 |                   1,901 |                **562** |
+| instructions            |       4,406 |                  11,863 |                  7,937 |
 | junk self-loops (`b .`) |           0 |                     210 |                  **0** |
 
-It patched 1,008 branches: 727 proven by propagation, 15 by paths, and 266
-whose two sides then led to the same place. It took 795 s on one core of a
-2.1 GHz Xeon (442 s on the plain build). The obfuscated build still has 84
-more conditional branches than the plain one, and its function symbols
-differ (102 against 90: the compiler inlined differently). TODO: classify
-those 84 branches; some may be predicates that the tool cannot prove.
+It patched 1,280 branches: 727 proven by propagation, 16 by paths, 265
+with the same destination on both sides and 272 with a dead computation on
+one side. It took 654 s on one core of a 2.1 GHz Xeon.
+
+How many of the obfuscator's branches are left? The pass reads two global
+variables in every predicate it inserts, and the program never reads them.
+[experiments/native_bcf/](experiments/native_bcf/) labels each branch whose
+condition depends on those globals, with a taint analysis that does not
+share code with the provers. 1,275 of the 1,901 branches are the
+obfuscator's. After the tool, 6 of them are still reachable (99.5%
+removed). In 5, the predicate's computation writes x8 and the next call
+goes through the PLT: AAPCS64 lets such a callee read x8 (the indirect
+result register), so the computation cannot be skipped. In the sixth, x1
+reaches a return, where it may be part of the return value. On a build
+obfuscated with Pluto's bogus control flow (same plugin collection, not a
+fixture yet), 55 of 2,334 are left (97.6% removed): 44 for the same x8
+reason. In the other 11, the other side does more than write registers (a
+store, a call, a load that may fault, or more than 16 instructions), or a
+register it writes is read afterwards. The other 556 branches left in the
+cJSON build are labelled the program's own. The plain build has more (694) because it inlines
+differently: 90 function symbols against 102. The taint analysis does not
+follow values through memory, so a predicate whose value went through the
+stack would be labelled the program's own.
 
 On the plain build the tool patches 14 branches. Each of them is constant
 on every path into it, for example a comparison that the code before it
@@ -372,9 +402,10 @@ changing the pass, re-running the script only recompiles the pass.
 * Native libraries (research prototype): ARM64 ELF only. Only bogus control flow
   is undone, not control-flow flattening, instruction substitution or
   string encryption. Values kept on the stack are not tracked, so code
-  built at `-O0` keeps its predicates. Only the O-LLVM pass above has been
-  tested; other obfuscators' predicates may not be proven. A library of a
-  few thousand branches takes minutes.
+  built at `-O0` keeps its predicates. Tested on O-LLVM's and Pluto's bogus
+  control flow; Hikari's, as ported for LLVM 18, is already folded by the
+  compiler at `-O2`. Predicates of other obfuscators may not be proven. A
+  library of a few thousand branches takes minutes.
 
 ## Publication
 

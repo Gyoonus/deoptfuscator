@@ -32,6 +32,7 @@ class Propagator:
         self.steps = 0
         self.consts = {}  # expression hash -> its only value, or None
         self.errors = collections.Counter()  # blocks angr could not run
+        self.load_address = {}  # ld_ symbol -> the constant address read
 
     def _fold(self, v):
         """v, or the constant it equals for every assignment. Two paths
@@ -51,17 +52,20 @@ class Propagator:
         return claripy.BVS(f"phi_{addr:x}_{reg.name}", reg.size * 8,
                            explicit_name=True)
 
-    @staticmethod
-    def _loads():
+    def _loads(self):
         """A load_symbol for one execution of a block: the n-th load of an
-        instruction is ld_<insn>_<n> (ldp loads twice)."""
+        instruction is ld_<insn>_<n> (ldp loads twice). Constant addresses
+        are recorded in load_address."""
         counts = {}
 
-        def load(s, n):
+        def load(s, n, address):
             ins = s.scratch.ins_addr
             k = counts.get(ins, 0)
             counts[ins] = k + 1
-            return claripy.BVS(f"ld_{ins:x}_{k}", n * 8, explicit_name=True)
+            name = f"ld_{ins:x}_{k}"
+            if not address.symbolic:
+                self.load_address[name] = (address.concrete_value, n)
+            return claripy.BVS(name, n * 8, explicit_name=True)
         return load
 
     @staticmethod
