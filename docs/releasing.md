@@ -2,13 +2,13 @@
 
 The steps that make Deoptfuscator easy to install, and where each one stands.
 
-## 0. GitHub Actions has to run first
+## 0. GitHub Actions
 
-None of the workflows (`ci`, `macos`, `release`, `pypi`) has run. GitHub
-rejects every job before it starts: "The job was not started because your
-account is locked due to a billing issue." The lock is lifted in the
-account's billing settings on GitHub. Until then, the CI badge in the README
-shows failing, and the steps below that rely on Actions cannot run.
+Until 2026-12-05, GitHub rejected every job before it started: "The job
+was not started because your account is locked due to a billing issue."
+The lock was lifted in the account's billing settings that day. Since
+then, `ci` and `macos` have passed on `main`. `release` and `pypi` have
+not run yet: they run for a new `v2*` tag.
 
 ## 1. PyPI
 
@@ -47,8 +47,8 @@ Then, for each release:
    to `uvx deoptfuscator mcp` (`tests/test_agent.py` checks that the two
    match).
 
-While Actions is locked, the package can be uploaded by hand with a PyPI
-API token:
+Without the workflow, the package can be uploaded by hand with a PyPI API
+token:
 
 ```sh
 python -m pip install build twine
@@ -80,12 +80,29 @@ The package has to be on PyPI first.
 
 The `macos` workflow builds `redex-all` on Apple silicon and packages it
 with its Homebrew libraries bundled. It then runs the golden test with the
-packaged binary. It has never run (step 0).
+packaged binary. It first passed on `main` on 2026-12-05 (macOS 15).
 
-- TODO: once the workflow passes, have `release.yml` call it
-  (`workflow_call` with `ref` and `version`, which `macos.yml` already
-  accepts) and attach the macOS tarball to the release.
-- TODO: a Homebrew tap that installs from that tarball.
+`release.yml` calls it for each release tag and attaches
+`deoptfuscator-<tag>-macos-arm64.tar.gz` to the release, in a separate job
+so that a macOS failure leaves the Linux tarball and the image published.
+v2's scripts do not build on macOS, so the first release with a macOS
+tarball is the next tag (v2.1).
 
-Until then, `deobfuscate` needs Linux (the tarball or Docker). The other
-tools are plain Python and work on macOS from the package.
+The binaries are signed ad hoc, not notarized. Tested on a Mac on
+2026-12-06 with an artifact of the workflow: downloaded with `gh`, the
+tarball runs (DeoptfuscatorPass registered, 2buntu fixture as in CI).
+Downloaded with a browser, every file is quarantined, and macOS refused
+`redex-all` and then each of the 12 libraries it loads from `lib/`, one
+at a time, until each was approved. `xattr -dr com.apple.quarantine <dir>`
+clears them all at once. `INSTALL.txt` says so first, and the driver adds that
+command to the error when `redex-all` fails on a quarantined bundle.
+
+- TODO: a Homebrew tap that installs from that tarball (brew downloads are
+  not quarantined).
+- TODO: notarization would remove the dialogs for browser downloads too. It
+  needs an Apple Developer account (Developer ID certificate) and its
+  credentials as secrets of the `macos` workflow; nothing is set up.
+
+Until a release has the macOS tarball, `deobfuscate` needs Linux (the
+tarball or Docker). The other tools are plain Python and work on macOS from
+the package.

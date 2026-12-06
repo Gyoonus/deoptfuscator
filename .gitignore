@@ -3,3 +3,4 @@ __pycache__/
 *_deobfuscated.apk
 dist/
 *.egg-info/
+*_deobfuscated.report.json

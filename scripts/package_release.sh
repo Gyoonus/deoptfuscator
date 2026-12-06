@@ -91,6 +91,16 @@ Deoptfuscator ${VERSION} for macOS (${CPU})
 Needs macOS ${MINOS} or later and Python 3. bin/redex-all was built with
 Homebrew's Boost and JsonCpp, which are bundled in lib/.
 
+Downloaded with a browser? Run this first, in the directory that holds
+${NAME}:
+
+  xattr -dr com.apple.quarantine ${NAME}
+
+The binaries are signed ad hoc, not notarized, and a browser marks every
+file it downloads. Without this, macOS refuses bin/redex-all and then each
+of the libraries in lib/, one dialog at a time. Downloads made with curl or
+gh are not marked. Then run:
+
   python3 deoptfuscator.py app.apk     # writes app_deobfuscated.apk
 
 Signing the output needs zipalign and apksigner from the Android SDK
@@ -99,12 +109,6 @@ build-tools on PATH (apksigner also needs Java), for example:
   export PATH="\$HOME/Library/Android/sdk/build-tools/<version>:\$PATH"
 
 Without them, pass --no-sign: the unsigned APK is enough for static analysis.
-
-If macOS refuses to run bin/redex-all because it cannot check it for malicious
-software (the binaries are not notarized), remove the quarantine attribute
-from the extracted directory:
-
-  xattr -dr com.apple.quarantine ${NAME}
 EOF
   ;;
 esac
