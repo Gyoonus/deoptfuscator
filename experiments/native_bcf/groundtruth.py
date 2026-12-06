@@ -48,7 +48,6 @@ from cle.backends.symbol import SymbolType
 
 from deopt.native.arch import arch_of
 from deopt.native.common import SCRATCH, registers
-from deopt.native.stack import split
 
 GLOBAL = re.compile(r"^[xy](\.\d+)?$")  # the pass's names
 CLEAN, UNKNOWN, TAINTED = 0, 1, 2
@@ -172,8 +171,28 @@ class Taint:
 
     @staticmethod
     def _frame_offset(address):
-        loc = split(address)
-        return loc[1] if loc is not None and loc[0] == FRAME else None
+        """The offset from the stack pointer at the function's start, if
+        address is that plus constants (sums and differences only; parsed
+        here rather than with the provers' code)."""
+        if address.size() != 64:
+            return None
+        off, frame, work = 0, 0, [(address, 1)]
+        while work:
+            e, sign = work.pop()
+            if e.op == "BVV":
+                off += sign * e.concrete_value
+            elif e.op == "BVS" and e.args[0] == FRAME:
+                frame += sign
+            elif e.op == "__add__":
+                work.extend((a, sign) for a in e.args)
+            elif e.op == "__sub__" and len(e.args) == 2:
+                work += [(e.args[0], sign), (e.args[1], -sign)]
+            else:
+                return None
+        if frame != 1:
+            return None
+        off &= (1 << 64) - 1
+        return off - (1 << 64) if off >> 63 else off
 
     def _tainted(self, expr, ent):
         level = CLEAN
