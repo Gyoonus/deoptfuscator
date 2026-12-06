@@ -138,6 +138,11 @@ methods that override Android platform methods keep their names, and names
 that would clash are refused. The APK itself is never modified.
 
 Requirements: Python 3.10 or later (`uvx` installs `androguard` and `mcp`).
+On first start, `uvx` downloads the package and its dependencies, and
+Python too if yours is older, which can take longer than the client waits:
+if `/mcp` shows the server failed or still reconnecting, run
+`uvx --from git+https://github.com/Gyoonus/deoptfuscator deoptfuscator --version`
+once in a terminal, then reconnect.
 `deobfuscate` also needs `redex-all` on `PATH` or in `$REDEX`, from the
 release tarball (Linux x86_64) or [built from source](#building-without-docker).
 There is no macOS build of `redex-all` yet: on a Mac, deobfuscate with the

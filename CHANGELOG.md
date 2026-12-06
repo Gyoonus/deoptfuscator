@@ -17,6 +17,10 @@ All notable changes to this project are documented here. The format follows
   driver. The exit status (0, 1 on errors, 2 on usage errors) is documented.
 - The `deobfuscate` tool says when no counter field was removed, and the MCP
   server's instructions list what Deoptfuscator does not undo.
+- On macOS, when `redex-all` fails and the bundle is quarantined (a browser
+  download), the error gives the `xattr` command that unblocks it. The
+  macOS tarball's `INSTALL.txt` now starts with it.
+- README: what to do when the MCP server's first start takes too long.
 - MCP server for agents, `deoptfuscator mcp` (`src/deopt/`): `deobfuscate`,
   `overview`, `list_classes`, `search`, `show` (bytecode with ids and
   recovered names), `xrefs`, `rename` (names kept in `app.names.json`,

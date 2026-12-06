@@ -88,7 +88,20 @@ so that a macOS failure leaves the Linux tarball and the image published.
 v2's scripts do not build on macOS, so the first release with a macOS
 tarball is the next tag (v2.1).
 
-- TODO: a Homebrew tap that installs from that tarball.
+The binaries are signed ad hoc, not notarized. Tested on a Mac on
+2026-12-06 with an artifact of the workflow: downloaded with `gh`, the
+tarball runs (DeoptfuscatorPass registered, 2buntu fixture as in CI).
+Downloaded with a browser, every file is quarantined, and macOS refused
+`redex-all` and then each of the 12 libraries it loads from `lib/`, one
+at a time, until each was approved. `xattr -dr com.apple.quarantine <dir>`
+clears them all at once. `INSTALL.txt` says so first, and the driver adds that
+command to the error when `redex-all` fails on a quarantined bundle.
+
+- TODO: a Homebrew tap that installs from that tarball (brew downloads are
+  not quarantined).
+- TODO: notarization would remove the dialogs for browser downloads too. It
+  needs an Apple Developer account (Developer ID certificate) and its
+  credentials as secrets of the `macos` workflow; nothing is set up.
 
 Until a release has the macOS tarball, `deobfuscate` needs Linux (the
 tarball or Docker). The other tools are plain Python and work on macOS from

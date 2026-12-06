@@ -20,6 +20,7 @@ import collections
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,42 @@ def find_tool(name, override=None):
         raise Error(f"'{name}' not found. Install it or put it on PATH "
                     "(the Docker image ships all tools).")
     return path
+
+
+def quarantined(path):
+    """Whether macOS marked `path` as downloaded (com.apple.quarantine)."""
+    try:
+        return subprocess.run(["xattr", "-p", "com.apple.quarantine", path],
+                              capture_output=True, check=False).returncode == 0
+    except OSError:
+        return False
+
+
+def quarantine_hint(redex):
+    """How to unblock a downloaded redex-all on macOS, or "".
+
+    A browser download marks every file of the release tarball, and macOS
+    then refuses to run the binary and each bundled library until it is
+    approved one at a time (they are signed ad hoc, not notarized).
+    """
+    if sys.platform != "darwin":
+        return ""
+    redex = os.path.realpath(redex)
+    top = os.path.dirname(os.path.dirname(redex))
+    libs = os.path.join(top, "lib")
+    bundle = (os.path.basename(os.path.dirname(redex)) == "bin"
+              and os.path.isdir(libs))
+    files = [redex]
+    if bundle:
+        files += [os.path.join(libs, n) for n in sorted(os.listdir(libs))
+                  if n.endswith(".dylib")]
+    if not any(quarantined(f) for f in files):
+        return ""
+    target = f"-dr com.apple.quarantine {shlex.quote(top)}" if bundle else \
+        f"-d com.apple.quarantine {shlex.quote(redex)}"
+    return ("\nmacOS blocked redex-all or one of its libraries because it was "
+            "downloaded and is not notarized. Remove the quarantine attribute "
+            f"and try again:\n  xattr {target}")
 
 
 def run(cmd, verbose):
@@ -87,8 +124,11 @@ def run_redex(redex, config, keep_rules, dex_paths, workdir, verbose):
     # need the manifest (which obfuscators often mangle).
     outdir = os.path.join(workdir, "out")
     os.makedirs(outdir)
-    run([redex, "--config", config, "--proguard-config", keep_rules,
-         "--outdir", outdir] + dex_paths, verbose)
+    try:
+        run([redex, "--config", config, "--proguard-config", keep_rules,
+             "--outdir", outdir] + dex_paths, verbose)
+    except Error as e:
+        raise Error(str(e) + quarantine_hint(redex)) from None
     out = sorted((n for n in os.listdir(outdir) if DEX_RE.fullmatch(n)),
                  key=dex_sort_key)
     if not out:

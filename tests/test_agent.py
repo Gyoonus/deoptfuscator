@@ -258,6 +258,34 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no-redex-all", json.loads(out)["error"])
 
+    def test_macos_quarantine_hint(self):
+        # A release tarball downloaded with a browser: macOS kills redex-all.
+        from unittest import mock
+
+        from deopt.tools import load_driver
+        driver = load_driver()
+        bundle = os.path.join(self.tmp, "deoptfuscator macos")
+        os.makedirs(os.path.join(bundle, "bin"))
+        os.makedirs(os.path.join(bundle, "lib"))
+        open(os.path.join(bundle, "lib", "libjsoncpp.dylib"), "w").close()
+        redex = os.path.join(bundle, "bin", "redex-all")
+        with open(redex, "w") as f:
+            f.write("#!/bin/sh\nkill -9 $$\n")
+        os.chmod(redex, 0o755)
+        fix = f"xattr -dr com.apple.quarantine '{bundle}'"
+        for platform, marked, hinted in [("darwin", True, True),
+                                         ("darwin", False, False),
+                                         ("linux", True, False)]:
+            with mock.patch.object(driver.sys, "platform", platform), \
+                    mock.patch.object(driver, "quarantined",
+                                      lambda path, m=marked: m), \
+                    self.assertRaises(driver.Error) as cm:
+                driver.deobfuscate(self.apk, os.path.join(self.tmp, "out.apk"),
+                                   redex=redex, sign=False,
+                                   log=lambda *a: None)
+            self.assertEqual(fix in str(cm.exception), hinted,
+                             (platform, marked, str(cm.exception)))
+
 
 def run_cli(argv):
     """The deoptfuscator command: (exit status, stdout, stderr)."""
