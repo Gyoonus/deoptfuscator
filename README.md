@@ -29,13 +29,18 @@ that tells the agent how to use it ([more clients and the tools](#use-with-agent
 /plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator
 ```
 
-To deobfuscate an APK from the command line, use Docker:
+To deobfuscate an APK from the command line, use the Docker image
+(linux/amd64), which has every tool:
 
 ```sh
-docker build -t deoptfuscator .
-docker run --rm -v "$PWD:/work" deoptfuscator app.apk
+docker run --rm -v "$PWD:/work" ghcr.io/gyoonus/deoptfuscator app.apk
 # -> app_deobfuscated.apk, zipaligned and signed with a debug key
 ```
+
+Or build it yourself with `docker build -t deoptfuscator .` and run
+`deoptfuscator` instead of `ghcr.io/gyoonus/deoptfuscator`. Without Docker,
+use the [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
+for Linux or macOS.
 
 Options:
 
