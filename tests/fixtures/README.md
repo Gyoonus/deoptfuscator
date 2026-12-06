@@ -87,7 +87,7 @@ Full commit hashes are in `apps.tsv`.
   `BundleDecompiler`. Obfuscapk only checks that it exists; it is needed for
   `.aab` inputs only.
 
-## `native/`: bogus control flow in ARM64 libraries
+## `native/`: bogus control flow in ARM64 and x86-64 libraries
 
 Made by [scripts/make_native_fixtures.sh](../../scripts/make_native_fixtures.sh)
 (`--fetch` downloads the sources, then a run without it builds offline).
@@ -102,6 +102,7 @@ Used by [../test_native.py](../test_native.py).
 | `cases/cases.c` | Soundness cases written for this repository (MIT, as the repository) |
 | `cases/libcases.O0.so`, `libcases.O2.so` | `cases.c` built at `-O0` and `-O2` |
 | `cases/fold.S`, `libfold.so` | Soundness cases for folding sides that differ only in dead registers, in assembly so that the instructions stay where they are (MIT, as the repository) |
+| `cjson/x86_64/`, `cases/x86_64/` | The same libraries built for x86-64 Linux (glibc), and `cases/fold_x86_64.S`, the folding cases in x86-64 assembly with the rules only x86-64 needs (partial register writes, division traps, `jcc` encodings), built into `cases/x86_64/libfold.so` |
 
 - The obfuscator is the original O-LLVM bogus control flow pass, as ported
   to LLVM 18's new pass manager by

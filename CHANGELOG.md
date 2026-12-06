@@ -23,6 +23,26 @@ All notable changes to this project are documented here. The format follows
   The report lists two more assumptions (AAPCS64 register use at calls and
   returns, GOT loads do not fault). `tests/fixtures/native/cases/fold.S`
   has a soundness case for each rule.
+- deobfuscate-so supports x86-64 ELF files (not 32-bit x86). What depends
+  on the instruction set is in `src/deopt/native/arch.py`: branches and
+  their patches (a `jcc` becomes a `jmp` of the same length or nops),
+  instructions that only write registers, and the calling convention
+  (System V AMD64 ABI). angr's gap scans are off on x86-64, as they decode
+  from the middle of instructions; a block that overlaps another is not
+  patched (a new assumption in the report). On cJSON with bogus control
+  flow, x86-64 conditional branches go from 1,841 to 687, and 86.5% of the
+  obfuscator's branches are removed; 12 junk blocks stay reachable, as the
+  junk computation writes argument and return registers that calls
+  through function pointers and returns may read. Fixtures in
+  `tests/fixtures/native/*/x86_64/` and `cases/fold_x86_64.S`.
+- deobfuscate-so reads the library's own definition at a PLT call to it
+  for x8 (ARM64) or al (x86-64), and gives calls to standard C library
+  functions their C11 prototype (`src/deopt/native/libc.py`): they read
+  only their arguments. The report lists both as assumptions. On the ARM64
+  cJSON fixture, 1 of the obfuscator's 1,275 branches is left (99.9%
+  removed; 557 conditional branches); on a Pluto build, 9 of 2,334.
+- `experiments/native_bcf/mutate.py` removes each rule of the
+  dead-computation fold in turn and lists the `keep_*` cases that fail.
 - `experiments/native_bcf/`: a ground truth for O-LLVM-style builds (taint
   from the pass's globals) and a scorer. On the cJSON fixture, 6 of the
   1,275 branches the obfuscator inserted are left (99.5% removed); on a

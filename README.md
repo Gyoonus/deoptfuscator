@@ -12,7 +12,7 @@ and is described in the IEEE Access paper
 Coding agents can use it too: an MCP server lets them deobfuscate an APK,
 read its code and record the names they work out. Everything is static,
 and no APK is installed or run. A research prototype also removes
-O-LLVM-style bogus control flow from ARM64 native libraries
+O-LLVM-style bogus control flow from ARM64 and x86-64 native libraries
 ([Native libraries](#native-libraries-research-prototype)).
 
 ![The deoptfuscator command on the obfuscated 2buntu fixture: a method full of opaque predicates, the same method after deobfuscate, and a recorded class name](docs/demo.gif)
@@ -97,7 +97,7 @@ Other MCP clients:
 | `xrefs` | Callers of a method, readers and writers of a field, subclasses and users of a class |
 | `rename` | Records a name, with the evidence, for a class, method or field (see below) |
 | `export_names` | Writes the names as a ProGuard mapping |
-| `deobfuscate_so` | Removes bogus control flow from an ARM64 `.so`; writes `lib_deobfuscated.so` and a JSON report (research prototype, needs the `[native]` extra; see [Native libraries](#native-libraries-research-prototype)) |
+| `deobfuscate_so` | Removes bogus control flow from an ARM64 or x86-64 `.so`; writes `lib_deobfuscated.so` and a JSON report (research prototype, needs the `[native]` extra; see [Native libraries](#native-libraries-research-prototype)) |
 
 Classes, methods and fields are referred to by short ids (`c12`, `m345`,
 `f6`) that stay the same for a given file, or by descriptor or Java name.
@@ -263,19 +263,21 @@ the original one after the same cleanup.
 ## Native libraries (research prototype)
 
 `deoptfuscator deobfuscate-so lib.so`, and the MCP tool `deobfuscate_so`,
-remove bogus control flow from ARM64 ELF libraries. Bogus control flow is
-O-LLVM's opaque predicates, such as `y < 10 || x * (x - 1) % 2 == 0` over
-two global variables, each guarding a junk copy of a block. The tool needs
-angr: `pip install 'deoptfuscator[native]'`. For an app, unzip
-`lib/arm64-v8a/*.so` from the APK first.
+remove bogus control flow from ARM64 and x86-64 ELF libraries (32-bit ARM
+and x86 are not supported). Bogus control flow is O-LLVM's opaque
+predicates, such as `y < 10 || x * (x - 1) % 2 == 0` over two global
+variables, each guarding a junk copy of a block. The tool needs angr:
+`pip install 'deoptfuscator[native]'`. For an app, unzip
+`lib/arm64-v8a/*.so` or `lib/x86_64/*.so` from the APK first.
 
-It changes only conditional branches. Each `b.cond`, `cbz`/`cbnz` or
-`tbz`/`tbnz` that it proves goes the same way for every possible input
-becomes `b` (always taken) or `nop` (never taken). Every other byte stays
-the same, so addresses do not move, and a disassembler that follows the
-branches no longer reaches the junk blocks. The code that computes the
-predicates stays in place, its result unused (TODO: check how Ghidra and
-IDA show it).
+It changes only conditional branches. Each branch that it proves goes the
+same way for every possible input becomes an unconditional jump (always
+taken) or nops (never taken): on ARM64, a `b.cond`, `cbz`/`cbnz` or
+`tbz`/`tbnz` becomes `b` or `nop`; on x86-64, a `jcc` becomes a `jmp` of
+the same length or nops. Every other byte stays the same, so addresses do
+not move, and a disassembler that follows the branches no longer reaches
+the junk blocks. The code that computes the predicates stays in place,
+its result unused (TODO: check how Ghidra and IDA show it).
 
 How it proves a branch constant: angr executes the code symbolically, from
 a state that assumes nothing. Registers start unknown, every memory load
@@ -299,71 +301,115 @@ predicate once the other half is patched:
 - **Dead computation.** One side leads there directly, the other after a
   few instructions that only write registers, and nothing reads those
   registers afterwards. Liveness comes from angr's VEX lifting of each
-  instruction; calls into the library are followed to see what they read.
-  A load may be skipped only if it cannot fault: from a constant address
-  in the library, or from the object a GOT slot points to.
+  instruction. Calls into the library are followed to see what they
+  read. A call through the PLT to a function the library defines is
+  checked against that definition for x8 (ARM64) or al (x86-64), and a
+  call to a standard C function reads only the arguments of its
+  prototype. A load may be skipped only if it cannot fault: from a
+  constant address in the library, or from the object a GOT slot points
+  to.
 
 The report (`lib_deobfuscated.report.json`) lists every branch: how each
 patched branch was proven, and why each kept branch was kept.
 
-The proofs rest on four assumptions, which are repeated in every report:
+The proofs rest on these assumptions, which are repeated in every report:
 
 - code is entered only where angr can see a way in: function starts,
   addresses that code or data refer to, and blocks without a known
   predecessor;
-- calls follow AAPCS64: they return to the next instruction with x19–x29
-  and sp unchanged, a callee outside the library reads no register but its
-  arguments (x0–x8, v0–v7), sp and x18, and a caller reads no register the
-  callee wrote except x0–x7, v0–v15, x19–x29, sp and x18;
+- on x86-64, instructions do not overlap (a block that overlaps another
+  at a different instruction boundary is not patched);
+- calls follow the calling convention, AAPCS64 or the System V AMD64 ABI:
+  they return to the next instruction with the callee-saved registers
+  unchanged, a callee outside the library reads no register but its
+  arguments (and sp, x18 / rsp, al, r10, fs, the direction flag), and a
+  caller reads no register the callee wrote except the return and
+  callee-saved registers;
+- a call through the PLT to a function the library defines reads x8 (the
+  indirect result register) or al (the vector count of a variadic call)
+  only if the library's definition does: a definition that interposes it
+  at load time has the same prototype;
+- a call through the PLT to a function named like a C11 standard library
+  function (or one of the glibc names listed in
+  [libc.py](src/deopt/native/libc.py)) has that function's prototype, as
+  C11 reserves these names;
 - loads from the GOT, and from the objects its slots point to, do not
   fault;
 - angr's VEX lifter models the instructions correctly.
 
 ### Results on cJSON
 
-[cJSON](https://github.com/DaveGamble/cJSON) v1.7.18, built for ARM64 with
-clang 18 at `-O2`, without and with bogus control flow on every basic block
-(the O-LLVM pass ported to LLVM 18; see
-[tests/fixtures/README.md](tests/fixtures/README.md#native-bogus-control-flow-in-arm64-libraries)).
+[cJSON](https://github.com/DaveGamble/cJSON) v1.7.18, built with clang 18
+at `-O2` for ARM64 and for x86-64, without and with bogus control flow on
+every basic block (the O-LLVM pass ported to LLVM 18; see
+[tests/fixtures/README.md](tests/fixtures/README.md#native-bogus-control-flow-in-arm64-and-x86-64-libraries)).
 Counts are what is reachable from the function symbols, measured
 statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 
-|                         | plain build | with bogus control flow | after `deobfuscate-so` |
+| ARM64                   | plain build | with bogus control flow | after `deobfuscate-so` |
 |-------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches    |         694 |                   1,901 |                **562** |
-| instructions            |       4,406 |                  11,863 |                  7,937 |
+| conditional branches    |         694 |                   1,901 |                **557** |
+| instructions            |       4,406 |                  11,863 |                  7,916 |
 | junk self-loops (`b .`) |           0 |                     210 |                  **0** |
 
-It patched 1,280 branches: 727 proven by propagation, 16 by paths, 265
-with the same destination on both sides and 272 with a dead computation on
-one side. It took 654 s on one core of a 2.1 GHz Xeon.
+| x86-64                    | plain build | with bogus control flow | after `deobfuscate-so` |
+|---------------------------|------------:|------------------------:|-----------------------:|
+| conditional branches      |         577 |                   1,841 |                **687** |
+| instructions              |       4,123 |                  12,424 |                  8,192 |
+| junk self-loops (`jmp .`) |           0 |                     208 |                 **12** |
+
+On ARM64 it patched 1,289 branches: 727 proven by propagation, 16 by paths,
+265 with the same destination on both sides and 281 with a dead
+computation on one side. On x86-64 it patched 1,132: 638 by propagation,
+17 by paths and 477 with a dead computation. It took 685 s (ARM64) and
+1,177 s (x86-64) on one core of a 2.3 GHz Xeon.
 
 How many of the obfuscator's branches are left? The pass reads two global
 variables in every predicate it inserts, and the program never reads them.
 [experiments/native_bcf/](experiments/native_bcf/) labels each branch whose
 condition depends on those globals, with a taint analysis that does not
-share code with the provers. 1,275 of the 1,901 branches are the
-obfuscator's. After the tool, 6 of them are still reachable (99.5%
-removed). In 5, the predicate's computation writes x8 and the next call
-goes through the PLT: AAPCS64 lets such a callee read x8 (the indirect
-result register), so the computation cannot be skipped. In the sixth, x1
-reaches a return, where it may be part of the return value. On a build
-obfuscated with Pluto's bogus control flow (same plugin collection, not a
-fixture yet), 55 of 2,334 are left (97.6% removed): 44 for the same x8
-reason. In the other 11, the other side does more than write registers (a
-store, a call, a load that may fault, or more than 16 instructions), or a
-register it writes is read afterwards. The other 556 branches left in the
-cJSON build are labelled the program's own. The plain build has more (694) because it inlines
-differently: 90 function symbols against 102. The taint analysis does not
-follow values through memory, so a predicate whose value went through the
-stack would be labelled the program's own.
+share code with the provers:
 
-On the plain build the tool patches 14 branches. Each of them is constant
-on every path into it, for example a comparison that the code before it
-has already decided. They were checked by hand, and
-[tests/test_native.py](tests/test_native.py) pins that list. In
+| Build | Obfuscator's branches | Left after the tool | Removed |
+|---|---:|---:|---:|
+| ARM64, O-LLVM (fixture) | 1,275 | 1 | 99.9% |
+| ARM64, Pluto (not a fixture yet) | 2,334 | 9 | 99.6% |
+| x86-64, O-LLVM (fixture) | 1,345 | 181 | 86.5% |
+
+The one left in the ARM64 O-LLVM build is a predicate whose computation
+writes x1, which then reaches a return: x1 may be part of the return
+value. In the 9 Pluto ones, the other side does more than write
+registers (a store, a call, a load that may fault, or more than 16
+instructions), or a register it writes is read afterwards.
+
+x86-64 keeps more because the compiler puts the predicate's junk
+computation mostly in ecx, edx, esi and eax. The ABI lets a callee read
+rcx, rdx and rsi (arguments) and al (the vector count of a variadic
+call), and lets a caller read rax and rdx after a return (the return
+value). On ARM64 the same computation lands mostly in w8–w15, and of
+those only x8 is ever passed to a callee.
+Of the 181: in 54 the next call goes through a function pointer (cJSON's
+allocator hooks), whose callee is unknown; in 37 a written register
+reaches a return of an exported function; in 21 another call may read
+it; in 17 it is read after the two sides meet (for example `setb cl`
+writes only part of rcx, so the rest counts as read). In the other 51,
+neither side is only register writes. In the ones examined, the
+predicate's value had been spilled to a stack slot and loaded again, and
+the provers forget stores (TODO: track stack slots soundly). One was not
+classified.
+
+The tool patched 15 (ARM64) and 5 (x86-64) branches that the taint
+analysis labels the program's own; they are constant on every path, like
+those of the plain builds. The taint analysis does not follow values
+through memory, so a predicate whose value went through the stack is
+labelled the program's own.
+
+On the plain builds the tool patches 14 branches (ARM64) and 10 (x86-64).
+Each of them is constant on every path into it, for example a comparison
+that the code before it has already decided. They were checked by hand,
+and [tests/test_native.py](tests/test_native.py) pins those lists. In
 `tests/fixtures/native/cases/`, functions whose branches depend on data
-must keep all of them, at `-O0` and at `-O2`.
+must keep all of them, at `-O0` and at `-O2`, on both instruction sets.
 
 ## Building without Docker
 
@@ -399,13 +445,17 @@ changing the pass, re-running the script only recompiles the pass.
   through reflection or JNI would see them gone.
 * The output is signed with the debug key in `deoptfuscator.keystore`
   (password `123456`) and is meant for analysis.
-* Native libraries (research prototype): ARM64 ELF only. Only bogus control flow
-  is undone, not control-flow flattening, instruction substitution or
-  string encryption. Values kept on the stack are not tracked, so code
-  built at `-O0` keeps its predicates. Tested on O-LLVM's and Pluto's bogus
-  control flow; Hikari's, as ported for LLVM 18, is already folded by the
-  compiler at `-O2`. Predicates of other obfuscators may not be proven. A
-  library of a few thousand branches takes minutes.
+* Native libraries (research prototype): ARM64 and x86-64 ELF only. Only
+  bogus control flow is undone, not control-flow flattening, instruction
+  substitution or string encryption. Values kept on the stack are not
+  tracked, so code built at `-O0` keeps its predicates. On x86-64 more
+  predicates stay than on ARM64 (13.5% of O-LLVM's on cJSON, against
+  0.1%): the junk computation uses registers the calling convention
+  passes or returns, and more values are spilled to the stack (see
+  [Results on cJSON](#results-on-cjson)). Tested on O-LLVM's bogus control
+  flow on both, and Pluto's on ARM64; Hikari's, as ported for LLVM 18, is
+  already folded by the compiler at `-O2`. Predicates of other obfuscators
+  may not be proven. A library of a few thousand branches takes minutes.
 
 ## Publication
 

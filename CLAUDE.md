@@ -13,7 +13,8 @@ rewrite preserves the app's behaviour. Redex's constant propagation and dead
 code elimination then fold the predicates.
 
 Native libraries (research prototype): `deoptfuscator deobfuscate-so` removes
-O-LLVM-style bogus control flow from ARM64 ELF files. It patches only the
+O-LLVM-style bogus control flow from ARM64 and x86-64 ELF files (not 32-bit
+x86). It patches only the
 conditional branches that symbolic execution (angr) proves constant for
 every input ([src/deopt/native/](src/deopt/native/)).
 
@@ -26,8 +27,8 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), branch patcher (`[native]` extra) |
-| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals) and scorer for native runs |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher (`[native]` extra) |
+| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the fold's rules (`mutate.py`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
@@ -70,7 +71,7 @@ Development and research run in separate sessions, on separate branches.
 | `main` | The released tool: the pass, the driver, the agent tools, the plugin, packaging, CI, user docs and tests |
 | a branch off `main` (a Claude Code session's own branch is fine) | Development work on the above, merged into `main` by pull request |
 | `research/experiments` | Experiments and their write-ups under `experiments/` (formerly `exp/oss-cfg-matching`) |
-| `research/native` | Deobfuscation of native code (ARM64 `.so`): `deobfuscate-so` |
+| `research/native` | Deobfuscation of native code (ARM64 and x86-64 `.so`): `deobfuscate-so` |
 
 - A new research topic gets its own `research/<topic>` branch off `main`.
   Do not create `exp/` branches.
@@ -126,10 +127,14 @@ python3 tests/test_golden.py
   over stdio.
 
 - Native: `python3 tests/test_native.py` (needs angr: `pip install -e
-  '.[native]'`). The soundness cases in `tests/fixtures/native/cases/` must
-  never have a `keep_*` branch patched. The cJSON fixture takes minutes;
-  `DEOPT_NATIVE_QUICK=1` skips it. Regenerate the fixtures with
-  `scripts/make_native_fixtures.sh` (`--fetch` first).
+  '.[native]'`). It runs on the ARM64 fixtures and on the x86-64 ones (in
+  `x86_64/` subdirectories). The soundness cases in
+  `tests/fixtures/native/cases/` must never have a `keep_*` branch patched.
+  The cJSON fixtures take about 50 minutes; `DEOPT_NATIVE_QUICK=1` skips
+  them. Regenerate the fixtures with `scripts/make_native_fixtures.sh`
+  (`--fetch` first).
+- Fold rules: `python3 experiments/native_bcf/mutate.py` removes each rule
+  in turn and lists the `keep_*` branches that get patched without it.
 
 When changing the pass, also check its report (`--keep-workdir`, then
 `out/meta/deoptfuscator-report.json`): every removed field must be justified,
@@ -148,5 +153,10 @@ and kept candidates must have a reason.
   distinct symbols of one size (use `common.same()`). Do not use
   capstone's `regs_access()` for liveness: 5.0.7 reports `cmp w8, #10` as
   writing w8 and reading nothing (use `Liveness.effects()`, from VEX).
-  Each rule of a fold needs a `keep_*` case in `cases/fold.S` that fails
-  when the rule is removed.
+  Each rule of a fold needs a `keep_*` case in `cases/fold.S` (ARM64) or
+  `cases/fold_x86_64.S` that fails when the rule is removed, and a mutation
+  in `experiments/native_bcf/mutate.py` that shows it. On x86-64, a partial
+  register write (`mov cl, 1`) reads the rest of the register and changes
+  it; do not let CFGFast scan gaps there (it decodes from the middle of
+  instructions). Add a function to `libc.py` only with its C11 prototype
+  (or the one glibc's headers declare for a reserved name).
