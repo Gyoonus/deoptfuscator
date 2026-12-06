@@ -14,7 +14,8 @@ of the binary, independently of the provers in src/deopt/native:
   when every way in agrees, the address of one of the globals (so that a
   GOT load hoisted out of a loop is still followed);
 - a load from a GOT slot of a global gives its address, a load from the
-  global gives a tainted value, any other load an untainted one;
+  global gives a tainted value, any other load a value as tainted as its
+  address (untainted, unless the address is unknown);
 - stores are not followed (values spilled to the stack lose their taint);
   calls keep the callee-saved registers, as the provers assume;
 - only data flow counts, not control dependence.
@@ -112,6 +113,7 @@ class Taint:
         def before(s):
             a = s.inspect.attrs.mem_read_address
             loaded["addr"] = (a.concrete_value if not a.symbolic else None)
+            loaded["level"] = self._tainted(a, ent)
             s.inspect.attrs.mem_read_address = claripy.BVV(SCRATCH, 64)
 
         def after(s):
@@ -124,7 +126,8 @@ class Taint:
                 v = claripy.BVS(f"G_{self.glob[a]}", n * 8,
                                 explicit_name=True)
             else:
-                v = claripy.BVS("ld", n * 8)
+                # Through an unknown (or tainted) pointer: as unknown.
+                v = claripy.BVS(f"L{loaded['level']}_ld", n * 8)
             s.inspect.attrs.mem_read_expr = v
 
         def before_write(s):
@@ -145,6 +148,8 @@ class Taint:
                 return TAINTED
             if v.startswith("in_") and v[3:] in ent:
                 level = max(level, ent[v[3:]][0])
+            elif v[:1] == "L" and v[1:2].isdigit():
+                level = max(level, int(v[1]))
         return level
 
     def _step(self, node):
@@ -204,12 +209,16 @@ class Taint:
                         outs["call"] = self._out(s, ent)
                     elif jk == "Ijk_Boring" and not s.regs.pc.symbolic:
                         outs[s.regs.pc.concrete_value] = self._out(s, ent)
+                    elif jk == "Ijk_Boring":
+                        # An indirect jump (a jump table): the same
+                        # registers at every target the CFG found.
+                        outs["indirect"] = self._out(s, ent)
             for m, kind in self.cfg.model.get_successors_and_jumpkinds(
                     n, excluding_fakeret=False):
                 if m not in nodes or m.addr in self.starts:
                     continue
                 if kind == "Ijk_Boring":
-                    inc = outs.get(m.addr)
+                    inc = outs.get(m.addr, outs.get("indirect"))
                     if inc is None:  # angr could not run the block
                         inc = {r: (UNKNOWN, None) for r in self.regs}
                 elif kind == "Ijk_FakeRet":
