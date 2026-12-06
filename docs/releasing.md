@@ -8,7 +8,7 @@ Until 2026-12-05, GitHub rejected every job before it started: "The job
 was not started because your account is locked due to a billing issue."
 The lock was lifted in the account's billing settings that day. Since
 then, every workflow has passed: `ci` and `macos` on `main`, and
-`release` and `pypi` for v2.1 on 2026-12-06.
+`release` and `pypi` for v2.1 and v2.1.1 on 2026-12-06.
 
 ## 1. PyPI
 
@@ -84,6 +84,9 @@ github.com/modelcontextprotocol/registry, read on 2026-12-06):
   cosign, as in the docs' example workflow.
 - `server.json`'s versions must equal `__version__`: the `build` job
   refuses the tag otherwise, and `tests/test_agent.py` checks it.
+
+It first ran for v2.1.1 on 2026-12-06: the registry lists
+`io.github.Gyoonus/deoptfuscator` 2.1.1 as active.
 
 If only the `mcp-registry` job fails, re-run that job alone: PyPI refuses a
 second upload of the same version. Not checked: whether the registry

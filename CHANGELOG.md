@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- README: the server is listed in the MCP Registry
+  (`io.github.Gyoonus/deoptfuscator`, from v2.1.1).
+
 ## [v2.1.1] - 2026-12-06
 
 Packaging only: the MCP Registry entry, and the PyPI page's install

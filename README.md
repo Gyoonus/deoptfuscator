@@ -98,7 +98,9 @@ Claude Code, the server only (use either this or the plugin, not both):
 claude mcp add deoptfuscator -- uvx deoptfuscator mcp
 ```
 
-Other MCP clients:
+Other MCP clients: the server is listed in the
+[MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=deoptfuscator)
+as `io.github.Gyoonus/deoptfuscator`, or configure it by hand:
 
 ```json
 {
