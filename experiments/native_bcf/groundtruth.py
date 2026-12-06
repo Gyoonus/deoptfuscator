@@ -12,12 +12,17 @@ of the binary, independently of the provers in src/deopt/native:
 - each register holds a taint level (0 clean, 1 unknown: downstream of a
   block angr cannot run, 2 depends on x/y; merging takes the highest) and,
   when every way in agrees, the address of one of the globals (so that a
-  GOT load hoisted out of a loop is still followed);
+  GOT load hoisted out of a loop is still followed) or an offset from the
+  stack pointer at the function's start;
+- so does each stack slot (memory at such an offset): a store there sets
+  its level, a load from it gives the highest level of the slots it reads
+  (a slot not stored on some way in counts as clean there); stores
+  through other pointers are not followed;
 - a load from a GOT slot of a global gives its address, a load from the
   global gives a tainted value, any other load a value as tainted as its
   address (untainted, unless the address is unknown);
-- stores are not followed (values spilled to the stack lose their taint);
-  calls keep the callee-saved registers, as the provers assume;
+- calls keep the callee-saved registers, as the provers assume, and the
+  stack slots;
 - only data flow counts, not control dependence.
 
 Blocks are those reachable from the function symbols, as in
@@ -43,9 +48,11 @@ from cle.backends.symbol import SymbolType
 
 from deopt.native.arch import arch_of
 from deopt.native.common import SCRATCH, registers
+from deopt.native.stack import split
 
 GLOBAL = re.compile(r"^[xy](\.\d+)?$")  # the pass's names
 CLEAN, UNKNOWN, TAINTED = 0, 1, 2
+FRAME = "frame_sp"  # the stack pointer at the function's start
 FLAGS = ("cc_op", "cc_dep1", "cc_dep2", "cc_ndep")
 
 
@@ -72,14 +79,17 @@ class Taint:
                                  main_opts={"base_addr": 0})
         self.obj = self.proj.loader.main_object
         self.arch = arch_of(self.proj)
-        self.glob, self.slots = obfuscator_globals(self.obj, pattern)
+        self.glob, self.got = obfuscator_globals(self.obj, pattern)
         self.regs = [r.name for r in registers(self.proj.arch)]
         self.cfg = self.proj.analyses.CFGFast(
             normalize=True, force_complete_scan=self.arch.complete_scan,
             force_smart_scan=self.arch.complete_scan)
         self.graph = self.cfg.model.graph
         self.starts = function_starts(self.obj)
-        self.entry = {}  # addr -> {reg: (taint, address or None)}
+        # addr -> {reg: (taint, address of a global, ("frame", offset) or
+        # None)}, and addr -> {(offset, size): taint} for the stack slots.
+        self.entry = {}
+        self.slots = {}
         self.errors = collections.Counter()
 
     def reachable(self):
@@ -99,20 +109,25 @@ class Taint:
             addr=node.addr,
             add_options={o.SYMBOL_FILL_UNCONSTRAINED_REGISTERS,
                          o.SYMBOL_FILL_UNCONSTRAINED_MEMORY})
+        frame = claripy.BVS(FRAME, 64, explicit_name=True)
         for r in self.regs:
             _, addr = ent[r]
             if r == "cc_op":
                 v = claripy.BVV(0, 64)  # COPY: the flags are cc_dep1
-            elif addr is not None:
+            elif isinstance(addr, int):
                 v = claripy.BVV(addr, 64)
+            elif addr is not None:
+                v = frame + addr[1]
             else:
                 v = claripy.BVS(f"in_{r}", self._size(r), explicit_name=True)
             st.registers.store(r, v)
+        st.globals["slots"] = dict(self.slots[node.addr])
         loaded = {}
 
         def before(s):
             a = s.inspect.attrs.mem_read_address
             loaded["addr"] = (a.concrete_value if not a.symbolic else None)
+            loaded["frame"] = self._frame_offset(a)
             loaded["level"] = self._tainted(a, ent)
             s.inspect.attrs.mem_read_address = claripy.BVV(SCRATCH, 64)
 
@@ -120,17 +135,31 @@ class Taint:
             n = s.inspect.attrs.mem_read_length
             n = n if isinstance(n, int) else s.solver.eval_one(n)
             a = loaded["addr"]
-            if a in self.slots and n == 8:
-                v = claripy.BVV(self.slots[a], 64)
+            if a in self.got and n == 8:
+                v = claripy.BVV(self.got[a], 64)
             elif a in self.glob:
                 v = claripy.BVS(f"G_{self.glob[a]}", n * 8,
                                 explicit_name=True)
+            elif loaded["frame"] is not None:
+                off = loaded["frame"]
+                level = max((t for (o_, size), t in s.globals["slots"].items()
+                             if o_ < off + n and off < o_ + size),
+                            default=CLEAN)
+                v = claripy.BVS(f"L{level}_ld", n * 8)
             else:
                 # Through an unknown (or tainted) pointer: as unknown.
                 v = claripy.BVS(f"L{loaded['level']}_ld", n * 8)
             s.inspect.attrs.mem_read_expr = v
 
         def before_write(s):
+            off = self._frame_offset(s.inspect.attrs.mem_write_address)
+            if off is not None:
+                data = s.inspect.attrs.mem_write_expr
+                n = data.size() // 8
+                slots = {k: t for k, t in s.globals["slots"].items()
+                         if not (k[0] < off + n and off < k[0] + k[1])}
+                slots[(off, n)] = self._tainted(data, ent)
+                s.globals["slots"] = slots
             s.inspect.attrs.mem_write_address = claripy.BVV(SCRATCH, 64)
 
         st.inspect.b("mem_read", when=BP_BEFORE, action=before)
@@ -140,6 +169,11 @@ class Taint:
 
     def _size(self, r):
         return self.proj.arch.registers[r][1] * 8
+
+    @staticmethod
+    def _frame_offset(address):
+        loc = split(address)
+        return loc[1] if loc is not None and loc[0] == FRAME else None
 
     def _tainted(self, expr, ent):
         level = CLEAN
@@ -166,33 +200,44 @@ class Taint:
             v = s.registers.load(r)
             addr = (v.concrete_value if not v.symbolic
                     and v.concrete_value in self.glob else None)
+            off = self._frame_offset(v)
+            if off is not None:
+                addr = ("frame", off)
             out[r] = (self._tainted(v, ent), addr)
         flags = max(out[f][0] for f in FLAGS)
         for f in FLAGS:
             out[f] = (flags, None)
-        return out
+        return out, s.globals["slots"]
 
-    def _merge(self, node, inc):
+    def _merge(self, node, inc, slots):
         cur = self.entry.get(node.addr)
         if cur is None:
             self.entry[node.addr] = dict(inc)
+            self.slots[node.addr] = dict(slots)
             return True
         new = {}
         for r in self.regs:
             t = max(cur[r][0], inc[r][0])
             a = cur[r][1] if cur[r][1] == inc[r][1] else None
             new[r] = (t, a)
-        if new == cur:
+        cur_slots = self.slots[node.addr]
+        new_slots = {k: max(cur_slots.get(k, CLEAN), slots.get(k, CLEAN))
+                     for k in cur_slots.keys() | slots.keys()}
+        if new == cur and new_slots == cur_slots:
             return False
         self.entry[node.addr] = new
+        self.slots[node.addr] = new_slots
         return True
 
     def solve(self):
         nodes = self.reachable()
         clean = {r: (CLEAN, None) for r in self.regs}
+        clean[self.proj.arch.register_names[self.proj.arch.sp_offset]] = (
+            CLEAN, ("frame", 0))
         work = [n for n in nodes if n.addr in self.starts]
         for n in work:
             self.entry[n.addr] = dict(clean)
+            self.slots[n.addr] = {}
         queued = {n.addr for n in work}
         while work:
             n = work.pop()
@@ -213,23 +258,30 @@ class Taint:
                         # An indirect jump (a jump table): the same
                         # registers at every target the CFG found.
                         outs["indirect"] = self._out(s, ent)
+            unknown = ({r: (UNKNOWN, None) for r in self.regs}, {})
             for m, kind in self.cfg.model.get_successors_and_jumpkinds(
                     n, excluding_fakeret=False):
                 if m not in nodes or m.addr in self.starts:
                     continue
                 if kind == "Ijk_Boring":
-                    inc = outs.get(m.addr, outs.get("indirect"))
-                    if inc is None:  # angr could not run the block
-                        inc = {r: (UNKNOWN, None) for r in self.regs}
+                    # unknown if angr could not run the block
+                    inc, slots = outs.get(m.addr,
+                                          outs.get("indirect", unknown))
                 elif kind == "Ijk_FakeRet":
-                    c = outs.get("call")
+                    c, slots = outs.get("call", (None, {}))
                     inc = {r: (c[r] if c and r in self.arch.callee_saved
                                else (CLEAN, None)) for r in self.regs}
                     if c is None:
-                        inc = {r: (UNKNOWN, None) for r in self.regs}
+                        inc, slots = unknown
+                    else:
+                        sp = self.proj.arch.register_names[
+                            self.proj.arch.sp_offset]
+                        t, a = inc[sp]
+                        if isinstance(a, tuple):  # the return pops
+                            inc[sp] = (t, ("frame", a[1] + self.arch.ret_sp))
                 else:
                     continue
-                if self._merge(m, inc) and m.addr not in queued:
+                if self._merge(m, inc, slots) and m.addr not in queued:
                     work.append(m)
                     queued.add(m.addr)
         return nodes
@@ -271,7 +323,7 @@ def main():
     t = Taint(a.lib, re.compile(a.globals))
     br = t.branches()
     c = collections.Counter(br.values())
-    print(f"{a.lib}: {len(t.glob)} globals, {len(t.slots)} GOT slots; "
+    print(f"{a.lib}: {len(t.glob)} globals, {len(t.got)} GOT slots; "
           f"{len(br)} reachable conditional branches: {c[TAINTED]} tainted, "
           f"{c[CLEAN]} clean, {c[UNKNOWN]} unknown, {c[None]} not run; "
           f"errors {dict(t.errors)}")
