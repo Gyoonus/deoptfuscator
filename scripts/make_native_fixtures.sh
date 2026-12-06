@@ -7,13 +7,16 @@
 #                            plugin for LLVM 18)
 #   cases/libcases.O{0,2}.so the soundness cases in cases/cases.c
 #   cases/libfold.so          the folding cases in cases/fold.S
+#   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the folding cases in
+#                            cases/fold_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
 #
-# Needs clang-18, lld-18, llvm-18-dev (for the plugin), cmake, ninja and
-# an AArch64 glibc sysroot (Ubuntu: libc6-dev-arm64-cross
-# libgcc-13-dev-arm64-cross). The plugin seeds its random numbers from
+# Needs clang-18, lld-18, llvm-18-dev (for the plugin), cmake, ninja, an
+# AArch64 glibc sysroot (Ubuntu: libc6-dev-arm64-cross
+# libgcc-13-dev-arm64-cross) and x86-64 glibc headers (libc6-dev on an
+# x86-64 host, else libc6-dev-amd64-cross). The plugin seeds its random numbers from
 # /dev/urandom; two builds on Ubuntu 24.04 with clang 18.1.3 still gave
 # byte-identical libraries (with bcf_prob 100 every block is chosen).
 # Nothing is executed: the libraries are only compiled.
@@ -63,6 +66,7 @@ ninja -C "$BUILD/plugin" >> "$BUILD/plugin.log" 2>&1
 PLUGIN=$BUILD/plugin/Obfuscator.so
 
 CC=(clang-18 --target=aarch64-linux-gnu -fPIC -shared -fuse-ld=lld -g0)
+CC64=(clang-18 --target=x86_64-linux-gnu -fPIC -shared -fuse-ld=lld -g0)
 
 # The plugin reads policy.json from the working directory: bogus control
 # flow on every basic block of every function, once.
@@ -78,16 +82,25 @@ cat > "$WORK/policy.json" <<'EOF'
 }
 EOF
 
-mkdir -p "$OUT/cjson" "$OUT/cases"
+mkdir -p "$OUT/cjson/x86_64" "$OUT/cases/x86_64"
 (cd "$WORK" && "${CC[@]}" -O2 cJSON.c -o "$OUT/cjson/libcjson.plain.so")
 (cd "$WORK" && "${CC[@]}" -O2 -fpass-plugin="$PLUGIN" cJSON.c \
     -o "$OUT/cjson/libcjson.bcf.so" 2> "$BUILD/bcf.log")
 grep -c "run bcf" "$BUILD/bcf.log" | sed 's/^/functions obfuscated: /'
+(cd "$WORK" && "${CC64[@]}" -O2 cJSON.c -o "$OUT/cjson/x86_64/libcjson.plain.so")
+(cd "$WORK" && "${CC64[@]}" -O2 -fpass-plugin="$PLUGIN" cJSON.c \
+    -o "$OUT/cjson/x86_64/libcjson.bcf.so" 2> "$BUILD/bcf_x86_64.log")
+grep -c "run bcf" "$BUILD/bcf_x86_64.log" | sed 's/^/x86-64 functions obfuscated: /'
 cp "$SRC/cjson/LICENSE" "$OUT/cjson/LICENSE"
 
 for opt in O0 O2; do
     "${CC[@]}" "-$opt" "$OUT/cases/cases.c" -o "$OUT/cases/libcases.$opt.so"
+    "${CC64[@]}" "-$opt" "$OUT/cases/cases.c" \
+        -o "$OUT/cases/x86_64/libcases.$opt.so"
 done
 # Assembly: the instructions the cases are about stay where they are.
 "${CC[@]}" -nostdlib "$OUT/cases/fold.S" -o "$OUT/cases/libfold.so"
-ls -l "$OUT"/cjson/*.so "$OUT"/cases/*.so
+"${CC64[@]}" -nostdlib "$OUT/cases/fold_x86_64.S" \
+    -o "$OUT/cases/x86_64/libfold.so"
+ls -l "$OUT"/cjson/*.so "$OUT"/cjson/x86_64/*.so "$OUT"/cases/*.so \
+    "$OUT"/cases/x86_64/*.so

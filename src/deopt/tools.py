@@ -320,7 +320,8 @@ class Workspace:
 
 
     def deobfuscate_so(self, path, output=None, depth=3):
-        """Patch the provably constant branches of an ARM64 ELF file."""
+        """Patch the provably constant branches of an ARM64 or x86-64 ELF
+        file."""
         from .native import NativeError, deobfuscate_so
 
         src = os.path.abspath(os.path.expanduser(path))
@@ -329,7 +330,8 @@ class Workspace:
         with open(src, "rb") as f:
             if f.read(4) != b"\x7fELF":
                 raise ToolError(f"{src}: not an ELF file (for an APK, "
-                                "unzip lib/arm64-v8a/*.so first)")
+                                "unzip lib/arm64-v8a/*.so or "
+                                "lib/x86_64/*.so first)")
         if output is None:
             stem, ext = os.path.splitext(os.path.basename(src))
             output = os.path.join(os.path.dirname(src),
@@ -348,11 +350,12 @@ class Workspace:
         by = collections.Counter(p["verdict"] for p in patched)
         lines = [
             f"wrote {output} ({report['seconds']} s)",
-            (f"conditional branches: {report['conditional_branches']}; "
-             f"patched {len(patched)}: {by['taken']} always taken (now b), "
-             f"{by['not-taken']} never taken (now nop), "
+            (f"{report['arch']}; conditional branches: "
+             f"{report['conditional_branches']}; patched {len(patched)}: "
+             f"{by['taken']} always taken (now a jump), "
+             f"{by['not-taken']} never taken (now nops), "
              f"{by['same-destination']} with both sides at the same place "
-             f"(now nop), {by['equivalent']} with sides that differ only in "
+             f"(now nops), {by['equivalent']} with sides that differ only in "
              "registers nothing reads afterwards (now skip them)"),
             f"kept: {len(report['kept'])}",
         ]

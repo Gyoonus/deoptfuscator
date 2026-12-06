@@ -1,0 +1,318 @@
+"""The instruction sets deobfuscate-so supports: ARM64 and x86-64.
+
+The provers and the folds work on angr's VEX lifting, which does not
+depend on the instruction set. What does is here: which instructions are
+conditional branches and how to patch them, which instructions only write
+registers, and the calling convention (which registers a call keeps, and
+which ones a callee or a caller may read).
+
+Register names in the sets below are canonical: one name per register,
+whatever part of it an instruction uses (x0 for w0, v0 for q0/d0/s0, rax
+for eax/al/ah). Flags are "flags".
+"""
+
+from types import MappingProxyType
+
+FLAGS = ("cc_op", "cc_dep1", "cc_dep2", "cc_ndep")
+
+
+class Arch:
+    name = ""        # in reports
+    angr_name = ""   # proj.arch.name
+    max_insn = 4     # bytes to read to decode one instruction
+    ret_sp = 0       # bytes a return adds to the stack pointer of the call
+    sp = ""          # canonical name of the stack pointer
+    lr = None        # of the link register, if any
+    gpr = frozenset()
+    callee_saved = frozenset()   # angr names, kept across a call
+    call_reads = frozenset()     # what a callee may read
+    ret_reads = frozenset()      # what a caller may read after a return
+    by_definition = frozenset()  # call_reads a function's definition decides
+    pure = frozenset()           # mnemonics that only write registers
+    calling_convention = ""      # the assumption, for reports
+    decoding = None              # an assumption on instruction decoding
+    lifter = ""
+    # angr's CFGFast also decodes the gaps between the code it finds (its
+    # complete and smart scans).
+    complete_scan = True
+
+    def __init__(self, arch):
+        """arch: angr's arch. Builds the canonical register names."""
+        self.base = {}    # VEX byte offset -> (canonical name, offset, size)
+        self.canon = {}   # any register name (angr, capstone) -> canonical
+        for r in arch.register_list:
+            if not r.size:
+                continue
+            name = self.rename(r.name)
+            for b in range(r.vex_offset, r.vex_offset + r.size):
+                self.base.setdefault(b, (name, r.vex_offset, r.size))
+            for n in (r.name, *r.alias_names,
+                      *(s[0] for s in r.subregisters)):
+                self.canon.setdefault(n, name)
+
+    def rename(self, name):
+        return name
+
+    def register(self, cs_name):
+        """The canonical name of a capstone register name, or None."""
+        return self.canon.get(cs_name.lower()) if cs_name else None
+
+    @staticmethod
+    def fall(insn):
+        return insn.address + insn.size
+
+    @staticmethod
+    def target(insn):
+        return insn.operands[-1].imm
+
+
+class Arm64(Arch):
+    name = "AArch64"
+    angr_name = "AARCH64"
+    max_insn = 4
+    sp = "sp"
+    lr = "x30"
+    NOP = 0xD503201F
+    COND = frozenset({"cbz", "cbnz", "tbz", "tbnz"})
+    CALLS = frozenset({"bl", "blr", "blraa", "blrab", "blraaz", "blrabz"})
+    RETURNS = frozenset({"ret", "retaa", "retab"})
+    STOPS = frozenset({"br", "braa", "brab", "braaz", "brabz", "eret"})
+    gpr = frozenset(f"x{i}" for i in range(31))
+    # AAPCS64: a call returns with these as they were. The compiler that
+    # made the code relied on it as well; the rest is unknown after a call.
+    callee_saved = frozenset({f"x{i}" for i in range(19, 30)} | {"xsp"})
+    call_reads = frozenset({f"x{i}" for i in range(9)} | {"x18", "sp"}
+                           | {f"v{i}" for i in range(8)})
+    ret_reads = frozenset({f"x{i}" for i in range(8)}
+                          | {f"x{i}" for i in range(18, 31)} | {"sp"}
+                          | {f"v{i}" for i in range(16)})
+    # x8 carries the address of a returned structure: only a function that
+    # returns one reads it.
+    by_definition = frozenset({"x8"})
+    # No memory access, no system registers, cannot trap.
+    pure = frozenset({
+        "mov", "movz", "movn", "movk", "mvn", "adr", "adrp", "add", "sub",
+        "neg", "mul", "mneg", "madd", "msub", "smull", "umull", "smulh",
+        "umulh", "and", "orr", "eor", "orn", "eon", "bic", "lsl", "lsr",
+        "asr", "ror", "ubfx", "sbfx", "ubfiz", "sbfiz", "bfi", "bfxil",
+        "sxtb", "sxth", "sxtw", "uxtb", "uxth", "csel", "csinc", "csinv",
+        "csneg", "cset", "csetm", "cinc", "cinv", "cneg", "nop", "cmp",
+        "cmn", "tst", "ccmp", "ccmn", "adds", "subs", "ands", "negs"})
+    LOADS = MappingProxyType({
+        "ldr": None, "ldur": None, "ldrb": 1, "ldurb": 1, "ldrsb": 1,
+        "ldursb": 1, "ldrh": 2, "ldurh": 2, "ldrsh": 2, "ldursh": 2,
+        "ldrsw": 4, "ldursw": 4})  # access size; None: the register's
+    calling_convention = (
+        "Calls follow AAPCS64: a call returns to the instruction after it "
+        "with x19-x29 and sp as they were; a callee reads no register but "
+        "its arguments (x0-x8, v0-v7), sp and x18; after a return, the "
+        "caller reads no register the callee wrote but x0-x7, v0-v15, "
+        "x19-x29, sp and x18.")
+    by_definition_assumption = (
+        "A call through the PLT to a function this library defines reads x8 "
+        "(the indirect result register) only if the library's definition "
+        "does: a definition that interposes it at load time has the same "
+        "prototype.")
+    lifter = "angr's VEX lifter models the ARM64 instructions correctly."
+
+    def rename(self, name):
+        if name in ("xsp", "wsp", "sp"):
+            return "sp"
+        if name[0] == "q" and name[1:].isdigit():
+            return "v" + name[1:]
+        return name
+
+    def register(self, cs_name):
+        if not cs_name:
+            return None
+        n = cs_name.lower()
+        if n[0] in "wx" and n[1:].isdigit():
+            return "x" + n[1:]
+        if n[0] in "bhsdqv" and n[1:].isdigit():
+            return "v" + n[1:]
+        return {"sp": "sp", "wsp": "sp", "fp": "x29", "lr": "x30",
+                "x29": "x29", "x30": "x30"}.get(n)
+
+    def is_cond(self, insn):
+        return insn.mnemonic.startswith("b.") or insn.mnemonic in self.COND
+
+    def is_call(self, insn):
+        return insn.mnemonic in self.CALLS
+
+    def call_target(self, insn):
+        """The target of a direct call, else None."""
+        return insn.operands[0].imm if insn.mnemonic == "bl" else None
+
+    def jump_target(self, insn):
+        """The target of a direct unconditional jump, else None."""
+        return insn.operands[0].imm if insn.mnemonic == "b" else None
+
+    def is_nop(self, insn):
+        return insn.mnemonic == "nop"
+
+    def flow(self, insn):
+        """(kind, next addresses) for liveness: kind is "next", "call",
+        "return" or "unknown" (indirect jump, trap)."""
+        m = insn.mnemonic
+        if m in self.CALLS:
+            return "call", [self.fall(insn)]
+        if m in self.RETURNS:
+            return "return", []
+        if m in self.STOPS:
+            return "unknown", []
+        if self.is_cond(insn):
+            return "next", [self.target(insn), self.fall(insn)]
+        return "next", [self.fall(insn)]
+
+    def taken(self, insn, target):
+        """Bytes that replace the branch insn with a jump to target."""
+        off = (target - insn.address) >> 2
+        if not -(1 << 25) <= off < (1 << 25):
+            raise ValueError(f"b from {insn.address:#x} cannot reach "
+                             f"{target:#x}")
+        return (0x14000000 | (off & 0x3FFFFFF)).to_bytes(4, "little")
+
+    def not_taken(self, insn):
+        return self.NOP.to_bytes(4, "little")
+
+
+class Amd64(Arch):
+    name = "x86-64"
+    angr_name = "AMD64"
+    max_insn = 15
+    ret_sp = 8  # the call pushed the return address, the return pops it
+    sp = "rsp"
+    lr = None
+    JCC = frozenset({"jo", "jno", "jb", "jae", "je", "jne", "jbe", "ja",
+                     "js", "jns", "jp", "jnp", "jl", "jge", "jle", "jg"})
+    STOPS = frozenset({"hlt", "ud2", "ud1", "ud0", "int3", "int", "int1",
+                       "into", "syscall", "sysenter", "iret", "iretq",
+                       "ljmp", "lcall", "loop", "loope", "loopne", "jrcxz",
+                       "jecxz"})
+    gpr = frozenset({"rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi",
+                     *(f"r{i}" for i in range(8, 16))})
+    # System V AMD64 ABI.
+    callee_saved = frozenset({"rbx", "rbp", "r12", "r13", "r14", "r15",
+                              "rsp"})
+    # Arguments, al (the number of vector registers a variadic call
+    # passes), r10 (static chain), the direction flag and fs (TLS).
+    call_reads = frozenset({"rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax",
+                            "r10", "rsp", "d", "fs"}
+                           | {f"zmm{i}" for i in range(8)})
+    ret_reads = frozenset({"rax", "rdx", "zmm0", "zmm1", "rbx", "rbp",
+                           "r12", "r13", "r14", "r15", "rsp", "d", "fs"})
+    # al is read only by a variadic function.
+    by_definition = frozenset({"rax"})
+    # No store, cannot trap (no division). A memory operand is a load,
+    # allowed only where it cannot fault (liveness.py).
+    pure = frozenset({
+        "mov", "movabs", "movzx", "movsx", "movsxd", "lea", "add", "sub",
+        "adc", "sbb", "and", "or", "xor", "not", "neg", "inc", "dec",
+        "imul", "mul", "shl", "sal", "shr", "sar", "rol", "ror", "shld",
+        "shrd", "cmp", "test", "bt", "bswap", "cdqe", "cwde", "cbw", "cdq",
+        "cqo", "cwd", "nop", "endbr64",
+        *(f"set{c}" for c in ("o", "no", "b", "ae", "e", "ne", "be", "a",
+                              "s", "ns", "p", "np", "l", "ge", "le", "g")),
+        *(f"cmov{c}" for c in ("o", "no", "b", "ae", "e", "ne", "be", "a",
+                               "s", "ns", "p", "np", "l", "ge", "le",
+                               "g"))})
+    calling_convention = (
+        "Calls follow the System V AMD64 ABI: a call returns to the "
+        "instruction after it with rbx, rbp, r12-r15 and rsp as they were; "
+        "a callee reads no register but its arguments (rdi, rsi, rdx, rcx, "
+        "r8, r9, xmm0-xmm7), al, r10, rsp, fs and the direction flag; after "
+        "a return, the caller reads no register the callee wrote but rax, "
+        "rdx, xmm0, xmm1, rbx, rbp, r12-r15, rsp, fs and the direction "
+        "flag.")
+    by_definition_assumption = (
+        "A call through the PLT to a function this library defines reads al "
+        "(the number of vector registers of a variadic call) only if the "
+        "library's definition does: a definition that interposes it at "
+        "load time has the same prototype.")
+    decoding = (
+        "Instructions do not overlap: the code runs the instructions angr "
+        "decodes from function starts, references and branch targets. A "
+        "block that overlaps another at a different instruction boundary is "
+        "not patched, and the blocks it leads to are treated as entered "
+        "from anywhere.")
+    lifter = "angr's VEX lifter models the x86-64 instructions correctly."
+    # Scanning the gaps (alignment padding) decodes from the middle of
+    # instructions: decode only from symbols, references and branch
+    # targets.
+    complete_scan = False
+
+    def is_cond(self, insn):
+        return insn.mnemonic in self.JCC
+
+    def is_call(self, insn):
+        return insn.mnemonic == "call"
+
+    def _imm(self, insn):
+        from capstone.x86 import X86_OP_IMM
+        ops = insn.operands
+        if len(ops) == 1 and ops[0].type == X86_OP_IMM:
+            return ops[0].imm
+        return None
+
+    def call_target(self, insn):
+        return self._imm(insn) if insn.mnemonic == "call" else None
+
+    def jump_target(self, insn):
+        return self._imm(insn) if insn.mnemonic == "jmp" else None
+
+    def is_nop(self, insn):
+        return insn.mnemonic == "nop"
+
+    def flow(self, insn):
+        m = insn.mnemonic
+        if m == "call":
+            return "call", [self.fall(insn)]
+        if m in ("ret", "retq"):
+            return "return", []
+        if m in self.STOPS or (m == "jmp" and self.jump_target(insn) is None):
+            return "unknown", []
+        if self.is_cond(insn):
+            return "next", [self.target(insn), self.fall(insn)]
+        return "next", [self.fall(insn)]
+
+    # Recommended multi-byte nops, 1 to 9 bytes.
+    NOPS = (b"", b"\x90", b"\x66\x90", b"\x0f\x1f\x00", b"\x0f\x1f\x40\x00",
+            b"\x0f\x1f\x44\x00\x00", b"\x66\x0f\x1f\x44\x00\x00",
+            b"\x0f\x1f\x80\x00\x00\x00\x00",
+            b"\x0f\x1f\x84\x00\x00\x00\x00\x00",
+            b"\x66\x0f\x1f\x84\x00\x00\x00\x00\x00")
+
+    def nops(self, n):
+        out = b""
+        while n > 0:
+            k = min(n, 9)
+            out += self.NOPS[k]
+            n -= k
+        return out
+
+    def taken(self, insn, target):
+        """jmp rel8 or rel32 to target, padded with nops to the length of
+        the branch (the padding is never run)."""
+        n = insn.size
+        rel8 = target - (insn.address + 2)
+        if -128 <= rel8 < 128:
+            code = b"\xeb" + (rel8 & 0xFF).to_bytes(1, "little")
+        elif n >= 5:
+            rel32 = target - (insn.address + 5)
+            code = b"\xe9" + (rel32 & 0xFFFFFFFF).to_bytes(4, "little")
+        else:
+            raise ValueError(f"jmp from {insn.address:#x} cannot reach "
+                             f"{target:#x} in {n} bytes")
+        return code + self.nops(n - len(code))
+
+    def not_taken(self, insn):
+        return self.nops(insn.size)
+
+
+ARCHS = {a.angr_name: a for a in (Arm64, Amd64)}
+
+
+def arch_of(proj):
+    """The Arch of an angr project, or None if not supported."""
+    cls = ARCHS.get(proj.arch.name)
+    return cls(proj.arch) if cls else None

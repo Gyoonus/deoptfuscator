@@ -18,7 +18,8 @@ import collections
 
 from angr import claripy
 
-from .common import CALLEE_SAVED, blank_state, feasible_sides, registers, same
+from .arch import arch_of
+from .common import blank_state, feasible_sides, registers, same
 
 TOP = object()
 MAX_DEPTH = 48  # larger expressions become a phi
@@ -28,6 +29,9 @@ class Propagator:
     def __init__(self, proj, graph):
         self.proj, self.g = proj, graph
         self.regs = registers(proj.arch)
+        self.reg = {r.name: r for r in self.regs}
+        self.arch = arch_of(proj)
+        self.sp = proj.arch.register_names[proj.arch.sp_offset]
         self.entry = {}  # block address -> {register: expression}
         self.steps = 0
         self.consts = {}  # expression hash -> its only value, or None
@@ -51,6 +55,15 @@ class Propagator:
     def _phi(self, addr, reg):
         return claripy.BVS(f"phi_{addr:x}_{reg.name}", reg.size * 8,
                            explicit_name=True)
+
+    def _known_op(self, addr, vals):
+        """Unknown flags as the thunk COPY (0 on ARM64 and x86-64) of an
+        unknown cc_dep1, not as a symbolic cc_op: the same flag states, and
+        angr's x86 flag helpers fail on a symbolic cc_op."""
+        if vals["cc_op"].symbolic:
+            vals["cc_op"] = claripy.BVV(0, 64)
+            vals["cc_dep1"] = self._phi(addr, self.reg["cc_dep1"])
+        return vals
 
     def _loads(self):
         """A load_symbol for one execution of a block: the n-th load of an
@@ -107,6 +120,7 @@ class Propagator:
             if cur is not None and not same(cur[r.name], v):
                 v = self._phi(node.addr, r)
             new[r.name] = v
+        new = self._known_op(node.addr, new)
         if cur is not None and all(same(cur[k], new[k]) for k in new):
             return False
         self.entry[node.addr] = new
@@ -117,8 +131,8 @@ class Propagator:
         work = []
         for n in g.cfg.model.graph.nodes:
             if n.addr in g.live and n.addr in g.roots and n.block:
-                self.entry[n.addr] = {r.name: self._phi(n.addr, r)
-                                      for r in self.regs}
+                self.entry[n.addr] = self._known_op(
+                    n.addr, {r.name: self._phi(n.addr, r) for r in self.regs})
                 work.append(n)
         queued = {n.addr for n in work}
         while work:
@@ -146,8 +160,11 @@ class Propagator:
                 elif kind == "Ijk_FakeRet":
                     vals = out.get("call")
                     inc = {r.name: (vals[r.name] if vals and
-                                    r.name in CALLEE_SAVED else TOP)
+                                    r.name in self.arch.callee_saved else TOP)
                            for r in self.regs}
+                    if vals and self.arch.ret_sp:  # the return pops it
+                        inc[self.sp] = self._fold(
+                            vals[self.sp] + self.arch.ret_sp)
                 else:
                     continue
                 if self._merge(m, inc) and m.addr not in queued:

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Ground truth for the bogus control flow in an O-LLVM build.
+"""Ground truth for the bogus control flow in an O-LLVM build (ARM64 or
+x86-64).
 
 O-LLVM's pass reads two global ints, x.N and y.N, in every predicate it
 inserts, and the program itself never reads them. So a conditional branch
@@ -15,7 +16,7 @@ of the binary, independently of the provers in src/deopt/native:
 - a load from a GOT slot of a global gives its address, a load from the
   global gives a tainted value, any other load an untainted one;
 - stores are not followed (values spilled to the stack lose their taint);
-  calls keep x19-x29 and sp, as the provers assume;
+  calls keep the callee-saved registers, as the provers assume;
 - only data flow counts, not control dependence.
 
 Blocks are those reachable from the function symbols, as in
@@ -39,7 +40,8 @@ from angr import BP_AFTER, BP_BEFORE, claripy
 from angr import options as o
 from cle.backends.symbol import SymbolType
 
-from deopt.native.common import CALLEE_SAVED, SCRATCH, is_cond, registers
+from deopt.native.arch import arch_of
+from deopt.native.common import SCRATCH, registers
 
 GLOBAL = re.compile(r"^[xy](\.\d+)?$")  # the pass's names
 CLEAN, UNKNOWN, TAINTED = 0, 1, 2
@@ -68,9 +70,12 @@ class Taint:
         self.proj = angr.Project(path, auto_load_libs=False,
                                  main_opts={"base_addr": 0})
         self.obj = self.proj.loader.main_object
+        self.arch = arch_of(self.proj)
         self.glob, self.slots = obfuscator_globals(self.obj, pattern)
         self.regs = [r.name for r in registers(self.proj.arch)]
-        self.cfg = self.proj.analyses.CFGFast(normalize=True)
+        self.cfg = self.proj.analyses.CFGFast(
+            normalize=True, force_complete_scan=self.arch.complete_scan,
+            force_smart_scan=self.arch.complete_scan)
         self.graph = self.cfg.model.graph
         self.starts = function_starts(self.obj)
         self.entry = {}  # addr -> {reg: (taint, address or None)}
@@ -209,7 +214,7 @@ class Taint:
                         inc = {r: (UNKNOWN, None) for r in self.regs}
                 elif kind == "Ijk_FakeRet":
                     c = outs.get("call")
-                    inc = {r: (c[r] if c and r in CALLEE_SAVED
+                    inc = {r: (c[r] if c and r in self.arch.callee_saved
                                else (CLEAN, None)) for r in self.regs}
                     if c is None:
                         inc = {r: (UNKNOWN, None) for r in self.regs}
@@ -226,10 +231,12 @@ class Taint:
         nodes = self.solve()
         out = {}
         for n in sorted(nodes, key=lambda n: n.addr):
-            if not n.block or n.addr not in self.entry:
+            if (not n.block or n.addr not in self.entry
+                    or not n.block.capstone.insns):
                 continue
             last = n.block.capstone.insns[-1].insn
-            if not is_cond(last) or last.operands[-1].imm == last.address + 4:
+            arch = self.arch
+            if not arch.is_cond(last) or arch.target(last) == arch.fall(last):
                 continue
             ent = self.entry[n.addr]
             succs = self._step(n)
@@ -239,7 +246,7 @@ class Taint:
                     if (s.history.jumpkind == "Ijk_Boring"
                             and not s.regs.pc.symbolic
                             and s.regs.pc.concrete_value
-                            == last.operands[-1].imm):
+                            == arch.target(last)):
                         tainted = self._tainted(s.history.jump_guard, ent)
             out[last.address] = tainted
         return out

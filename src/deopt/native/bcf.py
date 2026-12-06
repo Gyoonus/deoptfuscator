@@ -1,15 +1,19 @@
-"""Removal of bogus control flow from ARM64 ELF files.
+"""Removal of bogus control flow from ARM64 and x86-64 ELF files.
 
-deobfuscate_so() patches every conditional branch it proves constant:
-`b.cond`, `cbz`/`cbnz` and `tbz`/`tbnz` become `b target` (always taken) or
-`nop` (never taken). So does a branch whose two sides do the same: they
+deobfuscate_so() patches every conditional branch it proves constant: it
+becomes a jump to its target (always taken) or nops (never taken), of the
+same length (`b.cond`, `cbz`/`cbnz`, `tbz`/`tbnz` on ARM64: `b` or `nop`;
+`jcc` on x86-64: `jmp` or a multi-byte nop). So does a branch whose two
+sides do the same: they
 reach the same instruction, one of them perhaps after instructions that
 only write registers nothing reads afterwards (see liveness.py). The code
 that computes the predicates stays in place, its result unused. Nothing is
 executed: the proofs are symbolic, see common.py, paths.py and
 propagate.py.
 
-The proofs rest on these assumptions, also listed in every report:
+The proofs rest on these assumptions, also listed in every report (the
+calling convention, the PLT rule and the lifter for the file's instruction
+set, see arch.py):
 """
 
 import collections
@@ -17,24 +21,34 @@ import logging
 import os
 import time
 
-ASSUMPTIONS = [
-    ("Code is entered only at the starts of the functions angr finds, at "
-     "addresses that data or code refer to, and at blocks with no known "
-     "predecessor (such as exception landing pads); blocks of a function "
-     "with an unresolved indirect jump are treated as entered from "
-     "anywhere."),
-    ("Calls follow AAPCS64: a call returns to the instruction after it with "
-     "x19-x29 and sp as they were; a callee reads no register but its "
-     "arguments (x0-x8, v0-v7), sp and x18; after a return, the caller reads "
-     "no register the callee wrote but x0-x7, v0-v15, x19-x29, sp and x18."),
-    ("A call through the PLT to a function this library defines reads x8 "
-     "(the indirect result register) only if the library's definition "
-     "does: a definition that interposes it at load time has the same "
-     "prototype."),
-    ("Loads from the GOT, and from the data objects its slots point to "
-     "(within the size of their symbol), do not fault."),
-    "angr's VEX lifter models the ARM64 instructions correctly.",
-]
+ENTRY = (
+    "Code is entered only at the starts of the functions angr finds, at "
+    "addresses that data or code refer to, and at blocks with no known "
+    "predecessor (such as exception landing pads); blocks of a function "
+    "with an unresolved indirect jump are treated as entered from "
+    "anywhere.")
+LOADS = ("Loads from the GOT, and from the data objects its slots point to "
+         "(within the size of their symbol), do not fault.")
+
+
+def assumptions(arch):
+    """The assumptions of a run on arch (an arch.Arch class)."""
+    return [x for x in (ENTRY, arch.decoding, arch.calling_convention,
+                        arch.by_definition_assumption, LOADS, arch.lifter)
+            if x]
+
+
+def _all_assumptions():
+    from .arch import Amd64, Arm64
+    out = []
+    for a in (Arm64, Amd64):
+        for x in assumptions(a):
+            if x not in out:
+                out.append(x)
+    return out
+
+
+ASSUMPTIONS = _all_assumptions()
 __doc__ += "".join(f"\n- {a}" for a in ASSUMPTIONS)
 
 for _name in ("angr", "cle", "pyvex", "claripy", "archinfo"):
@@ -66,10 +80,15 @@ class Graph:
         self.referenced = set(cfg.memory_data) | set(cfg.kb.xrefs.xrefs_by_dst)
         g = cfg.model.graph
         self.no_preds = {n.addr for n in g.nodes if g.in_degree(n) == 0}
+        self.conflicted = conflicting_blocks(cfg)
+        self.after_conflict = {m.addr for n in g.nodes
+                               if n.addr in self.conflicted
+                               for m in g.successors(n)}
         self.roots = {n.addr for n in g.nodes
                       if n.addr in self.func_starts
                       or n.addr in self.referenced
                       or n.addr in self.no_preds
+                      or n.addr in self.after_conflict
                       or n.function_address in self.unsafe}
         self.dead = set()
         self.live = set()
@@ -82,6 +101,9 @@ class Graph:
             return "function entry"
         if node.addr in self.referenced:
             return "address referenced"
+        if node.addr in self.after_conflict:
+            return ("entered from a block that overlaps another at a "
+                    "different instruction boundary")
         return "no known predecessor"
 
     def update_live(self):
@@ -97,16 +119,35 @@ class Graph:
         self.live = live
 
 
-def _branches(cfg, obj):
-    from .common import is_cond
+def conflicting_blocks(cfg):
+    """Addresses of the blocks that end inside an instruction or overlap
+    another block at a different instruction boundary: angr decoded one of
+    them from the middle of an instruction (x86-64)."""
+    owner, bad = {}, set()
+    for n in cfg.model.nodes():
+        if n.block is None or not n.size:
+            continue
+        insns = n.block.capstone.insns
+        if sum(i.size for i in insns) != n.size:
+            bad.add(n.addr)
+            continue
+        for i in insns:
+            for b in range(i.address, i.address + i.size):
+                start, node = owner.setdefault(b, (i.address, n.addr))
+                if start != i.address:
+                    bad |= {n.addr, node}
+    return bad
+
+
+def _branches(cfg, obj, arch, graph):
     out = []
     for node in sorted(cfg.model.nodes(), key=lambda n: n.addr):
         if node.block is None or node.size == 0 or node.is_simprocedure:
             continue
-        if not obj.contains_addr(node.addr):
+        if not obj.contains_addr(node.addr) or node.addr in graph.conflicted:
             continue
         last = node.block.capstone.insns[-1].insn
-        if is_cond(last) and last.operands[-1].imm != last.address + 4:
+        if arch.is_cond(last) and arch.target(last) != arch.fall(last):
             out.append((node, last))
     return out
 
@@ -121,16 +162,17 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
       (dead-computation: the branch skips them).
 
     Repeated, as one fold can make another branch foldable."""
-    from .common import NOP, decode_b, encode_b
-    words = lv.words
+    arch = lv.arch
 
     def canon(a):
         for _ in range(64):
-            w = lv.word(a)
-            if w == NOP:
-                a += 4
+            i = lv.insn(a)
+            if i is None:
+                return None
+            if arch.is_nop(i):
+                a += i.size
                 continue
-            t = decode_b(w, a)
+            t = arch.jump_target(i)
             if t is None:
                 return a
             a = t
@@ -142,12 +184,12 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
         for node, last in branches:
             if node.addr in patches or node.addr not in graph.live:
                 continue
-            target, fall = last.operands[-1].imm, last.address + 4
+            target, fall = arch.target(last), arch.fall(last)
             c = canon(target)
             if c is not None and c == canon(fall):
-                record(node, last, "same-destination", NOP, "same-destination")
+                record(node, last, "same-destination", arch.not_taken(last),
+                       "same-destination")
                 graph.dead.add((node.addr, target))
-                words[last.address] = NOP
                 n += 1
                 continue
             for direct, other, skip in ((target, fall, True),
@@ -159,10 +201,10 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
                                        prop.load_address)
                 if not written or lv.live(join, written):
                     continue
-                word = encode_b(last.address, target) if skip else NOP
-                record(node, last, "equivalent", word, "dead-computation")
+                code = (arch.taken(last, target) if skip
+                        else arch.not_taken(last))
+                record(node, last, "equivalent", code, "dead-computation")
                 graph.dead.add((node.addr, other))
-                words[last.address] = word
                 n += 1
                 break
         total += n
@@ -171,12 +213,13 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
 
 
 def deobfuscate_so(path, output, depth=3, log=None):
-    """Patch the constant branches of the ARM64 ELF file at path into
-    output. Returns the report (a dict)."""
+    """Patch the constant branches of the ARM64 or x86-64 ELF file at path
+    into output. Returns the report (a dict)."""
     _import_angr()
     import angr
 
-    from .common import BOTH, NOP, TAKEN, encode_b
+    from .arch import arch_of
+    from .common import BOTH, TAKEN
     from .liveness import Liveness, plt_local_functions
     from .paths import PathProver
     from .propagate import Propagator
@@ -188,16 +231,19 @@ def deobfuscate_so(path, output, depth=3, log=None):
                             main_opts={"base_addr": 0})
     except Exception as e:  # noqa: BLE001  cle's errors have no common base
         raise NativeError(f"{path}: not a loadable ELF file ({e})") from None
-    if proj.arch.name != "AARCH64":
+    arch = arch_of(proj)
+    if arch is None:
         raise NativeError(f"{path}: {proj.arch.name}; only ARM64 (AArch64) "
-                          "ELF files are supported")
+                          "and x86-64 ELF files are supported")
     obj = proj.loader.main_object
     log("building the CFG")
     cfg = proj.analyses.CFGFast(normalize=True, data_references=True,
-                                cross_references=True)
+                                cross_references=True,
+                                force_complete_scan=arch.complete_scan,
+                                force_smart_scan=arch.complete_scan)
     graph = Graph(cfg)
     paths = PathProver(proj, graph, depth)
-    branches = _branches(cfg, obj)
+    branches = _branches(cfg, obj, arch, graph)
     patches = {}
     rnd = 0
 
@@ -207,14 +253,15 @@ def deobfuscate_so(path, output, depth=3, log=None):
     lv = Liveness(proj, {}, graph.func_starts, local,
                   plt_local_functions(obj, cfg.kb.functions, local))
 
-    def record(node, last, verdict, word, by):
+    def record(node, last, verdict, code, by):
+        assert len(code) == last.size
         f = cfg.kb.functions.get(node.function_address)
-        lv.words[last.address] = word
+        lv.code[last.address] = code
         patches[node.addr] = {
             "function": f.name if f else None,
-            "addr": f"{last.address:#x}", "word_addr": last.address,
+            "addr": f"{last.address:#x}", "insn_addr": last.address,
             "insn": f"{last.mnemonic} {last.op_str}".strip(),
-            "verdict": verdict, "word": word, "by": by, "round": rnd}
+            "verdict": verdict, "bytes": code, "by": by, "round": rnd}
 
     psteps, perrors = 0, collections.Counter()
     while True:
@@ -227,7 +274,7 @@ def deobfuscate_so(path, output, depth=3, log=None):
         for node, last in branches:
             if node.addr in patches or node.addr not in graph.live:
                 continue
-            target, fall = last.operands[-1].imm, last.address + 4
+            target, fall = arch.target(last), arch.fall(last)
             res, by = prop.sides(node, target), "propagation"
             if res is None or len(res) != 1:
                 res, by = paths.sides([node], target, fall), "paths"
@@ -235,10 +282,10 @@ def deobfuscate_so(path, output, depth=3, log=None):
                 continue
             verdict = next(iter(res))
             if verdict == TAKEN:
-                word, dead = encode_b(last.address, target), fall
+                code, dead = arch.taken(last, target), fall
             else:
-                word, dead = NOP, target
-            record(node, last, verdict, word, by)
+                code, dead = arch.not_taken(last), target
+            record(node, last, verdict, code, by)
             graph.dead.add((node.addr, dead))
             new += 1
         same = _fold_equivalent(proj, branches, patches, graph, record,
@@ -261,8 +308,8 @@ def deobfuscate_so(path, output, depth=3, log=None):
                       "an unknown state")
         else:
             reason = f"both sides feasible (paths up to {depth} blocks back)"
-            if paths.sides([node], last.operands[-1].imm,
-                           last.address + 4) != BOTH:
+            if paths.sides([node], arch.target(last),
+                           arch.fall(last)) != BOTH:
                 reason = "no side feasible"
         f = cfg.kb.functions.get(node.function_address)
         kept.append({"function": f.name if f else None,
@@ -273,22 +320,24 @@ def deobfuscate_so(path, output, depth=3, log=None):
     with open(path, "rb") as f:
         data = bytearray(f.read())
     for p in patches.values():
-        off = obj.addr_to_offset(p["word_addr"])
-        data[off:off + 4] = p["word"].to_bytes(4, "little")
+        off = obj.addr_to_offset(p["insn_addr"])
+        data[off:off + len(p["bytes"])] = p["bytes"]
     tmp = output + ".tmp"
     with open(tmp, "wb") as f:
         f.write(data)
     os.chmod(tmp, os.stat(path).st_mode & 0o777)
     os.replace(tmp, output)
 
-    patched = sorted(patches.values(), key=lambda p: p["word_addr"])
+    patched = sorted(patches.values(), key=lambda p: p["insn_addr"])
     for p in patched:
-        p["word"] = f"{p['word']:#010x}"
-        del p["word_addr"]
+        if arch.angr_name == "AARCH64":  # the instruction word, as before
+            p["word"] = f"{int.from_bytes(p['bytes'], 'little'):#010x}"
+        p["bytes"] = p["bytes"].hex()
+        del p["insn_addr"]
     return {
         "input": os.path.abspath(path),
         "output": os.path.abspath(output),
-        "arch": "AArch64",
+        "arch": arch.name,
         "conditional_branches": len(branches),
         "patched": patched,
         "patched_by": dict(collections.Counter(p["by"] for p in patched)),
@@ -300,5 +349,5 @@ def deobfuscate_so(path, output, depth=3, log=None):
         # Blocks or paths angr raised an error on; each counts as unknown.
         "errors": {"paths": dict(paths.errors), "propagation": dict(perrors)},
         "seconds": round(time.time() - t0, 1),
-        "assumptions": ASSUMPTIONS,
+        "assumptions": assumptions(type(arch)),
     }

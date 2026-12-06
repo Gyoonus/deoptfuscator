@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Tests of deobfuscate-so (src/deopt/native) on tests/fixtures/native/.
 
+Each test runs on the ARM64 fixtures and on the x86-64 ones (in x86_64/
+subdirectories).
+
 - cases: hand-written soundness cases. No branch of a keep_* function may
   be patched; the opaque predicates in opaque_* must be (at -O2), and the
-  branches of fold_* (fold.S) folded as dead computations.
+  branches of fold_* (fold.S, fold_x86_64.S) folded as dead computations.
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
-  same source built without it. Checked against cjson/expected.json with
+  same source built without it. Checked against expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
   DEOPT_NATIVE_QUICK=1 to skip it.
 
@@ -35,16 +38,42 @@ from elfmetrics import metrics
 from deopt.native import deobfuscate_so
 
 FIXTURES = os.path.join(HERE, "fixtures", "native")
-NOP = 0xD503201F
+# Report name of the instruction set -> subdirectory of its fixtures.
+ARCHS = {"AArch64": "", "x86-64": "x86_64"}
+FOLDS = {
+    "AArch64": {"fold_dead_mul", "fold_overwritten", "fold_got_load",
+                "fold_callee_ignores", "fold_plt_local_ignores_x8"},
+    "x86-64": {"fold_dead_mul", "fold_overwritten", "fold_got_load",
+               "fold_callee_ignores", "fold_plt_local_ignores_rax",
+               "fold_long_jcc", "fold_side_on_target"},
+}
 
 
-def changed_words(a, b):
+def changed_bytes(a, b):
     with open(a, "rb") as f:
         x = f.read()
     with open(b, "rb") as f:
         y = f.read()
     assert len(x) == len(y)
-    return {i for i in range(0, len(x), 4) if x[i:i + 4] != y[i:i + 4]}
+    return {i for i in range(len(x)) if x[i] != y[i]}
+
+
+def patch_kind(arch, addr, code):
+    """"jump" if code starts with an unconditional direct jump, "nop" if
+    it is only nops, else None."""
+    import capstone
+    md = (capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+          if arch == "x86-64"
+          else capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM))
+    insns = list(md.disasm(code, addr))
+    if sum(i.size for i in insns) != len(code):
+        return None
+    if (insns[0].mnemonic in ("b", "jmp")
+            and insns[0].op_str.lstrip("#").startswith("0x")):
+        return "jump"
+    if all(i.mnemonic == "nop" for i in insns):
+        return "nop"
+    return None
 
 
 def check_errors(test, report):
@@ -73,8 +102,9 @@ class NativeTestCase(unittest.TestCase):
 
 
 class CasesTest(NativeTestCase):
-    def check(self, lib):
-        src, out, report = self.run_on("cases", lib)
+    def check(self, arch, lib):
+        src, out, report = self.run_on("cases", ARCHS[arch], lib)
+        self.assertEqual(report["arch"], arch)
         patched = {}
         for p in report["patched"]:
             patched.setdefault(p["function"], []).append(p)
@@ -82,66 +112,90 @@ class CasesTest(NativeTestCase):
             self.assertFalse((func or "").startswith("keep_"),
                              f"{lib}: data-dependent branch patched in "
                              f"{func}: {ps}")
-        # Only the patched words changed, each to b or nop.
+        # Only the patched instructions changed, each to a jump or nops of
+        # the same length.
         obj = __import__("angr").Project(
             src, auto_load_libs=False,
             main_opts={"base_addr": 0}).loader.main_object
-        offsets = {obj.addr_to_offset(int(p["addr"], 16))
-                   for p in report["patched"]}
-        self.assertEqual(changed_words(src, out), offsets)
+        ranges = set()
         for p in report["patched"]:
-            word = int(p["word"], 16)
-            self.assertTrue(word == NOP or word >> 26 == 0b000101, p)
+            off = obj.addr_to_offset(int(p["addr"], 16))
+            code = bytes.fromhex(p["bytes"])
+            ranges |= set(range(off, off + len(code)))
+            self.assertTrue(patch_kind(report["arch"], int(p["addr"], 16),
+                                       code), p)
+        changed = changed_bytes(src, out)
+        self.assertLessEqual(changed, ranges)
+        for p in report["patched"]:
+            off = obj.addr_to_offset(int(p["addr"], 16))
+            n = len(bytes.fromhex(p["bytes"]))
+            self.assertTrue(changed & set(range(off, off + n)), p)
         return patched
 
     def test_O0_patches_nothing_data_dependent(self):
-        self.check("libcases.O0.so")
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                self.check(arch, "libcases.O0.so")
 
     def test_O2_patches_the_opaque_predicates_only(self):
-        patched = self.check("libcases.O2.so")
-        for func in ("opaque_bcf", "opaque_across_call"):
-            self.assertIn(func, patched)
-            self.assertEqual({p["verdict"] for p in patched[func]},
-                             {"not-taken"}, patched[func])
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched = self.check(arch, "libcases.O2.so")
+                for func in ("opaque_bcf", "opaque_across_call"):
+                    self.assertIn(func, patched)
+                    self.assertEqual({p["verdict"] for p in patched[func]},
+                                     {"not-taken"}, patched[func])
 
     def test_fold_only_dead_computations(self):
-        patched = self.check("libfold.so")
-        folds = {f for f in patched if f.startswith("fold_")}
-        self.assertEqual(folds, {"fold_dead_mul", "fold_overwritten",
-                                 "fold_got_load", "fold_callee_ignores",
-                                 "fold_plt_local_ignores_x8"})
-        for func in folds:
-            self.assertEqual({p["by"] for p in patched[func]},
-                             {"dead-computation"}, patched[func])
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched = self.check(arch, "libfold.so")
+                folds = {f for f in patched if f.startswith("fold_")}
+                self.assertEqual(folds, FOLDS[arch])
+                for func in folds:
+                    self.assertEqual({p["by"] for p in patched[func]},
+                                     {"dead-computation"}, patched[func])
 
 
 @unittest.skipIf(os.environ.get("DEOPT_NATIVE_QUICK"), "DEOPT_NATIVE_QUICK")
 class CJsonTest(NativeTestCase):
     @classmethod
     def setUpClass(cls):
-        with open(os.path.join(FIXTURES, "cjson", "expected.json")) as f:
-            cls.expected = json.load(f)
+        cls.expected = {}
+        for arch, d in ARCHS.items():
+            with open(os.path.join(FIXTURES, "cjson", d,
+                                   "expected.json")) as f:
+                cls.expected[arch] = json.load(f)
 
     def test_bcf(self):
-        src, out, report = self.run_on("cjson", "libcjson.bcf.so")
-        before, after = metrics(src)["total"], metrics(out)["total"]
-        exp = self.expected["bcf"]
-        print(f"\nbcf: {before} -> {after}; {len(report['patched'])} "
-              f"patched in {report['seconds']} s", file=sys.stderr)
-        self.assertEqual(before, exp["before"])
-        # Every junk block (a self-loop once compiled) is unreachable.
-        self.assertEqual(after["self_loops"], 0)
-        for k in ("conditional_branches", "instructions"):
-            self.assertLessEqual(after[k], exp["after"][k], k)
+        for arch, d in ARCHS.items():
+            with self.subTest(arch=arch):
+                src, out, report = self.run_on("cjson", d, "libcjson.bcf.so")
+                before, after = metrics(src)["total"], metrics(out)["total"]
+                exp = self.expected[arch]["bcf"]
+                print(f"\n{arch} bcf: {before} -> {after}; "
+                      f"{len(report['patched'])} patched in "
+                      f"{report['seconds']} s", file=sys.stderr)
+                self.assertEqual(before, exp["before"])
+                # Junk blocks (self-loops once compiled) left reachable:
+                # none on ARM64; on x86-64, some predicates guard calls
+                # through function pointers, which may read the registers
+                # the predicate wrote (see the README).
+                for k in ("conditional_branches", "instructions",
+                          "self_loops"):
+                    self.assertLessEqual(after[k], exp["after"][k], k)
 
     def test_plain(self):
-        src, _, report = self.run_on("cjson", "libcjson.plain.so")
-        exp = self.expected["plain"]
-        self.assertEqual(metrics(src)["total"], exp["before"])
-        # The build without the obfuscator has only the branches that are
-        # constant on every path into them; they were checked by hand.
-        got = sorted(p["addr"] for p in report["patched"])
-        self.assertEqual(got, exp["patched"])
+        for arch, d in ARCHS.items():
+            with self.subTest(arch=arch):
+                src, _, report = self.run_on("cjson", d, "libcjson.plain.so")
+                exp = self.expected[arch]["plain"]
+                self.assertEqual(metrics(src)["total"], exp["before"])
+                # The build without the obfuscator has only the branches
+                # that are constant on every path into them; they were
+                # checked by hand.
+                got = sorted(p["addr"] for p in report["patched"])
+                self.assertEqual(got, exp["patched"])
 
 
 if __name__ == "__main__":

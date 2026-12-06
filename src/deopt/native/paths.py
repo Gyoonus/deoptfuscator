@@ -13,10 +13,9 @@ import collections
 
 from angr import claripy
 
+from .arch import arch_of
 from .common import (
     BOTH,
-    CALLEE_SAVED,
-    CALLS,
     blank_state,
     feasible_sides,
     havoc_values,
@@ -39,6 +38,7 @@ def _conjuncts(e):
 class PathProver:
     def __init__(self, proj, graph, depth):
         self.proj, self.depth = proj, depth
+        self.arch = arch_of(proj)
         self.g = graph
         self.cache = {}
         self.steps = 0
@@ -58,8 +58,11 @@ class PathProver:
         out = []
         for p, kind in preds:
             if kind == "Ijk_FakeRet":
+                if not p.block or not p.block.capstone.insns:
+                    raise Unknown("odd return edge")
                 last = p.block.capstone.insns[-1].insn
-                if last.mnemonic not in CALLS or last.address + 4 != node.addr:
+                if (not self.arch.is_call(last)
+                        or self.arch.fall(last) != node.addr):
                     raise Unknown("odd return edge")
             elif kind != "Ijk_Boring":
                 raise Unknown(f"entered by {kind}")
@@ -68,22 +71,27 @@ class PathProver:
         return out
 
     def _after_call(self, st, ret_addr):
+        """The state at the return of the call whose successor is st: the
+        callee-saved registers as they were, every other one unknown."""
         s = st.copy()
         for r in registers(self.proj.arch):
-            if r.name in CALLEE_SAVED:
+            if r.name in self.arch.callee_saved:
                 continue
             if r.name == "cc_op":
                 s.registers.store("cc_op", claripy.BVV(0, 64))
             else:
                 s.registers.store(r.name,
                                   claripy.BVS(f"ret_{r.name}", r.size * 8))
+        if self.arch.ret_sp:  # the return pops what the call pushed
+            s.regs.sp = s.regs.sp + self.arch.ret_sp
         s.regs.pc = claripy.BVV(ret_addr, 64)
         return s
 
-    @staticmethod
-    def _is_call_to(node, nxt):
+    def _is_call_to(self, node, nxt):
+        if not node.block.capstone.insns:
+            return False
         last = node.block.capstone.insns[-1].insn
-        return last.mnemonic in CALLS and last.address + 4 == nxt.addr
+        return self.arch.is_call(last) and self.arch.fall(last) == nxt.addr
 
     def run(self, path, target, fall):
         """The sides of the last block's branch feasible along path."""

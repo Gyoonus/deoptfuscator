@@ -26,7 +26,8 @@ Android apps and read their code. Nothing is installed or run.
       As the agent's tool: writes APK_deobfuscated.apk (unsigned) and a
       report next to APK, and prints a summary.
   deoptfuscator deobfuscate-so LIB.so [-o OUT] [--depth N]
-      Native code (ARM64 ELF, research prototype; needs deoptfuscator[native]):
+      Native code (ARM64 or x86-64 ELF, research prototype; needs
+      deoptfuscator[native]):
       patches the conditional branches it proves constant (O-LLVM-style
       bogus control flow) into LIB_deobfuscated.so, with a report.
   deoptfuscator overview APK

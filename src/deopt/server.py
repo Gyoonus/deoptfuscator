@@ -44,8 +44,9 @@ Workflow:
    to them). Rename only what the code supports; leave the rest.
    export_names writes them as a ProGuard mapping.
 
-Native code: deobfuscate_so(path) takes an ARM64 ELF shared library (for
-an app, unzip lib/arm64-v8a/*.so first) and patches the conditional
+Native code: deobfuscate_so(path) takes an ARM64 or x86-64 ELF shared
+library (for an app, unzip lib/arm64-v8a/*.so or lib/x86_64/*.so first)
+and patches the conditional
 branches it proves constant (O-LLVM-style bogus control flow) into
 <name>_deobfuscated.so, for a disassembler or decompiler to read.
 """
@@ -101,8 +102,8 @@ def build(workspace=None):
     @tool(WRITE)
     def deobfuscate_so(
             path: Annotated[str, Field(description=(
-                "Path of an ARM64 (AArch64) ELF shared library or "
-                "executable"))],
+                "Path of an ARM64 (AArch64) or x86-64 ELF shared library "
+                "or executable"))],
             output: Annotated[str | None, Field(description=(
                 "Output file (default: <name>_deobfuscated.so next to the "
                 "input)"))] = None,
@@ -112,8 +113,10 @@ def build(workspace=None):
         """Remove bogus control flow (opaque predicates such as O-LLVM's
         `y < 10 || x * (x - 1) % 2 == 0`) from native code, statically.
         Each conditional branch that symbolic execution proves goes one
-        way for every possible input becomes `b` or `nop`; nothing else
-        changes. Writes a new file (the input is not changed) and a JSON
+        way for every possible input becomes a jump or nops of the same
+        length (`b`/`nop` on ARM64, `jmp`/`nop` on x86-64), as does a
+        branch whose two sides differ only in registers nothing reads
+        afterwards; nothing else changes. Writes a new file (the input is not changed) and a JSON
         report of every branch. A research prototype; needs the [native]
         extra (angr). Takes minutes for a library of a few thousand
         branches."""

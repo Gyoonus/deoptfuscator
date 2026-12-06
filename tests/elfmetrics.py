@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Static metrics of an ARM64 ELF file, independent of the deobfuscator.
+"""Static metrics of an ARM64 or x86-64 ELF file, independent of the
+deobfuscator.
 
 For every function symbol (.symtab, else .dynsym), the instructions and
 conditional branches reachable from its entry by recursive descent: direct
 branches are followed, calls fall through, indirect jumps and returns stop,
 and branches out of the symbol (tail calls) are not followed. Also counts
-reachable self-loops (`b .`), which is what O-LLVM's bogus blocks become
-once compiled. Nothing is executed.
+reachable self-loops (`b .`, `jmp .`), which is what O-LLVM's bogus blocks
+become once compiled. Nothing is executed.
 
 Usage: python3 tests/elfmetrics.py LIB.so [LIB2.so ...]
 """
@@ -17,9 +18,33 @@ import sys
 import capstone
 from elftools.elf.elffile import ELFFile
 
-COND = {"cbz", "cbnz", "tbz", "tbnz"}
-STOP = {"ret", "retaa", "retab", "br", "braa", "brab", "braaz", "brabz",
-        "brk", "udf", "hlt"}
+ARM64_COND = {"cbz", "cbnz", "tbz", "tbnz"}
+ARM64_STOP = {"ret", "retaa", "retab", "br", "braa", "brab", "braaz",
+              "brabz", "brk", "udf", "hlt"}
+X86_COND = {"jo", "jno", "jb", "jae", "je", "jne", "jbe", "ja", "js", "jns",
+            "jp", "jnp", "jl", "jge", "jle", "jg", "jrcxz", "jecxz", "loop",
+            "loope", "loopne"}
+X86_STOP = {"ret", "retq", "hlt", "ud2", "int3", "ljmp", "iret", "iretq"}
+
+
+def classify(x86, insn):
+    """("cond", target), ("jump", target), ("stop", None) or ("next",
+    None)."""
+    m = insn.mnemonic
+    if x86:
+        if m in X86_COND:
+            return "cond", insn.operands[-1].imm
+        if m == "jmp":
+            op = insn.operands[0]
+            if op.type == capstone.x86.X86_OP_IMM:
+                return "jump", op.imm
+            return "stop", None
+        return ("stop", None) if m in X86_STOP else ("next", None)
+    if m.startswith("b.") or m in ARM64_COND:
+        return "cond", insn.operands[-1].imm
+    if m == "b":
+        return "jump", insn.operands[0].imm
+    return ("stop", None) if m in ARM64_STOP else ("next", None)
 
 
 def functions(elf):
@@ -37,30 +62,29 @@ def functions(elf):
     return {}
 
 
-def walk(md, base, code, start, size):
+def walk(md, x86, base, code, start, size):
     seen, work = set(), [start]
     cond = selfloop = 0
     while work:
         pc = work.pop()
         while start <= pc < start + size and pc not in seen:
             seen.add(pc)
-            insn = next(md.disasm(code[pc - base:pc - base + 4], pc), None)
+            insn = next(md.disasm(code[pc - base:pc - base + 15], pc), None)
             if insn is None:
                 break
-            m = insn.mnemonic
-            if m.startswith("b.") or m in COND:
+            kind, t = classify(x86, insn)
+            if kind == "cond":
                 cond += 1
-                work.append(insn.operands[-1].imm)
-                pc += 4
-            elif m == "b":
-                t = insn.operands[0].imm
+                work.append(t)
+                pc += insn.size
+            elif kind == "jump":
                 selfloop += t == pc
                 work.append(t)
                 break
-            elif m in STOP:
+            elif kind == "stop":
                 break
             else:
-                pc += 4
+                pc += insn.size
     return {"instructions": len(seen), "conditional_branches": cond,
             "self_loops": selfloop}
 
@@ -70,9 +94,15 @@ def metrics(path):
         elf = ELFFile(f)
         text = elf.get_section_by_name(".text")
         base, code = text["sh_addr"], text.data()
-        md = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
+        x86 = elf["e_machine"] == "EM_X86_64"
+        if x86:
+            md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+        elif elf["e_machine"] == "EM_AARCH64":
+            md = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
+        else:
+            raise ValueError(f"{path}: {elf['e_machine']} not supported")
         md.detail = True
-        per = {name: walk(md, base, code, addr, size)
+        per = {name: walk(md, x86, base, code, addr, size)
                for addr, (name, size) in sorted(functions(elf).items())
                if base <= addr < base + len(code)}
     total = {k: sum(v[k] for v in per.values())

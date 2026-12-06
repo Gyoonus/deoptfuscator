@@ -1,0 +1,60 @@
+{
+ "_comment": [
+  "Metrics from tests/elfmetrics.py (reachable from function symbols).",
+  "bcf.after: what deobfuscate-so achieved when this file was written;",
+  "test_native.py fails if a change makes it worse. Junk self-loops",
+  "stay reachable on x86-64 (see the README).",
+  "plain.patched: branches of the unobfuscated build that the tool",
+  "patches; each was checked by hand to be constant on every path",
+  "into it (redundant comparisons left by the compiler).",
+  "seconds: measured while other runs shared the machine's 4 cores."
+ ],
+ "bcf": {
+  "before": {
+   "instructions": 12424,
+   "conditional_branches": 1841,
+   "self_loops": 208,
+   "functions": 101
+  },
+  "after": {
+   "instructions": 8214,
+   "conditional_branches": 691,
+   "self_loops": 12,
+   "functions": 101
+  },
+  "patched": 1125,
+  "patched_by": {
+   "propagation": 638,
+   "dead-computation": 470,
+   "paths": 17
+  },
+  "seconds": 1062.5
+ },
+ "plain": {
+  "before": {
+   "instructions": 4123,
+   "conditional_branches": 577,
+   "self_loops": 0,
+   "functions": 89
+  },
+  "after": {
+   "instructions": 4123,
+   "conditional_branches": 569,
+   "self_loops": 0,
+   "functions": 89
+  },
+  "patched": [
+   "0x3fa1",
+   "0x3fe2",
+   "0x44a8",
+   "0x51f2",
+   "0x52c2",
+   "0x53c2",
+   "0x66a2",
+   "0x7cb8",
+   "0x7df7",
+   "0x7eb7"
+  ],
+  "seconds": 509.6
+ }
+}
