@@ -12,9 +12,11 @@ before reading it. Calls and returns are handled by AAPCS64 (see
 ASSUMPTIONS in bcf.py): a call to code outside the library reads only its
 argument registers, sp and x18; a call to a function of the library reads
 what that function's code reads before writing (followed a few calls
-deep); either may leave every other register as it was. A return is read
-by the caller only through x0-x7, v0-v15, x19-x29, sp and x18. Indirect
-jumps count as reading every register.
+deep); either may leave every other register as it was. A call through
+the PLT to a function the library defines reads x8 only if that
+definition does (x8 carries the address of a returned structure). A
+return is read by the caller only through x0-x7, v0-v15, x19-x29, sp and
+x18. Indirect jumps count as reading every register.
 
 Loads are allowed in the skipped instructions only when they cannot fault:
 from a constant address inside the library's segments, or from the object
@@ -56,15 +58,17 @@ RET_READS = ({f"x{i}" for i in range(8)} | {f"x{i}" for i in range(18, 31)}
 
 class Liveness:
     def __init__(self, proj, words, func_starts, local_funcs=(),
-                 limit=4096, depth=3):
+                 plt_local=None, limit=4096, depth=3):
         """words: {address: patched instruction word} applied on top of the
         file; func_starts: addresses of function entries (a `b` to one is
         a tail call); local_funcs: those whose code is in the library (not
-        PLT stubs), which calls are followed into."""
+        PLT stubs), which calls are followed into; plt_local: {PLT stub:
+        the library's own definition of the function it calls}."""
         self.proj = proj
         self.words = words
         self.func_starts = func_starts
         self.local_funcs = set(local_funcs)
+        self.plt_local = plt_local or {}
         self.limit = limit
         self.depth = depth
         obj = proj.loader.main_object
@@ -219,7 +223,16 @@ class Liveness:
             target = i.operands[0].imm
         if target in self.local_funcs and callee < self.depth:
             return self.live(target, pending, callee + 1)
-        return bool(pending & CALL_READS)
+        reads = CALL_READS
+        if (target in self.plt_local and "x8" in pending
+                and callee < self.depth
+                and not self.live(self.plt_local[target], {"x8"},
+                                  callee + 1)):
+            # Only a function that returns a structure through x8 reads
+            # it, and an interposed definition has the same prototype
+            # (ASSUMPTIONS). The other registers stay as AAPCS64 says.
+            reads = CALL_READS - {"x8"}
+        return bool(pending & reads)
 
     def dead_path(self, start, join, entry=None, loads=None, limit=16):
         """If the instructions from start reach join through nops, `b` and
@@ -334,6 +347,22 @@ class Liveness:
         if not 0 <= disp <= base[1] - size:  # inside the object
             return False
         return None
+
+
+def plt_local_functions(obj, functions, local_funcs):
+    """{PLT stub address: address of the function this library defines
+    under the stub's name}, for calls the library makes to its own
+    exported functions (they go through the PLT, as the definition may be
+    interposed)."""
+    out = {}
+    for a, f in functions.items():
+        if not f.is_plt:
+            continue
+        sym = obj.get_symbol(f.name)
+        if (sym is not None and not sym.is_import and sym.is_function
+                and sym.rebased_addr in local_funcs):
+            out[a] = sym.rebased_addr
+    return out
 
 
 def got_slots(obj):

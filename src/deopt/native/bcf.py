@@ -27,6 +27,10 @@ ASSUMPTIONS = [
      "x19-x29 and sp as they were; a callee reads no register but its "
      "arguments (x0-x8, v0-v7), sp and x18; after a return, the caller reads "
      "no register the callee wrote but x0-x7, v0-v15, x19-x29, sp and x18."),
+    ("A call through the PLT to a function this library defines reads x8 "
+     "(the indirect result register) only if the library's definition "
+     "does: a definition that interposes it at load time has the same "
+     "prototype."),
     ("Loads from the GOT, and from the data objects its slots point to "
      "(within the size of their symbol), do not fault."),
     "angr's VEX lifter models the ARM64 instructions correctly.",
@@ -173,7 +177,7 @@ def deobfuscate_so(path, output, depth=3, log=None):
     import angr
 
     from .common import BOTH, NOP, TAKEN, encode_b
-    from .liveness import Liveness
+    from .liveness import Liveness, plt_local_functions
     from .paths import PathProver
     from .propagate import Propagator
 
@@ -200,7 +204,8 @@ def deobfuscate_so(path, output, depth=3, log=None):
     local = {a for a, f in cfg.kb.functions.items()
              if not f.is_plt and not f.is_simprocedure
              and obj.contains_addr(a)}
-    lv = Liveness(proj, {}, graph.func_starts, local)
+    lv = Liveness(proj, {}, graph.func_starts, local,
+                  plt_local_functions(obj, cfg.kb.functions, local))
 
     def record(node, last, verdict, word, by):
         f = cfg.kb.functions.get(node.function_address)

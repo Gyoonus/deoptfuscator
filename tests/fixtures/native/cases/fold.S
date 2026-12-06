@@ -87,6 +87,58 @@ func keep_callee_reads
         ret
 endfunc keep_callee_reads
 
+// x8 is an argument register; the call goes through the PLT to a function
+// this library defines (it may be interposed), and that function does not
+// read x8.
+func fold_plt_local_ignores_x8
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     x8, #3
+1:      bl      exported_ignores_x8
+        mov     x8, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc fold_plt_local_ignores_x8
+
+// The same through the PLT, but the function reads x8: it returns a
+// structure through it.
+func keep_plt_local_reads_x8
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     x8, #3
+1:      bl      exported_reads_x8
+        mov     x8, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_plt_local_reads_x8
+
+// Through the PLT to a function that does not read x1, but x1 is an
+// argument register: an interposed definition with the same prototype
+// may read it. Only x8 is decided by the library's definition.
+func keep_plt_local_argument
+        stp     x29, x30, [sp, #-16]!
+        cmp     w0, #10
+        b.lt    1f
+        mov     x1, #3
+1:      bl      exported_ignores_x8
+        mov     x1, xzr
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_plt_local_argument
+
+// Exported (default visibility), so calls to them go through the PLT.
+func exported_ignores_x8
+        add     x0, x0, #1
+        ret
+endfunc exported_ignores_x8
+
+func exported_reads_x8
+        str     x0, [x8]
+        ret
+endfunc exported_reads_x8
+
 hfunc helper_writes_x8
         mov     x8, #1
         add     x0, x0, x8

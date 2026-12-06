@@ -108,7 +108,8 @@ class CasesTest(NativeTestCase):
         patched = self.check("libfold.so")
         folds = {f for f in patched if f.startswith("fold_")}
         self.assertEqual(folds, {"fold_dead_mul", "fold_overwritten",
-                                 "fold_got_load", "fold_callee_ignores"})
+                                 "fold_got_load", "fold_callee_ignores",
+                                 "fold_plt_local_ignores_x8"})
         for func in folds:
             self.assertEqual({p["by"] for p in patched[func]},
                              {"dead-computation"}, patched[func])
