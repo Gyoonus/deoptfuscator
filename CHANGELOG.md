@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v2.1] - 2026-12-06
+
+Agent tools, PyPI and macOS. The DeoptfuscatorPass, its configs and the
+pinned Redex commit are unchanged since v2, and so are its results.
+
 ### Added
 - Claude Code plugin and marketplace (`.claude-plugin/`, `plugin/`):
   `/plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator`
@@ -28,9 +33,8 @@ All notable changes to this project are documented here. The format follows
   and clashes) and `export_names` (ProGuard mapping). Each tool is also a
   `deoptfuscator` subcommand (`deoptfuscator deobfuscate APK` included).
   `tests/test_agent.py` covers them.
-- PyPI packaging: the `pypi` workflow publishes the package for a `v2*` tag
-  with trusted publishing (not run yet: it runs for the next `v2*` tag; see
-  `docs/releasing.md`). The `package` job in `ci` builds the wheel and
+- PyPI packaging: the `pypi` workflow publishes the package for each `v2*`
+  tag with trusted publishing (see `docs/releasing.md`). The `package` job in `ci` builds the wheel and
   runs `tests/smoke_package.py` on it. The README is rewritten for PyPI at
   build time (relative links to GitHub).
 - `tests/fixtures/2buntu/`: `LICENSE` (the app's MIT license),
@@ -117,6 +121,7 @@ Control-flow Obfuscation Using Android Runtime (ART)", IEEE Access 10 (2022),
 and shown at BlackHat Arsenal USA 2020. Kept at tag `v1`; its Git LFS
 objects are no longer downloadable.
 
-[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2...HEAD
+[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1...HEAD
+[v2.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2...v2.1
 [v2]: https://github.com/Gyoonus/deoptfuscator/compare/v1...v2
 [v1]: https://github.com/Gyoonus/deoptfuscator/tree/v1
