@@ -13,6 +13,10 @@ can use an input computed many blocks before it (through a loop) together
 with the guards along it, which neither prover has alone: an `or` that
 substitution turned into `(a & b) | (a ^ b)` needs the guard of the first
 test to prove the second.
+
+The same paths answer two other questions: whether the condition of a
+conditional select (`csel`, `cmov`) is constant, and where an indirect
+jump that angr left open can go (jumps.py).
 """
 
 import collections
@@ -26,7 +30,11 @@ from .common import (
     feasible_sides,
     havoc_values,
     registers,
+    select_condition,
 )
+from .jumps import LIMIT
+
+SOME = 32  # targets listed before looking at how the target is computed
 
 
 class Unknown(Exception):
@@ -48,6 +56,8 @@ class PathProver:
         self.g = graph
         self.cache = {}
         self.entry = {}  # block address -> {register: value}, from propagate
+        self.loads = {}  # its load symbols -> (constant address, bytes)
+        self.memory = None  # jumps.StaticMemory, for targets()
         self.steps = 0
         self.errors = collections.Counter()  # paths angr could not run
 
@@ -100,72 +110,258 @@ class PathProver:
         last = node.block.capstone.insns[-1].insn
         return self.arch.is_call(last) and self.arch.fall(last) == nxt.addr
 
-    def run(self, path, target, fall):
-        """The sides of the last block's branch feasible along path."""
+    def _walk(self, path, load=None):
+        """The state at the start of the last block of path, and the
+        guards of the edges taken along it."""
         values = (self.entry.get(path[0].addr)
                   or havoc_values(self.proj.arch, "in"))
-        st = blank_state(self.proj, path[0].addr, values, self._load)
+        st = blank_state(self.proj, path[0].addr, values,
+                         load or self._load)
         guards = []
-        for i, node in enumerate(path):
+        for node, nxt in zip(path, path[1:]):
             self.steps += 1
             succs = self.proj.factory.successors(
                 st, num_inst=len(node.instruction_addrs))
-            if i + 1 < len(path) and self._is_call_to(node, path[i + 1]):
+            if self._is_call_to(node, nxt):
                 calls = [s for s in succs.all_successors
                          if s.history.jumpkind == "Ijk_Call"]
                 if len(calls) != 1 or not calls[0].history.jump_guard.is_true():
                     raise Unknown("call not lifted")
-                st = self._after_call(calls[0], path[i + 1].addr)
+                st = self._after_call(calls[0], nxt.addr)
                 continue
-            exits = {}
-            for s in succs.all_successors:
+            exits = succs.all_successors
+            for s in exits:
                 if s.history.jumpkind != "Ijk_Boring":
                     raise Unknown(f"exit {s.history.jumpkind}")
+            if len(exits) == 1 and exits[0].regs.pc.symbolic:
+                # An indirect jump: on this path it goes to nxt.
+                guards.append(exits[0].regs.pc == nxt.addr)
+                st = exits[0].copy()
+                st.regs.pc = claripy.BVV(nxt.addr, 64)
+                continue
+            st = None
+            for s in exits:
                 if s.regs.pc.symbolic:
                     raise Unknown("symbolic exit")
-                exits[s.regs.pc.concrete_value] = s
-            if i + 1 < len(path):
-                st = exits.get(path[i + 1].addr)
-                if st is None:
-                    raise Unknown("path edge not lifted")
-                guards.append(st.history.jump_guard)
-                continue
-            if set(exits) != {target, fall}:
-                raise Unknown("unexpected exits")
-            g = exits[target].history.jump_guard
-            # angr must not have constrained the state beyond the guards.
-            allowed = {c.hash() for x in [*guards, g, claripy.Not(g)]
-                       for c in _conjuncts(x)}
-            for s in exits.values():
-                for c in s.solver.constraints:
-                    if not c.is_true() and c.hash() not in allowed:
-                        raise Unknown("constraint added during execution")
-            return feasible_sides(g, guards)
-        raise Unknown("empty path")
+                if s.regs.pc.concrete_value == nxt.addr:
+                    st = s
+            if st is None:
+                raise Unknown("path edge not lifted")
+            guards.append(st.history.jump_guard)
+        return st, guards
 
-    def sides(self, path, target, fall):
-        key = (tuple(n.addr for n in path), target)
-        if key in self.cache:
-            return self.cache[key]
+    @staticmethod
+    def _only(guards, states):
+        """Raise Unknown if angr constrained a state beyond the guards."""
+        allowed = {c.hash() for x in guards for c in _conjuncts(x)}
+        for s in states:
+            for c in s.solver.constraints:
+                if not c.is_true() and c.hash() not in allowed:
+                    raise Unknown("constraint added during execution")
+
+    def _branch(self, path, target, fall):
+        """The sides of the last block's branch feasible along path."""
+        st, guards = self._walk(path)
+        self.steps += 1
+        succs = self.proj.factory.successors(
+            st, num_inst=len(path[-1].instruction_addrs))
+        exits = {}
+        for s in succs.all_successors:
+            if s.history.jumpkind != "Ijk_Boring":
+                raise Unknown(f"exit {s.history.jumpkind}")
+            if s.regs.pc.symbolic:
+                raise Unknown("symbolic exit")
+            exits[s.regs.pc.concrete_value] = s
+        if set(exits) != {target, fall}:
+            raise Unknown("unexpected exits")
+        g = exits[target].history.jump_guard
+        self._only([*guards, g, claripy.Not(g)], exits.values())
+        return feasible_sides(g, guards)
+
+    def _select(self, path, sel):
+        """Whether the condition of the select sel, in the last block of
+        path, can hold (TAKEN) and can fail (NOT_TAKEN) along path."""
+        st, guards = self._walk(path)
+        self.steps += 1
+        k = path[-1].instruction_addrs.index(sel.address)
+        if k:
+            succs = self.proj.factory.successors(st, num_inst=k)
+            succs = succs.all_successors
+            if (len(succs) != 1 or succs[0].history.jumpkind != "Ijk_Boring"
+                    or succs[0].regs.pc.symbolic
+                    or succs[0].regs.pc.concrete_value != sel.address):
+                raise Unknown("select not reached in one way")
+            st = succs[0]
+        res = select_condition(self.proj, st, sel)
+        if res is None:
+            raise Unknown("select not lifted")
+        self._only(guards, [res[1]])
+        return feasible_sides(res[0], guards)
+
+    @staticmethod
+    def _few(solver, e, span):
+        """The values e can take under solver's constraints, if there are
+        at most LIMIT of them, within span of one another; else None.
+        (Listing the values of an expression that nothing bounds would
+        take LIMIT queries to find that out.)"""
+        values = solver.eval(e, 2)
+        if len(values) < 2:
+            return list(values)
+        if solver.satisfiable(extra_constraints=[
+                claripy.UGT(e - values[0] + span, 2 * span)]):
+            return None
+        values = solver.eval(e, LIMIT + 1)
+        return None if len(values) > LIMIT else list(values)
+
+    @staticmethod
+    def _value_variables(e):
+        """The symbols e's value is computed from, other than to choose
+        between the sides of an if-then-else."""
+        seen, out, work = set(), set(), [e]
+        while work:
+            x = work.pop()
+            if not isinstance(x, claripy.ast.Base) or x.hash() in seen:
+                continue
+            seen.add(x.hash())
+            if x.op == "BVS":
+                out.add(x.args[0])
+            elif x.op == "If":
+                work.extend(x.args[1:])
+            else:
+                work.extend(x.args)
+        return out
+
+    def _static_load(self, s, n, address, unknown):
+        """A load for _targets: what the file fixes about the bytes read
+        (jumps.StaticMemory), else a fresh symbol, whose name is added to
+        unknown. If the guards so far leave the address few values, all
+        in read-only memory, the value is the one at the address it
+        has."""
+        mem = self.memory
+        fresh = claripy.BVS("mem", n * 8)
+        if not address.symbolic:
+            a = address.concrete_value
+            v = mem.constant(a, n)
+            if v is not None:
+                return claripy.BVV(v, n * 8)
+            if mem.pointer(a, n):
+                return claripy.BVS(f"got_{a:x}", 64, explicit_name=True)
+            unknown.add(fresh.args[0])
+            return fresh
+        solver = claripy.Solver()
+        solver.add(s.solver.constraints)
+        addrs = (self._few(solver, address, LIMIT * 8)
+                 if solver.satisfiable() else None)
+        vals = [mem.constant(a, n) for a in addrs or ()]
+        if not vals or any(v is None for v in vals):
+            unknown.add(fresh.args[0])
+            return fresh
+        e = claripy.BVV(vals[-1], n * 8)
+        for a, v in zip(addrs[-2::-1], vals[-2::-1]):
+            e = claripy.If(address == a, claripy.BVV(v, n * 8), e)
+        return e
+
+    def _static(self, e):
+        """e with the propagation prover's load symbols replaced by what
+        the file fixes about the address they were read from."""
+        for name in e.variables:
+            if name not in self.loads:
+                continue
+            a, n = self.loads[name]
+            v = self.memory.constant(a, n)
+            if v is not None:
+                new = claripy.BVV(v, n * 8)
+            elif self.memory.pointer(a, n):
+                new = claripy.BVS(f"got_{a:x}", 64, explicit_name=True)
+            else:
+                continue
+            e = e.replace(claripy.BVS(name, n * 8, explicit_name=True), new)
+        return e
+
+    def _targets(self, path):
+        """The addresses the indirect jump that ends path can go to along
+        it (frozenset; of a pointer from the GOT, only the definition in
+        this file). Unknown if they cannot be listed."""
+        unknown = set()
+        st, guards = self._walk(
+            path, lambda s, n, a: self._static_load(s, n, a, unknown))
+        self.steps += 1
+        succs = self.proj.factory.successors(
+            st, num_inst=len(path[-1].instruction_addrs)).all_successors
+        if len(succs) != 1 or succs[0].history.jumpkind != "Ijk_Boring":
+            raise Unknown("not one jump")
+        self._only(guards, succs)
+        solver = claripy.Solver()
+        solver.add(guards)
+        if not solver.satisfiable():
+            return frozenset()  # no execution takes this path
+        pc = self._static(succs[0].regs.pc)
+        if not pc.symbolic:
+            return frozenset({pc.concrete_value})
+        if pc.op == "BVS":
+            name = next(iter(pc.variables))
+            if not name.startswith("got_"):
+                raise Unknown("jump to an unknown value")
+            here = self.memory.pointer(int(name[4:], 16), 8)[1]
+            return frozenset(() if here is None else (here,))
+        values = solver.eval(pc, SOME + 1)
+        if len(values) <= SOME:
+            return frozenset(values)
+        # More than a few: not worth listing if the target is computed
+        # from memory that may hold anything (an entry of a table that
+        # the program can write).
+        if self._value_variables(pc) & unknown:
+            raise Unknown("jump to a value read from memory")
+        values = self._few(solver, pc, 2 ** 28)
+        if values is None:
+            raise Unknown("too many targets")
+        return frozenset(values)
+
+    def _extend(self, path, key, final, top):
+        """final(path); if that is top (nothing known: both sides, or no
+        list of targets), the union of the same over the paths that enter
+        path, up to the depth."""
+        k = (tuple(n.addr for n in path), key)
+        if k in self.cache:
+            return self.cache[k]
         try:
-            res = self.run(path, target, fall)
+            res = final(path)
         except Unknown:
-            res = BOTH
+            res = top
         except Exception as e:  # noqa: BLE001  angr could not model the code
             self.errors[f"{type(e).__module__}.{type(e).__name__}"] += 1
-            res = BOTH
-        if res == BOTH and len(path) <= self.depth:
+            res = top
+        if res == top and len(path) <= self.depth:
             try:
                 res = frozenset()
                 for p in self.entries(path[0]):
-                    res |= self.sides([p, *path], target, fall)
-                    if res == BOTH:
+                    more = self._extend([p, *path], key, final, top)
+                    res = top if more == top else res | more
+                    if res == top:
                         break
             except Unknown:
-                res = BOTH
-        self.cache[key] = res
+                res = top
+        self.cache[k] = res
         return res
 
+    def sides(self, path, target, fall):
+        """The feasible sides of the branch that ends path."""
+        return self._extend(path, target,
+                            lambda p: self._branch(p, target, fall), BOTH)
+
+    def select_sides(self, node, sel):
+        """Whether the condition of the select sel in node can hold
+        (TAKEN) and can fail (NOT_TAKEN)."""
+        return self._extend([node], ("select", sel.address),
+                            lambda p: self._select(p, sel), BOTH)
+
+    def targets(self, node):
+        """The addresses the indirect jump that ends node can go to
+        (frozenset), or None if they cannot be listed."""
+        return self._extend([node], "jump", self._targets, None)
+
     def forget_unproven(self):
-        """Drop cached failures (call after the graph lost edges)."""
-        self.cache = {k: v for k, v in self.cache.items() if v != BOTH}
+        """Drop cached failures (call after the graph lost edges, or when
+        the values paths start from got more precise)."""
+        self.cache = {k: v for k, v in self.cache.items()
+                      if v != BOTH and v is not None}

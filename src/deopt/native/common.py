@@ -37,10 +37,13 @@ def blank_state(proj, addr, values, load_symbol, store=None, insn=None):
     the code computed; stores go nowhere that is read, but are passed to
     store(state, address, data, nbytes, condition) if given. insn(state)
     is called at the start of every instruction."""
+    # angr would list up to 256 values of a symbolic jump or return
+    # target, to make a state of each; the provers read the target itself.
     st = proj.factory.blank_state(
         addr=addr,
         add_options={o.SYMBOL_FILL_UNCONSTRAINED_REGISTERS,
-                     o.SYMBOL_FILL_UNCONSTRAINED_MEMORY})
+                     o.SYMBOL_FILL_UNCONSTRAINED_MEMORY,
+                     o.NO_SYMBOLIC_JUMP_RESOLUTION})
     for name, v in values.items():
         st.registers.store(name, v)
 
@@ -95,3 +98,32 @@ def feasible_sides(guard, assumptions=()):
     if solver.satisfiable(extra_constraints=[claripy.Not(guard)]):
         sides.add(NOT_TAKEN)
     return frozenset(sides)
+
+
+# Two values no instruction derives from one another: what a select's
+# operand registers are set to, to see which one it moves.
+_IF_TRUE, _IF_FALSE = 0x1111_1111_1111_1111, 0x2222_2222_2222_2222
+
+
+def select_condition(proj, st, sel):
+    """(the condition of the conditional select sel (arch.Select) as an
+    expression, the state after it), from st, a state at the instruction;
+    None if angr does not run it as one instruction that falls through.
+    The condition reads only the flags, so the operand registers are first
+    set to two constants: the destination then tells which one moved. (If
+    the instruction leaves the same value either way, like a csel of one
+    register, the condition reads as always true.)"""
+    s = st.copy()
+    if sel.if_false:
+        s.registers.store(sel.if_false, claripy.BVV(_IF_FALSE, 64))
+    if sel.if_true:
+        s.registers.store(sel.if_true, claripy.BVV(_IF_TRUE, 64))
+    succs = proj.factory.successors(s, num_inst=1).all_successors
+    if len(succs) != 1:
+        return None
+    n = succs[0]
+    if (n.history.jumpkind != "Ijk_Boring" or n.regs.pc.symbolic
+            or n.regs.pc.concrete_value != sel.address + sel.size):
+        return None
+    moved = (_IF_TRUE if sel.if_true else 0) & ((1 << sel.width) - 1)
+    return n.registers.load(sel.dst) == moved, n

@@ -318,6 +318,29 @@ func keep_got_load_past_object
         ret
 endfunc keep_got_load_past_object
 
+// r8 is loaded from the GOT slot on one way in, and from anywhere on the
+// other (the instruction is the same, its address is not): it is not
+// known to point to the object, and the load through it may fault. The
+// way with the constant address is the shorter one (in blocks), which
+// the prover sees first.
+func keep_got_load_on_one_way
+        test    esi, esi
+        je      2f
+        lea     r10, [rip + gvar@GOTPCREL]
+        jmp     3f
+2:      mov     r10, rdx
+        jmp     4f
+4:      add     r10, 16
+        jmp     5f
+5:      add     r10, 16
+3:      mov     r8, qword ptr [r10]
+        cmp     edi, 10
+        jl      1f
+        mov     r9d, dword ptr [r8]
+1:      mov     eax, 1
+        ret
+endfunc keep_got_load_on_one_way
+
 // A store is not only a register write (rcx is, and it is dead). On x86
 // the store is a mov, like a register write; it goes to an object that a
 // GOT slot points to, so it cannot fault either.

@@ -6,7 +6,11 @@ same length (`b.cond`, `cbz`/`cbnz`, `tbz`/`tbnz` on ARM64: `b` or `nop`;
 `jcc` on x86-64: `jmp` or a multi-byte nop). So does a branch whose two
 sides do the same: they
 reach the same instruction, one of them perhaps after instructions that
-only write registers nothing reads afterwards (see liveness.py). The code
+only write registers nothing reads afterwards (see liveness.py). A
+conditional select whose condition is proven constant (`csel` and its
+family on ARM64, `cmovcc` between registers on x86-64) becomes the move it
+always does: control-flow flattening turns the branches of bogus control
+flow into selects of the next state. The code
 that computes the predicates stays in place, its result unused. Nothing is
 executed: the proofs are symbolic, see common.py, paths.py and
 propagate.py.
@@ -16,21 +20,39 @@ calling convention, the PLT rule and the lifter for the file's instruction
 set, see arch.py):
 """
 
+import bisect
 import collections
 import logging
 import os
 import time
 
+from .jumps import (
+    StaticMemory,
+    around,
+    function_entries,
+    indirect_jumps,
+    listed_resolvers,
+)
+
 ENTRY = (
     "Code is entered only at the starts of the functions angr finds, at "
     "addresses that data or code refer to, at blocks with no known "
     "predecessor (such as exception landing pads), and by indirect jumps "
-    "that angr resolves (from a table whose size it did not guess). An "
-    "indirect jump that angr does not resolve stays in its function, whose "
-    "code lies between the function entry before the jump and the next "
-    "one (entries: function symbols and the targets of direct calls); it "
-    "may go to any instruction there, so no branch of that code (or of "
-    "angr's function with the jump) is proven constant.")
+    "to the targets that the path prover lists (angr's own targets are "
+    "only a hint). A function angr finds whose start is neither a "
+    "function symbol, nor in the unwinding tables, nor the target of a "
+    "direct call, and that only such jumps lead to, is a case of their "
+    "tables, not a function. The prover lists the targets from what the "
+    "file fixes: memory in "
+    "segments that are never writable keeps the bytes of the file, and a "
+    "GOT slot relocated to a symbol holds the address of that symbol, "
+    "which is the start of a function, here or in another file. The "
+    "stubs of the PLT go to the functions the dynamic linker binds them "
+    "to. An indirect jump whose targets cannot be listed stays in its "
+    "function, whose code lies between the function entry before the "
+    "jump and the next one (entries: function symbols and the targets of "
+    "direct calls); it may go to any instruction there, so nothing in "
+    "that code (or in angr's function with the jump) is proven constant.")
 LOADS = ("Loads from the GOT, and from the data objects its slots point to "
          "(within the size of their symbol), do not fault.")
 STACK = (
@@ -85,35 +107,79 @@ def _import_angr():
 
 
 class Graph:
-    """The CFG with what is known so far: blocks that may run (live) and
-    edges never taken (dead: the other side of proven branches)."""
+    """The CFG with what is known so far: blocks that may run (live),
+    edges never taken (dead: the other side of proven branches), and where
+    the indirect jumps go (see jumps.py)."""
 
     def __init__(self, cfg, arch):
         self.cfg = cfg
-        funcs = cfg.kb.functions
-        self.func_starts = set(funcs)
-        self.unsafe = {a for a, f in funcs.items() if f.has_unresolved_jumps}
-        self.anywhere = unresolved_ranges(cfg, arch)
+        self.func_starts = set(cfg.kb.functions)
         self.referenced = set(cfg.memory_data) | set(cfg.kb.xrefs.xrefs_by_dst)
-        g = cfg.model.graph
-        self.no_preds = {n.addr for n in g.nodes if g.in_degree(n) == 0}
         self.conflicted = conflicting_blocks(cfg)
+        g = cfg.model.graph
         self.after_conflict = {m.addr for n in g.nodes
                                if n.addr in self.conflicted
                                for m in g.successors(n)}
+        # The indirect jumps, by the address of the instruction. angr's
+        # edges are a hint: until resolve() has listed where a jump goes
+        # (targets), or given up (unresolved), nothing is proven.
+        self.sites = indirect_jumps(cfg)
+        self.entries = function_entries(cfg, arch)
+        self.sure = set(self.entries)
+        self.targets = {}
+        self.unresolved = {a for a, n in self.sites.items() if n is None}
+        # Jumps listed with a target where no block starts: the CFG has
+        # to be built again with these targets (see jumps.py).
+        self.missing = {}
+        self.settled = False
+        self.memory = StaticMemory(cfg.project)
+        self.dead = set()
+        self.live = set()
+        self._set_roots()
+        self.update_live()
+
+    def _cases(self):
+        """angr's function starts that are only cases of a table: every
+        way in is a jump that lists them, and nothing says a function
+        starts there (angr makes a function of the code after a return,
+        which a case can be)."""
+        g = self.cfg.model.graph
+        ends = {n.addr: a for a, n in self.sites.items() if n is not None}
+        out = set()
+        for ts in self.targets.values():
+            for t in ts:
+                n = self.cfg.model.get_any_node(t)
+                if (n is None or t not in self.func_starts
+                        or t in self.sure):
+                    continue
+                preds = list(g.predecessors(n))
+                if preds and all(
+                        t in self.targets.get(ends.get(p.addr), ())
+                        and ends[p.addr] not in self.unresolved
+                        for p in preds):
+                    out.add(t)
+        return out
+
+    def _set_roots(self):
+        g = self.cfg.model.graph
+        obj = self.cfg.project.loader.main_object
+        # Where an unresolved jump may go, and angr's functions with one.
+        self.anywhere = [around(obj, self.entries, a)
+                         for a in sorted(self.unresolved)]
+        self.unsafe = {self.sites[a].function_address
+                       for a in self.unresolved if self.sites[a] is not None}
+        self.no_preds = {n.addr for n in g.nodes if g.in_degree(n) == 0}
+        starts = self.func_starts - self._cases()
         self.roots = {n.addr for n in g.nodes
-                      if n.addr in self.func_starts
+                      if n.addr in starts
                       or n.addr in self.referenced
                       or n.addr in self.no_preds
                       or n.addr in self.after_conflict
                       or self.unprovable(n)}
-        self.dead = set()
-        self.live = set()
-        self.update_live()
 
     def unprovable(self, node):
-        """Whether an indirect jump that angr did not resolve may go into
-        node, at any of its instructions (see ENTRY)."""
+        """Whether an indirect jump whose targets are not known may go
+        into node, at any of its instructions (see ENTRY)."""
         if node.function_address in self.unsafe:
             return True
         return (self.jumped_into(node.addr)
@@ -125,7 +191,7 @@ class Graph:
 
     def root_reason(self, node):
         if self.unprovable(node):
-            return ("an indirect jump that angr did not resolve may go "
+            return ("an indirect jump whose targets are not known may go "
                     "anywhere in this code")
         if node.addr in self.func_starts:
             return "function entry"
@@ -135,6 +201,20 @@ class Graph:
             return ("entered from a block that overlaps another at a "
                     "different instruction boundary")
         return "no known predecessor"
+
+    def function_name(self, node):
+        """The name of the function node is in: angr's, unless angr made
+        a function of its own of a case of a jump table; then that of
+        the function entry before it."""
+        if node is None:
+            return None
+        funcs = self.cfg.kb.functions
+        f = funcs.get(node.function_address)
+        if node.function_address not in self.sure:
+            i = bisect.bisect_right(self.entries, node.addr)
+            if i:
+                f = funcs.get(self.entries[i - 1]) or f
+        return f.name if f else None
 
     def update_live(self):
         g = self.cfg.model.graph
@@ -148,47 +228,64 @@ class Graph:
                         if (n.addr, m.addr) not in self.dead)
         self.live = live
 
+    def _blocks(self, targets):
+        """The blocks that start at the targets inside the file; None if
+        one of them is in its code but not at the start of a block."""
+        out = []
+        for t in targets:
+            n = self.cfg.model.get_any_node(t)
+            if n is not None:
+                out.append(n)
+            elif self.memory.executable(t):
+                return None
+        return out
 
-def unresolved_ranges(cfg, arch):
-    """[lo, hi) ranges where an indirect jump that angr did not resolve
-    (or resolved from a table whose size it guessed) may go: from the
-    function entry at or before the jump to the next one. Entries are the
-    main object's function symbols and the targets of direct calls, not
-    the functions angr makes from other code it finds (it makes one at a
-    jump table's base, and the cases after it belong to that one)."""
-    import bisect
-    obj = cfg.project.loader.main_object
-    sites = set()
-    for ij in cfg.indirect_jumps.values():
-        if ij.jumpkind != "Ijk_Boring":
-            continue
-        if (not ij.resolved_targets
-                or any(t.entries_guessed for t in ij.jumptables)):
-            sites.add(ij.ins_addr)
-    if not sites:
-        return []
-    entries = {sym.rebased_addr for sym in obj.symbols
-               if sym.is_function and sym.rebased_addr}
-    for n, m, d in cfg.model.graph.edges(data=True):
-        if d.get("jumpkind") != "Ijk_Call" or not n.block:
-            continue
-        insns = n.block.capstone.insns
-        if insns and arch.call_target(insns[-1].insn) == m.addr:
-            entries.add(m.addr)
-    entries = sorted(entries)
-    ranges = []
-    for a in sorted(sites):
-        part = (obj.find_section_containing(a)
-                or obj.find_segment_containing(a))
-        lo = part.vaddr if part is not None else 0
-        hi = part.vaddr + part.memsize if part is not None else 2 ** 64
-        i = bisect.bisect_right(entries, a)
-        if i:
-            lo = max(lo, entries[i - 1])
-        if i < len(entries):
-            hi = min(hi, entries[i])
-        ranges.append((lo, hi))
-    return ranges
+    def resolve(self, targets, final=True, last=True):
+        """Check where each indirect jump goes on the graph as it is now:
+        targets(node) is the set of addresses, or None. The edges found
+        are added. If final, a jump whose targets are not listed is given
+        up: the code around it becomes unprovable. A jump with a target
+        where no block starts is kept in missing; if last (the CFG will
+        not be built again), it is given up too. Returns whether the
+        graph changed; what was proven on it before assumed fewer ways
+        into some block."""
+        g = self.cfg.model.graph
+        changed = False
+        self.missing = {}
+        for a, node in sorted(self.sites.items()):
+            if a in self.unresolved or node.addr not in self.live:
+                continue
+            found = targets(node)
+            blocks = None if found is None else self._blocks(found)
+            if blocks is None:
+                if found is not None:
+                    self.missing[a] = found
+                if final and (found is None or last):
+                    self.unresolved.add(a)
+                    changed = True
+                continue
+            self.targets[a] = self.targets.get(a, frozenset()) | found
+            for m in blocks:
+                if not g.has_edge(node, m):
+                    g.add_edge(node, m, jumpkind="Ijk_Boring", ins_addr=a,
+                               stmt_idx=-2)
+                    changed = True
+        if changed:
+            self._set_roots()
+            self.update_live()
+        return changed
+
+    def listed(self):
+        """{jump: the targets listed for it so far that are in the file's
+        code}, for listed_resolvers."""
+        out = {}
+        for a in self.sites:
+            ts = self.targets.get(a, frozenset()) | self.missing.get(
+                a, frozenset())
+            ts = {t for t in ts if self.memory.executable(t)}
+            if ts:
+                out[a] = ts
+        return out
 
 
 def conflicting_blocks(cfg):
@@ -224,6 +321,21 @@ def _branches(cfg, obj, arch, graph):
     return out
 
 
+def _selects(cfg, obj, arch, graph):
+    """(block, instruction, arch.Select) for every conditional select."""
+    out = []
+    for node in sorted(cfg.model.nodes(), key=lambda n: n.addr):
+        if node.block is None or node.size == 0 or node.is_simprocedure:
+            continue
+        if not obj.contains_addr(node.addr) or node.addr in graph.conflicted:
+            continue
+        for i in node.block.capstone.insns:
+            sel = arch.select(i.insn)
+            if sel is not None:
+                out.append((node, i.insn, sel))
+    return out
+
+
 def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
     """Fold every live branch whose two sides do the same thing:
 
@@ -254,7 +366,7 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
     while True:
         n = 0
         for node, last in branches:
-            if node.addr in patches or node.addr not in graph.live:
+            if last.address in patches or node.addr not in graph.live:
                 continue
             target, fall = arch.target(last), arch.fall(last)
             c = canon(target)
@@ -284,9 +396,52 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
             return total
 
 
+# How many times the CFG is built to have a block start at every listed
+# target of an indirect jump; after that, a jump that still goes
+# elsewhere is given up.
+BUILDS = 4
+
+
+def _cfg(proj, arch, known):
+    kw = {}
+    if known:
+        kw["indirect_jump_resolvers"] = listed_resolvers(proj, known)
+    return proj.analyses.CFGFast(normalize=True, data_references=True,
+                                 cross_references=True,
+                                 force_complete_scan=arch.complete_scan,
+                                 force_smart_scan=arch.complete_scan, **kw)
+
+
+def _settle(proj, graph, paths, last, log):
+    """Check every indirect jump on the graph that has the edges of all
+    of them, until none adds any (see jumps.py); nothing is proven before.
+    Returns the propagations run, the last one on the settled graph; with
+    graph.settled false if a jump goes where no block starts and the CFG
+    is to be built again."""
+    from .propagate import Propagator
+
+    props = []
+    # A first look from paths alone: the edges found now save a round of
+    # propagation. Nothing is given up yet.
+    if graph.resolve(paths.targets, final=False):
+        paths.cache.clear()
+    while not (graph.missing and not last):
+        prop = Propagator(proj, graph)
+        prop.solve()
+        props.append(prop)
+        paths.entry, paths.loads = prop.entry, prop.load_address
+        paths.forget_unproven()
+        if not graph.resolve(paths.targets, last=last):
+            graph.settled = not graph.missing
+            break
+        paths.cache.clear()
+        log("indirect jumps checked; propagating again")
+    return props
+
+
 def deobfuscate_so(path, output, depth=3, log=None):
-    """Patch the constant branches of the ARM64 or x86-64 ELF file at path
-    into output. Returns the report (a dict)."""
+    """Patch the constant branches and selects of the ARM64 or x86-64 ELF
+    file at path into output. Returns the report (a dict)."""
     _import_angr()
     import angr
 
@@ -309,45 +464,67 @@ def deobfuscate_so(path, output, depth=3, log=None):
         raise NativeError(f"{path}: {proj.arch.name}; only ARM64 (AArch64) "
                           "and x86-64 ELF files are supported")
     obj = proj.loader.main_object
-    log("building the CFG")
-    cfg = proj.analyses.CFGFast(normalize=True, data_references=True,
-                                cross_references=True,
-                                force_complete_scan=arch.complete_scan,
-                                force_smart_scan=arch.complete_scan)
-    graph = Graph(cfg, arch)
-    paths = PathProver(proj, graph, depth)
+    psteps, perrors, pathsteps = 0, collections.Counter(), 0
+    patherrors = collections.Counter()
+    known, builds = {}, 0
+    while True:
+        builds += 1
+        log("building the CFG" if not known else
+            f"building the CFG again with the targets of {len(known)} "
+            "indirect jumps")
+        cfg = _cfg(proj, arch, known)
+        graph = Graph(cfg, arch)
+        paths = PathProver(proj, graph, depth)
+        paths.memory = graph.memory
+        props = _settle(proj, graph, paths, builds >= BUILDS, log)
+        psteps += sum(p.steps for p in props)
+        for p in props:
+            perrors += p.errors
+        if graph.settled:
+            break
+        pathsteps += paths.steps
+        patherrors += paths.errors
+        known = graph.listed()
+    prop = props[-1]
     branches = _branches(cfg, obj, arch, graph)
-    patches = {}
+    selects = _selects(cfg, obj, arch, graph)
+    patches = {}  # address of the instruction -> patch
     rnd = 0
 
     local = {a for a, f in cfg.kb.functions.items()
              if not f.is_plt and not f.is_simprocedure
              and obj.contains_addr(a)}
-    lv = Liveness(proj, {}, graph.func_starts, local,
+    # A jump to one of these is a tail call: the function entries, and
+    # the PLT's stubs.
+    tails = graph.sure | {a for a, f in cfg.kb.functions.items()
+                                  if f.is_plt or f.is_simprocedure}
+    lv = Liveness(proj, {}, tails, local,
                   plt_local_functions(obj, cfg.kb.functions, local),
                   plt_prototypes(cfg.kb.functions))
 
-    def record(node, last, verdict, code, by):
-        assert len(code) == last.size
-        f = cfg.kb.functions.get(node.function_address)
-        lv.code[last.address] = code
-        patches[node.addr] = {
-            "function": f.name if f else None,
-            "addr": f"{last.address:#x}", "insn_addr": last.address,
-            "insn": f"{last.mnemonic} {last.op_str}".strip(),
-            "verdict": verdict, "bytes": code, "by": by, "round": rnd}
+    def record(node, insn, kind, verdict, code, by):
+        assert len(code) == insn.size
+        # Liveness reads the patched code, one instruction at a time.
+        for i in proj.arch.capstone.disasm(code, insn.address):
+            lv.code[i.address] = bytes(i.bytes)
+        patches[insn.address] = {
+            "function": graph.function_name(node),
+            "addr": f"{insn.address:#x}", "insn_addr": insn.address,
+            "insn": f"{insn.mnemonic} {insn.op_str}".strip(),
+            "kind": kind, "verdict": verdict, "bytes": code, "by": by,
+            "round": rnd}
 
-    psteps, perrors = 0, collections.Counter()
     while True:
         rnd += 1
-        prop = Propagator(proj, graph)
-        prop.solve()
-        paths.entry = prop.entry
-        psteps += prop.steps
-        perrors += prop.errors
+        if rnd > 1:
+            prop = Propagator(proj, graph)
+            prop.solve()
+            paths.entry, paths.loads = prop.entry, prop.load_address
+            psteps += prop.steps
+            perrors += prop.errors
         new = 0
         for node, last in branches:
-            if (node.addr in patches or node.addr not in graph.live
+            if (last.address in patches or node.addr not in graph.live
                     or graph.unprovable(node)):
                 continue
             target, fall = arch.target(last), arch.fall(last)
@@ -361,13 +538,28 @@ def deobfuscate_so(path, output, depth=3, log=None):
                 code, dead = arch.taken(last, target), fall
             else:
                 code, dead = arch.not_taken(last), target
-            record(node, last, verdict, code, by)
+            record(node, last, "branch", verdict, code, by)
             graph.dead.add((node.addr, dead))
             new += 1
-        same = _fold_equivalent(proj, branches, patches, graph, record,
+        moves = 0
+        for node, insn, sel in selects:
+            if (sel.address in patches or node.addr not in graph.live
+                    or graph.unprovable(node)):
+                continue
+            res, by = prop.select_sides(node, sel), "propagation"
+            if res is None or len(res) != 1:
+                res, by = paths.select_sides(node, sel), "paths"
+            if len(res) != 1:
+                continue
+            always = next(iter(res)) == TAKEN
+            record(node, insn, "select", "always" if always else "never",
+                   sel.always if always else sel.never, by)
+            moves += 1
+        same = _fold_equivalent(proj, branches, patches, graph,
+                                lambda *a: record(a[0], a[1], "branch", *a[2:]),
                                 prop, lv)
         log(f"round {rnd}: {new} proven constant, {same} with equivalent "
-            "sides")
+            f"sides, {moves} constant selects")
         if not new:
             break
         graph.update_live()
@@ -375,7 +567,7 @@ def deobfuscate_so(path, output, depth=3, log=None):
 
     kept = []
     for node, last in branches:
-        if node.addr in patches:
+        if last.address in patches:
             continue
         if node.addr not in graph.live:
             reason = "unreachable once the proven branches are patched"
@@ -387,8 +579,7 @@ def deobfuscate_so(path, output, depth=3, log=None):
             if paths.sides([node], arch.target(last),
                            arch.fall(last)) != BOTH:
                 reason = "no side feasible"
-        f = cfg.kb.functions.get(node.function_address)
-        kept.append({"function": f.name if f else None,
+        kept.append({"function": graph.function_name(node),
                      "addr": f"{last.address:#x}",
                      "insn": f"{last.mnemonic} {last.op_str}".strip(),
                      "reason": reason})
@@ -410,20 +601,38 @@ def deobfuscate_so(path, output, depth=3, log=None):
             p["word"] = f"{int.from_bytes(p['bytes'], 'little'):#010x}"
         p["bytes"] = p["bytes"].hex()
         del p["insn_addr"]
+    jumps = []
+    for a, node in sorted(graph.sites.items()):
+        entry = {"function": graph.function_name(node), "addr": f"{a:#x}"}
+        if a in graph.unresolved:
+            entry["targets"] = None
+        elif a in graph.targets:
+            entry["targets"] = [f"{x:#x}" for x in sorted(graph.targets[a])]
+        else:
+            continue  # never reached
+        jumps.append(entry)
     return {
         "input": os.path.abspath(path),
         "output": os.path.abspath(output),
         "arch": arch.name,
         "conditional_branches": len(branches),
+        "conditional_selects": len(selects),
         "patched": patched,
         "patched_by": dict(collections.Counter(p["by"] for p in patched)),
+        "patched_kinds": dict(collections.Counter(p["kind"]
+                                                  for p in patched)),
         "kept": kept,
         "kept_reasons": dict(collections.Counter(k["reason"] for k in kept)),
+        # The indirect jumps outside the PLT: where they go inside the
+        # file, or null (nothing is proven in the code around them).
+        "indirect_jumps": jumps,
         "rounds": rnd,
         "depth": depth,
-        "steps": {"paths": paths.steps, "propagation": psteps},
+        "cfg_builds": builds,
+        "steps": {"paths": pathsteps + paths.steps, "propagation": psteps},
         # Blocks or paths angr raised an error on; each counts as unknown.
-        "errors": {"paths": dict(paths.errors), "propagation": dict(perrors)},
+        "errors": {"paths": dict(patherrors + paths.errors),
+                   "propagation": dict(perrors)},
         "seconds": round(time.time() - t0, 1),
         "assumptions": assumptions(type(arch)),
     }

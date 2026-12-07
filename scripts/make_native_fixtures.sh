@@ -10,11 +10,11 @@
 #   cases/libstack.so         the stack slot cases in cases/stack.S
 #   cases/libpaths.so         the path cases in cases/paths.S
 #   cases/libjumps.so         the indirect jump cases in cases/jumps.S
-#   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the folding and
-#                            stack cases in cases/fold_x86_64.S and
-#                            cases/stack_x86_64.S, the path and jump
-#                            cases in cases/paths_x86_64.S and
-#                            cases/jumps_x86_64.S)
+#   cases/libselect.so        the conditional select cases in cases/select.S
+#   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the assembly cases
+#                            in cases/fold_x86_64.S, stack_x86_64.S,
+#                            paths_x86_64.S, jumps_x86_64.S and
+#                            select_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
@@ -117,5 +117,8 @@ done
 "${CC[@]}" -nostdlib "$OUT/cases/jumps.S" -o "$OUT/cases/libjumps.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/jumps_x86_64.S" \
     -o "$OUT/cases/x86_64/libjumps.so"
+"${CC[@]}" -nostdlib "$OUT/cases/select.S" -o "$OUT/cases/libselect.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/select_x86_64.S" \
+    -o "$OUT/cases/x86_64/libselect.so"
 ls -l "$OUT"/cjson/*.so "$OUT"/cjson/x86_64/*.so "$OUT"/cases/*.so \
     "$OUT"/cases/x86_64/*.so

@@ -50,8 +50,10 @@ class Liveness:
     def __init__(self, proj, code, func_starts, local_funcs=(),
                  plt_local=None, prototypes=None, limit=4096, depth=3):
         """code: {address: patched bytes} applied on top of the file;
-        func_starts: addresses of function entries (a jump to one is a
-        tail call); local_funcs: those whose code is in the library (not
+        func_starts: addresses where functions surely start (a jump to
+        one is a tail call; not the functions angr makes of code it finds
+        after a return, which a jump may enter with registers the code
+        there reads); local_funcs: those whose code is in the library (not
         PLT stubs), which calls are followed into; plt_local: {PLT stub:
         the library's own definition of the function it calls};
         prototypes: {PLT stub: its standard prototype (libc.py)}."""

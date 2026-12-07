@@ -11,8 +11,11 @@ subdirectories).
   opaque_* function, decided by a stack slot. The path cases (paths.S,
   paths_x86_64.S) have one, decided by a value carried through a loop and
   the guard of an earlier branch. The jump cases (jumps.S,
-  jumps_x86_64.S) have indirect jumps through tables: no branch they may
-  reach is patched, but the function after them has one that is.
+  jumps_x86_64.S) have indirect jumps through tables: a branch is proven
+  only where every jump that may reach it has its targets listed. The
+  select cases (select.S, select_x86_64.S) have conditional selects
+  (csel, cmov): those with a constant condition become the instruction
+  they always are, which is checked against the select with VEX.
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
@@ -60,6 +63,62 @@ STACK = {"opaque_stack_spill", "opaque_stack_other_memory",
          "opaque_stack_frame_pointer", "opaque_stack_slot_part"}
 
 
+# The functions of the jump cases with a branch to patch, and those with
+# a jump that is given up (angr resolves the chain of
+# keep_jump_table_deep by itself on x86-64).
+GIVEN_UP = {
+    "AArch64": {"keep_jump_table_writable", "keep_jump_into_block",
+                "keep_jump_table_deep"},
+    "x86-64": {"keep_jump_table_writable", "keep_jump_into_block"},
+}
+JUMPS = {
+    "AArch64": {"opaque_after_jumps", "opaque_in_jump_case",
+                "opaque_after_got_jump"},
+    "x86-64": {"opaque_after_jumps", "opaque_in_jump_case",
+               "opaque_after_got_jump", "opaque_in_jump_loop"},
+}
+# The instructions the constant selects of each function become, in the
+# order of their addresses (on x86-64 nops fill the rest of the cmov).
+SELECTS = {
+    "AArch64": {
+        "opaque_select_csel": ["mov w0, w1", "mov x3, x5", "mov w6, wzr",
+                               "mov x7, xzr"],
+        "opaque_select_csinc": ["add w0, w2, #1", "mov x3, x4",
+                                "mov w6, #1", "mov x7, xzr",
+                                "add x9, x10, #1"],
+        "opaque_select_csinv": ["mvn w0, w2", "mov x3, x4", "mvn x6, xzr",
+                                "mov w7, w9"],
+        "opaque_select_csneg": ["neg w0, w2", "mov x3, x4", "neg x6, x7"],
+        "opaque_select_in_place": ["mov w0, w1", "add w2, w2, #1",
+                                   "neg x4, x4"],
+        # The x half of the predicate is a select too (cset).
+        "opaque_select_bcf": ["mov w9, #1", "mov w0, w11"],
+        "opaque_select_paths": ["mov w0, w1"],
+    },
+    "x86-64": {
+        "opaque_select_cmov": ["mov eax, esi", "mov rdx, rdi",
+                               "mov ebx, ebx", "nop"],
+        "opaque_select_cmov_r8": ["mov r10d, r8d", "mov r9, rdi",
+                                  "mov eax, r11d", "mov r11d, r11d", "nop"],
+        "opaque_select_cmov_conditions": [
+            "mov eax, eax", "mov eax, esi", "mov eax, eax", "mov eax, esi",
+            "mov eax, esi", "mov eax, eax", "mov eax, esi", "mov eax, eax",
+            "mov eax, eax", "mov eax, esi", "mov eax, esi", "mov eax, eax",
+            "mov eax, eax", "mov eax, esi", "mov eax, esi", "mov eax, eax"],
+        "opaque_select_in_place": ["mov eax, eax", "mov rdx, rdx"],
+        "opaque_select_bcf": ["mov ecx, edx"],
+        "opaque_select_paths": ["mov eax, esi"],
+    },
+}
+# Selects of keep_* functions that are constant (checked by hand): the
+# halves macro of the path cases selects on x * ~x & 1, which is 0.
+CONSTANT_SELECTS = {
+    "AArch64": {"keep_paths_guard_on_one_way": ["mov w14, w12",
+                                                "mov w13, wzr"]},
+    "x86-64": {"keep_paths_guard_on_one_way": ["mov r10d, r8d"]},
+}
+
+
 def changed_bytes(a, b):
     with open(a, "rb") as f:
         x = f.read()
@@ -69,9 +128,8 @@ def changed_bytes(a, b):
     return {i for i in range(len(x)) if x[i] != y[i]}
 
 
-def patch_kind(arch, addr, code):
-    """"jump" if code starts with an unconditional direct jump, "nop" if
-    it is only nops, else None."""
+def disassemble(arch, addr, code):
+    """The instructions of code as text; None if it is not all code."""
     import capstone
     md = (capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
           if arch == "x86-64"
@@ -79,12 +137,97 @@ def patch_kind(arch, addr, code):
     insns = list(md.disasm(code, addr))
     if sum(i.size for i in insns) != len(code):
         return None
-    if (insns[0].mnemonic in ("b", "jmp")
-            and insns[0].op_str.lstrip("#").startswith("0x")):
+    return [f"{i.mnemonic} {i.op_str}".strip() for i in insns]
+
+
+def becomes(arch, patch):
+    """The first instruction of a patch as text ("nop" for a nop of any
+    length)."""
+    text = disassemble(arch, int(patch["addr"], 16),
+                       bytes.fromhex(patch["bytes"]))[0]
+    return "nop" if text.partition(" ")[0] == "nop" else text
+
+
+def patch_kind(arch, addr, code):
+    """"jump" if code starts with an unconditional direct jump, "nop" if
+    it is only nops, else None."""
+    insns = disassemble(arch, addr, code)
+    if not insns:
+        return None
+    mnemonic, _, operand = insns[0].partition(" ")
+    if mnemonic in ("b", "jmp") and operand.lstrip("#").startswith("0x"):
         return "jump"
-    if all(i.mnemonic == "nop" for i in insns):
+    if all(i.partition(" ")[0] == "nop" for i in insns):
         return "nop"
     return None
+
+
+def select_patch_errors(proj, addr, size, verdict, code):
+    """What is wrong with code as a replacement of the conditional select
+    at addr when its condition always holds (verdict "always") or never
+    does: [] if, from every state where the condition has that value, both
+    leave the same value in every register and store nothing. Also checks
+    Arch.select's two replacements: from every state, the select does
+    what one of them does."""
+    from angr import claripy
+
+    from deopt.native.arch import arch_of
+    from deopt.native.common import (
+        blank_state,
+        havoc_values,
+        registers,
+        same,
+        select_condition,
+    )
+    arch = arch_of(proj)
+    sel = arch.select(next(proj.arch.capstone.disasm(
+        proj.loader.memory.load(addr, size), addr)))
+    if sel is None:
+        return ["not a select"]
+    if code != (sel.always if verdict == "always" else sel.never):
+        return ["not the replacement of this select"]
+    stores = []
+    st = blank_state(proj, addr, havoc_values(proj.arch, "t"),
+                     lambda s, n, a: claripy.BVS("mem", n * 8),
+                     store=lambda *a: stores.append(a))
+
+    def run(code):
+        kw = {"num_inst": 1}
+        if code is not None:
+            kw = {"insn_bytes": code, "num_inst": len(
+                list(proj.arch.capstone.disasm(code, addr)))}
+        succs = proj.factory.successors(st.copy(), **kw).all_successors
+        if len(succs) != 1 or succs[0].regs.pc.symbolic:
+            return None
+        return succs[0]
+
+    orig, always, never = run(None), run(sel.always), run(sel.never)
+    cond = select_condition(proj, st, sel)
+    if None in (orig, always, never, cond):
+        return ["not lifted as one instruction"]
+    if stores:
+        return ["stores"]
+    errors = []
+    for other, name in ((always, "always"), (never, "never")):
+        if other.regs.pc.concrete_value != orig.regs.pc.concrete_value:
+            errors.append(f"{name}: ends at another address")
+
+    def differ(other):
+        return [claripy.Or(*(
+            orig.registers.load(r.name) != other.registers.load(r.name)
+            for r in registers(proj.arch)
+            if not same(orig.registers.load(r.name),
+                        other.registers.load(r.name))), claripy.false())]
+
+    solver = claripy.Solver()
+    if solver.satisfiable(extra_constraints=differ(always) + differ(never)):
+        errors.append("does neither what always nor what never does")
+    if solver.satisfiable(extra_constraints=[cond[0], *differ(always)]):
+        errors.append("always differs when the condition holds")
+    if solver.satisfiable(extra_constraints=[claripy.Not(cond[0]),
+                                             *differ(never)]):
+        errors.append("never differs when the condition fails")
+    return errors
 
 
 def check_errors(test, report):
@@ -116,32 +259,52 @@ class CasesTest(NativeTestCase):
     def check(self, arch, lib):
         src, out, report = self.run_on("cases", ARCHS[arch], lib)
         self.assertEqual(report["arch"], arch)
+        proj = __import__("angr").Project(
+            src, auto_load_libs=False, main_opts={"base_addr": 0})
+        obj = proj.loader.main_object
+        # The function of each patch, from the symbols: angr makes
+        # functions of its own of the cases of a jump table.
+        starts = sorted((sym.rebased_addr, sym.name) for sym in obj.symbols
+                        if sym.is_function and sym.rebased_addr)
+
+        def function(addr):
+            return max((s for s in starts if s[0] <= addr),
+                       default=(0, None))[1]
+
         patched = {}
         for p in report["patched"]:
-            patched.setdefault(p["function"], []).append(p)
+            func = function(int(p["addr"], 16))
+            self.assertEqual(p["function"], func, p)
+            patched.setdefault(func, []).append(p)
+        constant = CONSTANT_SELECTS[arch]
         for func, ps in patched.items():
-            self.assertFalse((func or "").startswith("keep_"),
+            if not (func or "").startswith("keep_"):
+                continue
+            self.assertEqual({p["kind"] for p in ps}, {"select"},
                              f"{lib}: data-dependent branch patched in "
                              f"{func}: {ps}")
-        # Only the patched instructions changed, each to a jump or nops of
-        # the same length.
-        obj = __import__("angr").Project(
-            src, auto_load_libs=False,
-            main_opts={"base_addr": 0}).loader.main_object
+            self.assertEqual([becomes(arch, p) for p in ps],
+                             constant.get(func), f"{lib}: {func}: {ps}")
+        # Only the patched instructions changed: a branch to a jump or
+        # nops of the same length, a select to what it does when its
+        # condition has the proven value.
         ranges = set()
         for p in report["patched"]:
-            off = obj.addr_to_offset(int(p["addr"], 16))
-            code = bytes.fromhex(p["bytes"])
+            addr, code = int(p["addr"], 16), bytes.fromhex(p["bytes"])
+            off = obj.addr_to_offset(addr)
             ranges |= set(range(off, off + len(code)))
-            self.assertTrue(patch_kind(report["arch"], int(p["addr"], 16),
-                                       code), p)
+            if p["kind"] == "select":
+                self.assertEqual(select_patch_errors(
+                    proj, addr, len(code), p["verdict"], code), [], p)
+            else:
+                self.assertTrue(patch_kind(arch, addr, code), p)
         changed = changed_bytes(src, out)
         self.assertLessEqual(changed, ranges)
         for p in report["patched"]:
             off = obj.addr_to_offset(int(p["addr"], 16))
             n = len(bytes.fromhex(p["bytes"]))
             self.assertTrue(changed & set(range(off, off + n)), p)
-        return patched
+        return patched, report
 
     def test_O0_patches_nothing_data_dependent(self):
         for arch in ARCHS:
@@ -151,7 +314,7 @@ class CasesTest(NativeTestCase):
     def test_O2_patches_the_opaque_predicates_only(self):
         for arch in ARCHS:
             with self.subTest(arch=arch):
-                patched = self.check(arch, "libcases.O2.so")
+                patched, _ = self.check(arch, "libcases.O2.so")
                 for func in ("opaque_bcf", "opaque_across_call",
                              "opaque_volatile_stack"):
                     self.assertIn(func, patched)
@@ -161,7 +324,7 @@ class CasesTest(NativeTestCase):
     def test_fold_only_dead_computations(self):
         for arch in ARCHS:
             with self.subTest(arch=arch):
-                patched = self.check(arch, "libfold.so")
+                patched, _ = self.check(arch, "libfold.so")
                 folds = {f for f in patched if f.startswith("fold_")}
                 self.assertEqual(folds, FOLDS[arch])
                 for func in folds:
@@ -171,27 +334,129 @@ class CasesTest(NativeTestCase):
     def test_stack_slots(self):
         for arch in ARCHS:
             with self.subTest(arch=arch):
-                patched = self.check(arch, "libstack.so")
+                patched, _ = self.check(arch, "libstack.so")
                 self.assertEqual(set(patched), STACK)
                 for func in STACK:
                     self.assertEqual(
                         [(p["verdict"], p["by"]) for p in patched[func]],
                         [("not-taken", "propagation")], patched[func])
 
-    def test_unresolved_jumps(self):
+    def test_indirect_jumps(self):
         for arch in ARCHS:
             with self.subTest(arch=arch):
-                patched = self.check(arch, "libjumps.so")
-                self.assertEqual(set(patched), {"opaque_after_jumps"})
+                patched, report = self.check(arch, "libjumps.so")
+                self.assertEqual(set(patched), JUMPS[arch])
+                for func in JUMPS[arch]:
+                    self.assertEqual(
+                        [(p["kind"], p["verdict"]) for p in patched[func]],
+                        [("branch", "not-taken")], patched[func])
+                jumps = {}
+                for j in report["indirect_jumps"]:
+                    jumps.setdefault(j["function"], []).append(j["targets"])
+                # Listed: the three cases, both entries of each jump of
+                # the chain, no target in this file for the pointer of
+                # the GOT. Given up: the table that can change, and the
+                # chain that needs the CFG built too many times.
+                for func in ("keep_jump_table_split", "keep_jump_mid_block",
+                             "opaque_in_jump_case"):
+                    self.assertEqual([len(t) for t in jumps[func]], [3])
+                self.assertEqual([len(t) for t in
+                                  jumps["keep_jump_table_chain"]], [2, 2, 2])
+                self.assertEqual([len(t) for t in
+                                  jumps["jump_to_functions"]], [2])
+                self.assertEqual(jumps["opaque_after_got_jump"], [[]])
+                self.assertEqual({f for f, ts in jumps.items()
+                                  if None in ts}, GIVEN_UP[arch])
+                if "keep_jump_table_deep" not in GIVEN_UP[arch]:
+                    self.assertEqual(
+                        [len(t) for t in jumps["keep_jump_table_deep"]],
+                        [2, 2, 2, 2])
 
     def test_paths_start_from_propagated_values(self):
         for arch in ARCHS:
             with self.subTest(arch=arch):
-                patched = self.check(arch, "libpaths.so")
-                self.assertEqual(set(patched), {"opaque_paths_sub_or"})
+                patched, _ = self.check(arch, "libpaths.so")
+                self.assertEqual({f for f in patched
+                                  if not f.startswith("keep_")},
+                                 {"opaque_paths_sub_or"})
                 self.assertIn(("not-taken", "paths"),
                               [(p["verdict"], p["by"])
                                for p in patched["opaque_paths_sub_or"]])
+
+    def test_constant_selects(self):
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched, report = self.check(arch, "libselect.so")
+                got = {func: [becomes(arch, p) for p in ps]
+                       for func, ps in patched.items()}
+                self.assertEqual(got, SELECTS[arch])
+                self.assertEqual({p["kind"] for p in report["patched"]},
+                                 {"select"})
+                self.assertEqual(
+                    [p["by"] for p in patched["opaque_select_paths"]],
+                    ["paths"])
+
+
+class SelectTest(unittest.TestCase):
+    """Arch.select on every kind of conditional select, without a
+    fixture: each replacement is checked against the instruction."""
+
+    def check(self, arch, code):
+        proj = angr.load_shellcode(code, arch, load_address=0x1000,
+                                   start_offset=0)
+        errors = [e for verdict in ("always", "never")
+                  for e in select_patch_errors(
+                      proj, 0x1000, len(code), verdict,
+                      self.replacement(proj, code, verdict))]
+        self.assertEqual(errors, [], code.hex())
+
+    @staticmethod
+    def replacement(proj, code, verdict):
+        from deopt.native.arch import arch_of
+        sel = arch_of(proj).select(
+            next(proj.arch.capstone.disasm(code, 0x1000)))
+        return getattr(sel, verdict)
+
+    def test_arm64(self):
+        # csel, csinc, csinv, csneg; 32 and 64 bits; register 31 (zero)
+        # as either operand, and one register in several places.
+        for op in (0x1A800000, 0x1A800400, 0x5A800000, 0x5A800400):
+            for sf in (0, 0x80000000):
+                for rd, rn, rm in ((0, 1, 2), (3, 31, 4), (5, 6, 31),
+                                   (7, 31, 31), (8, 8, 9), (10, 11, 10),
+                                   (12, 13, 13), (14, 14, 14), (30, 29, 28)):
+                    for cond in (0, 11):  # eq, lt
+                        word = sf | op | rm << 16 | cond << 12 | rn << 5 | rd
+                        with self.subTest(word=f"{word:#010x}"):
+                            self.check("aarch64", word.to_bytes(4, "little"))
+
+    def test_x86_64(self):
+        # cmovcc r, r: 32 and 64 bits, with and without the prefix that
+        # the registers from r8 need, and one register in both places.
+        for cc in (0x4, 0xC):  # e, l
+            for w in (0, 8):
+                for dst, src in ((0, 6), (3, 3), (5, 12), (10, 0), (15, 9),
+                                 (4, 1), (11, 11)):
+                    rex = 0x40 | w | (dst >> 3) << 2 | src >> 3
+                    modrm = 0xC0 | (dst & 7) << 3 | src & 7
+                    code = bytes([0x0F, 0x40 | cc, modrm])
+                    for full in ([bytes([rex]) + code] if rex != 0x40
+                                 else [code, bytes([rex]) + code]):
+                        with self.subTest(code=full.hex()):
+                            self.check("amd64", full)
+
+    def test_not_selects(self):
+        # A destination of register 31 on ARM64 (no effect), a cmov from
+        # memory (it reads whatever the condition) and a 16-bit one (it
+        # keeps the rest of the destination) are left alone.
+        from deopt.native.arch import arch_of
+        for arch, code in (("aarch64", (0x1A82003F).to_bytes(4, "little")),
+                           ("amd64", bytes.fromhex("0f4506")),
+                           ("amd64", bytes.fromhex("660f45d7"))):
+            proj = angr.load_shellcode(code, arch, load_address=0x1000,
+                                       start_offset=0)
+            insn = next(proj.arch.capstone.disasm(code, 0x1000))
+            self.assertIsNone(arch_of(proj).select(insn), code.hex())
 
 
 @unittest.skipIf(os.environ.get("DEOPT_NATIVE_QUICK"), "DEOPT_NATIVE_QUICK")

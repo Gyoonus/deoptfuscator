@@ -1,10 +1,17 @@
-// Indirect jumps that angr does not resolve (src/deopt/native/bcf.py,
-// Graph): such a jump may go to any instruction of its function, so no
-// branch there is proven. Each keep_* function has a branch that is
-// constant on the ways in that angr sees, but not on the way through the
-// jump: it must be kept (tests/test_native.py). The opaque_* function,
-// after them, has a branch that its own code decides: the functions with
-// the jumps must not stop it being patched (never taken).
+// Indirect jumps (src/deopt/native/jumps.py, and Graph in bcf.py). The
+// path prover lists where each one goes: an entry of a table in read-only
+// memory, when the guards on every way in bound the index. A jump whose
+// targets it cannot list, or that goes into the middle of a block, may go
+// to any instruction of its function, so no branch there is proven.
+//
+// Each keep_* function has a branch that is constant on some of the ways
+// in, but not on a way through a jump: it must be kept
+// (tests/test_native.py). Each opaque_* function has one branch that must
+// be patched.
+//
+// angr does not resolve these tables (16-bit offsets, as clang emits them
+// on ARM64), and makes the code at the first case, whose address adr
+// takes, a function of its own.
 //
 // Built into cases/libjumps.so; jumps_x86_64.S has the same cases for
 // x86-64.
@@ -24,10 +31,8 @@
 
 // A switch as clang emits it on ARM64 (libyaml's escape sequences, in
 // yaml_parser_fetch_flow_scalar): a table of 16-bit offsets from the first
-// case, in units of 4 bytes. angr does not resolve it, and makes the code
-// at the first case (whose address adr takes) a function of its own, to
-// which the cases after it belong. Case 2 enters the shared tail with
-// w8 = 1, the others with w8 = 0.
+// case, in units of 4 bytes. Case 2 enters the shared tail with w8 = 1,
+// the others with w8 = 0.
 func keep_jump_table_split
         sub     w9, w0, #1
         cmp     w9, #2
@@ -60,6 +65,7 @@ endfunc keep_jump_table_split
 // The same with the way in through the jump in the middle of a block:
 // case 2 lands on the tbnz, after the instructions that give w8 = 0 to the
 // other cases (w1 * ~w1 is even; written so that angr does not fold it).
+// The jump is given up, and nothing in the function is proven.
 func keep_jump_mid_block
         sub     w9, w0, #1
         cmp     w9, #2
@@ -90,7 +96,8 @@ func keep_jump_mid_block
         ret
 endfunc keep_jump_mid_block
 
-// Decided by its own code.
+// Decided by its own code: the function before it, whose jump is given
+// up, must not stop it being patched (never taken).
 func opaque_after_jumps
         mov     w8, #3
         cmp     w8, #3
@@ -101,6 +108,234 @@ func opaque_after_jumps
         ret
 endfunc opaque_after_jumps
 
+// The table is in .data. Its entries in the file lead to cases 0 and 1
+// only, which give w8 = 0 to the shared tail, but the program may change
+// them: nothing is known about where the jump goes.
+func keep_jump_table_writable
+        sub     w9, w0, #1
+        cmp     w9, #2
+        b.hi    4f
+        adrp    x12, jtabw
+        add     x12, x12, :lo12:jtabw
+        adr     x10, .Lwcase0
+        ldrh    w11, [x12, x9, lsl #1]
+        add     x10, x10, x11, lsl #2
+        mov     w8, #1
+        br      x10
+.Lwcase0:
+        mov     w8, wzr
+        mov     w1, #10
+        b       .Lwcase2
+.Lwcase1:
+        mov     w8, wzr
+        mov     w1, #20
+.Lwcase2:
+        add     w1, w1, #1
+        tbnz    w8, #0, 5f          // taken if an entry is changed to 2
+        mov     w0, w1
+        ret
+4:      mov     w0, wzr
+        ret
+5:      mov     w0, #-1
+        ret
+endfunc keep_jump_table_writable
+
+// The same table: the jump is given up, and may land in the middle of
+// the block at .Lbcase0, which decides its branch by itself, with the
+// flags of an input. The first branch is a way into that block that angr
+// sees: after the jump, which it does not resolve, it started a block at
+// the second instruction of .Lbcase0, not at the first (angr 10.0.8;
+// TODO: why).
+func keep_jump_into_block
+        cbz     w2, .Lbcase0
+        and     w9, w0, #1
+        adrp    x12, jtabb
+        add     x12, x12, :lo12:jtabb
+        adr     x10, .Lbcase0
+        ldrh    w11, [x12, x9, lsl #1]
+        add     x10, x10, x11, lsl #2
+        cmp     w1, #7
+        br      x10
+.Lbcase0:
+        mov     w8, #3
+        cmp     w8, #3
+.Lbmid: b.ne    5f                  // taken if the jump lands on it
+        mov     w0, #1
+        ret
+5:      mov     w0, #-1
+        ret
+endfunc keep_jump_into_block
+
+// A table of functions. The second one is entered from the jump with
+// w8 = 1, and from its callers with any value: a function symbol is a
+// function, not a case of the table.
+func jump_to_functions
+        and     w9, w0, #1
+        adrp    x12, jtabf
+        add     x12, x12, :lo12:jtabf
+        adr     x10, .Ljfunc0
+        ldrh    w11, [x12, x9, lsl #1]
+        add     x10, x10, x11, lsl #2
+        mov     w8, #1
+        br      x10
+endfunc jump_to_functions
+
+func jump_function_0
+.Ljfunc0:
+        mov     w0, wzr
+        ret
+endfunc jump_function_0
+
+func keep_jump_function_entry
+.Ljfunc1:
+        tbz     w8, #0, 5f          // taken if a caller has w8 even
+        mov     w0, #1
+        ret
+5:      mov     w0, #-1
+        ret
+endfunc keep_jump_function_entry
+
+// The jump of the chains below: w9 is the index, and the case arrives
+// with w8 = 1.
+        .macro dispatch table, first
+        adrp    x12, \table
+        add     x12, x12, :lo12:\table
+        adr     x10, \first
+        ldrh    w11, [x12, x9, lsl #1]
+        add     x10, x10, x11, lsl #2
+        mov     w8, #1
+        br      x10
+        .endm
+
+// Three jumps, each with an entry 1 that only the jump after it (at a
+// higher address) leads to: w9, the index, is 1 only on the way in
+// through entry 1 of that jump, which arrives with w8 = 1. The third
+// one's index is an input. The ways in found for one jump change where
+// the one before it goes, so the jumps have to be checked again until
+// nothing is added: after one check of each, the first jump still seems
+// to go to .Lxa0 only, where w8 = 0.
+func keep_jump_table_chain
+        mov     w9, wzr
+        cmp     w0, #1
+        b.eq    .Lxdisp_b
+        cmp     w0, #2
+        b.eq    .Lxdisp_c
+.Lxdisp_a:
+        dispatch jtabxa, .Lxa0
+.Lxa0:  mov     w8, wzr
+        b       .Lxa1
+.Lxa1:  mov     w2, #10
+        tbnz    w8, #0, 5f          // taken on the way through all three
+        mov     w0, w2
+        ret
+5:      mov     w0, #-1
+        ret
+.Lxdisp_b:
+        dispatch jtabxb, .Lxb0
+.Lxb0:  mov     w8, wzr
+        b       .Lxb1
+.Lxb1:  mov     w9, w8
+        b       .Lxdisp_a
+.Lxdisp_c:
+        and     w9, w1, #1
+        dispatch jtabxc, .Lxc0
+.Lxc0:  mov     w8, wzr
+        b       .Lxc1
+.Lxc1:  mov     w9, w8
+        b       .Lxdisp_b
+endfunc keep_jump_table_chain
+
+// The same with four jumps whose entry 1 is in the middle of a block of
+// the CFG (entry 0 falls into it). Each one found makes the CFG be built
+// again, more times than the prover does (BUILDS in bcf.py): the first
+// jump is given up, not taken to go to .Lda0 only. The branch is in a
+// block of its own: in the block of .Lda0, VEX would fold it when it
+// lifts the block (w8 is 0 there), and no prover would see it.
+func keep_jump_table_deep
+        mov     w9, wzr
+        cmp     w0, #1
+        b.eq    .Lddisp_b
+        cmp     w0, #2
+        b.eq    .Lddisp_c
+        cmp     w0, #3
+        b.eq    .Lddisp_d
+.Lddisp_a:
+        dispatch jtabda, .Lda0
+.Lda0:  mov     w8, wzr
+.Lda1:  mov     w2, #10
+        b       .Lda2
+.Lda2:  tbnz    w8, #0, 5f          // taken on the way through all four
+        mov     w0, w2
+        ret
+5:      mov     w0, #-1
+        ret
+.Lddisp_b:
+        dispatch jtabdb, .Ldb0
+.Ldb0:  mov     w8, wzr
+.Ldb1:  mov     w9, w8
+        b       .Lddisp_a
+.Lddisp_c:
+        dispatch jtabdc, .Ldc0
+.Ldc0:  mov     w8, wzr
+.Ldc1:  mov     w9, w8
+        b       .Lddisp_b
+.Lddisp_d:
+        and     w9, w1, #1
+        dispatch jtabdd, .Ldd0
+.Ldd0:  mov     w8, wzr
+.Ldd1:  mov     w9, w8
+        b       .Lddisp_c
+endfunc keep_jump_table_deep
+
+// A branch in a case that only the jump leads to, decided by a value set
+// before the jump: proven once the jump's targets are listed (never
+// taken). Not in case 0: its address is taken, so its state is unknown.
+func opaque_in_jump_case
+        sub     w9, w0, #1
+        cmp     w9, #2
+        b.hi    4f
+        adrp    x12, jtabo
+        add     x12, x12, :lo12:jtabo
+        adr     x10, .Locase0
+        ldrh    w11, [x12, x9, lsl #1]
+        add     x10, x10, x11, lsl #2
+        mov     w8, #1
+        br      x10
+.Locase0:
+        mov     w0, #10
+        ret
+.Locase1:
+        tbz     w8, #0, 5f          // never taken
+        mov     w0, #20
+        ret
+.Locase2:
+        mov     w0, #30
+        ret
+4:      mov     w0, wzr
+        ret
+5:      mov     w0, #-1
+        ret
+endfunc opaque_in_jump_case
+
+// A tail call through the GOT (as in deregister_tm_clones): it goes to
+// the start of a function, here or in another file, not into this code.
+// The branch after it is decided by its own code (never taken).
+func opaque_after_got_jump
+        adrp    x16, :got:jumps_elsewhere
+        ldr     x16, [x16, :got_lo12:jumps_elsewhere]
+        cbz     x16, 1f
+        br      x16
+1:      mov     w8, #3
+        cmp     w8, #3
+        b.ne    2f                  // never taken
+        mov     w0, #1
+        ret
+2:      mov     w0, #2
+        ret
+endfunc opaque_after_got_jump
+
+        .weak   jumps_elsewhere
+
         .section .rodata
         .p2align 1
 jtab:   .hword  (.Lcase0 - .Lcase0) / 4
@@ -109,5 +344,32 @@ jtab:   .hword  (.Lcase0 - .Lcase0) / 4
 jtab2:  .hword  (.Lmcase0 - .Lmcase0) / 4
         .hword  (.Lmcase1 - .Lmcase0) / 4
         .hword  (.Lmcase2 - .Lmcase0) / 4
+jtabxa: .hword  (.Lxa0 - .Lxa0) / 4
+        .hword  (.Lxa1 - .Lxa0) / 4
+jtabxb: .hword  (.Lxb0 - .Lxb0) / 4
+        .hword  (.Lxb1 - .Lxb0) / 4
+jtabxc: .hword  (.Lxc0 - .Lxc0) / 4
+        .hword  (.Lxc1 - .Lxc0) / 4
+jtabf:  .hword  (.Ljfunc0 - .Ljfunc0) / 4
+        .hword  (.Ljfunc1 - .Ljfunc0) / 4
+jtabda: .hword  (.Lda0 - .Lda0) / 4
+        .hword  (.Lda1 - .Lda0) / 4
+jtabdb: .hword  (.Ldb0 - .Ldb0) / 4
+        .hword  (.Ldb1 - .Ldb0) / 4
+jtabdc: .hword  (.Ldc0 - .Ldc0) / 4
+        .hword  (.Ldc1 - .Ldc0) / 4
+jtabdd: .hword  (.Ldd0 - .Ldd0) / 4
+        .hword  (.Ldd1 - .Ldd0) / 4
+jtabo:  .hword  (.Locase0 - .Locase0) / 4
+        .hword  (.Locase1 - .Locase0) / 4
+        .hword  (.Locase2 - .Locase0) / 4
+
+        .data
+        .p2align 1
+jtabw:  .hword  (.Lwcase0 - .Lwcase0) / 4
+        .hword  (.Lwcase1 - .Lwcase0) / 4
+        .hword  (.Lwcase0 - .Lwcase0) / 4
+jtabb:  .hword  (.Lbcase0 - .Lbcase0) / 4
+        .hword  (.Lbcase0 - .Lbcase0) / 4
 
         .section .note.GNU-stack, "", %progbits

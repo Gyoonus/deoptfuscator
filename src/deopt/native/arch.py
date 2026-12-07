@@ -13,11 +13,21 @@ not the rest of rax). Liveness follows the registers byte by byte (their
 VEX offsets, see Arch.bytes_of) and the flags as Arch.flag_units.
 """
 
+import collections
 from types import MappingProxyType
 
 # VEX's flag thunk: the flags are computed from an operation and its
 # operands when they are read.
 FLAGS = ("cc_op", "cc_dep1", "cc_dep2", "cc_ndep")
+
+# A conditional select (`csel` and its family on ARM64, `cmovcc` between
+# registers on x86-64): the instruction at address writes `width` bits of
+# register dst, zero-extended. If its condition holds, they are those of
+# register if_true (None: zero). `always` and `never` are the bytes of the
+# unconditional instruction that does the same when the condition always
+# or never holds. if_false is the register the other value comes from.
+Select = collections.namedtuple(
+    "Select", "address size dst if_true if_false width always never")
 
 
 class Arch:
@@ -106,6 +116,10 @@ class Arch:
     def register(self, cs_name):
         """The canonical name of a capstone register name, or None."""
         return self.canon.get(cs_name.lower()) if cs_name else None
+
+    def select(self, insn):
+        """The Select that insn is, or None."""
+        return None
 
     @staticmethod
     def fall(insn):
@@ -232,6 +246,35 @@ class Arm64(Arch):
 
     def not_taken(self, insn):
         return self.NOP.to_bytes(4, "little")
+
+    def select(self, insn):
+        """csel, csinc, csinv, csneg and their aliases (cset, csetm, cinc,
+        cinv, cneg): Rd = cond ? Rn : f(Rm), where register 31 is zero."""
+        w = int.from_bytes(insn.bytes, "little")
+        if w & 0x3FE00800 != 0x1A800000:
+            return None
+        sf = w & 0x80000000
+        negate, inc = (w >> 30) & 1, (w >> 10) & 1
+        rm, rn, rd = (w >> 16) & 31, (w >> 5) & 31, w & 31
+        if rd == 31:
+            return None  # only the flags matter, and it sets none
+        always = sf | 0x2A0003E0 | rn << 16 | rd       # mov rd, rn
+        if not negate and not inc:
+            never = sf | 0x2A0003E0 | rm << 16 | rd    # mov rd, rm
+        elif not negate and rm == 31:
+            never = sf | 0x52800020 | rd               # mov rd, #1
+        elif not negate:
+            never = sf | 0x11000400 | rm << 5 | rd     # add rd, rm, #1
+        elif not inc:
+            never = sf | 0x2A2003E0 | rm << 16 | rd    # mvn rd, rm
+        else:
+            never = sf | 0x4B0003E0 | rm << 16 | rd    # neg rd, rm
+
+        def name(r):
+            return None if r == 31 else f"x{r}"
+        return Select(insn.address, 4, name(rd), name(rn), name(rm),
+                      64 if sf else 32, always.to_bytes(4, "little"),
+                      never.to_bytes(4, "little"))
 
 
 class Amd64(Arch):
@@ -445,6 +488,38 @@ class Amd64(Arch):
 
     def not_taken(self, insn):
         return self.nops(insn.size)
+
+    REGS64 = ("rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi",
+              "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15")
+
+    def select(self, insn):
+        """cmovcc between two 32-bit or 64-bit registers. Not from memory
+        (the load may fault whatever the condition), and not 16-bit (it
+        keeps the rest of the destination)."""
+        b = bytes(insn.bytes)
+        rex = b[0] if 0x40 <= b[0] <= 0x4F else 0
+        i = 1 if rex else 0
+        if len(b) != i + 3 or b[i] != 0x0F or not 0x40 <= b[i + 1] <= 0x4F:
+            return None
+        modrm = b[i + 2]
+        if modrm >> 6 != 3:
+            return None
+        dst = (modrm >> 3) & 7 | (rex & 4) << 1
+        src = modrm & 7 | (rex & 1) << 3
+        pre = bytes([rex]) if rex else b""
+        always = pre + bytes([0x8B, modrm]) + b"\x90"  # mov dst, src
+        if rex & 8:
+            never = self.nops(len(b))
+        else:
+            # A 32-bit cmov clears the upper half of dst even when it
+            # does not move: mov dst, dst.
+            high = 5 if dst >= 8 else 0
+            never = ((bytes([0x40 | high]) if rex else b"")
+                     + bytes([0x8B, 0xC0 | (dst & 7) << 3 | dst & 7])
+                     + b"\x90")
+        return Select(insn.address, len(b), self.REGS64[dst],
+                      self.REGS64[src], self.REGS64[dst],
+                      64 if rex & 8 else 32, always, never)
 
 
 ARCHS = {a.angr_name: a for a in (Arm64, Amd64)}

@@ -23,7 +23,13 @@ import collections
 from angr import claripy
 
 from .arch import arch_of
-from .common import blank_state, feasible_sides, registers, same
+from .common import (
+    blank_state,
+    feasible_sides,
+    registers,
+    same,
+    select_condition,
+)
 from .stack import Frames
 
 TOP = object()
@@ -101,6 +107,12 @@ class Propagator:
 
             def symbol(prefix):
                 name = f"{prefix}{ins:x}_{k}"
+                # The symbol names the value of the latest execution, so
+                # its address is the one of the latest step: an earlier
+                # one may have read a constant address that a later way
+                # into the block changed.
+                for other in ("ld_", "fld_"):
+                    self.load_address.pop(f"{other}{ins:x}_{k}", None)
                 if not address.symbolic:
                     self.load_address[name] = (address.concrete_value, n)
                 return claripy.BVS(name, n * 8, explicit_name=True)
@@ -122,15 +134,19 @@ class Propagator:
             return False
         return made_here
 
-    def _step(self, node):
+    def _step(self, node, insns=None):
+        """The successors of node's entry state after insns instructions
+        (default: the block); None if angr could not run them."""
         self.steps += 1
         st = blank_state(self.proj, node.addr, self.entry[node.addr],
                          self._loads(), self.frames.store,
                          self.frames.below_sp)
         Frames.start(st, self.slots[node.addr], self.escaped[node.addr])
+        if insns == 0:
+            return st
         try:
             return self.proj.factory.successors(
-                st, num_inst=len(node.instruction_addrs))
+                st, num_inst=insns or len(node.instruction_addrs))
         except Exception as e:  # noqa: BLE001  angr could not model the code
             self.errors[f"{type(e).__module__}.{type(e).__name__}"] += 1
             return None
@@ -206,12 +222,18 @@ class Propagator:
             succs = self._step(n)
             out = {}
             if succs is not None:
-                for s in succs.all_successors:
+                exits = succs.all_successors
+                for s in exits:
                     if s.history.jumpkind == "Ijk_Call":
                         out["call"] = self._out(s)
-                    elif (s.history.jumpkind == "Ijk_Boring"
-                          and not s.regs.pc.symbolic):
+                    elif s.history.jumpkind != "Ijk_Boring":
+                        continue
+                    elif not s.regs.pc.symbolic:
                         out[s.regs.pc.concrete_value] = self._out(s)
+                    elif len(exits) == 1:
+                        # An indirect jump: the same values wherever it
+                        # goes.
+                        out["jump"] = self._out(s)
             top = {r.name: TOP for r in self.regs}
             for m, kind in g.cfg.model.get_successors_and_jumpkinds(
                     n, excluding_fakeret=False):
@@ -220,7 +242,8 @@ class Propagator:
                     continue
                 if kind == "Ijk_Boring":
                     # Unknown if angr could not run the block.
-                    inc, slots, escaped = out.get(m.addr, (top, {}, True))
+                    inc, slots, escaped = (out.get(m.addr) or out.get("jump")
+                                           or (top, {}, True))
                 elif kind == "Ijk_FakeRet":
                     vals, slots, escaped = out.get("call", (None, {}, True))
                     inc = {r.name: (vals[r.name] if vals and
@@ -256,3 +279,25 @@ class Propagator:
         if guard is None:
             return None
         return feasible_sides(guard)
+
+    def select_sides(self, node, sel):
+        """Whether the condition of the select sel (arch.Select) in node
+        can hold (TAKEN) and can fail (NOT_TAKEN); None if not analysed."""
+        if node.addr not in self.entry:
+            return None
+        st = self._step(node, node.instruction_addrs.index(sel.address))
+        if st is None:
+            return None
+        try:
+            if not hasattr(st, "regs"):  # successors of the instructions before
+                st = st.all_successors
+                if (len(st) != 1 or st[0].history.jumpkind != "Ijk_Boring"
+                        or st[0].regs.pc.symbolic
+                        or st[0].regs.pc.concrete_value != sel.address):
+                    return None
+                st = st[0]
+            res = select_condition(self.proj, st, sel)
+        except Exception as e:  # noqa: BLE001  angr could not model the code
+            self.errors[f"{type(e).__module__}.{type(e).__name__}"] += 1
+            return None
+        return None if res is None else feasible_sides(res[0])

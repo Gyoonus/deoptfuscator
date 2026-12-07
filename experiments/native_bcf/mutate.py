@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Mutation tests of the rules of the dead-computation fold and of the
-stack slots.
+"""Mutation tests of the rules of the dead-computation fold, of the stack
+slots, of the indirect jumps and of the conditional selects.
 
 Each mutation removes one rule from src/deopt/native (by editing the source
-text of arch.py, liveness.py, stack.py or propagate.py in memory) and runs
-deobfuscate-so on the folding cases (libfold.so) and the stack cases
-(libstack.so). A rule is covered when some keep_* branch gets patched
-without it (a fold mutation may also be caught by a stack case, as the
-stack cases have branches whose sides differ by a store). Some rules have
-no effect on one instruction set, or on any case, and their mutations are
-expected to patch nothing:
+text of a module in memory) and runs deobfuscate-so on the folding cases
+(libfold.so), the stack cases (libstack.so), the jump cases (libjumps.so)
+and the select cases (libselect.so). A rule is covered when some keep_*
+branch or select gets patched without it (a fold mutation may also be
+caught by a stack case, as the stack cases have branches whose sides
+differ by a store). Some rules have no effect on one instruction set, or
+on any case, and their mutations are expected to patch nothing:
 
 - ARM64: division does not trap; no instruction writes part of a general
   register, so which bytes a read keeps does not matter either; no call
@@ -26,9 +26,19 @@ expected to patch nothing:
   a value made at a block cannot reach that block's entry on every way in
   (stack-made-here: the first way in to be merged comes from outside the
   loop, as for registers).
+- ARM64, jumps: angr resolves none of the jumps of the cases, so relying
+  on what it resolves changes nothing (jump-trust-angr; on x86-64 it
+  reads a table in .data as the file has it).
+- x86-64, jumps: angr lists the last jump of keep_jump_table_deep by
+  itself, so the CFG is not built too many times (jump-last-build-drops);
+  it decodes no code after a jump it does not resolve, so with one build
+  the jumps of keep_jump_table_chain have targets where no block starts
+  and are given up (jump-one-pass); it does not decode the code after a
+  return that nothing leads to, so it makes no function of it
+  (tail-at-angr-function).
 
-Usage: mutate.py [LIB.so ...]   (default: the libfold.so and libstack.so
-fixtures)
+Usage: mutate.py [LIB.so ...]   (default: the libfold.so, libstack.so,
+libjumps.so and libselect.so fixtures)
 """
 
 import os
@@ -39,9 +49,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CASES = os.path.join(ROOT, "tests", "fixtures", "native", "cases")
 LIBS = [os.path.join(CASES, d, f"lib{n}.so")
-        for n in ("fold", "stack") for d in ("", "x86_64")]
+        for n in ("fold", "stack", "jumps", "select") for d in ("", "x86_64")]
 # Executed in this order: a module takes names from the ones before it.
-MODULES = ("arch", "stack", "liveness", "propagate")
+MODULES = ("arch", "jumps", "stack", "liveness", "propagate", "paths", "bcf")
 
 # name -> [(module, old source text, new)] or [("attr", class, name, added)]
 MUTATIONS = {
@@ -287,6 +297,94 @@ MUTATIONS = {
     "stack-made-here": [("propagate",
                          "if v.depth > MAX_DEPTH or made_here(v) else v)",
                          "if v.depth > MAX_DEPTH else v)")],
+    # The fold. A load symbol's address kept from an earlier way into its
+    # block; a jump to any function angr makes taken for a tail call.
+    "load-address-stale": [("propagate",
+                            ("                for other in (\"ld_\", "
+                             "\"fld_\"):\n"
+                             "                    self.load_address.pop("
+                             "f\"{other}{ins:x}_{k}\", None)\n"), "")],
+    "tail-at-angr-function": [("bcf", "    tails = graph.sure | {",
+                               "    tails = graph.func_starts | {")],
+    # Indirect jumps (jumps.py, Graph in bcf.py). Memory the program can
+    # write read as the file has it; angr's targets relied on; a jump
+    # whose targets are not listed taken to go nowhere, or to leave the
+    # code around it provable; a target where no block starts dropped, at
+    # once or when the CFG is not built again; the jumps checked once.
+    "jump-table-writable": [("jumps",
+                             "        if (seg is None or seg.is_writable\n",
+                             "        if (seg is None\n")],
+    "jump-trust-angr": [("jumps",
+                         ("    return {a: n for a, n in sites.items() if "
+                          "not in_plt(a, n)}\n"),
+                         ("    trusted = {ij.ins_addr for ij in "
+                          "cfg.indirect_jumps.values() if "
+                          "ij.resolved_targets and not any("
+                          "t.entries_guessed for t in ij.jumptables)}\n"
+                          "    return {a: n for a, n in sites.items() if "
+                          "not in_plt(a, n) and a not in trusted}\n"))],
+    "jump-unknown-nowhere": [("bcf",
+                              "            found = targets(node)\n",
+                              ("            found = targets(node) or "
+                               "frozenset()\n"))],
+    "jump-not-unprovable": [("bcf",
+                             ("        if node.function_address in "
+                              "self.unsafe:\n            return True\n"),
+                             "        return False\n")],
+    "jump-target-inside-block": [("bcf",
+                                  ("            elif self.memory.executable("
+                                   "t):\n                return None\n"),
+                                  "")],
+    "jump-last-build-drops": [("bcf",
+                               ("                if final and (found is None "
+                                "or last):\n"
+                                "                    self.unresolved.add(a)"
+                                "\n                    changed = True\n"
+                                "                continue\n"),
+                               ("                if final and found is None:"
+                                "\n                    self.unresolved.add("
+                                "a)\n                    changed = True\n"
+                                "                if not (final and last and "
+                                "found is not None):\n"
+                                "                    continue\n"
+                                "                self.missing.pop(a)\n"
+                                "                blocks = [m for m in map("
+                                "self.cfg.model.get_any_node, found) if m "
+                                "is not None]\n"))],
+    # Building the CFG again checks the jumps again too, so that goes
+    # with the second check on one graph.
+    "jump-one-pass": [("bcf",
+                       ("        if not graph.resolve(paths.targets, "
+                        "last=last):\n"
+                        "            graph.settled = not graph.missing\n"),
+                       ("        graph.resolve(paths.targets, last=last)\n"
+                        "        if True:\n"
+                        "            graph.settled = True\n")),
+                      ("bcf", "BUILDS = 4\n", "BUILDS = 1\n")],
+    # A function symbol that a jump lists taken for a case of its table.
+    "jump-case-any-start": [("bcf",
+                             ("                if (n is None or t not in "
+                              "self.func_starts\n"
+                              "                        or t in self.sure):"
+                              "\n"),
+                             ("                if (n is None or t not in "
+                              "self.func_starts):\n"))],
+    # A branch or a select proven in code that a jump given up may enter
+    # at any instruction.
+    "branch-in-unprovable": [("bcf",
+                              ("            if (last.address in patches or "
+                               "node.addr not in graph.live\n"
+                               "                    or graph.unprovable("
+                               "node)):\n"),
+                              ("            if (last.address in patches or "
+                               "node.addr not in graph.live):\n"))],
+    "select-in-unprovable": [("bcf",
+                              ("            if (sel.address in patches or "
+                               "node.addr not in graph.live\n"
+                               "                    or graph.unprovable("
+                               "node)):\n"),
+                              ("            if (sel.address in patches or "
+                               "node.addr not in graph.live):\n"))],
 }
 
 
@@ -294,14 +392,17 @@ def run_one(name, lib, out):
     sys.path.insert(0, os.path.join(ROOT, "src"))
     from deopt.native import (
         arch,
-        deobfuscate_so,
+        bcf,
+        jumps,
         liveness,
+        paths,
         propagate,
         stack,
     )
 
-    modules = {"arch": arch, "liveness": liveness, "stack": stack,
-               "propagate": propagate}
+    modules = {"arch": arch, "jumps": jumps, "liveness": liveness,
+               "stack": stack, "propagate": propagate, "paths": paths,
+               "bcf": bcf}
     srcs = {}
     for m in MUTATIONS[name]:
         if m[0] == "attr":
@@ -327,13 +428,13 @@ def run_one(name, lib, out):
         if m[0] == "attr":
             cls = getattr(arch, m[1])
             setattr(cls, m[2], getattr(cls, m[2]) | m[3])
-    r = deobfuscate_so(lib, out)
-    keep = sorted(p["function"] for p in r["patched"]
-                  if p["function"].startswith("keep_"))
-    fold = sorted(p["function"] for p in r["patched"]
-                  if p["function"].startswith("fold_"))
-    print(f"{name:22} keep_* patched: {', '.join(keep) or '-'}; "
-          f"fold_* folded: {len(fold)}", flush=True)
+    r = bcf.deobfuscate_so(lib, out)
+    keep = sorted({p["function"] for p in r["patched"]
+                   if (p["function"] or "").startswith("keep_")})
+    done = sum(1 for p in r["patched"]
+               if (p["function"] or "").startswith(("fold_", "opaque_")))
+    print(f"{name:24} keep_* patched: {', '.join(keep) or '-'}; "
+          f"fold_* and opaque_* patches: {done}", flush=True)
 
 
 def main():
