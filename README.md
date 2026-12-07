@@ -90,7 +90,11 @@ Claude Code, as a plugin with the server and a skill:
 /plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator
 ```
 
-On Claude Code older than 2.1.275, add the marketplace first:
+When it asks for a scope, choose "Install for you" (user scope) to have it
+in every project; local scope limits it to the current one. From a shell,
+`claude plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator`
+installs at user scope. On Claude Code older than 2.1.275, add the
+marketplace first:
 `/plugin marketplace add Gyoonus/deoptfuscator`, then
 `/plugin install deoptfuscator@deoptfuscator`. Auto-update is off by
 default for marketplaces other than Anthropic's: turn it on in `/plugin`
