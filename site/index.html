@@ -205,6 +205,20 @@ td.zero .b{background:transparent;border:1px dashed var(--sky);height:5px;width:
 .big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 16px}
 .big b{font-size:clamp(44px,5vw,64px);font-weight:300;letter-spacing:-.02em;line-height:1;color:var(--sky)}
 .big span{color:var(--soft);font-size:15.5px;max-width:30ch}
+.wide .hb{grid-template-columns:8.4em minmax(0,1fr) 6.6em}
+/* the shrinking graph of the native study */
+.shrink{grid-column:1/-1;position:relative;margin:clamp(8px,1.5vw,16px) 0 0;background:var(--deep);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ncount{display:flex;flex-wrap:wrap;gap:4px 26px;padding:12px 14px 0;font-size:14px;color:var(--soft)}
+.ncount b{font-size:26px;font-weight:300;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:7px}
+.nfig{position:relative;height:340px}
+.nfig>svg{position:absolute;inset:0;width:100%;height:100%}
+.nfig .edge{transition:none}
+.nfig .node{transition:none}
+.nfig .nb rect.box{stroke:none}
+.nfig .node:hover rect.box,.nfig .node:focus rect.box{stroke:var(--ink);stroke-width:2}
+.nfig .na rect.box{fill:var(--sky)}
+.nfig .ae{stroke:var(--sky)}
+.legend span.note{white-space:normal}
 .papers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
 .limits{margin:0;padding-left:20px;color:var(--soft)}
 .limits li{margin-bottom:8px;max-width:72ch}
@@ -220,7 +234,7 @@ footer{border-top:1px solid var(--line)}
 @media (max-width:1080px){.hero{grid-template-columns:minmax(0,1fr);gap:20px}.hero .text{display:contents}.hero h1{order:1}.lede{order:2;max-width:46ch;margin:0}.view{order:3;min-height:600px}.hero .text>.soft{order:4;margin:0}.cta{order:5;margin:0}.creds{order:6}}
 @media (max-width:900px){.sec-head,.two,.results,.agents,.study,.papers{grid-template-columns:minmax(0,1fr)}.foot{grid-template-columns:repeat(2,minmax(0,1fr))}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs>div:nth-child(3){border-left:0}.figs>div:nth-child(n+3){border-top:1px solid var(--line)}}
 @media (max-width:720px){nav a.l.x{display:none}nav{gap:18px}}
-@media (max-width:600px){nav a.l{display:none}.lede{font-size:18px}.hero{gap:16px}.canvas{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(320px,1.5fr) 28px minmax(170px,1fr)}.arrow svg{transform:rotate(90deg);width:26px;height:26px}.view{min-height:740px}.steps button,.tabs button{font-size:13.5px;padding:0 9px}.figs>div{padding:16px 12px 14px}.install{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 5px}th{font-size:12.5px}.proof li{grid-template-columns:64px minmax(0,1fr);gap:12px}.glyph{width:64px;height:44px}.run .v{font-size:24px}.hb{grid-template-columns:6.2em minmax(0,1fr) 4.4em;font-size:13.5px}}
+@media (max-width:600px){nav a.l{display:none}.lede{font-size:18px}.hero{gap:16px}.canvas{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(320px,1.5fr) 28px minmax(170px,1fr)}.arrow svg{transform:rotate(90deg);width:26px;height:26px}.view{min-height:740px}.steps button,.tabs button{font-size:13.5px;padding:0 9px}.figs>div{padding:16px 12px 14px}.install{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 5px}th{font-size:12.5px}.proof li{grid-template-columns:64px minmax(0,1fr);gap:12px}.glyph{width:64px;height:44px}.run .v{font-size:24px}.hb{grid-template-columns:6.2em minmax(0,1fr) 4.4em;font-size:13.5px}.wide .hb{grid-template-columns:7.6em minmax(0,1fr) 6em}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -476,7 +490,7 @@ python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy
   <div class="wrap">
     <div class="sec-head">
       <h2>What removing the predicates unlocks</h2>
-      <p>Experiments on the research branches measure what deobfuscation changes for the analyses that come after it, on the same test app. The numbers are from their write-ups, which give the method, the result files and the caveats.</p>
+      <p>Experiments on the research branches measure what deobfuscation changes for the analyses that come after it: two on the test app, and one that carries the idea over to native code. The numbers are from their write-ups, which give the method, the result files and the caveats.</p>
     </div>
 
     <article class="study">
@@ -537,25 +551,54 @@ python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy
 
     <article class="study">
       <div>
-        <h3>The same idea for ARM64 native libraries</h3>
-        <p>A prototype removes O-LLVM-style bogus control flow from ARM64 <code>.so</code> files. With angr, starting from a state that assumes nothing, it proves that a conditional branch goes the same way for every input, or that both its sides do the same thing, and turns it into <code>b</code> or <code>nop</code>. No other byte changes, so no address moves.</p>
-        <p>Tested on cJSON 1.7.18, built with clang 18 at <code>-O2</code>, with bogus control flow on every basic block. On the plain build it patches 14 branches, each constant on every path into it, checked by hand. It needs angr and is not in the release.</p>
+        <h3>The same idea for native libraries</h3>
+        <p>A prototype removes O-LLVM-style bogus control flow from ARM64 and x86-64 <code>.so</code> files. With angr, starting from a state that assumes nothing, it proves that a conditional branch goes the same way for every input, or that both its sides do the same thing, and turns it into an unconditional jump or nops. No other byte changes, so no address moves.</p>
+        <p>Tested on cJSON 1.7.18, built with clang 18 at <code style="white-space:nowrap">-O2</code>, with bogus control flow on every basic block. On the plain builds it patches 14 branches (ARM64) and 10 (x86-64), each constant on every path into it, checked by hand. It needs angr and is not in the release.</p>
         <p class="src"><a href="https://github.com/Gyoonus/deoptfuscator/tree/research/native#native-libraries-research-prototype">Write-up</a> on <code>research/native</code></p>
       </div>
       <div class="chart">
-        <div class="big"><b>99.5%</b><span>of the obfuscator's 1,275 branches removed. In the 6 left, the ARM64 calling convention lets a later call or return read a register the predicate writes.</span></div>
+        <div class="big"><b>99.9%</b><span>of the obfuscator's 1,275 branches removed on ARM64. The one left writes x1, which reaches a return, where it may be part of the return value.</span></div>
         <div class="scroll">
           <table>
-            <thead><tr><th scope="col">cJSON</th><th scope="col">Plain build</th><th scope="col">Obfuscated</th><th scope="col">After the tool</th></tr></thead>
+            <thead><tr><th scope="col">cJSON, ARM64</th><th scope="col">Plain build</th><th scope="col">Obfuscated</th><th scope="col">After the tool</th></tr></thead>
             <tbody>
-              <tr><td>Conditional branches</td><td>694<span class="b" style="width:36.5%"></span></td><td>1,901<span class="b" style="width:100%"></span></td><td class="win">562<span class="b" style="width:29.6%"></span></td></tr>
-              <tr><td>Instructions</td><td>4,406<span class="b" style="width:37.1%"></span></td><td>11,863<span class="b" style="width:100%"></span></td><td class="win">7,937<span class="b" style="width:66.9%"></span></td></tr>
+              <tr><td>Conditional branches</td><td>694<span class="b" style="width:36.5%"></span></td><td>1,901<span class="b" style="width:100%"></span></td><td class="win">557<span class="b" style="width:29.3%"></span></td></tr>
+              <tr><td>Instructions</td><td>4,406<span class="b" style="width:37.1%"></span></td><td>11,863<span class="b" style="width:100%"></span></td><td class="win">7,916<span class="b" style="width:66.7%"></span></td></tr>
               <tr><td>Junk self-loops</td><td>0</td><td>210<span class="b" style="width:100%"></span></td><td class="win zero">0<span class="b"></span></td></tr>
             </tbody>
           </table>
         </div>
-        <p class="tcap">Counted statically over the code reachable from the function symbols. The plain build inlines differently (90 function symbols against 102), so it has more branches. 1,280 branches patched in 654 s on one core.</p>
+        <p class="tcap">Counted statically over the code reachable from the function symbols. The plain build has 90 function symbols against 102, as the compiler inlines differently, so it keeps more branches. 1,289 branches patched in 662 s, on a 2.3 GHz Xeon whose cores other runs shared.</p>
+        <div class="wide">
+          <h4>The obfuscator's branches left after the tool</h4>
+          <div class="hb win"><span>ARM64, O-LLVM</span><span class="tr"><span class="f fake" style="width:0.1%;min-width:2px"></span></span><span class="val">1 / 1,275</span></div>
+          <div class="hb"><span>ARM64, Pluto</span><span class="tr"><span class="f fake" style="width:0.8%;min-width:2px"></span></span><span class="val">18 / 2,352</span></div>
+          <div class="hb"><span>x86-64, O-LLVM</span><span class="tr"><span class="f fake" style="width:13.3%"></span></span><span class="val">179 / 1,347</span></div>
+          <p class="tcap">A taint analysis that shares no code with the provers labels the branches that read the obfuscator's two global variables. The Pluto build is not a fixture yet. On x86-64 the junk computation mostly lands in registers the calling convention lets a callee or a caller read, so more predicates stay.</p>
+        </div>
       </div>
+      <figure class="shrink" id="shrink">
+        <div class="bar">
+          <div class="tabs" id="ntabs" role="tablist" aria-label="Function"></div>
+          <div class="steps" id="nsteps" role="group" aria-label="Version">
+            <button type="button" data-s="0" aria-pressed="true">Obfuscated</button>
+            <button type="button" data-s="1" aria-pressed="false">After deobfuscate-so</button>
+          </div>
+        </div>
+        <div class="ncount" id="ncount"></div>
+        <div class="nfig" id="nfig"><svg role="img" aria-label="Control-flow graph of the selected cJSON function"></svg></div>
+        <div class="foot-v">
+          <p class="stepnote" id="nnote"></p>
+          <p class="about"><span class="meth" id="nfun"></span> <span id="nabout"></span></p>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--pink)"></i>ends in a branch the tool patches</span>
+          <span><i style="background:var(--sky)"></i>other code</span>
+          <span><i style="background:var(--slate)"></i>never runs once patched</span>
+          <span class="note">One bar per instruction. Hover or tap a block for its code.</span>
+        </div>
+        <div class="tip" id="ntip" role="tooltip"></div>
+      </figure>
     </article>
   </div>
 </section>
@@ -611,11 +654,12 @@ python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy
       <div><h3>Packages</h3><ul><li><a href="https://pypi.org/project/deoptfuscator/">PyPI</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/pkgs/container/deoptfuscator">Docker image</a></li><li><a href="https://registry.modelcontextprotocol.io/v0/servers?search=deoptfuscator">MCP Registry</a></li></ul></div>
       <div><h3>Read</h3><ul><li><a href="https://ieeexplore.ieee.org/document/9791370">Paper</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/docs/roadmap.md">Roadmap</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/LICENSE">MIT License</a></li></ul></div>
     </div>
-    <p class="ack">This research was supported by the Basic Science Research Program through the National Research Foundation of Korea (NRF), funded by the Ministry of Science and ICT (no. 2018R1A2B2004830). The control-flow graphs above are drawn from the test app by <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_cfg.py">scripts/make_cfg.py</a>.</p>
+    <p class="ack">This research was supported by the Basic Science Research Program through the National Research Foundation of Korea (NRF), funded by the Ministry of Science and ICT (no. 2018R1A2B2004830). The control-flow graphs above are drawn from the test app by <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_cfg.py">scripts/make_cfg.py</a>, and from the cJSON library by <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_cfg_native.py">scripts/make_cfg_native.py</a>.</p>
   </div>
 </footer>
 
 <script src="cfg-data.js"></script>
+<script src="cfg-native.js"></script>
 <script>
 {
 const NS = "http://www.w3.org/2000/svg";
@@ -701,16 +745,20 @@ function show(n, gn) {
   h.textContent = `Block ${n.addr}: ${KIND[n.kind]}${step > 1 ? (n.live ? ", live" : ", dead once the counters are fixed") : ""}`;
   tip.appendChild(h);
   tip.appendChild(document.createTextNode(n.lines.join("\n")));
-  const vr = view.getBoundingClientRect(), r = gn.getBoundingClientRect();
-  tip.classList.add("on");
-  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  place(tip, view, gn);
+}
+function hide() { tip.classList.remove("on"); }
+
+function place(t, host, gn) {
+  const vr = host.getBoundingClientRect(), r = gn.getBoundingClientRect();
+  t.classList.add("on");
+  const tw = t.offsetWidth, th = t.offsetHeight;
   let left = r.right - vr.left + 10, top = r.top - vr.top;
   if (left + tw > vr.width - 8) left = Math.max(8, r.left - vr.left - tw - 10);
   top = Math.min(Math.max(8, top), vr.height - th - 8);
-  tip.style.left = left + "px";
-  tip.style.top = top + "px";
+  t.style.left = left + "px";
+  t.style.top = top + "px";
 }
-function hide() { tip.classList.remove("on"); }
 
 function setStep(s) {
   step = s;
@@ -762,6 +810,201 @@ const ro = new ResizeObserver(() => render());
 ro.observe(document.getElementById("before"));
 ro.observe(document.getElementById("after"));
 if (DATA.length) { select(0); play(); }
+
+/* native study: the shrinking graph */
+const ND = window.NATIVE_DATA || [];
+const NT = window.NATIVE_TEXT || {miniBar: 4, miniPad: 6, maxCols: 30};
+const shrink = document.getElementById("shrink");
+const nfig = document.getElementById("nfig");
+const ntip = document.getElementById("ntip");
+const PINK = [255, 92, 138], SKY = [143, 211, 255], SLATE = [88, 119, 154];
+const NNOTE = [
+  "As built: opaque predicates over two global variables guard the blocks, and each guards a junk copy that never runs.",
+  "Branches proven constant become b or nop. The junk copies can no longer be reached, and the rest joins into fewer, longer blocks at the same addresses."
+];
+const BY = {
+  propagation: "proven constant by propagation",
+  paths: "proven constant on every path into it",
+  "same-destination": "both sides lead to the same place",
+  "dead-computation": "the sides differ only in registers nothing reads afterwards"
+};
+let ncur = 0, nt = 0, ngoal = 0, nraf = 0, nvisible = false, ntimer = 0, nw = 0, G = null;
+
+const clamp = x => Math.max(0, Math.min(1, x));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const mix = (a, b, k) => a + (b - a) * k;
+const rgb = (a, b, k) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], k))).join(",")})`;
+const barW = (t, w) => Math.max(6, Math.min(t.length, NT.maxCols) / NT.maxCols * (w - 2 * NT.miniPad)).toFixed(1);
+
+function nhook(g, head, lines) {
+  const on = () => {
+    ntip.textContent = "";
+    const h = document.createElement("div");
+    h.className = "h";
+    h.textContent = head();
+    ntip.appendChild(h);
+    ntip.appendChild(document.createTextNode(lines.join("\n")));
+    place(ntip, shrink, g);
+  };
+  const off = () => ntip.classList.remove("on");
+  g.addEventListener("mouseenter", on);
+  g.addEventListener("focus", on);
+  g.addEventListener("click", on);
+  g.addEventListener("mouseleave", off);
+  g.addEventListener("blur", off);
+}
+
+function nblock(parent, n, cls) {
+  const g = el("g", {class: `node ${cls}`, tabindex: 0}, parent);
+  const r = el("rect", {class: "box", width: n.w, height: n.h, rx: 4, "vector-effect": "non-scaling-stroke"}, g);
+  const bars = el("g", {class: "bars"}, g);
+  n.lines.forEach((t, j) => el("rect", {x: NT.miniPad, y: NT.miniPad + j * NT.miniBar, width: barW(t, n.w), height: NT.miniBar - 1.6, rx: 1}, bars));
+  return {g, r, bars};
+}
+
+function nrender() {
+  const ex = ND[ncur], svg = nfig.querySelector("svg");
+  svg.textContent = "";
+  G = null;
+  const W = nfig.clientWidth, Hmax = Math.max(300, Math.min(560, innerHeight * .62));
+  if (!ex || !W) return;
+  let best = null;
+  for (const k of ["TB", "LR"]) {
+    const B = ex.before.layouts[k], A = ex.after.layouts[k];
+    const s = Math.min((W - 16) / Math.max(B.width, A.width), (Hmax - 24) / Math.max(B.height, A.height));
+    if (!best || s > best.s) best = {k, s};
+  }
+  const s = Math.min(best.s, 1.6), P = NT.miniPad, R = NT.miniBar;
+  const B = ex.before.layouts[best.k], A = ex.after.layouts[best.k];
+  // The panel takes the height the graph needs, so a wide graph leaves no empty band.
+  const H = Math.max(220, Math.round(Math.max(B.height, A.height) * s + 24));
+  nfig.style.height = H + "px";
+  nw = W;
+  const ob = [(W - B.width * s) / 2, (H - B.height * s) / 2];
+  const oa = [(W - A.width * s) / 2, (H - A.height * s) / 2];
+  const defs = el("defs", {}, svg);
+  for (const [id, c] of [["nh-b", "#58779a"], ["nh-a", "#8fd3ff"]]) {
+    const m = el("marker", {id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse"}, defs);
+    el("path", {d: "M0,0 L10,5 L0,10 z", fill: c}, m);
+  }
+  const tf = (x, y) => `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${s.toFixed(4)})`;
+  const ge = el("g", {transform: tf(ob[0], ob[1])}, svg);
+  const be = ex.before.edges.map((e, i) => ({e, p: el("path", {d: B.paths[i], class: "edge", "marker-end": "url(#nh-b)", "vector-effect": "non-scaling-stroke"}, ge)}));
+  const ga = el("g", {transform: tf(oa[0], oa[1])}, svg);
+  const ae = ex.after.edges.map((e, i) => el("path", {d: A.paths[i], class: "edge ae", "marker-end": "url(#nh-a)", "vector-effect": "non-scaling-stroke"}, ga));
+  const gb = el("g", {}, svg), gA = el("g", {}, svg);
+  const bn = ex.before.nodes.map((n, i) => {
+    const b = nblock(gb, n, "nb");
+    nhook(b.g, () => `Block ${n.addr}` + (n.to === undefined ? ": never runs once the branches are patched"
+      : n.kind === "predicate" ? `: ${n.patch}, ${BY[n.by] || n.by}` : ""), n.lines);
+    b.n = n;
+    b.x0 = ob[0] + B.pos[i][0] * s;
+    b.y0 = ob[1] + B.pos[i][1] * s;
+    if (n.to !== undefined) {
+      const a = ex.after.nodes[n.to], [ax, ay] = A.pos[n.to];
+      const first = n.slot === 0, last = n.slot + n.lines.length === a.lines.length;
+      b.end = {x: oa[0] + ax * s, y: oa[1] + (ay + (first ? 0 : P + n.slot * R)) * s,
+               h: n.lines.length * R + (first ? P : 0) + (last ? P : 0), dy: first ? 0 : -P};
+    }
+    return b;
+  });
+  const an = ex.after.nodes.map((n, i) => {
+    const b = nblock(gA, n, "na");
+    b.g.setAttribute("transform", tf(oa[0] + A.pos[i][0] * s, oa[1] + A.pos[i][1] * s));
+    nhook(b.g, () => `Block ${n.addr}: ${n.lines.length} instructions`, n.lines);
+    return b.g;
+  });
+  G = {ex, s, tf, be, ae, bn, an};
+  npaint();
+}
+
+function npaint() {
+  if (!G) return;
+  const t = nt, {ex, s, tf} = G;
+  const kMove = ease(ramp(t, .35, .85)), kIn = ramp(t, .82, 1);
+  for (const {e, p} of G.be) p.style.opacity = 1 - (e.live ? ramp(t, .22, .38) : ramp(t, .05, .22));
+  for (const p of G.ae) p.style.opacity = kIn;
+  for (const b of G.bn) {
+    const n = b.n, from = n.kind === "predicate" ? PINK : SKY;
+    if (!b.end) {
+      b.g.setAttribute("transform", tf(b.x0, b.y0));
+      b.r.style.fill = rgb(from, SLATE, ramp(t, 0, .12));
+      b.g.style.opacity = 1 - ramp(t, .15, .35);
+      b.g.style.pointerEvents = t < .15 ? "" : "none";
+    } else {
+      b.g.setAttribute("transform", tf(mix(b.x0, b.end.x, kMove), mix(b.y0, b.end.y, kMove)));
+      b.r.setAttribute("height", mix(n.h, b.end.h, kMove).toFixed(2));
+      b.bars.setAttribute("transform", `translate(0,${mix(0, b.end.dy, kMove).toFixed(2)})`);
+      b.r.style.fill = rgb(from, SKY, kMove);
+      b.g.style.pointerEvents = t < .5 ? "" : "none";
+    }
+  }
+  for (const g of G.an) {
+    g.style.opacity = kIn;
+    g.style.pointerEvents = t >= .5 ? "" : "none";
+  }
+  const B = ex.before, A = ex.after;
+  const num = k => Math.round(mix(B[k], A[k], kMove)).toLocaleString("en-US");
+  document.getElementById("ncount").innerHTML =
+    `<span><b>${num("blocks")}</b>basic blocks</span><span><b>${num("instructions")}</b>instructions reachable</span><span><b>${num("conditional")}</b>conditional branches</span>`;
+}
+
+function nplay(to) {
+  clearTimeout(ntimer);
+  cancelAnimationFrame(nraf);
+  ngoal = to;
+  for (const b of document.querySelectorAll("#nsteps button")) b.setAttribute("aria-pressed", String(+b.dataset.s === to));
+  document.getElementById("nnote").textContent = NNOTE[to];
+  if (reduce) { nt = to; npaint(); return; }
+  let last = performance.now();
+  const tick = now => {
+    const d = (now - last) / (to ? 3200 : 1600);
+    last = now;
+    nt = to ? Math.min(1, nt + d) : Math.max(0, nt - d);
+    npaint();
+    if (nt !== to) nraf = requestAnimationFrame(tick);
+  };
+  nraf = requestAnimationFrame(tick);
+}
+
+function nautoplay() {
+  clearTimeout(ntimer);
+  if (!reduce && nvisible && nt === 0 && ngoal === 0) ntimer = setTimeout(() => nplay(1), 700);
+}
+
+function nselect(i) {
+  ncur = i;
+  const ex = ND[i];
+  for (const b of document.querySelectorAll("#ntabs button")) b.setAttribute("aria-selected", String(+b.dataset.i === i));
+  document.getElementById("nfun").textContent = ex.function;
+  document.getElementById("nabout").textContent = ex.about;
+  ntip.classList.remove("on");
+  nt = 0;
+  nplay(0);
+  nrender();
+}
+
+if (ND.length && shrink) {
+  document.getElementById("ntabs").innerHTML = ND.map((ex, i) =>
+    `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}">${ex.title.replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";")}</button>`).join("");
+  document.getElementById("ntabs").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (b) { nselect(+b.dataset.i); nautoplay(); }
+  });
+  document.getElementById("nsteps").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (b) nplay(+b.dataset.s);
+  });
+  new ResizeObserver(() => { if (nfig.clientWidth !== nw) nrender(); }).observe(nfig);
+  new IntersectionObserver(es => {
+    for (const e of es) nvisible = e.isIntersecting;
+    nautoplay();
+  }, {threshold: .45}).observe(nfig);
+  nselect(0);
+} else if (shrink) {
+  shrink.hidden = true;
+}
 
 /* client configs */
 const CFG = [

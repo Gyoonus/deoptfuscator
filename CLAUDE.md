@@ -24,8 +24,8 @@ ART libraries, Git LFS).
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx` from GitHub) and the `analyze-apk` skill |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
-| `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), and `cfg-data.js`, made by `scripts/make_cfg.py` |
-| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs) |
+| `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output) |
 | `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
 
@@ -134,6 +134,7 @@ removed field must be justified, and kept candidates must have a reason.
   After a change to the pass, re-run `scripts/make_cfg.py`. The page's
   research section quotes the write-ups on the `research/` branches: when
   their numbers change, the research session sends a note and the page is
-  updated on `main`.
+  updated on `main`, with `scripts/make_cfg_native.py` re-run when
+  `deobfuscate-so`'s output changes.
 - The DeoptfuscatorPass must stay sound: never rewrite a field the analysis
   cannot prove safe. Prefer leaving a predicate in place over guessing.
