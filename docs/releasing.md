@@ -111,7 +111,10 @@ Downloaded with a browser, every file is quarantined, and macOS refused
 `redex-all` and then each of the 12 libraries it loads from `lib/`, one
 at a time, until each was approved. `xattr -dr com.apple.quarantine <dir>`
 clears them all at once. `INSTALL.txt` says so first, and the driver adds that
-command to the error when `redex-all` fails on a quarantined bundle.
+command to the error when `redex-all` fails on a quarantined bundle. That
+hint is tested only with macOS simulated on Linux (`test_agent.py`): the
+Mac used for testing no longer shows the dialogs, so it could not be
+reproduced there.
 
 The Homebrew tap is [Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap):
 `brew install gyoonus/tap/deoptfuscator`. Its formula installs the macOS
