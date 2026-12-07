@@ -5,6 +5,10 @@
 [![CI](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Gyoonus/deoptfuscator)](https://github.com/Gyoonus/deoptfuscator/releases/latest)
 
+**[Project page](https://gyoonus.github.io/deoptfuscator/)**: real
+control-flow graphs from the test app, before and after deobfuscation,
+with the results and the research.
+
 Deoptfuscator removes a specific control-flow obfuscation technique from
 Android apps: opaque predicates driven by static counter fields (see
 [How it works](#how-it-works)). It was selected for

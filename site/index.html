@@ -114,7 +114,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--sky);outline-offset
 .tip .h{font-family:"Hanken Grotesk",sans-serif;font-size:13px;color:var(--soft);white-space:normal;margin-bottom:4px}
 .foot-v{padding:10px 14px 8px;border-top:1px solid var(--line);display:grid;gap:4px}
 .about{font-size:14px;color:var(--soft);margin:0;max-width:none}
-.stepnote{font-size:15px;color:var(--ink);margin:0;min-height:1.6em;max-width:none}
+.stepnote{font-size:15px;color:var(--ink);margin:0;min-height:1.6em;max-width:none;display:grid}
+.stepnote>span{grid-area:1/1}
+.stepnote>.ghost{visibility:hidden}
 
 /* figures */
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -209,7 +211,7 @@ td.zero .b{background:transparent;border:1px dashed var(--sky);height:5px;width:
 /* the shrinking graph of the native study */
 .shrink{grid-column:1/-1;position:relative;margin:clamp(8px,1.5vw,16px) 0 0;background:var(--deep);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .ncount{display:flex;flex-wrap:wrap;gap:4px 26px;padding:12px 14px 0;font-size:14px;color:var(--soft)}
-.ncount b{font-size:26px;font-weight:300;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:7px}
+.ncount b{display:inline-block;text-align:right;font-size:26px;font-weight:300;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:7px}
 .nfig{position:relative;height:340px}
 .nfig>svg{position:absolute;inset:0;width:100%;height:100%}
 .nfig .edge{transition:none}
@@ -675,6 +677,22 @@ const NOTES = {
 };
 const KIND = {predicate: "counter update or parity test", "switch": "switch", "goto": "goto only", code: "code"};
 let cur = 0, step = 1, timers = [];
+const stepnote = notes(document.getElementById("stepnote"), Object.values(NOTES));
+
+/* A note that changes text keeps the height of its longest text: every
+   text is laid out invisibly in the same grid cell, so a change of text
+   never moves the graph or the rest of the page. Returns the visible span. */
+function notes(p, texts) {
+  p.textContent = "";
+  for (const t of texts) {
+    const g = document.createElement("span");
+    g.className = "ghost";
+    g.setAttribute("aria-hidden", "true");
+    g.textContent = t;
+    p.appendChild(g);
+  }
+  return p.appendChild(document.createElement("span"));
+}
 
 function el(name, attrs, parent) {
   const e = document.createElementNS(NS, name);
@@ -764,7 +782,7 @@ function setStep(s) {
   step = s;
   view.dataset.step = s;
   for (const b of document.querySelectorAll("#steps button")) b.setAttribute("aria-pressed", String(+b.dataset.s === s));
-  document.getElementById("stepnote").textContent = NOTES[s];
+  stepnote.textContent = NOTES[s];
 }
 
 function play() {
@@ -829,6 +847,9 @@ const BY = {
   "dead-computation": "the sides differ only in registers nothing reads afterwards"
 };
 let ncur = 0, nt = 0, ngoal = 0, nraf = 0, nvisible = false, ntimer = 0, nw = 0, G = null;
+const nnote = notes(document.getElementById("nnote"), NNOTE);
+const NCOUNT = [["blocks", "basic blocks"], ["instructions", "instructions reachable"], ["conditional", "conditional branches"]];
+let ncount = [];
 
 const clamp = x => Math.max(0, Math.min(1, x));
 const ramp = (t, a, b) => clamp((t - a) / (b - a));
@@ -915,6 +936,15 @@ function nrender() {
     nhook(b.g, () => `Block ${n.addr}: ${n.lines.length} instructions`, n.lines);
     return b.g;
   });
+  const box = document.getElementById("ncount");
+  box.textContent = "";
+  ncount = NCOUNT.map(([k, label]) => {
+    const span = document.createElement("span"), b = document.createElement("b");
+    b.style.minWidth = ex.before[k].toLocaleString("en-US").length + "ch";
+    span.append(b, label);
+    box.appendChild(span);
+    return [k, b];
+  });
   G = {ex, s, tf, be, ae, bn, an};
   npaint();
 }
@@ -944,10 +974,7 @@ function npaint() {
     g.style.opacity = kIn;
     g.style.pointerEvents = t >= .5 ? "" : "none";
   }
-  const B = ex.before, A = ex.after;
-  const num = k => Math.round(mix(B[k], A[k], kMove)).toLocaleString("en-US");
-  document.getElementById("ncount").innerHTML =
-    `<span><b>${num("blocks")}</b>basic blocks</span><span><b>${num("instructions")}</b>instructions reachable</span><span><b>${num("conditional")}</b>conditional branches</span>`;
+  for (const [k, b] of ncount) b.textContent = Math.round(mix(ex.before[k], ex.after[k], kMove)).toLocaleString("en-US");
 }
 
 function nplay(to) {
@@ -955,7 +982,7 @@ function nplay(to) {
   cancelAnimationFrame(nraf);
   ngoal = to;
   for (const b of document.querySelectorAll("#nsteps button")) b.setAttribute("aria-pressed", String(+b.dataset.s === to));
-  document.getElementById("nnote").textContent = NNOTE[to];
+  nnote.textContent = NNOTE[to];
   if (reduce) { nt = to; npaint(); return; }
   let last = performance.now();
   const tick = now => {

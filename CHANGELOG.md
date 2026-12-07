@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows
   `scripts/make_cfg_native.py` (capstone, pyelftools and Graphviz).
 
 ### Changed
+- README: links the project page.
 - README: the server is listed in the MCP Registry
   (`io.github.Gyoonus/deoptfuscator`, from v2.1.1).
 
