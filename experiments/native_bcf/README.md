@@ -230,8 +230,9 @@ python3 experiments/native_bcf/evaluate.py \
 For x86-64, use `tests/fixtures/native/cjson/x86_64/libcjson.bcf.so`.
 The mutation tests of the rules of the fold and of the stack slots
 (`mutate.py`) run on the `libfold.so` and `libstack.so` fixtures of both
-instruction sets in about 25 minutes (measured while other runs shared
-the machine's four cores).
+instruction sets in about 25 minutes (`f112565`, measured while other
+runs shared the machine's four cores; 52 minutes for `fdf122b` while
+three cJSON runs shared them).
 
 The Pluto and Hikari builds are not fixtures yet. Build the plugins from
 the same checkout as `scripts/make_native_fixtures.sh` does, add
