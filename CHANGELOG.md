@@ -21,6 +21,11 @@ All notable changes to this project are documented here. The format follows
   `scripts/make_cfg_native.py` (capstone, pyelftools and Graphviz).
 
 ### Changed
+- Tagline "Sound deobfuscation for AI agents" on the README, the
+  project page's title and previews, the PyPI and plugin descriptions and
+  the MCP Registry entry. The registry description now contains the word
+  "deobfuscation", which registry searches match on; it reaches the
+  registry with the next release. More PyPI and plugin keywords.
 - README: links the project page.
 - README: the server is listed in the MCP Registry
   (`io.github.Gyoonus/deoptfuscator`, from v2.1.1).

@@ -5,6 +5,8 @@
 [![CI](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Gyoonus/deoptfuscator)](https://github.com/Gyoonus/deoptfuscator/releases/latest)
 
+**Sound deobfuscation for AI agents.**
+
 **[Project page](https://gyoonus.github.io/deoptfuscator/)**: real
 control-flow graphs from the test app, before and after deobfuscation,
 with the results and the research.

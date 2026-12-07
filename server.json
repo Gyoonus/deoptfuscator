@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Gyoonus/deoptfuscator",
   "title": "Deoptfuscator",
-  "description": "Undo counter-based control-flow obfuscation in Android apps and read their code statically.",
+  "description": "Sound deobfuscation for AI agents: removes counter-based opaque predicates from Android apps.",
   "repository": {
     "url": "https://github.com/Gyoonus/deoptfuscator",
     "source": "github"
