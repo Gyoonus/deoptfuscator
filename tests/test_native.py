@@ -8,7 +8,11 @@ subdirectories).
   be patched; the opaque predicates in opaque_* must be (at -O2), and the
   branches of fold_* (fold.S, fold_x86_64.S) folded as dead computations.
   The stack cases (stack.S, stack_x86_64.S) have one branch in each
-  opaque_* function, decided by a stack slot.
+  opaque_* function, decided by a stack slot. The path cases (paths.S,
+  paths_x86_64.S) have one, decided by a value carried through a loop and
+  the guard of an earlier branch. The jump cases (jumps.S,
+  jumps_x86_64.S) have indirect jumps through tables: no branch they may
+  reach is patched, but the function after them has one that is.
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
@@ -173,6 +177,21 @@ class CasesTest(NativeTestCase):
                     self.assertEqual(
                         [(p["verdict"], p["by"]) for p in patched[func]],
                         [("not-taken", "propagation")], patched[func])
+
+    def test_unresolved_jumps(self):
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched = self.check(arch, "libjumps.so")
+                self.assertEqual(set(patched), {"opaque_after_jumps"})
+
+    def test_paths_start_from_propagated_values(self):
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched = self.check(arch, "libpaths.so")
+                self.assertEqual(set(patched), {"opaque_paths_sub_or"})
+                self.assertIn(("not-taken", "paths"),
+                              [(p["verdict"], p["by"])
+                               for p in patched["opaque_paths_sub_or"]])
 
 
 @unittest.skipIf(os.environ.get("DEOPT_NATIVE_QUICK"), "DEOPT_NATIVE_QUICK")

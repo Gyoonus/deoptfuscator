@@ -154,7 +154,12 @@ and kept candidates must have a reason.
   cannot prove safe. Prefer leaving a predicate in place over guessing.
 - The same holds for the native provers: patch a branch only when every
   execution is covered by the proof. Add a `keep_*` case to
-  `tests/fixtures/native/cases/cases.c` for every unsoundness found. Do not
+  `tests/fixtures/native/cases/cases.c` for every unsoundness found (or to
+  an assembly file there, such as `jumps.S`, when the case needs a layout
+  the compiler does not give). angr's functions are not the program's:
+  it starts one at a jump table's base, so code that an unresolved
+  indirect jump may reach is found by address (`unresolved_ranges` in
+  `bcf.py`), not by angr's function, and no branch in it is proven. Do not
   use claripy's `identical()` to compare expressions: it also holds for
   distinct symbols of one size (use `common.same()`). Do not use
   capstone's `regs_access()` for liveness: 5.0.7 reports `cmp w8, #10` as

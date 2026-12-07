@@ -56,7 +56,8 @@ class Propagator:
                    if sym.is_function and sym.rebased_addr}
         self.frame_starts = {a for a in graph.func_starts
                              if (a in calls or a in symbols)
-                             and a not in graph.unsafe}
+                             and a not in graph.unsafe
+                             and not graph.jumped_into(a)}
 
     def _fold(self, v):
         """v, or the constant it equals for every assignment. Two paths

@@ -5,8 +5,14 @@ nothing at B's start. If both sides stay feasible, the prover goes back to
 B's predecessors and runs each path P -> B (path-sensitive: the guards of
 the edges taken along it are kept), as long as every way into P is a known
 edge, and so on up to a depth. A side is infeasible if it is infeasible on
-every path; each path starts from a state that assumes nothing, so it
-covers every execution that ends with that path.
+every path. Each path starts from the register values the propagation
+prover carried to its first block (entry, set each round; they hold on
+every way into that block), or from a state that assumes nothing, so it
+covers every execution that ends with that path. With those values a path
+can use an input computed many blocks before it (through a loop) together
+with the guards along it, which neither prover has alone: an `or` that
+substitution turned into `(a & b) | (a ^ b)` needs the guard of the first
+test to prove the second.
 """
 
 import collections
@@ -41,6 +47,7 @@ class PathProver:
         self.arch = arch_of(proj)
         self.g = graph
         self.cache = {}
+        self.entry = {}  # block address -> {register: value}, from propagate
         self.steps = 0
         self.errors = collections.Counter()  # paths angr could not run
 
@@ -95,8 +102,9 @@ class PathProver:
 
     def run(self, path, target, fall):
         """The sides of the last block's branch feasible along path."""
-        st = blank_state(self.proj, path[0].addr,
-                         havoc_values(self.proj.arch, "in"), self._load)
+        values = (self.entry.get(path[0].addr)
+                  or havoc_values(self.proj.arch, "in"))
+        st = blank_state(self.proj, path[0].addr, values, self._load)
         guards = []
         for i, node in enumerate(path):
             self.steps += 1

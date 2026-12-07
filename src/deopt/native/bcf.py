@@ -23,10 +23,14 @@ import time
 
 ENTRY = (
     "Code is entered only at the starts of the functions angr finds, at "
-    "addresses that data or code refer to, and at blocks with no known "
-    "predecessor (such as exception landing pads); blocks of a function "
-    "with an unresolved indirect jump are treated as entered from "
-    "anywhere.")
+    "addresses that data or code refer to, at blocks with no known "
+    "predecessor (such as exception landing pads), and by indirect jumps "
+    "that angr resolves (from a table whose size it did not guess). An "
+    "indirect jump that angr does not resolve stays in its function, whose "
+    "code lies between the function entry before the jump and the next "
+    "one (entries: function symbols and the targets of direct calls); it "
+    "may go to any instruction there, so no branch of that code (or of "
+    "angr's function with the jump) is proven constant.")
 LOADS = ("Loads from the GOT, and from the data objects its slots point to "
          "(within the size of their symbol), do not fault.")
 STACK = (
@@ -84,11 +88,12 @@ class Graph:
     """The CFG with what is known so far: blocks that may run (live) and
     edges never taken (dead: the other side of proven branches)."""
 
-    def __init__(self, cfg):
+    def __init__(self, cfg, arch):
         self.cfg = cfg
         funcs = cfg.kb.functions
         self.func_starts = set(funcs)
         self.unsafe = {a for a, f in funcs.items() if f.has_unresolved_jumps}
+        self.anywhere = unresolved_ranges(cfg, arch)
         self.referenced = set(cfg.memory_data) | set(cfg.kb.xrefs.xrefs_by_dst)
         g = cfg.model.graph
         self.no_preds = {n.addr for n in g.nodes if g.in_degree(n) == 0}
@@ -101,14 +106,27 @@ class Graph:
                       or n.addr in self.referenced
                       or n.addr in self.no_preds
                       or n.addr in self.after_conflict
-                      or n.function_address in self.unsafe}
+                      or self.unprovable(n)}
         self.dead = set()
         self.live = set()
         self.update_live()
 
-    def root_reason(self, node):
+    def unprovable(self, node):
+        """Whether an indirect jump that angr did not resolve may go into
+        node, at any of its instructions (see ENTRY)."""
         if node.function_address in self.unsafe:
-            return "function has an unresolved indirect jump"
+            return True
+        return (self.jumped_into(node.addr)
+                or self.jumped_into(node.addr + max(node.size - 1, 0)))
+
+    def jumped_into(self, addr):
+        """Whether an unresolved indirect jump may go to addr."""
+        return any(lo <= addr < hi for lo, hi in self.anywhere)
+
+    def root_reason(self, node):
+        if self.unprovable(node):
+            return ("an indirect jump that angr did not resolve may go "
+                    "anywhere in this code")
         if node.addr in self.func_starts:
             return "function entry"
         if node.addr in self.referenced:
@@ -129,6 +147,48 @@ class Graph:
             work.extend(m for m in g.successors(n)
                         if (n.addr, m.addr) not in self.dead)
         self.live = live
+
+
+def unresolved_ranges(cfg, arch):
+    """[lo, hi) ranges where an indirect jump that angr did not resolve
+    (or resolved from a table whose size it guessed) may go: from the
+    function entry at or before the jump to the next one. Entries are the
+    main object's function symbols and the targets of direct calls, not
+    the functions angr makes from other code it finds (it makes one at a
+    jump table's base, and the cases after it belong to that one)."""
+    import bisect
+    obj = cfg.project.loader.main_object
+    sites = set()
+    for ij in cfg.indirect_jumps.values():
+        if ij.jumpkind != "Ijk_Boring":
+            continue
+        if (not ij.resolved_targets
+                or any(t.entries_guessed for t in ij.jumptables)):
+            sites.add(ij.ins_addr)
+    if not sites:
+        return []
+    entries = {sym.rebased_addr for sym in obj.symbols
+               if sym.is_function and sym.rebased_addr}
+    for n, m, d in cfg.model.graph.edges(data=True):
+        if d.get("jumpkind") != "Ijk_Call" or not n.block:
+            continue
+        insns = n.block.capstone.insns
+        if insns and arch.call_target(insns[-1].insn) == m.addr:
+            entries.add(m.addr)
+    entries = sorted(entries)
+    ranges = []
+    for a in sorted(sites):
+        part = (obj.find_section_containing(a)
+                or obj.find_segment_containing(a))
+        lo = part.vaddr if part is not None else 0
+        hi = part.vaddr + part.memsize if part is not None else 2 ** 64
+        i = bisect.bisect_right(entries, a)
+        if i:
+            lo = max(lo, entries[i - 1])
+        if i < len(entries):
+            hi = min(hi, entries[i])
+        ranges.append((lo, hi))
+    return ranges
 
 
 def conflicting_blocks(cfg):
@@ -254,7 +314,7 @@ def deobfuscate_so(path, output, depth=3, log=None):
                                 cross_references=True,
                                 force_complete_scan=arch.complete_scan,
                                 force_smart_scan=arch.complete_scan)
-    graph = Graph(cfg)
+    graph = Graph(cfg, arch)
     paths = PathProver(proj, graph, depth)
     branches = _branches(cfg, obj, arch, graph)
     patches = {}
@@ -282,11 +342,13 @@ def deobfuscate_so(path, output, depth=3, log=None):
         rnd += 1
         prop = Propagator(proj, graph)
         prop.solve()
+        paths.entry = prop.entry
         psteps += prop.steps
         perrors += prop.errors
         new = 0
         for node, last in branches:
-            if node.addr in patches or node.addr not in graph.live:
+            if (node.addr in patches or node.addr not in graph.live
+                    or graph.unprovable(node)):
                 continue
             target, fall = arch.target(last), arch.fall(last)
             res, by = prop.sides(node, target), "propagation"
