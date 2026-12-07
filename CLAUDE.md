@@ -27,8 +27,8 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher (`[native]` extra) |
-| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold and of the stack slots (`mutate.py`) |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher (`[native]` extra) |
+| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps and of the selects (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
@@ -138,9 +138,10 @@ python3 tests/test_golden.py
   The cJSON fixtures take about 50 minutes; `DEOPT_NATIVE_QUICK=1` skips
   them. Regenerate the fixtures with `scripts/make_native_fixtures.sh`
   (`--fetch` first).
-- Fold and stack rules: `python3 experiments/native_bcf/mutate.py` removes
-  each rule in turn and lists the `keep_*` branches that get patched
-  without it.
+- Fold, stack, jump and select rules: `python3
+  experiments/native_bcf/mutate.py` removes each rule in turn and lists
+  the `keep_*` functions that get a branch or a select patched without
+  it.
 
 When changing the pass, also check its report (`--keep-workdir`, then
 `out/meta/deoptfuscator-report.json`): every removed field must be justified,
@@ -156,20 +157,34 @@ and kept candidates must have a reason.
   execution is covered by the proof. Add a `keep_*` case to
   `tests/fixtures/native/cases/cases.c` for every unsoundness found (or to
   an assembly file there, such as `jumps.S`, when the case needs a layout
-  the compiler does not give). angr's functions are not the program's:
-  it starts one at a jump table's base, so code that an unresolved
-  indirect jump may reach is found by address (`unresolved_ranges` in
-  `bcf.py`), not by angr's function, and no branch in it is proven. Do not
-  use claripy's `identical()` to compare expressions: it also holds for
-  distinct symbols of one size (use `common.same()`). Do not use
-  capstone's `regs_access()` for liveness: 5.0.7 reports `cmp w8, #10` as
-  writing w8 and reading nothing (use `Liveness.effects()`, from VEX).
+  the compiler does not give). angr's graph is a hint, not the program:
+  it starts a function at a jump table's base and at code after a return,
+  takes the bound of a table's index from the paths it happens to look
+  at, and leaves some jumps open. So the path prover checks every
+  indirect jump outside the PLT (`jumps.py`, `PathProver.targets`), again
+  on the graph that has all the edges found so far, until nothing is
+  added, and the graph is built again when a target is not the start of a
+  block. Code that a jump whose targets cannot be listed may reach is
+  found by address (`Graph.anywhere` in `bcf.py`), between the entries
+  that are surely functions (function symbols, `.eh_frame`, targets of
+  direct calls), not by angr's function, and no branch or select in it is
+  proven. For liveness, a jump is a tail call only to such an entry or to
+  a PLT stub. Do not use claripy's `identical()` to compare expressions:
+  it also holds for distinct symbols of one size (use `common.same()`).
+  Do not use capstone's `regs_access()` for liveness: 5.0.7 reports
+  `cmp w8, #10` as writing w8 and reading nothing (use
+  `Liveness.effects()`, from VEX).
   Each rule of a fold needs a `keep_*` case in `cases/fold.S` (ARM64) or
   `cases/fold_x86_64.S` that fails when the rule is removed, and a mutation
   in `experiments/native_bcf/mutate.py` that shows it. The same holds for
   each rule of `stack.py`, with its cases in `cases/stack.S` and
-  `cases/stack_x86_64.S`. Liveness follows registers byte by byte (VEX
-  offsets) and the x86-64 flags one by one: a partial register write
+  `cases/stack_x86_64.S`, for each rule of the indirect jumps
+  (`cases/jumps.S`, `cases/jumps_x86_64.S`) and for the selects
+  (`cases/select.S`, `cases/select_x86_64.S`). A select is patched only
+  into the instruction it always is, between registers; the test checks
+  each such patch against the select with VEX. Liveness follows
+  registers byte by byte (VEX offsets) and the x86-64 flags one by one: a
+  partial register write
   (`mov cl, 1`) writes only its bytes, and VEX reads a whole register and
   narrows it (`64to8`), so a read counts only the bytes the narrowing
   keeps; `inc` and `dec` keep CF. On x86-64, do not let CFGFast scan gaps
