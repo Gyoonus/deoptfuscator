@@ -26,9 +26,16 @@ bound: the highest offset from the frame's start of the values merged, so
 far (`Frames.bounds`). A stack pointer, or the address of a store, that is
 such a symbol plus a constant is at most that far up, so the slots above
 it stay: those at or above the stack pointer's bound, and those above the
-last byte the store may write. The other registers that are merged have
-no bound. This needs the frame not to wrap around the address space: an
-address in it is the frame's start plus a signed offset.
+last byte the store may write. A slot that holds an address in a frame (a
+pointer to what `alloca` made) and is merged where ways meet has a bound
+too, fphi_<block>_<frame>@<offset>: the highest of the ways in that are
+addresses in a frame (a way that is none, an argument or a number, is not
+one wherever it goes: only the stack pointer's symbol makes an address in
+the frame). A load through an address with a bound can read only the slots
+that start below the bound plus the size of the load, so it returns an
+address in a frame only if one of those holds one. The other registers
+that are merged have no bound. This needs the frame not to wrap around the
+address space: an address in it is the frame's start plus a signed offset.
 
 This is sound only while no address in the frame exists outside the
 function's registers and slots: otherwise another thread, a signal handler
@@ -115,6 +122,7 @@ class Frames:
         self.raised = {}                # symbol -> times its bound rose
         self.readers = {}
         self.reading = None
+        self.stale = set()              # readers of a bound that rose
 
     def upper(self, e):
         """(base, offset) if e is at most base + offset, for the stack
@@ -239,10 +247,14 @@ class Frames:
             v = symbol("ld_")
             s.globals["slots"] = {**slots, (base, off): v}
             return v
-        if self.derived(address) and any(self.derived(v)
-                                         for v in slots.values()):
-            # In a frame at an unknown offset: it may read any slot.
-            return symbol("fld_")
+        if self.derived(address):
+            # In a frame at an unknown offset: it may read any slot, but
+            # for those that start above the address's bound plus n.
+            top = self.upper(address)
+            if any(self.derived(v)
+                   and (top is None or k[0] != top[0] or k[1] < top[1] + n)
+                   for k, v in slots.items()):
+                return symbol("fld_")
         return symbol("ld_")
 
     def below_sp(self, s):
@@ -275,7 +287,33 @@ class Frames:
             self.raised[name] += 1
             self.bounds[name] = ((old[0], bound[1])
                                  if self.raised[name] <= RAISES else None)
+        self.stale |= self.readers.get(name, set())
         return True
+
+    def cover_way(self, name, value):
+        """Cover, in the bound of the merged slot value `name`, one of the
+        values merged into it. A value that is no address in a frame is
+        left out: it is never written through as one (the assumptions
+        above), so it does not raise what a store through the merged value
+        may write."""
+        if value is None or not self.derived(value):
+            return
+        if name in value.variables:
+            if value.op == "BVS":  # the merged value itself
+                return
+            value = None
+        self.cover(name, value)
+
+    def slot_phi(self, prefix, block, key, size, *ways):
+        """The value of the slot `key` on entry to `block` where `ways`
+        (the values it has on the ways in) are merged. Every value an
+        fphi_ symbol takes is covered by its bound."""
+        sym = self.phi_symbol(prefix, block, key, size)
+        if prefix == "fphi_":
+            name = next(iter(sym.variables))
+            for v in ways:
+                self.cover_way(name, v)
+        return sym
 
     def call_escapes(self, values, slots):
         """True if the frame escapes at a call made with these register
@@ -288,7 +326,8 @@ class Frames:
 
     def merge(self, cur, inc, phi):
         """The slots on entry to a block whose ways in so far give cur and
-        a new way gives inc; phi(prefix, key, size) makes a merged value.
+        a new way gives inc; phi(prefix, key, size, *ways) makes a merged
+        value of ways.
         None if the frame escapes."""
         out = {}
         for k in cur.keys() | inc.keys():
@@ -301,12 +340,12 @@ class Frames:
                         return None
                     continue
                 out[k] = a if same(a, b) else phi(
-                    "fphi_" if derived else "phi_", k, a.size())
+                    "fphi_" if derived else "phi_", k, a.size(), a, b)
             elif derived:
                 # Recorded on one way only: unknown, but it may hold an
                 # address in a frame.
                 v = a if a is not None else b
-                out[k] = phi("fphi_", k, v.size())
+                out[k] = phi("fphi_", k, v.size(), v)
         return out
 
     @staticmethod

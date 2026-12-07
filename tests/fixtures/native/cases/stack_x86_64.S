@@ -429,6 +429,105 @@ func keep_stack_sp_rises
         checkfp [rbp-56]
 endfunc keep_stack_sp_rises
 
+// A pointer to the new stack pointer is kept in a slot, and the slot is
+// loaded where the loop starts, where the pointer is one of several
+// values. All of them are at or below the first, which is below the slot
+// that is checked.
+func opaque_stack_ptr_slot_loop
+        enterfp
+        mov     dword ptr [rbp-32], 3
+        mov     qword ptr [rbp-24], rsp
+1:      mov     rax, qword ptr [rbp-24]
+        mov     dword ptr [rax], 5
+        sub     rsp, 16
+        mov     qword ptr [rbp-24], rsp
+        dec     edi
+        jnz     1b
+        checkfp [rbp-32]
+endfunc opaque_stack_ptr_slot_loop
+
+// The slot holds an argument (no address in the frame) on the way into the
+// loop and the new stack pointer on the others: only the latter count for
+// how high the store through the slot's value may write.
+func opaque_stack_ptr_slot_plain_way
+        enterfp
+        mov     dword ptr [rbp-32], 3
+        mov     qword ptr [rbp-24], rsi
+1:      mov     rax, qword ptr [rbp-24]
+        mov     dword ptr [rax], 5
+        sub     rsp, 16
+        mov     qword ptr [rbp-24], rsp
+        dec     edi
+        jnz     1b
+        checkfp [rbp-32]
+endfunc opaque_stack_ptr_slot_plain_way
+
+// The pointer in the slot rises with each trip of the loop, up to the
+// checked slot (the bound of the merged slot cannot be the first value).
+func keep_stack_ptr_slot_rises
+        enterfp
+        mov     dword ptr [rbp-32], 3
+        mov     qword ptr [rbp-24], rsp
+1:      mov     rax, qword ptr [rbp-24]
+        mov     dword ptr [rax], 5
+        add     rax, 4
+        mov     qword ptr [rbp-24], rax
+        dec     edi
+        jnz     1b
+        checkfp [rbp-32]
+endfunc keep_stack_ptr_slot_rises
+
+// The load through the stack pointer, one of several values at the loop's
+// start, reads memory below the slots that hold a frame's address (here
+// [rbp-24]), so what it loads is no address in the frame.
+func opaque_stack_ptr_slot_load
+        enterfp
+        mov     dword ptr [rbp-32], 3
+        mov     qword ptr [rbp-24], rbp
+        mov     qword ptr [rsp], rsi
+1:      mov     rdx, qword ptr [rsp]
+        mov     dword ptr [rdx], 5
+        sub     rsp, 16
+        mov     qword ptr [rsp], rsi
+        dec     edi
+        jnz     1b
+        checkfp [rbp-32]
+endfunc opaque_stack_ptr_slot_load
+
+// The pointer in the slot is the stack pointer on one way into the join
+// and the checked slot's address on the other, which is the higher: the
+// store through it may write the slot.
+func keep_stack_ptr_slot_high
+        enterfp
+        mov     dword ptr [rbp-32], 3
+        mov     qword ptr [rbp-24], rsp
+        test    edi, edi
+        jz      1f
+        lea     rax, [rbp-32]
+        mov     qword ptr [rbp-24], rax
+1:      mov     rax, qword ptr [rbp-24]
+        mov     dword ptr [rax], 5
+        checkfp [rbp-32]
+endfunc keep_stack_ptr_slot_high
+
+// [rsp] holds the checked slot's address. The stack pointer is there on
+// one way into the join and 16 bytes lower on the other, so the load
+// through it may read that address, which is at the stack pointer's
+// bound, and the store through the address may write the slot.
+func keep_stack_ptr_slot_load
+        enterfp
+        mov     dword ptr [rbp-32], 3
+        lea     rax, [rbp-32]
+        mov     qword ptr [rbp-40], rax
+        test    edi, edi
+        jz      1f
+        sub     rsp, 16
+        mov     qword ptr [rsp], rsi
+1:      mov     rdx, qword ptr [rsp]
+        mov     dword ptr [rdx], 5
+        checkfp [rbp-32]
+endfunc keep_stack_ptr_slot_load
+
         .bss
 // Not exported, so their addresses are constant offsets from the code.
         .hidden hvar

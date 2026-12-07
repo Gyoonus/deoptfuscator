@@ -472,6 +472,126 @@ func keep_stack_sp_rises
         checkfp -64
 endfunc keep_stack_sp_rises
 
+// A pointer to the new stack pointer is kept in a slot, and the slot is
+// loaded where the loop starts, where the pointer is one of several
+// values. All of them are at or below the first, which is below the slot
+// that is checked.
+func opaque_stack_ptr_slot_loop
+        enter
+        add     x29, sp, #48
+        mov     w8, #3
+        stur    w8, [x29, #-40]
+        mov     x9, sp
+        stur    x9, [x29, #-24]
+1:      ldur    x10, [x29, #-24]
+        mov     w11, #5
+        str     w11, [x10]
+        sub     sp, sp, #16
+        mov     x9, sp
+        stur    x9, [x29, #-24]
+        subs    w0, w0, #1
+        b.ne    1b
+        checkfp -40
+endfunc opaque_stack_ptr_slot_loop
+
+// The slot holds an argument (no address in the frame) on the way into the
+// loop and the new stack pointer on the others: only the latter count for
+// how high the store through the slot's value may write.
+func opaque_stack_ptr_slot_plain_way
+        enter
+        add     x29, sp, #48
+        mov     w8, #3
+        stur    w8, [x29, #-40]
+        stur    x1, [x29, #-24]
+1:      ldur    x10, [x29, #-24]
+        mov     w11, #5
+        str     w11, [x10]
+        sub     sp, sp, #16
+        mov     x9, sp
+        stur    x9, [x29, #-24]
+        subs    w0, w0, #1
+        b.ne    1b
+        checkfp -40
+endfunc opaque_stack_ptr_slot_plain_way
+
+// The pointer in the slot rises with each trip of the loop, up to the
+// checked slot (the bound of the merged slot cannot be the first value).
+func keep_stack_ptr_slot_rises
+        enter
+        add     x29, sp, #48
+        mov     w8, #3
+        stur    w8, [x29, #-40]
+        mov     x9, sp
+        stur    x9, [x29, #-24]
+1:      ldur    x10, [x29, #-24]
+        mov     w11, #5
+        str     w11, [x10]
+        add     x10, x10, #4
+        stur    x10, [x29, #-24]
+        subs    w0, w0, #1
+        b.ne    1b
+        checkfp -40
+endfunc keep_stack_ptr_slot_rises
+
+// The load through the stack pointer, one of several values at the loop's
+// start, reads memory below the slots that hold a frame's address (here
+// [x29, #-24]), so what it loads is no address in the frame.
+func opaque_stack_ptr_slot_load
+        enter
+        add     x29, sp, #48
+        mov     w8, #3
+        stur    w8, [x29, #-40]
+        stur    x29, [x29, #-24]
+        str     x1, [sp]
+1:      ldr     x10, [sp]
+        mov     w11, #5
+        str     w11, [x10]
+        sub     sp, sp, #16
+        str     x1, [sp]
+        subs    w0, w0, #1
+        b.ne    1b
+        checkfp -40
+endfunc opaque_stack_ptr_slot_load
+
+// The pointer in the slot is the stack pointer on one way into the join
+// and the checked slot's address on the other, which is the higher: the
+// store through it may write the slot.
+func keep_stack_ptr_slot_high
+        enter
+        add     x29, sp, #48
+        mov     w8, #3
+        stur    w8, [x29, #-40]
+        mov     x9, sp
+        stur    x9, [x29, #-24]
+        cbz     w0, 1f
+        sub     x9, x29, #40
+        stur    x9, [x29, #-24]
+1:      ldur    x10, [x29, #-24]
+        mov     w11, #5
+        str     w11, [x10]
+        checkfp -40
+endfunc keep_stack_ptr_slot_high
+
+// [sp] holds the checked slot's address. The stack pointer is there on
+// one way into the join and 16 bytes lower on the other, so the load
+// through it may read that address, which is at the stack pointer's
+// bound, and the store through the address may write the slot.
+func keep_stack_ptr_slot_load
+        enter
+        add     x29, sp, #48
+        mov     w8, #3
+        stur    w8, [x29, #-40]
+        sub     x9, x29, #40
+        str     x9, [sp]
+        cbz     w0, 1f
+        sub     sp, sp, #16
+        str     x1, [sp]
+1:      ldr     x10, [sp]
+        mov     w11, #5
+        str     w11, [x10]
+        checkfp -40
+endfunc keep_stack_ptr_slot_load
+
         .bss
 // Not exported, so their addresses are constant offsets from the code.
         .hidden hvar

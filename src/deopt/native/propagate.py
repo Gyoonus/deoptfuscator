@@ -53,7 +53,6 @@ class Propagator:
         self.frames = Frames(self.sp, self.arch.callee_saved)
         self.slots = {}
         self.escaped = {}
-        self.rerun = set()  # blocks that read a bound that rose since
         # Blocks where a frame starts: function starts entered with a new
         # frame (the target of a call, or a function symbol).
         obj = proj.loader.main_object
@@ -170,17 +169,15 @@ class Propagator:
         new = self._known_op(node.addr, new)
         # The stack pointer on this way in, were it merged here (stack.py).
         v = incoming[self.sp]
-        if self.frames.cover(f"fphi_{node.addr:x}_{self.sp}",
-                             None if v is TOP else v):
-            self.rerun |= self.frames.readers.get(
-                f"fphi_{node.addr:x}_{self.sp}", set())
+        self.frames.cover(f"fphi_{node.addr:x}_{self.sp}",
+                          None if v is TOP else v)
 
-        def phi(prefix, key, size):
-            return Frames.phi_symbol(prefix, node.addr, key, size)
+        def phi(prefix, key, size, *ways):
+            return self.frames.slot_phi(prefix, node.addr, key, size, *ways)
         escaped = escaped or (cur is not None and self.escaped[node.addr])
         new_slots = {}
         if not escaped:
-            slots = {k: (phi("fphi_" if derived(v) else "phi_", k, v.size())
+            slots = {k: (phi("fphi_" if derived(v) else "phi_", k, v.size(), v)
                          if v.depth > MAX_DEPTH or made_here(v) else v)
                      for k, v in slots.items()}
             new_slots = (slots if cur is None
@@ -272,10 +269,10 @@ class Propagator:
                         and m.addr not in queued):
                     work.append(m)
                     queued.add(m.addr)
-            for a in sorted(self.rerun - queued):
+            stale, self.frames.stale = self.frames.stale, set()
+            for a in sorted(stale - queued):
                 work.append(ran[a])
                 queued.add(a)
-            self.rerun.clear()
         self.frames.reading = None
 
     def sides(self, node, target):

@@ -248,11 +248,55 @@ MUTATIONS = {
                              "min(old[1], bound[1]))\n"
                              "            return False\n"))],
     "stack-bound-no-rerun": [("propagate",
-                              ("            self.rerun |= self.frames."
-                               "readers.get(\n"
-                               "                f\"fphi_{node.addr:x}_"
-                               "{self.sp}\", set())\n"),
-                              "            pass\n")],
+                              ("            stale, self.frames.stale = "
+                               "self.frames.stale, set()\n"),
+                              ("            stale, self.frames.stale = "
+                               "set(), set()\n"))],
+    # The bound of a merged slot (the pointer in a slot that is read where
+    # two ways meet), and of the load through an address with a bound. No
+    # bound for the merged slot; the lowest of the ways in instead of the
+    # highest; a way that is no address in a frame (an argument, say) makes
+    # it unknown; a load through such an address reads every slot, none
+    # that holds an address in a frame, or the slots below its first byte
+    # only (the pointer at the bound is missed).
+    "stack-slotphi-no-bound": [("stack",
+                                ("            for v in ways:\n"
+                                 "                self.cover_way(name, v)\n"),
+                                ("            self.bounds[name] = None\n"
+                                 "            self.raised[name] = 0\n"))],
+    "stack-slotphi-lowest": [("stack",
+                              "        self.cover(name, value)\n",
+                              ("        b = None if value is None else "
+                               "self.upper(value)\n"
+                               "        old = self.bounds.get(name, False)\n"
+                               "        self.bounds[name] = (\n"
+                               "            b if old is False or old is None "
+                               "or b is None\n"
+                               "            else (old[0], min(old[1], "
+                               "b[1])))\n"))],
+    "stack-slotphi-plain-way": [("stack",
+                                 ("        if value is None or not "
+                                  "self.derived(value):\n"
+                                  "            return\n"),
+                                 ("        if value is None:\n"
+                                  "            return\n"
+                                  "        if not self.derived(value):\n"
+                                  "            self.cover(name, None)\n"
+                                  "            return\n"))],
+    "stack-load-no-bound": [("stack",
+                             ("            top = self.upper(address)\n"
+                              "            if any(self.derived(v)\n"),
+                             ("            top = None\n"
+                              "            if any(self.derived(v)\n"))],
+    "stack-load-no-slots": [("stack",
+                             ("                   and (top is None or k[0] "
+                              "!= top[0] or k[1] < top[1] + n)\n"),
+                             "                   and False\n")],
+    "stack-load-size": [("stack",
+                         ("                   and (top is None or k[0] "
+                          "!= top[0] or k[1] < top[1] + n)\n"),
+                         ("                   and (top is None or k[0] "
+                          "!= top[0] or k[1] < top[1])\n"))],
     # Slots above the frame (the caller's).
     "stack-track-above": [
         ("stack",

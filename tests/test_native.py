@@ -61,7 +61,8 @@ FOLDS = {
 }
 STACK = {"opaque_stack_spill", "opaque_stack_other_memory",
          "opaque_stack_frame_pointer", "opaque_stack_slot_part",
-         "opaque_stack_alloca_loop"}
+         "opaque_stack_alloca_loop", "opaque_stack_ptr_slot_loop",
+         "opaque_stack_ptr_slot_load", "opaque_stack_ptr_slot_plain_way"}
 
 
 # The functions of the jump cases with a branch to patch, and those with

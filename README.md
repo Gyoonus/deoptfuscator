@@ -298,7 +298,9 @@ take cannot be taken in any real run. Two provers share the work:
   may write its stack arguments), below the stack pointer, and at a store
   at an unknown offset in the frame. Where a loop moves the stack pointer
   (`alloca`), the prover knows only how high it may be, and keeps the
-  slots above that ([stack.py](src/deopt/native/stack.py)).
+  slots above that; so it does for a pointer to what `alloca` made that
+  is kept in a slot and read where ways meet, and for a load through
+  it ([stack.py](src/deopt/native/stack.py)).
 
 Each proven branch makes code unreachable, and that can make more branches
 provable. The tool repeats until nothing changes. It also folds branches
