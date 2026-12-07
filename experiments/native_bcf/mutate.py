@@ -12,10 +12,11 @@ no effect on one instruction set, or on any case, and their mutations are
 expected to patch nothing:
 
 - ARM64: division does not trap; no instruction writes part of a general
-  register; no call reads al; the flags are one unit (trap-allowed,
-  partial-as-write, partial-side-ignored, partial-keeps-value,
-  proto-no-al, cond-reads-zf, carry-passes-any, inc-writes-cf,
-  thunk-other-ignored).
+  register, so which bytes a read keeps does not matter either; no call
+  reads al; the flags are one unit (trap-allowed, partial-as-write,
+  partial-side-ignored, partial-keeps-value, narrow-one-byte,
+  narrow-high, proto-no-al, cond-reads-zf, carry-passes-any,
+  inc-writes-cf, thunk-other-ignored).
 - Both: no instruction the fold allows on a skipped side writes a vector
   register (proto-no-vector); keep_libc_vector_argument in fold.S is
   there for when one does.
