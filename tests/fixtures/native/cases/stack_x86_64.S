@@ -325,6 +325,110 @@ func keep_stack_caller_frame
         check   [rsp+56]
 endfunc keep_stack_caller_frame
 
+// The cases below move the stack pointer. They keep rbp at the frame's
+// top (rsp is rbp-40 after enterfp) and end like `check`.
+        .macro enterfp
+        push    rbp
+        mov     rbp, rsp
+        sub     rsp, 40
+        .endm
+
+        .macro checkfp slot
+        cmp     dword ptr \slot, 3
+        jne     9f
+        mov     eax, 1
+        leave
+        ret
+9:      mov     eax, 2
+        leave
+        ret
+        .endm
+
+// The stack pointer goes down in a loop (alloca), so at the loop's start
+// it is one of several values. The slot is above all of them, and above
+// what the store through the new stack pointer writes.
+func opaque_stack_alloca_loop
+        enterfp
+        mov     dword ptr [rbp-32], 3
+1:      sub     rsp, 16
+        mov     qword ptr [rsp], rsi
+        dec     edi
+        jnz     1b
+        checkfp [rbp-32]
+endfunc opaque_stack_alloca_loop
+
+// On one of the two ways into the join the stack pointer is above the
+// slot, where a signal handler may write.
+func keep_stack_sp_two_ways
+        enterfp
+        test    edi, edi
+        jz      1f
+        add     rsp, 32
+        jmp     2f
+1:      sub     rsp, 16
+2:      mov     dword ptr [rbp-32], 3
+        checkfp [rbp-32]
+endfunc keep_stack_sp_two_ways
+
+// After the join the stack pointer goes up by 32, above the slot.
+func keep_stack_sp_offset
+        enterfp
+        test    edi, edi
+        jz      1f
+        sub     rsp, 16
+1:      mov     dword ptr [rbp-32], 3
+        add     rsp, 32
+        checkfp [rbp-32]
+endfunc keep_stack_sp_offset
+
+// The store through the stack pointer writes the slot on one of the two
+// ways into the join ([rsp+8] is [rbp-32] if edi is 0).
+func keep_stack_sp_store
+        enterfp
+        mov     dword ptr [rbp-32], 3
+        test    edi, edi
+        jz      1f
+        sub     rsp, 16
+1:      mov     dword ptr [rsp+8], 5
+        checkfp [rbp-32]
+endfunc keep_stack_sp_store
+
+// The third way into the join goes through more blocks, so it is seen
+// after the block of the join has run; on it the stack pointer is above
+// the slot. (lea, so that the flags are the same on every way.)
+func keep_stack_sp_late_way
+        enterfp
+        cmp     edi, 1
+        je      1f
+        ja      2f
+        lea     rsp, [rsp-16]
+        jmp     6f
+1:      lea     rsp, [rsp-32]
+        jmp     6f
+2:      lea     rsp, [rsp+32]
+        jmp     3f
+3:      nop
+        jmp     4f
+4:      nop
+        jmp     5f
+5:      nop
+6:      mov     dword ptr [rbp-32], 3
+        jmp     7f
+7:      checkfp [rbp-32]
+endfunc keep_stack_sp_late_way
+
+// Each trip of the loop frees 16 bytes: from the second on, the stack
+// pointer is above the slot.
+func keep_stack_sp_rises
+        enterfp
+        sub     rsp, 32
+        mov     dword ptr [rbp-56], 3
+1:      add     rsp, 16
+        dec     edi
+        jnz     1b
+        checkfp [rbp-56]
+endfunc keep_stack_sp_rises
+
         .bss
 // Not exported, so their addresses are constant offsets from the code.
         .hidden hvar

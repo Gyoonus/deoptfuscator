@@ -358,6 +358,120 @@ func keep_stack_caller_frame
         check   sp, 72
 endfunc keep_stack_caller_frame
 
+// The cases below move the stack pointer. They keep x29 at the saved
+// pair, 16 bytes below the frame's top, and end like `check`, on the
+// slot at [x29, #off].
+        .macro checkfp off
+        ldur    w9, [x29, #\off]
+        cmp     w9, #3
+        b.ne    9f
+        mov     w0, #1
+        sub     sp, x29, #48
+        ldp     x29, x30, [sp, #48]
+        add     sp, sp, #64
+        ret
+9:      mov     w0, #2
+        sub     sp, x29, #48
+        ldp     x29, x30, [sp, #48]
+        add     sp, sp, #64
+        ret
+        .endm
+
+// The stack pointer goes down in a loop (alloca), so at the loop's start
+// it is one of several values. The slot is above all of them, and above
+// what the store through the new stack pointer writes.
+func opaque_stack_alloca_loop
+        enter
+        add     x29, sp, #48
+        mov     w8, #3
+        stur    w8, [x29, #-40]
+1:      sub     sp, sp, #16
+        str     x1, [sp]
+        subs    w0, w0, #1
+        b.ne    1b
+        checkfp -40
+endfunc opaque_stack_alloca_loop
+
+// On one of the two ways into the join the stack pointer is above the
+// slot, where a signal handler may write.
+func keep_stack_sp_two_ways
+        enter
+        add     x29, sp, #48
+        cbz     w0, 1f
+        add     sp, sp, #32
+        b       2f
+1:      sub     sp, sp, #16
+2:      mov     w8, #3
+        stur    w8, [x29, #-40]
+        checkfp -40
+endfunc keep_stack_sp_two_ways
+
+// After the join the stack pointer goes up by 32, above the slot.
+func keep_stack_sp_offset
+        enter
+        add     x29, sp, #48
+        cbz     w0, 1f
+        sub     sp, sp, #16
+1:      mov     w8, #3
+        stur    w8, [x29, #-40]
+        add     sp, sp, #32
+        checkfp -40
+endfunc keep_stack_sp_offset
+
+// The store through the stack pointer writes the slot on one of the two
+// ways into the join ([sp, #8] is [x29, #-40] if w0 is 0).
+func keep_stack_sp_store
+        enter
+        add     x29, sp, #48
+        mov     w8, #3
+        stur    w8, [x29, #-40]
+        cbz     w0, 1f
+        sub     sp, sp, #16
+1:      mov     w9, #5
+        str     w9, [sp, #8]
+        checkfp -40
+endfunc keep_stack_sp_store
+
+// The third way into the join goes through more blocks, so it is seen
+// after the block of the join has run; on it the stack pointer is above
+// the slot.
+func keep_stack_sp_late_way
+        enter
+        add     x29, sp, #48
+        cmp     w0, #1
+        b.eq    1f
+        b.hi    2f
+        sub     sp, sp, #16
+        b       6f
+1:      sub     sp, sp, #32
+        b       6f
+2:      add     sp, sp, #16
+        b       3f
+3:      nop
+        b       4f
+4:      nop
+        b       5f
+5:      nop
+6:      mov     w8, #3
+        stur    w8, [x29, #-40]
+        b       7f
+7:      checkfp -40
+endfunc keep_stack_sp_late_way
+
+// Each trip of the loop frees 16 bytes: from the second on, the stack
+// pointer is above the slot.
+func keep_stack_sp_rises
+        enter
+        add     x29, sp, #48
+        sub     sp, sp, #32
+        mov     w8, #3
+        stur    w8, [x29, #-64]
+1:      add     sp, sp, #16
+        subs    w0, w0, #1
+        b.ne    1b
+        checkfp -64
+endfunc keep_stack_sp_rises
+
         .bss
 // Not exported, so their addresses are constant offsets from the code.
         .hidden hvar

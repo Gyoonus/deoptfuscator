@@ -25,7 +25,12 @@ on any case, and their mutations are expected to patch nothing:
   stack-unknown-edge: that needs a jump table or code angr cannot run);
   a value made at a block cannot reach that block's entry on every way in
   (stack-made-here: the first way in to be merged comes from outside the
-  loop, as for registers).
+  loop, as for registers); the ways into a block cannot have stack
+  pointers in two frames and a slot (stack-bound-other-frame: a slot's
+  address is an offset from one frame's start, which no register holds
+  on the way in from the other function). The limit on how often a bound
+  rises (RAISES in stack.py) has no mutation: it is not a soundness rule,
+  and without it keep_stack_sp_rises would not end.
 - ARM64, jumps: angr resolves none of the jumps of the cases, so relying
   on what it resolves changes nothing (jump-trust-angr; on x86-64 it
   reads a table in .data as the file has it).
@@ -198,13 +203,56 @@ MUTATIONS = {
     "stack-below-sp": [("stack",
                         ("        if s.globals[\"escaped\"] or not "
                          "s.globals[\"slots\"]:\n            return\n"
-                         "        sp = split(s.regs.sp)"),
-                        "        return\n        sp = split(s.regs.sp)")],
+                         "        top = self.upper(s.regs.sp)"),
+                        ("        return\n"
+                         "        top = self.upper(s.regs.sp)"))],
     "stack-unknown-offset": [("stack",
-                              ("        elif self.derived(address):\n"
-                               "            self._kill(s, list(slots))"),
-                              ("        elif self.derived(address):\n"
-                               "            self._kill(s, [])"))],
+                              ("                           if top is None "
+                               "or k[0] != top[0]\n"
+                               "                           or k[1] < "
+                               "top[1] + n])"),
+                              ("                           if top is not "
+                               "None and (k[0] != top[0]\n"
+                               "                           or k[1] < "
+                               "top[1] + n)])"))],
+    # A merged stack pointer (its bound). The slots below it kept; a store
+    # at an address with a bound reaching no slot, or only those below
+    # its first byte; the bound of the stack pointer plus a constant taken
+    # for that of the stack pointer; the lowest of the ways in instead of
+    # the highest; the blocks that read a bound not run again when it
+    # rises.
+    "stack-bound-below-sp": [("stack",
+                              "        top = self.upper(s.regs.sp)\n",
+                              ("        top = self.upper(s.regs.sp)\n"
+                               "        if top is not None and "
+                               "split(s.regs.sp)[0] not in self.bases:\n"
+                               "            return\n"))],
+    "stack-bound-store": [("stack",
+                           ("                           if top is None "
+                            "or k[0] != top[0]\n"
+                            "                           or k[1] < "
+                            "top[1] + n])"),
+                           "                           if top is None])")],
+    "stack-bound-store-size": [("stack",
+                                "or k[1] < top[1] + n])",
+                                "or k[1] < top[1]])")],
+    "stack-bound-no-offset": [("stack",
+                               ("        return None if bound is None else "
+                                "(bound[0], bound[1] + off)"),
+                               "        return bound")],
+    "stack-bound-lowest": [("stack",
+                            ("        elif bound[1] <= old[1]:\n"
+                             "            return False\n"),
+                            ("        elif True:\n"
+                             "            self.bounds[name] = (old[0], "
+                             "min(old[1], bound[1]))\n"
+                             "            return False\n"))],
+    "stack-bound-no-rerun": [("propagate",
+                              ("            self.rerun |= self.frames."
+                               "readers.get(\n"
+                               "                f\"fphi_{node.addr:x}_"
+                               "{self.sp}\", set())\n"),
+                              "            pass\n")],
     # Slots above the frame (the caller's).
     "stack-track-above": [
         ("stack",
@@ -297,6 +345,10 @@ MUTATIONS = {
     "stack-made-here": [("propagate",
                          "if v.depth > MAX_DEPTH or made_here(v) else v)",
                          "if v.depth > MAX_DEPTH else v)")],
+    "stack-bound-other-frame": [("stack",
+                                 ("        if bound is None or bound[0] != "
+                                  "old[0]:\n"),
+                                 "        if bound is None:\n")],
     # The fold. A load symbol's address kept from an earlier way into its
     # block; a jump to any function angr makes taken for a tail call.
     "load-address-stale": [("propagate",

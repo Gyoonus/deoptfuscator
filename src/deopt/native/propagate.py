@@ -53,6 +53,7 @@ class Propagator:
         self.frames = Frames(self.sp, self.arch.callee_saved)
         self.slots = {}
         self.escaped = {}
+        self.rerun = set()  # blocks that read a bound that rose since
         # Blocks where a frame starts: function starts entered with a new
         # frame (the target of a call, or a function symbol).
         obj = proj.loader.main_object
@@ -167,6 +168,12 @@ class Propagator:
                               derived(cur[r.name]) or derived(v))
             new[r.name] = v
         new = self._known_op(node.addr, new)
+        # The stack pointer on this way in, were it merged here (stack.py).
+        v = incoming[self.sp]
+        if self.frames.cover(f"fphi_{node.addr:x}_{self.sp}",
+                             None if v is TOP else v):
+            self.rerun |= self.frames.readers.get(
+                f"fphi_{node.addr:x}_{self.sp}", set())
 
         def phi(prefix, key, size):
             return Frames.phi_symbol(prefix, node.addr, key, size)
@@ -216,9 +223,12 @@ class Propagator:
                     self.frames.bases.add(f"phi_{n.addr:x}_{self.sp}")
                 work.append(n)
         queued = {n.addr for n in work}
+        ran = {}
         while work:
             n = work.pop(0)
             queued.discard(n.addr)
+            ran[n.addr] = n
+            self.frames.reading = n.addr
             succs = self._step(n)
             out = {}
             if succs is not None:
@@ -262,6 +272,11 @@ class Propagator:
                         and m.addr not in queued):
                     work.append(m)
                     queued.add(m.addr)
+            for a in sorted(self.rerun - queued):
+                work.append(ran[a])
+                queued.add(a)
+            self.rerun.clear()
+        self.frames.reading = None
 
     def sides(self, node, target):
         """Feasible sides of node's branch, or None if not analysed."""

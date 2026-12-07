@@ -296,8 +296,9 @@ take cannot be taken in any real run. Two provers share the work:
   in the frame has left the function's registers and frame (stored
   elsewhere or passed to a call). They are dropped at calls (the callee
   may write its stack arguments), below the stack pointer, and at a store
-  at an unknown offset in the frame
-  ([stack.py](src/deopt/native/stack.py)).
+  at an unknown offset in the frame. Where a loop moves the stack pointer
+  (`alloca`), the prover knows only how high it may be, and keeps the
+  slots above that ([stack.py](src/deopt/native/stack.py)).
 
 Each proven branch makes code unreachable, and that can make more branches
 provable. The tool repeats until nothing changes. It also folds branches
@@ -341,7 +342,8 @@ The proofs rest on these assumptions, which are repeated in every report:
   stack pointer in use and to use no value left in memory they have not
   written as a pointer, and callees to use callee-saved registers only to
   restore them and to keep no address in the caller's frame that it did
-  not pass to them (such as that of a stack argument) after they return;
+  not pass to them (such as that of a stack argument) after they return.
+  A frame does not wrap around the address space;
 - a call through the PLT to a function the library defines reads x8 (the
   indirect result register) or al (the vector count of a variadic call)
   only if the library's definition does: a definition that interposes it

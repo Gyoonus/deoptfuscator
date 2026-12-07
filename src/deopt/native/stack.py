@@ -19,6 +19,17 @@ prover does not follow:
 - at a store whose address is in the frame but not at a known offset (a
   local array indexed by a register), all of them.
 
+A stack pointer that differs between the ways into a block (a loop that
+allocates: `alloca`, or the blocks an obfuscator splits a function's start
+into) is a merged value, fphi_<block>_<sp>, at no known offset. It has a
+bound: the highest offset from the frame's start of the values merged, so
+far (`Frames.bounds`). A stack pointer, or the address of a store, that is
+such a symbol plus a constant is at most that far up, so the slots above
+it stay: those at or above the stack pointer's bound, and those above the
+last byte the store may write. The other registers that are merged have
+no bound. This needs the frame not to wrap around the address space: an
+address in it is the frame's start plus a signed offset.
+
 This is sound only while no address in the frame exists outside the
 function's registers and slots: otherwise another thread, a signal handler
 or a callee may write the frame through it, and a load from memory may
@@ -51,6 +62,7 @@ from angr import claripy
 from .common import same
 
 FRAME_PREFIXES = ("fphi_", "fld_")
+RAISES = 8  # times the bound of a merged stack pointer may rise
 MASK = (1 << 64) - 1
 
 
@@ -94,6 +106,30 @@ class Frames:
         self.sp = sp                    # angr name of the stack pointer
         self.callee_saved = callee_saved
         self.bases = set()              # stack pointer symbols of frames
+        # Merged stack pointer symbol -> (base, offset): its value is at
+        # most base + offset; None if not known. A bound only rises while
+        # the propagation runs, and then the blocks that read it run
+        # again: `readers` (symbol -> blocks), filled while `reading` is
+        # the block being run.
+        self.bounds = {}
+        self.raised = {}                # symbol -> times its bound rose
+        self.readers = {}
+        self.reading = None
+
+    def upper(self, e):
+        """(base, offset) if e is at most base + offset, for the stack
+        pointer at a function start `base`: e is that plus a constant, or
+        a merged stack pointer with a bound plus a constant."""
+        loc = split(e)
+        if loc is None:
+            return None
+        sym, off = loc
+        if sym in self.bases:
+            return loc
+        if self.reading is not None:
+            self.readers.setdefault(sym, set()).add(self.reading)
+        bound = self.bounds.get(sym)
+        return None if bound is None else (bound[0], bound[1] + off)
 
     def derived(self, v):
         """v may be an address in a frame."""
@@ -166,7 +202,12 @@ class Frames:
             slots[(base, off)] = data
             s.globals["slots"] = slots
         elif self.derived(address):
-            self._kill(s, list(slots))
+            # Somewhere in a frame: every slot the store may reach, which
+            # is every one unless the address has a bound.
+            top = self.upper(address)
+            self._kill(s, [k for k in slots
+                           if top is None or k[0] != top[0]
+                           or k[1] < top[1] + n])
             if derived:
                 self._escape(s)
         elif derived:
@@ -205,12 +246,36 @@ class Frames:
         return symbol("ld_")
 
     def below_sp(self, s):
-        """Kill the slots below the stack pointer."""
+        """Kill the slots that may be below the stack pointer."""
         if s.globals["escaped"] or not s.globals["slots"]:
             return
-        sp = split(s.regs.sp)
+        top = self.upper(s.regs.sp)
         self._kill(s, [k for k in s.globals["slots"]
-                       if sp is None or k[0] != sp[0] or k[1] < sp[1]])
+                       if top is None or k[0] != top[0] or k[1] < top[1]])
+
+    def cover(self, name, value):
+        """Raise the bound of the merged stack pointer `name` so that it
+        covers value, one of the values merged (None: unknown). True if
+        the bound of a symbol that has one changed."""
+        bound = None if value is None else self.upper(value)
+        if name not in self.bounds:
+            self.bounds[name] = bound
+            self.raised[name] = 0
+            return False
+        old = self.bounds[name]
+        if old is None:
+            return False
+        if bound is None or bound[0] != old[0]:
+            self.bounds[name] = None
+        elif bound[1] <= old[1]:
+            return False
+        else:
+            # A loop that frees more than it allocates would raise the
+            # bound for ever.
+            self.raised[name] += 1
+            self.bounds[name] = ((old[0], bound[1])
+                                 if self.raised[name] <= RAISES else None)
+        return True
 
     def call_escapes(self, values, slots):
         """True if the frame escapes at a call made with these register

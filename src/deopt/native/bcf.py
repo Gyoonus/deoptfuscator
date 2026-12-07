@@ -65,7 +65,9 @@ STACK = (
     "as a pointer, and when its callees use the callee-saved registers "
     "only to restore them and keep no address in its frame that it did "
     "not pass to them (such as that of a stack argument) after they "
-    "return.")
+    "return. A frame does not wrap around the address space: an address "
+    "in it is the stack pointer at the function's start plus a signed "
+    "offset, also after a loop that moves the stack pointer.")
 
 
 def assumptions(arch):

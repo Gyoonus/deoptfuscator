@@ -60,7 +60,8 @@ FOLDS = {
                "fold_inc_keeps_carry", "fold_call_reads_al"},
 }
 STACK = {"opaque_stack_spill", "opaque_stack_other_memory",
-         "opaque_stack_frame_pointer", "opaque_stack_slot_part"}
+         "opaque_stack_frame_pointer", "opaque_stack_slot_part",
+         "opaque_stack_alloca_loop"}
 
 
 # The functions of the jump cases with a branch to patch, and those with
