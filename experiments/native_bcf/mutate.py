@@ -16,7 +16,7 @@ expected to patch nothing:
   reads al; the flags are one unit (trap-allowed, partial-as-write,
   partial-side-ignored, partial-keeps-value, narrow-one-byte,
   narrow-high, proto-no-al, cond-reads-zf, carry-passes-any,
-  inc-writes-cf, thunk-other-ignored).
+  inc-writes-cf, thunk-other-ignored, call-reads-ah).
 - Both: no instruction the fold allows on a skipped side writes a vector
   register (proto-no-vector); keep_libc_vector_argument in fold.S is
   there for when one does.
@@ -162,6 +162,12 @@ MUTATIONS = {
                                "set(self.args[:2]) | self.variadic_reads"))],
     "proto-no-al": [("arch", "set(self.args) | self.variadic_reads",
                      "set(self.args)")],
+    # A call taken to read the rest of rax but not al (x86-64).
+    "call-reads-ah": [("arch",
+                       ('    call_reads = frozenset({"rdi", "rsi", "rdx", '
+                        '"rcx", "r8", "r9", "al",'),
+                       ('    call_reads = frozenset({"rdi", "rsi", "rdx", '
+                        '"rcx", "r8", "r9", "ah",'))],
     "proto-no-vector": [
         ("arch",
          ('    prototype_base = frozenset({"x18", "sp"} | {f"v{i}" for i in '

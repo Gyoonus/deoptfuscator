@@ -8,8 +8,9 @@ which ones a callee or a caller may read).
 
 Register names in the sets below are canonical: one name per register,
 whatever part of it an instruction uses (x0 for w0, v0 for q0/d0/s0, rax
-for eax/al/ah). Liveness follows the registers byte by byte (their VEX
-offsets, see Arch.bytes_of) and the flags as Arch.flag_units.
+for eax/al/ah), but for a part that a set holds alone (al: a call reads al,
+not the rest of rax). Liveness follows the registers byte by byte (their
+VEX offsets, see Arch.bytes_of) and the flags as Arch.flag_units.
 """
 
 from types import MappingProxyType
@@ -53,6 +54,7 @@ class Arch:
         self.canon = {}   # any register name (angr, capstone) -> canonical
         self.thunk = {}   # FLAGS name -> VEX offset
         bytes_of = {}     # canonical name -> its VEX byte offsets
+        parts = {}        # name of part of a register (al) -> its bytes
         for r in arch.register_list:
             if not r.size:
                 continue
@@ -66,7 +68,13 @@ class Arch:
             for n in (r.name, *r.alias_names,
                       *(s[0] for s in r.subregisters)):
                 self.canon.setdefault(n, name)
+            for n, off, size in r.subregisters:
+                parts.setdefault(n, frozenset(range(r.vex_offset + off,
+                                                    r.vex_offset + off
+                                                    + size)))
         self.bytes_of = {n: frozenset(b) for n, b in bytes_of.items()}
+        for n, b in parts.items():
+            self.bytes_of.setdefault(n, b)
         self.thunk_offsets = frozenset(self.thunk.values())
 
     def rename(self, name):
@@ -245,18 +253,19 @@ class Amd64(Arch):
     callee_saved = frozenset({"rbx", "rbp", "r12", "r13", "r14", "r15",
                               "rsp"})
     # Arguments, al (the number of vector registers a variadic call
-    # passes), r10 (static chain), the direction flag and fs (TLS).
-    call_reads = frozenset({"rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax",
+    # passes; not the rest of rax), r10 (static chain), the direction flag
+    # and fs (TLS).
+    call_reads = frozenset({"rdi", "rsi", "rdx", "rcx", "r8", "r9", "al",
                             "r10", "rsp", "d", "fs"}
                            | {f"zmm{i}" for i in range(8)})
     ret_reads = frozenset({"rax", "rdx", "zmm0", "zmm1", "rbx", "rbp",
                            "r12", "r13", "r14", "r15", "rsp", "d", "fs"})
     # al is read only by a variadic function.
-    by_definition = frozenset({"rax"})
+    by_definition = frozenset({"al"})
     args = ("rdi", "rsi", "rdx", "rcx", "r8", "r9")
     prototype_base = frozenset({"rsp", "d", "fs"}
                                | {f"zmm{i}" for i in range(8)})
-    variadic_reads = frozenset({"rax"})
+    variadic_reads = frozenset({"al"})
     # No store, cannot trap (no division). A memory operand is a load,
     # allowed only where it cannot fault (liveness.py).
     pure = frozenset({

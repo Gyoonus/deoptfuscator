@@ -167,8 +167,8 @@ class Liveness:
 
     @functools.cache  # noqa: B019
     def units(self, names):
-        """The units of the registers (canonical names) in names: their
-        bytes."""
+        """The units of the registers in names (canonical names, or names
+        of parts of registers such as al): their bytes."""
         return frozenset().union(*(self.arch.bytes_of.get(n, ())
                                    for n in names))
 

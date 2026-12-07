@@ -437,6 +437,34 @@ func keep_flags_shift
         ret
 endfunc keep_flags_shift
 
+// A call reads al (the number of vector registers of a variadic call),
+// not the rest of rax: rax is written on one side, al is written on both
+// paths before the call, and rax is written again after it.
+func fold_call_reads_al
+        push    rbx
+        cmp     edi, 10
+        jl      1f
+        mov     eax, edi
+        imul    eax, edi
+1:      mov     al, 0
+        call    ext_call
+        mov     eax, 0
+        pop     rbx
+        ret
+endfunc fold_call_reads_al
+
+// al alone is written on one side, and the call reads it.
+func keep_call_argument_al
+        push    rbx
+        cmp     edi, 10
+        jl      1f
+        mov     al, 3
+1:      call    ext_call
+        mov     eax, 0
+        pop     rbx
+        ret
+endfunc keep_call_argument_al
+
         .bss
         .globl  gvar
         .type   gvar, @object
