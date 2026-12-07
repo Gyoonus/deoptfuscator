@@ -37,6 +37,8 @@ All notable changes to this project are documented here. The format follows
 - README: links the project page.
 - README: the server is listed in the MCP Registry
   (`io.github.Gyoonus/deoptfuscator`, from v2.1.1).
+- README and project page: link the server's listing on
+  [Glama](https://glama.ai/mcp/servers/Gyoonus/deoptfuscator).
 
 ## [v2.1.1] - 2026-12-06
 

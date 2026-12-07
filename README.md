@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Gyoonus/deoptfuscator)](https://github.com/Gyoonus/deoptfuscator/releases/latest)
+[![Gyoonus/deoptfuscator MCP server](https://glama.ai/mcp/servers/Gyoonus/deoptfuscator/badges/score.svg)](https://glama.ai/mcp/servers/Gyoonus/deoptfuscator)
 
 **Sound deobfuscation for AI agents.**
 
