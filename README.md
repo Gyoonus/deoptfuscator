@@ -378,8 +378,9 @@ statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 On ARM64 it patched 1,289 branches: 727 proven by propagation, 16 by paths,
 265 with the same destination on both sides and 281 with a dead
 computation on one side. On x86-64 it patched 1,145: 640 by propagation,
-10 by paths and 495 with a dead computation. It took 662 s (ARM64) and
-1,067 s (x86-64) on a 2.3 GHz Xeon whose four cores other runs shared.
+10 by paths and 495 with a dead computation. It took 904 s (ARM64) and
+1,576 s (x86-64, while two other runs shared the four cores) on a 2.1 GHz
+Xeon.
 
 How many of the obfuscator's branches are left? The pass reads two global
 variables in every predicate it inserts, and the program never reads them.

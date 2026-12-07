@@ -126,6 +126,12 @@ ARM64 has no partial register writes and writes its flags whole (they
 were run at `77e2f15`, which differs from `fdf122b` only in x86-64's
 register sets).
 
+Times for `fdf122b` on a 2.1 GHz Xeon (another machine): 904 s for the
+ARM64 O-LLVM build, alone, and 1,576 s for x86-64 while two other runs
+shared the four cores. The new liveness costs nothing measurable: under
+cProfile on the ARM64 O-LLVM build, `fdf122b` and `f112565` take 1,630 s
+and 1,623 s, and the fold's liveness about 4 s of either.
+
 Times for `f112565` on a 2.3 GHz Xeon while other runs shared its four
 cores: 662 s for the ARM64 O-LLVM build, 1,067 s for x86-64 and 507 s
 for Pluto. For `8570ef9`, on one core of the same machine: 685 s and
