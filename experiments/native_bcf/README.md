@@ -109,7 +109,20 @@ address (`adrp`) computed many blocks earlier. The ground truth carries
 only the addresses of the obfuscator's globals across blocks, not page
 addresses, so it loses the global (TODO: carry constants across blocks).
 On the plain builds the tool patches the same 14 (ARM64) and 10 (x86-64)
-branches in every version, all checked by hand.
+branches in every version of the first table, all checked by hand. With
+`6d9b972` it patches 12 on x86-64: the 2 more, `0x49c4` in
+`buffer_skip_whitespace` and `0x7e64` in `parse_object`, are the inlined
+`if (buffer->offset == buffer->length)` that follows the loop, reached
+when the loop left on a byte that is not whitespace. The loop goes on
+only while the offset is below the length, so the test never holds
+there (checked by hand on the disassembly). At `6d9b972` the tool also
+patches 15 clean branches of the x86-64 O-LLVM build (5 with `8570ef9`,
+not attributed to one change), 6 of the Pluto build and 15 of the ARM64
+O-LLVM build. The x86-64 ones are checked by hand too: 14 are inlined
+copies of the same test, in `parse_array`, `parse_object` and
+`cJSON_ParseWithLengthOpts`, and the other, `0xa381` in `get_object_item`,
+is a repeat of `cmp esi, edi`, reached only by jumps that are taken when
+the same compare found the two different (`je` never holds there).
 
 `fdf122b` follows register bytes and the x86-64 flags in the fold's
 liveness, and reads only al, not the rest of rax, at x86-64 calls (see
@@ -137,6 +150,38 @@ cores: 662 s for the ARM64 O-LLVM build, 1,067 s for x86-64 and 507 s
 for Pluto. For `8570ef9`, on one core of the same machine: 685 s and
 1,177 s; 682 s for Pluto with other runs. (Earlier versions: 654 s and
 515 s on one core of a 2.1 GHz Xeon.)
+
+### Since `fdf122b`
+
+Three changes came after: every indirect jump is checked and constant
+selects are patched (`2c5893a`), and a merged stack pointer and a merged
+pointer in a slot get a bound (`2824b96`, `6d9b972`); see "Indirect jumps,
+selects and stack bounds" below. Measured at `6d9b972`. `3df7ca4` only
+adds the report of the kept selects; its patches were compared instruction
+by instruction with those of `6d9b972` on the four CTF binaries and on the
+`bcf-sub` build below, and are the same.
+
+| Build | Version | Tainted left | Removed | Branches after | Patched branches | Patched selects |
+|---|---|---:|---:|---:|---:|---:|
+| ARM64 O-LLVM | `6d9b972` | **1** of 1,275 | **99.9%** | **557** | 1,289 | 23 |
+| ARM64 Pluto | `6d9b972` | **18** of 2,352 | **99.2%** | **487** | 2,342 | 735 |
+| x86-64 O-LLVM | `fdf122b` | 170 of 1,347 | 87.4% | 674 | 1,145 | 0 |
+| x86-64 O-LLVM | `a2f2091` | 160 of 1,347 | 88.1% | 658 | 1,165 | 0 |
+| x86-64 O-LLVM | `6d9b972` | **155** of 1,347 | **88.5%** | **653** | 1,170 | 0 |
+
+Self-loops (`b .`, `jmp .`) reachable from the symbols: 210 before and 0
+after on ARM64 O-LLVM, 208 before and 5 after on x86-64 (11 with
+`fdf122b`); instructions after: 7,916 and 8,110. The tool took 421 s
+(ARM64 O-LLVM), 516 s (Pluto) and 1,186 s (x86-64), with up to four runs
+sharing four cores.
+
+On x86-64, the 10 fewer branches left between `fdf122b` and `a2f2091` are
+not attributed to one of the changes in between (they were not run
+apart). The 5 fewer since are in `parse_string`, after the bound on a
+pointer in a slot, and the ground truth labels all 5 as the obfuscator's.
+The selects
+patched on ARM64 are described in "Selects" below; the 5 selects of the
+x86-64 build are not the obfuscator's and all stay.
 
 What keeps the branches that are left (`fdf122b`, ground truth of
 `6276158`):
@@ -222,6 +267,227 @@ to. `tests/fixtures/native/cases/fold.S` (and `fold_x86_64.S` since the
 x86-64 port) has a `keep_*` case for each of these rules; each one fails
 if its rule is removed from the code, which [mutate.py](mutate.py)
 checks by removing the rules one at a time.
+
+## Indirect jumps, selects and stack bounds (`61b9875` to `6d9b972`)
+
+### Indirect jumps
+
+On libyaml, built without any obfuscation (see "Other libraries"), the tool
+patched two branches that are not constant: `0x26a20` and `0x26d84`, in
+`yaml_parser_fetch_flow_scalar`. In a double-quoted string they go the
+other way on the path of a `\x` escape (found by reading the
+disassembly). The function picks the escape through a `switch` that the
+compiler made a table of 16-bit offsets (`adr`, `ldrh`, `add … lsl #2`,
+`br`). angr does not resolve that kind of jump, and it started a function
+of its own at the table's base, with the cases in it. The tool treated
+"a function with an unresolved jump" as code that may be entered anywhere
+and proved nothing in it, but those blocks were, for angr, in another
+function, and one case enters a block with a value that the provers never
+saw.
+
+`61b9875` gave up everything between the entry before an unresolved jump
+and the next entry (function symbols and targets of direct calls). That
+left the tool relying on angr for the jumps it does resolve, and angr
+reads a table in writable memory as the file has it, looks only a few
+blocks back for the bound of an index, and makes functions of cases. So
+`2c5893a` stopped trusting angr's targets: they are a hint, and every
+indirect jump outside the PLT is checked (`jumps.py`, `PathProver.targets`).
+The path prover lists where a jump goes, running the paths that end at it
+with loads that return what the file fixes (`StaticMemory`):
+
+- a constant;
+- an entry of a table in memory the program cannot write, when the guards
+  along every path bound the index;
+- the pointer that the dynamic linker stores in a GOT slot: the address of a
+  symbol, which is a function's start.
+
+The jumps are checked again on the graph that has all the edges found so
+far, until nothing is added. On that final graph, take an execution and
+the first time it leaves the graph: only an indirect jump can do that
+(calls enter functions, which are roots, and returns follow calls). Until
+then it followed the graph, so it is one of those that the provers covered
+when they listed the targets of that jump on that graph; the target is
+listed and its edge is in the graph. A target that is not the start of a
+block (a case that the case before it falls into) makes the CFG be built
+again with the targets given to angr, at most 4 times; then the jump is
+given up. Code that a given-up jump may reach is found by address, between
+the entries that are surely functions (function symbols, `.eh_frame`,
+targets of direct calls), and no branch or select there is proven.
+Liveness (the fold) had the same hole, a jump to any function angr found
+counted as a tail call; now only a surely-function entry or a PLT stub does.
+
+Cases: `cases/jumps.S` and `cases/jumps_x86_64.S` (a table in writable
+memory, a jump into the middle of a block, a table of functions, chains of
+tables that need the checks and the builds repeated, branches that must be
+proven next to a jump). angr no longer enumerates up to 256 values of each
+symbolic jump target (`NO_SYMBOLIC_JUMP_RESOLUTION`); the prover asks for
+a range first, and `libjumps.so` takes 8 s instead of 125 s.
+
+### Selects
+
+A flattened function's bogus control flow ends in a select of the next
+state (`csel` and its family on ARM64, `cmovcc` between registers on
+x86-64) where a non-flattened one has a branch. A select whose condition
+is proven constant, by propagation or on every path, is patched into the
+move it always is: the proof asks whether the destination can take each
+operand, with the operands replaced by two distinct values; the test
+checks every such patch against the select with VEX. A select from memory
+or of 16 bits is left alone. The report lists the selects that were not
+patched, with the reason (`kept_selects`), as it lists the branches.
+
+The ground truth labels selects (`c0a1a86`): a select has the taint of the
+flags where it stands. By that label, all 23 selects patched on the ARM64
+O-LLVM build of cJSON are the obfuscator's, and 731 of the 735 patched on
+the Pluto build; the other 4 are labelled clean, but they depend on the
+global through a page address, which the ground truth loses (as for
+`parse_hex4` above), so they are the obfuscator's too. The tainted selects
+that stay are `cset`s of `y < 10`, which is not constant: 6 of 29 on the
+ARM64 O-LLVM build, 85 of 816 on Pluto, and 103 of 360 on the
+substitution variant below (all `cset`; 27 more are in code that is
+unreachable once the proven branches are patched). It is the other half of
+the predicate that is constant, and the consumers of those `cset`s are
+patched. The x86-64 build has 5 selects, none the obfuscator's.
+
+### Stack bounds
+
+Where the ways into a block have different stack pointers, the propagation
+prover merges them into a symbol at no known offset, and every stack slot
+was dropped from there on. An obfuscator's bogus control flow on a
+function's first block moves the allocas out of it, and flattening then
+puts them in the dispatcher's loop, so this is the common case in code
+built without optimization (hardCpp, Reverse-ezre: see "CTF challenges").
+A merged stack pointer now has a bound, the highest offset from the
+frame's start of the values merged so far; the slots at or above the
+bound stay, and a store at such a symbol plus a constant drops only the
+slots up to its last byte. A bound only rises; the blocks that read it run
+again when it does, and after 8 rises it is given up (a loop that frees
+more than it allocates). `6d9b972` does the same for a pointer kept in a
+slot: the merged value gets a bound covering only the ways that are frame
+addresses (an argument or a number is left out, as frame addresses come
+only from the stack pointer's symbol), every place that makes such a
+symbol covers the values it takes, and a load through an address with a
+bound reads only the slots that start below the bound plus its size. The
+report states the one thing this needs: a frame does not wrap around the
+address space.
+
+Cases (both architectures, `cases/stack.S`, `cases/stack_x86_64.S`):
+`opaque_stack_alloca_loop` and five `keep_stack_sp_*` cases for the stack pointer (`two_ways`, `offset`, `store`, `late_way`, `rises`),
+`opaque_stack_ptr_slot_loop`, `_load` and `_plain_way`, and
+`keep_stack_ptr_slot_high`, `_load` and `_rises` for slot pointers;
+`mutate.py` removes each rule (12 mutations: `stack-bound-*`,
+`stack-slotphi-*` and `stack-load-*`) and each is caught on both
+instruction sets.
+
+## CTF challenges
+
+The cJSON builds are mine: I chose the compiler, the plugin and its
+options. To see what the tool does on code that someone else built, it
+ran on four binaries from public CTF repositories. Nothing was executed,
+for these or for anything else here; the tool only reads the files. All
+four are x86-64 and carry the compiler's identification string in
+`.comment` (the first three `Obfuscator-LLVM clang version 4.0.1`).
+
+| Binary | Source | SHA-256 | Obfuscation |
+|---|---|---|---|
+| `chall` of Reverse-ezre | [CTF-Archives/2023-qwbs7](https://github.com/CTF-Archives/2023-qwbs7) at `7d202ec`, release asset `Reverse-ezre.zip` (`6e2aab5d…693b05`) | `9cc3fa3e…253cf8` | flattening and bogus control flow, by the shape of the code; stripped |
+| `ezre` of Vanguard-ezre | the same repository, asset `Vanguard-ezre.zip` | `67f28afd…6c972` | flattening only |
+| `hardCpp` | [team-su/SUCTF-2019](https://github.com/team-su/SUCTF-2019) at `0fdb5ea`, `Rev/hardCpp/题目文件/hardCpp` | `beda580d…7141f6` | the repository's build note: `-mllvm -fla -mllvm -split_num=3 -mllvm -sub_loop=3 -mllvm -bcf` |
+| `polyre` | [berTrAM888/RoarCTF-Writeup-some-Source-Code](https://github.com/berTrAM888/RoarCTF-Writeup-some-Source-Code) at `748090b`, `Reverse/polyre/附件/polyre`; `.comment`: `Obfuscator-LLVM clang version 7.0.1 (https://github.com/heroims/obfuscator.git 66f7aab…)` | `90b54c2c…c75df6` | flattening and bogus control flow (the author's notes) |
+
+Results of `6d9b972` (`deoptfuscator deobfuscate-so`, no options):
+
+| Binary | Conditional branches | Conditional selects | Patched | Seconds |
+|---|---:|---:|---|---:|
+| Reverse-ezre `chall` | 212 | 90 | 2 branches, 58 selects | 118 |
+| Vanguard-ezre `ezre` | 110 | 34 | 4 branches | 54 |
+| `hardCpp` | 49 | 21 | 5 branches, 17 selects | 20 |
+| `polyre` | 106 | 36 | 5 branches, 30 selects | 60 |
+
+(Seconds with four runs sharing four cores. `3df7ca4`, which adds
+`kept_selects` to the report, patches the same instructions on `hardCpp`,
+`polyre`, `chall` and `ezre`; it was run on those four and on the
+hard-bcf-sub build below.)
+
+There is no ground truth for these: the globals the obfuscator reads are
+not named in a stripped file. What the table can be checked against is
+the shape of the predicate. O-LLVM's bogus control flow computes
+`y < 10 || x * (x - 1) % 2 == 0` and branches on it; in a file that is
+flattened too, the compiler leaves it ending in a `cmov` that picks the
+next state of the flattening, not in a branch. A script that is not in
+the repository (`predsel2.py`) takes every select that the report lists
+(patched, or kept with its reason) and asks whether an `or` and a `test
+r, 1` come in the 8 instructions before it. By that shape:
+
+| Binary | Predicate selects in the graph | Patched | Left | Not in the graph |
+|---|---:|---:|---|---|
+| Reverse-ezre | 59 | 58 | `0x1d74` (below) | `0x45b3` |
+| `hardCpp` | 17 | 17 | none | `0x400fe3` |
+| `polyre` | 30 | 30 | none | none |
+| Vanguard-ezre | 0 | 0 | | |
+
+"Not in the graph": the instruction has the predicate's shape, but no edge
+of angr's graph leads to its block, so the tool never saw it (and, as it
+patches only what it proved in the graph, it leaves it alone). The other
+selects pick the next state of the flattening, and the tool keeps them,
+as nothing says which way they go: 31 more in Reverse-ezre, 34 in
+Vanguard-ezre, 4 in `hardCpp` and 6 in `polyre`. The challenge author's
+own rule for `polyre` (after each read of the obfuscator's global, the
+next `jnz` is the predicate's branch, applied to selects too) finds the
+same 30; for `hardCpp` it finds 18, of which 3 are `je` that compare the
+dispatcher's state with a constant, which the rule mistakes for
+predicates (`0x401374`, `0x401546`, `0x401726`). The 11 branches
+patched are all in code that the toolchain adds
+(`deregister_tm_clones`, `register_tm_clones`, `__libc_csu_init`,
+`init`): the predicates of these files are selects, not branches, and the
+flattened functions are not simpler for it (that needs deflattening),
+but the bogus half of every predicate is now a plain move.
+
+Deflattening is the next step for these files. It needs an assumption
+that the tool does not make today: that the dispatcher's state variable
+takes only the values that the blocks assign.
+
+Two changes to the tool came from these binaries, each with its soundness
+cases (`cases/stack.S`, `cases/stack_x86_64.S`) and mutations:
+
+- `hardCpp` and Reverse-ezre are built without optimization. The
+  bogus control flow moves their `alloca`s from the first block into the
+  dispatcher's loop, so the stack pointer and the pointers kept in
+  slots are, in the blocks that read them, one of several values. Before
+  `2824b96` every slot was dropped there, and 3 of `hardCpp`'s 17
+  predicate selects stayed; before `6d9b972`, 2 of Reverse-ezre's. A
+  merged stack pointer, and a merged pointer in a slot, now have a bound:
+  the highest offset of the ways merged so far (see "Stack bounds"
+  above). The report states what that needs: a frame does not wrap
+  around the address space.
+- The predicate select that is left in Reverse-ezre, at `0x1d74`, is a
+  real limit. The function allocates an array with `alloca`, passes its
+  address to `memset` and to a callee, and reads the predicate's inputs
+  from the array afterwards. A frame address passed to a call is an
+  escape (the callee may write anywhere in the array), so the slots are
+  dropped, as they must be without knowing what the callee does. An
+  assumption that would unblock it (a callee writes only the objects its
+  arguments point to) is not made.
+
+How the binaries were found. The release assets of the events in
+[CTF-Archives](https://github.com/CTF-Archives) for 2023 to 2026 were
+searched, file by file and through nested archives (3 deep), for the
+identification strings of O-LLVM-family compilers (`Obfuscator-LLVM`,
+`ollvm`, `Hikari`, `goron`, `Armariris`, `Pluto`,
+`clang version 4.0.1`). 12 of the events had assets that could be
+downloaded; for the others no asset could be found or reached. Besides
+the two Qiangwang 2023 binaries, the hits were HikariCP (a Java
+connection pool) in the jars of Spring applications; `goron` in a
+Windows executable and in one x86-64 pwn binary (`bad_puppet`, not
+looked at further); and `oLLVM` in the `libark_jsruntime.so` of two
+HarmonyOS challenges, which is the ArkTS runtime, not the challenge's
+code. The two 2019 binaries are from public repositories of
+challenges whose notes say that they use O-LLVM.
+
+DEF CON: no challenge was found. The scan above is of Chinese-language
+events' archives, which are the ones on CTF-Archives; DEF CON's quals
+and finals files are on other hosts that this session could not reach.
+TODO: look at DEF CON quals and finals 2019 to 2024 where a host is
+reachable.
 
 ## Reproduce
 

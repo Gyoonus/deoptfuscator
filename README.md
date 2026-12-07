@@ -270,14 +270,20 @@ variables, each guarding a junk copy of a block. The tool needs angr:
 `pip install 'deoptfuscator[native]'`. For an app, unzip
 `lib/arm64-v8a/*.so` or `lib/x86_64/*.so` from the APK first.
 
-It changes only conditional branches. Each branch that it proves goes the
-same way for every possible input becomes an unconditional jump (always
-taken) or nops (never taken): on ARM64, a `b.cond`, `cbz`/`cbnz` or
-`tbz`/`tbnz` becomes `b` or `nop`; on x86-64, a `jcc` becomes a `jmp` of
-the same length or nops. Every other byte stays the same, so addresses do
+It changes only conditional branches and conditional selects. Each branch
+that it proves goes the same way for every possible input becomes an
+unconditional jump (always taken) or nops (never taken): on ARM64, a
+`b.cond`, `cbz`/`cbnz` or `tbz`/`tbnz` becomes `b` or `nop`; on x86-64, a
+`jcc` becomes a `jmp` of the same length or nops. Flattened code ends the
+obfuscator's predicates in a select of the next state instead of a
+branch (`csel` and its family on ARM64, `cmovcc` between registers on
+x86-64); a select whose condition it proves constant becomes the
+instruction it always is (on ARM64 a `mov`, `add`, `mvn` or `neg`; on
+x86-64 a `mov` or nops). Every other byte stays the same, so addresses do
 not move, and a disassembler that follows the branches no longer reaches
 the junk blocks. The code that computes the predicates stays in place,
-its result unused (TODO: check how Ghidra and IDA show it).
+its result unused (TODO: check how Ghidra and IDA show it). The tool does
+not undo flattening itself.
 
 How it proves a branch constant: angr executes the code symbolically, from
 a state that assumes nothing. Registers start unknown, a memory load
@@ -328,7 +334,13 @@ The proofs rest on these assumptions, which are repeated in every report:
 
 - code is entered only where angr can see a way in: function starts,
   addresses that code or data refer to, and blocks without a known
-  predecessor;
+  predecessor. Where a function jumps indirectly (a jump table, a tail
+  call through a pointer), angr's targets are not trusted: the tool lists
+  them itself (a constant, an entry of a table in read-only memory when
+  the guards bound the index, or the symbol a GOT slot is relocated to)
+  and checks them again on the graph that has them. A jump whose targets
+  it cannot list may land anywhere between the function entries before and
+  after it, and no branch there is proven;
 - on x86-64, instructions do not overlap (a block that overlaps another
   at a different instruction boundary is not patched);
 - calls follow the calling convention, AAPCS64 or the System V AMD64 ABI:
@@ -375,16 +387,16 @@ statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 
 | x86-64                    | plain build | with bogus control flow | after `deobfuscate-so` |
 |---------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches      |         577 |                   1,841 |                **674** |
-| instructions              |       4,123 |                  12,424 |                  8,133 |
-| junk self-loops (`jmp .`) |           0 |                     208 |                 **11** |
+| conditional branches      |         577 |                   1,841 |                **653** |
+| instructions              |       4,123 |                  12,424 |                  8,110 |
+| junk self-loops (`jmp .`) |           0 |                     208 |                  **5** |
 
-On ARM64 it patched 1,289 branches: 727 proven by propagation, 16 by paths,
-265 with the same destination on both sides and 281 with a dead
-computation on one side. On x86-64 it patched 1,145: 640 by propagation,
-10 by paths and 495 with a dead computation. It took 904 s (ARM64) and
-1,576 s (x86-64, while two other runs shared the four cores) on a 2.1 GHz
-Xeon.
+On ARM64 it patched 1,289 branches: 725 proven by propagation, 17 by paths,
+266 with the same destination on both sides and 281 with a dead
+computation on one side; and 23 selects (by propagation). On x86-64 it
+patched 1,170 branches: 653 by propagation, 16 by paths and 501 with a dead
+computation. It took 421 s (ARM64) and 1,186 s (x86-64), measured with up
+to four runs sharing four cores.
 
 How many of the obfuscator's branches are left? The pass reads two global
 variables in every predicate it inserts, and the program never reads them.
@@ -396,7 +408,7 @@ share code with the provers:
 |---|---:|---:|---:|
 | ARM64, O-LLVM (fixture) | 1,275 | 1 | 99.9% |
 | ARM64, Pluto (not a fixture yet) | 2,352 | 18 | 99.2% |
-| x86-64, O-LLVM (fixture) | 1,347 | 170 | 87.4% |
+| x86-64, O-LLVM (fixture) | 1,347 | 155 | 88.5% |
 
 The one left in the ARM64 O-LLVM build is a predicate whose computation
 writes x1, which then reaches a return: x1 may be part of the return
@@ -413,26 +425,29 @@ rcx, rdx and rsi (arguments) and al (the vector count of a variadic
 call), and lets a caller read rax and rdx after a return (the return
 value). On ARM64 the same computation lands mostly in w8–w15, and of
 those only x8 is ever passed to a callee.
-Of the 170: in 54 the next call goes through a function pointer (cJSON's
-allocator hooks), whose callee is unknown; in 37 a written register
-reaches a return of an exported function; in 23 another call may read
-it; in 6 rax is read after the two sides meet. In the other 50,
-neither side is only register writes: in 42 of them one side, or both,
+Of the 170 left at `fdf122b` (counted then; the 155 left now were not
+counted again, TODO): in 54 the next call goes through a function
+pointer (cJSON's allocator hooks), whose callee is unknown; in 37 a
+written register reaches a return of an exported function; in 23 another
+call may read it; in 6 rax is read after the two sides meet. In the other
+50, neither side is only register writes: in 42 of them one side, or both,
 runs another conditional branch before the sides meet. This README used
 to put those down to predicates spilled to the stack, from the few
 examined; following stack slots removed 4 of them (in
 `cJSON_ParseWithLengthOpts`), so most are kept by something else (TODO:
 find what).
 
-The tool patched 15 (ARM64 O-LLVM), 6 (Pluto) and 5 (x86-64) branches
+The tool patched 15 (ARM64 O-LLVM), 6 (Pluto) and 15 (x86-64) branches
 that the taint analysis labels the program's own; they are constant on
-every path, like those of the plain builds. One of the Pluto ones is the
+every path, like those of the plain builds (the x86-64 ones are mostly
+copies of the check after cJSON's whitespace loop, inlined, which never
+holds when the loop stops on a byte that is not whitespace). One of the Pluto ones is the
 obfuscator's, checked by hand (0x650f4 in `parse_hex4`): the taint
 analysis does not carry the page address that an `adrp` computes to a
 later block, so it loses the global read there (TODO: carry constants
 across blocks in the taint analysis).
 
-On the plain builds the tool patches 14 branches (ARM64) and 10 (x86-64).
+On the plain builds the tool patches 14 branches (ARM64) and 12 (x86-64).
 Each of them is constant on every path into it, for example a comparison
 that the code before it has already decided. They were checked by hand,
 and [tests/test_native.py](tests/test_native.py) pins those lists. In
@@ -475,15 +490,20 @@ changing the pass, re-running the script only recompiles the pass.
   (password `123456`) and is meant for analysis.
 * Native libraries (research prototype): ARM64 and x86-64 ELF only. Only
   bogus control flow is undone, not control-flow flattening, instruction
-  substitution or string encryption. Values kept on the stack are not
-  tracked, so code built at `-O0` keeps its predicates. On x86-64 more
-  predicates stay than on ARM64 (13.5% of O-LLVM's on cJSON, against
-  0.1%): the junk computation uses registers the calling convention
-  passes or returns, and more values are spilled to the stack (see
-  [Results on cJSON](#results-on-cjson)). Tested on O-LLVM's bogus control
-  flow on both, and Pluto's on ARM64; Hikari's, as ported for LLVM 18, is
-  already folded by the compiler at `-O2`. Predicates of other obfuscators
-  may not be proven. A library of a few thousand branches takes minutes.
+  substitution or string encryption: in a flattened binary the tool
+  patches the predicates (as selects of the next state) but the
+  dispatcher stays (3 CTF binaries with predicates, 105 of their 106
+  predicate selects: [experiments/native_bcf/](experiments/native_bcf/README.md#ctf-challenges)). Values kept on the stack are tracked only
+  in the function's own frame, at known offsets, and dropped at calls and
+  at a store at an unknown index, so a predicate whose inputs went through
+  such a slot stays. On x86-64 more predicates stay than on ARM64 (11.5%
+  of O-LLVM's on cJSON, against 0.1%): the junk computation uses registers
+  the calling convention passes or returns, and more values are spilled to
+  the stack (see [Results on cJSON](#results-on-cjson)). Tested on O-LLVM's
+  bogus control flow on both, and Pluto's on ARM64; Hikari's, as ported for
+  LLVM 18, is already folded by the compiler at `-O2`. Predicates of other
+  obfuscators may not be proven. A library of a few thousand branches takes
+  minutes.
 
 ## Publication
 

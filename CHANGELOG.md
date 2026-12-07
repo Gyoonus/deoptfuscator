@@ -66,6 +66,45 @@ All notable changes to this project are documented here. The format follows
   builds get the same patches as before. `cases/fold_x86_64.S` has three
   more folding cases and four more `keep_*` cases, and `mutate.py` a
   mutation for each new rule.
+- deobfuscate-so checks every indirect jump outside the PLT
+  (`src/deopt/native/jumps.py`). angr's targets are a hint: the path prover
+  lists where each jump goes (a constant, an entry of a table in memory the
+  program cannot write when the guards on every path bound the index, or a
+  GOT slot's symbol), the jumps are checked again on the graph that has all
+  the edges found so far until nothing is added, and the CFG is built again
+  (at most 4 times) with the targets of a jump that lands where angr starts
+  no block. Code that a jump with no list may reach is found by address,
+  between the entries that are surely functions, and no branch or select in
+  it is proven. This fixes two patches on libyaml, built without
+  obfuscation, that were not constant (a table of 16-bit offsets that angr
+  leaves open, and a function it makes of the table's base).
+  `cases/jumps.S` and `cases/jumps_x86_64.S` have the cases.
+- deobfuscate-so patches conditional selects (`csel` and its family on
+  ARM64, `cmovcc` between registers on x86-64) whose condition is proven
+  constant, into the move they always are. Flattened code ends the
+  obfuscator's predicates in a select of the next state instead of a
+  branch. The report lists the selects that were kept with the reason
+  (`kept_selects`), the tool's summary counts them, and the ground truth
+  and the scorer label them. On the cJSON build with Pluto's bogus control
+  flow it patches 735 selects (731 of them the obfuscator's, by the ground
+  truth; the other 4 depend on the global through a page address, which
+  the ground truth loses); on the ARM64 O-LLVM build, 23.
+  `cases/select.S` and `cases/select_x86_64.S`, and `test_native.py` checks
+  each patch against the select with VEX.
+- deobfuscate-so keeps a function's stack slots where the ways into a block
+  have different stack pointers, which is what bogus control flow and
+  flattening make of code built without optimization: a merged stack
+  pointer has a bound (the highest offset of the values merged so far) and
+  so does a merged pointer kept in a slot, and the slots above the bound
+  stay. The report states the assumption that a frame does not wrap around
+  the address space. On a 2019 challenge, SUCTF `hardCpp`, all 17 predicate
+  selects are patched (3 were not before), and on the 2023 Qiangwang
+  challenge `Reverse-ezre`, 58 of 59 (see experiments/native_bcf/README.md,
+  "CTF challenges").
+- experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
+  cJSON with substitution, flattening, a second round or Pluto's mixed
+  boolean-arithmetic, for ARM64, from pinned sources; the results are in
+  experiments/native_bcf/README.md.
 - `experiments/native_bcf/mutate.py` removes each rule of the
   dead-computation fold in turn and lists the `keep_*` cases that fail.
 - `experiments/native_bcf/`: a ground truth for O-LLVM-style builds (taint
