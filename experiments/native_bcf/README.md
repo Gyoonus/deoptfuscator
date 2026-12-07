@@ -88,16 +88,20 @@ x86-64 build (none of the ARM64 O-LLVM build). With it:
 | Build | Version | Tainted left | Removed | Branches after | Patched |
 |---|---|---:|---:|---:|---:|
 | ARM64 O-LLVM | `8570ef9` (standard C prototypes) | 1 of 1,275 | 99.9% | 557 | 1,289 |
-| ARM64 O-LLVM | `f112565` (stack slots) | **1** of 1,275 | **99.9%** | **557** | 1,289 |
+| ARM64 O-LLVM | `f112565` (stack slots) | 1 of 1,275 | 99.9% | 557 | 1,289 |
+| ARM64 O-LLVM | `fdf122b` (register bytes, flags) | **1** of 1,275 | **99.9%** | **557** | 1,289 |
 | ARM64 Pluto | `8570ef9` (standard C prototypes) | 22 of 2,352 | 99.1% | 492 | 2,337 |
-| ARM64 Pluto | `f112565` (stack slots) | **18** of 2,352 | **99.2%** | **487** | 2,342 |
+| ARM64 Pluto | `f112565` (stack slots) | 18 of 2,352 | 99.2% | 487 | 2,342 |
+| ARM64 Pluto | `fdf122b` (register bytes, flags) | **18** of 2,352 | **99.2%** | **487** | 2,342 |
 | x86-64 O-LLVM | `8570ef9` (standard C prototypes) | 183 of 1,347 | 86.4% | 687 | 1,132 |
-| x86-64 O-LLVM | `f112565` (stack slots) | **179** of 1,347 | **86.7%** | **683** | 1,136 |
+| x86-64 O-LLVM | `f112565` (stack slots) | 179 of 1,347 | 86.7% | 683 | 1,136 |
+| x86-64 O-LLVM | `fdf122b` (register bytes, flags) | **170** of 1,347 | **87.4%** | **674** | 1,145 |
 
 Branches of the program itself (clean) that the tool patched: 15 in the
 ARM64 O-LLVM build, 10 in the Pluto build and 5 in the x86-64 O-LLVM
 build, the same in every version of the first table. With the ground
-truth of `6276158`, the Pluto build has 5 (`8570ef9`) and 6 (`f112565`).
+truth of `6276158`, the Pluto build has 5 (`8570ef9`) and 6 (`f112565`,
+`fdf122b`).
 Each is sound like every patch (a proven constant or two equivalent
 sides). One of the 6 is the obfuscator's all the same, checked by hand:
 0x650f4 in `parse_hex4`, whose predicate reads a global through a page
@@ -107,13 +111,28 @@ addresses, so it loses the global (TODO: carry constants across blocks).
 On the plain builds the tool patches the same 14 (ARM64) and 10 (x86-64)
 branches in every version, all checked by hand.
 
+`fdf122b` follows register bytes and the x86-64 flags in the fold's
+liveness, and reads only al, not the rest of rax, at x86-64 calls (see
+CHANGELOG). On x86-64 it removes 9 more of the obfuscator's branches: 3
+where `setb` writes one byte of a register after the sides meet (rcx in
+`cJSON_GetArrayItem`, twice, and r8 in `cJSON_InsertItemInArray`), 4
+where `inc` or `dec` keeps CF after the sides meet (`minify_string`,
+`parse_array`, `parse_object`, `print_object`), and 2 where a call to
+`cJSON_Delete` could read only the upper bytes of rax (`parse_array`,
+`parse_object`). 7 branches that the path prover proved before are now
+folded first, hence 10 by paths instead of 17. The ARM64 builds get
+exactly the same patches as with `f112565`, compared branch by branch:
+ARM64 has no partial register writes and writes its flags whole (they
+were run at `77e2f15`, which differs from `fdf122b` only in x86-64's
+register sets).
+
 Times for `f112565` on a 2.3 GHz Xeon while other runs shared its four
 cores: 662 s for the ARM64 O-LLVM build, 1,067 s for x86-64 and 507 s
 for Pluto. For `8570ef9`, on one core of the same machine: 685 s and
 1,177 s; 682 s for Pluto with other runs. (Earlier versions: 654 s and
 515 s on one core of a 2.1 GHz Xeon.)
 
-What keeps the branches that are left (`f112565`, ground truth of
+What keeps the branches that are left (`fdf122b`, ground truth of
 `6276158`):
 
 - ARM64 O-LLVM, 1: the computation writes x1, which reaches a return,
@@ -127,7 +146,7 @@ What keeps the branches that are left (`f112565`, ground truth of
   unsound in general, proves all 8), or at a store into a local array at
   an index it does not know (1, in `parse_number`: the copy into
   `number_c_string`; that run does not prove it).
-- x86-64 O-LLVM, 179. The compiler puts the junk computation mostly in
+- x86-64 O-LLVM, 170. The compiler puts the junk computation mostly in
   ecx, edx, esi and eax, registers that the System V ABI passes to
   callees (rcx, rdx, rsi, al) or returns (rax, rdx); on ARM64 it uses
   w8-w15, and only x8 of those is passed. Counted with a diagnostic
@@ -138,16 +157,25 @@ What keeps the branches that are left (`f112565`, ground truth of
     read rcx and al;
   - 37: rax or rdx reaches a return of an exported function, whose return
     type the binary does not show;
-  - 21: another call may read a written register (mostly argument
-    registers at PLT calls to cJSON's own exported functions);
-  - 17: a written register is read after the sides meet, often by a
-    partial write such as `setb cl`, which keeps the rest of rcx;
+  - 23: another call may read a written register (mostly argument
+    registers at PLT calls to cJSON's own exported functions). 2 of them
+    were in the next group with `f112565`: `setb cl` writes the low byte
+    of rcx after the sides meet, and the upper bytes reach a PLT call to
+    `cJSON_DetachItemViaPointer` or `cJSON_ReplaceItemViaPointer`. Both
+    take two arguments, but rcx is an argument register, and an
+    interposing definition is assumed to match the library's only in
+    reading al;
+  - 6: rax, which the junk computation writes, is read after the sides
+    meet (by `test` or `add`). Not checked by hand: the path that reads
+    it may not run. With `f112565` this group had 17: the 9 removed
+    above and the 2 now in the previous group;
   - 50: neither side is only register writes. In 42, one side or both
     runs another conditional branch before the sides meet (20 both). In
     the other 8, each side has a store, a load that may fault, another
     instruction that does more than write registers (such as `pop`), or
     more than 16 instructions.
-  The first four are the same branches as with `8570ef9`. Of the 51 that
+  The first four groups hold the same branches as with `8570ef9`, but
+  for the 9 that `fdf122b` removed and the 2 it moved. Of the 51 that
   `8570ef9` left in the last group, this file said that the ones examined
   had the predicate spilled to the stack; following stack slots removed
   only 4 (in `cJSON_ParseWithLengthOpts`), and the ground truth added 3.

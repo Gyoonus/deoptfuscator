@@ -308,8 +308,10 @@ predicate once the other half is patched:
 - **Dead computation.** One side leads there directly, the other after a
   few instructions that only write registers, and nothing reads those
   registers afterwards. Liveness comes from angr's VEX lifting of each
-  instruction. Calls into the library are followed to see what they
-  read. A call through the PLT to a function the library defines is
+  instruction, byte by byte for registers and flag by flag for x86-64's
+  flags: `setb cl` writes one byte of rcx and leaves the other seven as
+  dead as they were, `test cl, cl` reads only that byte, and `inc` keeps
+  CF. Calls into the library are followed to see what they read. A call through the PLT to a function the library defines is
   checked against that definition for x8 (ARM64) or al (x86-64), and a
   call to a standard C function reads only the arguments of its
   prototype. A load may be skipped only if it cannot fault: from a
@@ -369,14 +371,14 @@ statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 
 | x86-64                    | plain build | with bogus control flow | after `deobfuscate-so` |
 |---------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches      |         577 |                   1,841 |                **683** |
-| instructions              |       4,123 |                  12,424 |                  8,182 |
+| conditional branches      |         577 |                   1,841 |                **674** |
+| instructions              |       4,123 |                  12,424 |                  8,133 |
 | junk self-loops (`jmp .`) |           0 |                     208 |                 **11** |
 
 On ARM64 it patched 1,289 branches: 727 proven by propagation, 16 by paths,
 265 with the same destination on both sides and 281 with a dead
-computation on one side. On x86-64 it patched 1,136: 640 by propagation,
-17 by paths and 479 with a dead computation. It took 662 s (ARM64) and
+computation on one side. On x86-64 it patched 1,145: 640 by propagation,
+10 by paths and 495 with a dead computation. It took 662 s (ARM64) and
 1,067 s (x86-64) on a 2.3 GHz Xeon whose four cores other runs shared.
 
 How many of the obfuscator's branches are left? The pass reads two global
@@ -389,7 +391,7 @@ share code with the provers:
 |---|---:|---:|---:|
 | ARM64, O-LLVM (fixture) | 1,275 | 1 | 99.9% |
 | ARM64, Pluto (not a fixture yet) | 2,352 | 18 | 99.2% |
-| x86-64, O-LLVM (fixture) | 1,347 | 179 | 86.7% |
+| x86-64, O-LLVM (fixture) | 1,347 | 170 | 87.4% |
 
 The one left in the ARM64 O-LLVM build is a predicate whose computation
 writes x1, which then reaches a return: x1 may be part of the return
@@ -406,11 +408,10 @@ rcx, rdx and rsi (arguments) and al (the vector count of a variadic
 call), and lets a caller read rax and rdx after a return (the return
 value). On ARM64 the same computation lands mostly in w8–w15, and of
 those only x8 is ever passed to a callee.
-Of the 179: in 54 the next call goes through a function pointer (cJSON's
+Of the 170: in 54 the next call goes through a function pointer (cJSON's
 allocator hooks), whose callee is unknown; in 37 a written register
-reaches a return of an exported function; in 21 another call may read
-it; in 17 it is read after the two sides meet (for example `setb cl`
-writes only part of rcx, so the rest counts as read). In the other 50,
+reaches a return of an exported function; in 23 another call may read
+it; in 6 rax is read after the two sides meet. In the other 50,
 neither side is only register writes: in 42 of them one side, or both,
 runs another conditional branch before the sides meet. This README used
 to put those down to predicates spilled to the stack, from the few

@@ -54,6 +54,18 @@ All notable changes to this project are documented here. The format follows
   On the cJSON fixtures, 4 more x86-64 branches are patched (683
   conditional branches left) and none more on ARM64; on a Pluto build, 5
   more. The ground truth follows stack slots too.
+- deobfuscate-so follows registers byte by byte, and the x86-64 flags one
+  by one, in the liveness of the dead-computation fold
+  (`src/deopt/native/liveness.py`, `Arch.flag_effects`). A write of part
+  of a register (`setb cl`) no longer counts as a read of the rest, a get
+  that VEX narrows (`64to8`) reads only the bytes it keeps, a condition
+  reads only the flags it tests, and `inc` and `dec` keep CF. x86-64 calls
+  read al, as the calling convention assumption already said, not all of
+  rax. On the x86-64 cJSON fixture, 9 more of the obfuscator's branches
+  are removed (170 of 1,347 left, 674 conditional branches); the ARM64
+  builds get the same patches as before. `cases/fold_x86_64.S` has three
+  more folding cases and four more `keep_*` cases, and `mutate.py` a
+  mutation for each new rule.
 - `experiments/native_bcf/mutate.py` removes each rule of the
   dead-computation fold in turn and lists the `keep_*` cases that fail.
 - `experiments/native_bcf/`: a ground truth for O-LLVM-style builds (taint
