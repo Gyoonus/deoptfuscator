@@ -1,6 +1,6 @@
 {
   "name": "deoptfuscator",
-  "description": "Remove counter-based opaque predicates from Android apps, read their bytecode and record recovered names. MCP server and a skill; everything is static.",
+  "description": "Sound deobfuscation for AI agents: remove counter-based opaque predicates from Android apps, read their bytecode and record recovered names. MCP server and a skill; everything is static. Native libraries (ARM64, x86-64) are next, as a research prototype.",
   "author": {
     "name": "Gyoosik Kim",
     "url": "https://github.com/Gyoonus"
@@ -8,5 +8,5 @@
   "homepage": "https://github.com/Gyoonus/deoptfuscator",
   "repository": "https://github.com/Gyoonus/deoptfuscator",
   "license": "MIT",
-  "keywords": ["android", "apk", "dex", "deobfuscation", "reverse-engineering", "mcp", "redex"]
+  "keywords": ["deobfuscation", "deobfuscator", "obfuscation", "opaque-predicates", "android", "apk", "dex", "reverse-engineering", "static-analysis", "mcp", "ai-agents", "redex"]
 }

@@ -12,10 +12,9 @@ after proving, with a parity (mod 2) analysis over the whole program, that the
 rewrite preserves the app's behaviour. Redex's constant propagation and dead
 code elimination then fold the predicates.
 
-The project is extending to native code. `research/native` holds a research
-prototype, `deobfuscate-so`, that removes O-LLVM-style bogus control flow
-from ARM64 and x86-64 `.so` libraries. It is not on `main` or in the release
-yet.
+Native code (ARM64 and x86-64 `.so`) is the project's next target:
+`deobfuscate-so`, a research prototype on `research/native`, removes
+O-LLVM-style bogus control flow under the same rule.
 
 The original ART-based implementation described in the IEEE Access 2022 paper
 is kept at tag `v1`. Do not reintroduce its dependencies (AOSP build, prebuilt
@@ -135,6 +134,14 @@ removed field must be justified, and kept candidates must have a reason.
 ## Conventions
 
 - Commit messages: imperative subject, wrapped body explaining why.
+- Every introduction presents the project as covering Android apps and
+  native code: the README, the project page, `docs/`, release notes, the
+  PyPI, plugin and MCP Registry descriptions, the Homebrew tap's README
+  ([Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap)) and
+  this file. Until native support is on `main`, say what it is: a
+  research prototype on `research/native`.
+  Text that tells users or agents what the released tool does (the skill,
+  MCP tool descriptions, `--help`) describes only that.
 - Keep the README's results table in sync with `tests/test_golden.py`, and
   the project page (`site/index.html`) in sync with the README's numbers.
   After a change to the pass, re-run `scripts/make_cfg.py`. The page's
@@ -142,12 +149,5 @@ removed field must be justified, and kept candidates must have a reason.
   their numbers change, the research session sends a note and the page is
   updated on `main`, with `scripts/make_cfg_native.py` re-run when
   `deobfuscate-so`'s output changes.
-- Extending to native code is the project's direction. Every document that
-  introduces the project (the README, the project page, CLAUDE.md, the
-  documents in `docs/`, release notes, the Homebrew tap's README) says so,
-  with how far it has got: today a research prototype on `research/native`,
-  not in the release. Descriptions that agents act on (`server.json`, the
-  plugin and its skill, the package metadata) describe the released tool,
-  so they mention native code once it ships.
 - The DeoptfuscatorPass must stay sound: never rewrite a field the analysis
   cannot prove safe. Prefer leaving a predicate in place over guessing.
