@@ -21,14 +21,14 @@
    "self_loops": 0,
    "functions": 102
   },
-  "patched": 1289,
+  "patched": 1312,
   "patched_by": {
-   "propagation": 727,
-   "same-destination": 265,
+   "propagation": 748,
+   "same-destination": 266,
    "dead-computation": 281,
-   "paths": 16
+   "paths": 17
   },
-  "seconds": 661.5
+  "seconds": 421.1
  },
  "plain": {
   "before": {
@@ -59,6 +59,6 @@
    "0x16b60",
    "0x16bb8"
   ],
-  "seconds": 370.5
+  "seconds": 308.9
  }
 }
