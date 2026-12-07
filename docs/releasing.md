@@ -127,7 +127,9 @@ macOS tarball) and push to the tap's `main`.
 Installed on a Mac (macOS 15, Apple silicon) on 2026-12-07: `redex-all`
 was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
 `deoptfuscator` on the 2buntu fixture removed 146 counter fields (585
-predicates, 1 kept), as in CI. The formula points at v2.1 (PyPI 2.1.0).
+predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0); the
+formula has pointed at v2.1.1 since the same day, not yet installed on a
+Mac.
 
 - TODO: `brew audit` and `brew style` have not been run on the formula
   (only its Ruby syntax was checked), and neither has `brew test`.
@@ -136,3 +138,31 @@ predicates, 1 kept), as in CI. The formula points at v2.1 (PyPI 2.1.0).
 - TODO: notarization would remove the dialogs for browser downloads too. It
   needs an Apple Developer account (Developer ID certificate) and its
   credentials as secrets of the `macos` workflow; nothing is set up.
+
+## 4. Claude Code plugin
+
+The marketplace (`.claude-plugin/marketplace.json`) and the plugin
+(`plugin/`) are served from the default branch, and the plugin has no
+`version`, so it follows `main`'s commits. Its MCP server is the PyPI
+package (`uvx deoptfuscator mcp`), so a release needs no step here.
+
+Installed from scratch on a Mac on 2026-12-07, at user scope. Asked to
+deobfuscate the 2buntu fixture, the agent loaded the plugin's `analyze-apk`
+skill, removed 146 counter fields (585 predicates), as in CI, and went on
+to read the code with `list_classes` and `show`. Those calls went to a
+server added by hand with the same command (`claude mcp add ... -- uvx
+deoptfuscator mcp`), because the plugin's own server was not listed then
+(below). Once that server was removed, `/mcp` listed
+`plugin:deoptfuscator:deoptfuscator` as connected, with its 8 tools; no
+APK was deobfuscated through it afterwards.
+
+The plugin's server was missing in two situations:
+
+- Under a Claude Code configuration with enterprise-managed settings, the
+  plugin was installed and enabled, but `claude mcp list` did not show its
+  server, and `claude mcp add` of the same command was refused ("not
+  allowed by enterprise policy"). The policy is the likely cause for the
+  plugin too, but this was not confirmed in the debug log.
+- While the server added by hand was there, `/mcp` listed only that one,
+  not the plugin's. Removing it brought the plugin's server back. The
+  README already says to use one or the other.
