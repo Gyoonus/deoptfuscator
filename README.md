@@ -39,9 +39,18 @@ docker run --rm -v "$PWD:/work" ghcr.io/gyoonus/deoptfuscator app.apk
 # -> app_deobfuscated.apk, zipaligned and signed with a debug key
 ```
 
-Or build it yourself with `docker build -t deoptfuscator .` and run
-`deoptfuscator` instead of `ghcr.io/gyoonus/deoptfuscator`. Without Docker,
-use the [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
+On a Mac with Apple silicon (macOS 15 or later), use Homebrew:
+
+```sh
+brew install gyoonus/tap/deoptfuscator
+deoptfuscator app.apk --no-sign
+# -> app_deobfuscated.apk; signing needs the Android SDK's build tools
+```
+
+Or build the image yourself with `docker build -t deoptfuscator .` and run
+`deoptfuscator` instead of `ghcr.io/gyoonus/deoptfuscator`. Without Docker
+or Homebrew, use the
+[release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
 for Linux or macOS.
 
 Options:
@@ -81,7 +90,11 @@ Claude Code, as a plugin with the server and a skill:
 /plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator
 ```
 
-On Claude Code older than 2.1.275, add the marketplace first:
+When it asks for a scope, choose "Install for you" (user scope) to have it
+in every project; local scope limits it to the current one. From a shell,
+`claude plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator`
+installs at user scope. On Claude Code older than 2.1.275, add the
+marketplace first:
 `/plugin marketplace add Gyoonus/deoptfuscator`, then
 `/plugin install deoptfuscator@deoptfuscator`. Auto-update is off by
 default for marketplaces other than Anthropic's: turn it on in `/plugin`
@@ -151,11 +164,13 @@ PyPI with `androguard` and `mcp`, and a newer Python if yours is older.
 If the first start takes longer than the client waits (`/mcp` shows the
 server failed or still reconnecting), run `uvx deoptfuscator --version`
 once in a terminal, then reconnect.
-`deobfuscate` also needs `redex-all` on `PATH` or in `$REDEX`, from the
+`deobfuscate` also needs `redex-all` on `PATH` or in `$REDEX`. On a Mac
+with Apple silicon, `brew install gyoonus/tap/deoptfuscator` puts it on
+`PATH`. Otherwise take it from the
 [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
 for Linux x86_64 or macOS (Apple silicon, macOS 15 or later), or
-[built from source](#building-without-docker). The macOS binaries are not
-notarized: download the tarball with `curl` or `gh`, or after a browser
+[build it from source](#building-without-docker). The macOS binaries are
+not notarized: download the tarball with `curl` or `gh`, or after a browser
 download run `xattr -dr com.apple.quarantine` on the extracted directory.
 Platform overrides are recognized with the Android SDK's `android.jar`,
 found through `ANDROID_HOME` (without it, only `java.lang.Object`'s

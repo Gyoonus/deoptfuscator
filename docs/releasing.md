@@ -111,7 +111,10 @@ Downloaded with a browser, every file is quarantined, and macOS refused
 `redex-all` and then each of the 12 libraries it loads from `lib/`, one
 at a time, until each was approved. `xattr -dr com.apple.quarantine <dir>`
 clears them all at once. `INSTALL.txt` says so first, and the driver adds that
-command to the error when `redex-all` fails on a quarantined bundle.
+command to the error when `redex-all` fails on a quarantined bundle. That
+hint is tested only with macOS simulated on Linux (`test_agent.py`): the
+Mac used for testing no longer shows the dialogs, so it could not be
+reproduced there.
 
 The Homebrew tap is [Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap):
 `brew install gyoonus/tap/deoptfuscator`. Its formula installs the macOS
@@ -121,10 +124,45 @@ version with `uvx`. Brew downloads are not quarantined. For each release,
 set the formula's `url`, `version` (the PyPI version) and `sha256` (of the
 macOS tarball) and push to the tap's `main`.
 
-- TODO: not yet installed on a Mac. The formula's Ruby syntax was checked,
-  but not `brew audit` or `brew style`; it points at v2.1 (PyPI 2.1.0).
+Installed on a Mac (macOS 15, Apple silicon) on 2026-12-07: `redex-all`
+was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
+`deoptfuscator` on the 2buntu fixture removed 146 counter fields (585
+predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0); the
+formula has pointed at v2.1.1 since the same day, not yet installed on a
+Mac.
+
+- TODO: `brew audit` and `brew style` have not been run on the formula
+  (only its Ruby syntax was checked), and neither has `brew test`.
 - TODO: update the tap from `release.yml`. That needs a token that can
   push to the tap, stored as a secret; none is set up.
 - TODO: notarization would remove the dialogs for browser downloads too. It
   needs an Apple Developer account (Developer ID certificate) and its
   credentials as secrets of the `macos` workflow; nothing is set up.
+
+## 4. Claude Code plugin
+
+The marketplace (`.claude-plugin/marketplace.json`) and the plugin
+(`plugin/`) are served from the default branch, and the plugin has no
+`version`, so it follows `main`'s commits. Its MCP server is the PyPI
+package (`uvx deoptfuscator mcp`), so a release needs no step here.
+
+Installed from scratch on a Mac on 2026-12-07, at user scope. Asked to
+deobfuscate the 2buntu fixture, the agent loaded the plugin's `analyze-apk`
+skill, removed 146 counter fields (585 predicates), as in CI, and went on
+to read the code with `list_classes` and `show`. Those calls went to a
+server added by hand with the same command (`claude mcp add ... -- uvx
+deoptfuscator mcp`), because the plugin's own server was not listed then
+(below). Once that server was removed, `/mcp` listed
+`plugin:deoptfuscator:deoptfuscator` as connected, with its 8 tools; no
+APK was deobfuscated through it afterwards.
+
+The plugin's server was missing in two situations:
+
+- Under a Claude Code configuration with enterprise-managed settings, the
+  plugin was installed and enabled, but `claude mcp list` did not show its
+  server, and `claude mcp add` of the same command was refused ("not
+  allowed by enterprise policy"). The policy is the likely cause for the
+  plugin too, but this was not confirmed in the debug log.
+- While the server added by hand was there, `/mcp` listed only that one,
+  not the plugin's. Removing it brought the plugin's server back. The
+  README already says to use one or the other.
