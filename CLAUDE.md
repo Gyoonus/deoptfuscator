@@ -24,7 +24,7 @@ ART libraries, Git LFS).
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx deoptfuscator mcp`, from PyPI) and the `analyze-apk` skill |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
-| `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
+| `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `logo.png` (400 × 400 logo, for directories that list the MCP server), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output) |
 | `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
