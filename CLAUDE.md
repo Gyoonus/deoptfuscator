@@ -12,6 +12,11 @@ after proving, with a parity (mod 2) analysis over the whole program, that the
 rewrite preserves the app's behaviour. Redex's constant propagation and dead
 code elimination then fold the predicates.
 
+The project is extending to native code. `research/native` holds a research
+prototype, `deobfuscate-so`, that removes O-LLVM-style bogus control flow
+from ARM64 and x86-64 `.so` libraries. It is not on `main` or in the release
+yet.
+
 The original ART-based implementation described in the IEEE Access 2022 paper
 is kept at tag `v1`. Do not reintroduce its dependencies (AOSP build, prebuilt
 ART libraries, Git LFS).
@@ -65,7 +70,7 @@ Development and research run in separate sessions, on separate branches.
 | `main` | The released tool: the pass, the driver, the agent tools, the plugin, packaging, CI, user docs and tests |
 | a branch off `main` (a Claude Code session's own branch is fine) | Development work on the above, merged into `main` by pull request |
 | `research/experiments` | Experiments and their write-ups under `experiments/` (formerly `exp/oss-cfg-matching`) |
-| `research/native` | Deobfuscation of native code (ARM64 `.so`): `deobfuscate-so` |
+| `research/native` | Deobfuscation of native code (ARM64 and x86-64 `.so`): `deobfuscate-so` |
 
 - A new research topic gets its own `research/<topic>` branch off `main`.
   Do not create `exp/` branches.
@@ -137,5 +142,12 @@ removed field must be justified, and kept candidates must have a reason.
   their numbers change, the research session sends a note and the page is
   updated on `main`, with `scripts/make_cfg_native.py` re-run when
   `deobfuscate-so`'s output changes.
+- Extending to native code is the project's direction. Every document that
+  introduces the project (the README, the project page, CLAUDE.md, the
+  documents in `docs/`, release notes, the Homebrew tap's README) says so,
+  with how far it has got: today a research prototype on `research/native`,
+  not in the release. Descriptions that agents act on (`server.json`, the
+  plugin and its skill, the package metadata) describe the released tool,
+  so they mention native code once it ships.
 - The DeoptfuscatorPass must stay sound: never rewrite a field the analysis
   cannot prove safe. Prefer leaving a predicate in place over guessing.

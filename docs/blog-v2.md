@@ -10,7 +10,9 @@ but it was hard to build and it rested on an assumption we never checked.
 Deoptfuscator v2 is a rewrite as a single [Redex](https://github.com/facebook/redex)
 pass. It builds with one script or one `docker build`. Re-implementing it
 turned up the flaw in that assumption, so v2 now proves, for every field it
-touches, that removing the obfuscation preserves the app's behaviour.
+touches, that removing the obfuscation preserves the app's behaviour. We are
+also extending it to native code: a research prototype removes O-LLVM-style
+bogus control flow from ARM64 and x86-64 `.so` libraries.
 
 ## The obfuscation
 

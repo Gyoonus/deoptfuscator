@@ -1,6 +1,9 @@
 # Releasing
 
 The steps that make Deoptfuscator easy to install, and where each one stands.
+They cover the released tool. Its extension to native code
+(`deobfuscate-so`, a research prototype on `research/native`) is not
+released yet, so nothing here covers it.
 
 ## 0. GitHub Actions
 

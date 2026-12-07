@@ -11,6 +11,11 @@ lists related variants and, for each one:
 The examples are written by hand to illustrate each shape; they are not taken
 from real samples. Priorities are at the end.
 
+This roadmap covers Dalvik bytecode. The project is also extending to native
+code: a research prototype on `research/native` removes O-LLVM-style bogus
+control flow from ARM64 and x86-64 `.so` libraries (see its
+[write-up](https://github.com/Gyoonus/deoptfuscator/tree/research/native#native-libraries-research-prototype)).
+
 ## What the current pass proves
 
 From [redex-pass/DeoptfuscatorPass.cpp](../redex-pass/DeoptfuscatorPass.cpp),
