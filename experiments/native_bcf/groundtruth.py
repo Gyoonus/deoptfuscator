@@ -29,6 +29,13 @@ Blocks are those reachable from the function symbols, as in
 tests/elfmetrics.py. Run it on the obfuscated library and on the output of
 deobfuscate-so (same addresses), then compare with the report.
 
+Conditional selects (what src/deopt/native/arch.py decodes as one: the
+`csel` family on ARM64, `cmovcc` between registers on x86-64) get the
+level of the flags where they stand. That is the level of all the flags
+(VEX keeps them as one operation and its operands), so a select that
+reads one flag is labelled by the others too. A tainted select is not
+always constant: `cset w8, lt` of `y < 10` is half of a predicate.
+
 Usage: groundtruth.py LIB.so [--json OUT] [--globals REGEX]
 """
 
@@ -90,6 +97,7 @@ class Taint:
         self.entry = {}
         self.slots = {}
         self.errors = collections.Counter()
+        self._nodes = None
 
     def reachable(self):
         seen, work = set(), [n for n in self.graph.nodes
@@ -249,6 +257,8 @@ class Taint:
         return True
 
     def solve(self):
+        if self._nodes is not None:
+            return self._nodes
         nodes = self.reachable()
         clean = {r: (CLEAN, None) for r in self.regs}
         clean[self.proj.arch.register_names[self.proj.arch.sp_offset]] = (
@@ -303,6 +313,7 @@ class Taint:
                 if self._merge(m, inc, slots) and m.addr not in queued:
                     work.append(m)
                     queued.add(m.addr)
+        self._nodes = nodes
         return nodes
 
     def branches(self):
@@ -331,6 +342,37 @@ class Taint:
             out[last.address] = tainted
         return out
 
+    def selects(self):
+        """{address of the conditional select: taint level of the flags
+        where it stands, None if angr cannot run its block up to it}."""
+        nodes = self.solve()
+        out = {}
+        for n in sorted(nodes, key=lambda n: n.addr):
+            if not n.block or n.addr not in self.entry:
+                continue
+            ent = self.entry[n.addr]
+            for i, insn in enumerate(n.block.capstone.insns):
+                if self.arch.select(insn.insn) is not None:
+                    out[insn.address] = self._flags_before(n, i, ent)
+        return out
+
+    def _flags_before(self, node, i, ent):
+        states = [self._state(node)]
+        if i:
+            try:
+                succs = self.proj.factory.successors(states[0], num_inst=i)
+            except Exception as e:  # noqa: BLE001
+                self.errors[type(e).__name__] += 1
+                return None
+            here = node.instruction_addrs[i]
+            states = [s for s in succs.all_successors
+                      if not s.regs.pc.symbolic
+                      and s.regs.pc.concrete_value == here]
+            if not states:
+                return None
+        return max(self._tainted(s.registers.load(f), ent)
+                   for s in states for f in FLAGS)
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -346,9 +388,15 @@ def main():
           f"{len(br)} reachable conditional branches: {c[TAINTED]} tainted, "
           f"{c[CLEAN]} clean, {c[UNKNOWN]} unknown, {c[None]} not run; "
           f"errors {dict(t.errors)}")
+    sel = t.selects()
+    c = collections.Counter(sel.values())
+    print(f"{len(sel)} reachable conditional selects: {c[TAINTED]} tainted, "
+          f"{c[CLEAN]} clean, {c[UNKNOWN]} unknown, {c[None]} not run")
     if a.json:
         with open(a.json, "w") as f:
-            json.dump({f"{k:#x}": v for k, v in br.items()}, f, indent=0)
+            json.dump({"branches": {f"{k:#x}": v for k, v in br.items()},
+                       "selects": {f"{k:#x}": v for k, v in sel.items()}},
+                      f, indent=0)
 
 
 if __name__ == "__main__":

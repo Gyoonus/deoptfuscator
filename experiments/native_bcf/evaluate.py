@@ -11,6 +11,10 @@ what the tool did:
   obfuscator's: constant comparisons the compiler left), unreachable, or
   still reachable.
 
+The conditional selects are split the same way, by the level of the flags
+where each stands. A patched select is not one any more, so "still
+reachable" means still a select in the output.
+
 Usage: evaluate.py IN.so OUT.so REPORT.json [--globals REGEX] [--json OUT]
 """
 
@@ -29,10 +33,8 @@ NAMES = {CLEAN: "clean", UNKNOWN: "unknown", TAINTED: "tainted",
          None: "not run"}
 
 
-def evaluate(inp, out, report, pattern=GLOBAL):
-    before = Taint(inp, pattern).branches()
-    after = Taint(out, pattern).branches()
-    patched = {int(p["addr"], 16): p["by"] for p in report["patched"]}
+def _split(before, after, patched):
+    """Rows (level, outcome, prover) -> count, and the tainted ones left."""
     rows = collections.Counter()
     missed = []
     for a, level in before.items():
@@ -45,17 +47,35 @@ def evaluate(inp, out, report, pattern=GLOBAL):
                 missed.append(f"{a:#x}")
         else:
             rows[(kind, "unreachable after", "")] += 1
+    return rows, missed
+
+
+def _rows(rows):
+    return [{"kind": k, "outcome": o, "by": b, "n": n}
+            for (k, o, b), n in sorted(rows.items())]
+
+
+def evaluate(inp, out, report, pattern=GLOBAL):
+    t_in, t_out = Taint(inp, pattern), Taint(out, pattern)
+    before, after = t_in.branches(), t_out.branches()
+    patched = {int(p["addr"], 16): p["by"] for p in report["patched"]}
+    rows, missed = _split(before, after, patched)
     tainted = sum(n for (k, _, _), n in rows.items() if k == "tainted")
     left = rows[("tainted", "still reachable", "")]
+    sel_before, sel_after = t_in.selects(), t_out.selects()
+    sel_rows, sel_missed = _split(sel_before, sel_after, patched)
     return {
         "branches": len(before),
         "tainted": tainted,
         "tainted_left": left,
         "recall": round(1 - left / tainted, 4) if tainted else None,
-        "rows": [{"kind": k, "outcome": o, "by": b, "n": n}
-                 for (k, o, b), n in sorted(rows.items())],
+        "rows": _rows(rows),
         "missed": missed,
         "new_branches_in_output": len(set(after) - set(before)),
+        "selects": len(sel_before),
+        "select_rows": _rows(sel_rows),
+        "selects_tainted_left": sel_missed,
+        "new_selects_in_output": len(set(sel_after) - set(sel_before)),
     }
 
 
@@ -74,6 +94,9 @@ def main():
         print(f"{row['n']:6} {row['kind']:8} {row['outcome']:18} {row['by']}")
     print(f"obfuscator-made branches: {r['tainted']}, still reachable: "
           f"{r['tainted_left']} (recall {r['recall']})")
+    print(f"conditional selects: {r['selects']}")
+    for row in r["select_rows"]:
+        print(f"{row['n']:6} {row['kind']:8} {row['outcome']:18} {row['by']}")
     if a.json:
         with open(a.json, "w") as f:
             json.dump(r, f, indent=1)
