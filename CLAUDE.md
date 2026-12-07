@@ -69,7 +69,7 @@ Development and research run in separate sessions, on separate branches.
 | `main` | The released tool: the pass, the driver, the agent tools, the plugin, packaging, CI, user docs and tests |
 | a branch off `main` (a Claude Code session's own branch is fine) | Development work on the above, merged into `main` by pull request |
 | `research/experiments` | Experiments and their write-ups under `experiments/` (formerly `exp/oss-cfg-matching`) |
-| `research/native` | Deobfuscation of native code (ARM64 `.so`): `deobfuscate-so` |
+| `research/native` | Deobfuscation of native code (ARM64 and x86-64 `.so`): `deobfuscate-so` |
 
 - A new research topic gets its own `research/<topic>` branch off `main`.
   Do not create `exp/` branches.
@@ -135,9 +135,12 @@ removed field must be justified, and kept candidates must have a reason.
 
 - Commit messages: imperative subject, wrapped body explaining why.
 - Every introduction presents the project as covering Android apps and
-  native code: the README, the project page, `docs/`, the PyPI, plugin and
-  MCP Registry descriptions, and this file. Until native support is on
-  `main`, say what it is: a research prototype on `research/native`.
+  native code: the README, the project page, `docs/`, release notes, the
+  PyPI, plugin and MCP Registry descriptions, the Homebrew tap's README
+  ([Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap)), the
+  repository's description, directory listings and this file. Until
+  native support is on `main`, say what it is: a research prototype on
+  `research/native`, linked with that branch name.
   Text that tells users or agents what the released tool does (the skill,
   MCP tool descriptions, `--help`) describes only that.
 - Keep the README's results table in sync with `tests/test_golden.py`, and
