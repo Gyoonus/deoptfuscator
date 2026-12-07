@@ -8,12 +8,16 @@ lifting (capstone 5's regs_access is wrong for some instructions: it
 reports `cmp w8, #10` as writing w8 and reading nothing).
 
 A register is dead at an instruction when every path from there writes it
-before reading it. Calls and returns follow the calling convention (see
-arch.py and ASSUMPTIONS in bcf.py): a call to code outside the library
-reads only the registers the convention passes to a callee; a call to a
-function of the library reads what that function's code reads before
-writing (followed a few calls deep); either may leave every other
-register as it was. A call through the PLT to a function the library
+before reading it. Registers are followed byte by byte, so that a write of
+part of a register (setb cl on x86-64) leaves the rest as dead as it was;
+the flags are followed flag by flag on x86-64, where inc and dec keep CF
+(see effects() and Arch.flag_effects).
+
+Calls and returns follow the calling convention (see arch.py and
+ASSUMPTIONS in bcf.py): a call to code outside the library reads only the
+registers the convention passes to a callee; a call to a function of the
+library reads what that function's code reads before writing (followed a
+few calls deep); either may leave every other register as it was. A call through the PLT to a function the library
 defines reads the registers in Arch.by_definition (x8 on ARM64, al on
 x86-64) only if that definition does; one to a standard C library
 function reads only the arguments of its prototype (libc.py). A return is
@@ -29,11 +33,16 @@ symbol it is relocated to).
 import collections
 import functools
 
-from .arch import FLAGS, arch_of
+from .arch import arch_of
 
 IGNORED = {"pc", "ip", "rip", "ip_at_syscall"}
+# VEX narrowing operations: how many low bytes of their argument they keep.
+NARROW = {"Iop_64to8": 1, "Iop_32to8": 1, "Iop_16to8": 1, "Iop_64to16": 2,
+          "Iop_32to16": 2, "Iop_64to32": 4}
 
-# writes: registers written whole; changes: written in whole or in part.
+# Units: register bytes (VEX offsets) and flag units (Arch.flag_units).
+# writes: units written whole; changes: written, or changed in part (a flag
+# unit).
 Effects = collections.namedtuple("Effects", "reads writes changes mem exits")
 
 
@@ -83,50 +92,59 @@ class Liveness:
 
     @functools.cache  # noqa: B019
     def effects(self, a, code):
-        """Effects of the first instruction of code at a: the registers it
-        reads, writes whole and changes (canonical names, see arch.py;
-        a partial write reads the register and changes it), whether it
-        accesses memory (None, "load" or "store") and whether VEX gives it
-        a conditional exit (a trap, such as a division by zero, or a
-        branch). None if VEX cannot lift it."""
+        """Effects of the first instruction of code at a: the units it
+        reads, writes and changes (see units()), whether it accesses memory
+        (None, "load" or "store") and whether VEX gives it a conditional
+        exit (a trap, such as a division by zero, or a branch). None if VEX
+        cannot lift it.
+
+        Registers are followed byte by byte, as VEX puts them: a write of
+        part of a register (setb cl) writes those bytes and keeps the
+        others. VEX gets a whole register and narrows it (64to8) to read
+        part of it: a get only narrowed reads the bytes kept. The flags are
+        followed as the architecture's flag_units (Arch.flag_effects)."""
         try:
             irsb = self.proj.factory.block(a, byte_string=code,
                                            num_inst=1).vex
         except Exception:  # noqa: BLE001  pyvex errors have no common base
             return None
-        reads, writes, changes, flags_put = set(), set(), set(), set()
-        written = set()  # registers put so far: a later Get reads that value
+        reads, writes = set(), set()
+        gets = {}  # temporary -> (bytes got, bytes written before the get)
+        used = {}  # temporary -> the bytes of its get that are used
         mem, exits = None, False
         for st in irsb.statements:
+            if (st.tag == "Ist_WrTmp" and st.data.tag == "Iex_Get"
+                    and st.data.offset not in self.arch.thunk_offsets):
+                n = st.data.result_size(irsb.tyenv) // 8
+                gets[st.tmp] = (self._bytes(st.data.offset, n),
+                                frozenset(writes))
+                used[st.tmp] = set()
+                continue
             for e in st.expressions:
                 if e.tag == "Iex_Get":
-                    n = self._name(e.offset)
-                    if n and n not in written:
-                        reads.add(n)
+                    if e.offset not in self.arch.thunk_offsets:
+                        n = e.result_size(irsb.tyenv) // 8
+                        reads |= self._bytes(e.offset, n) - writes
+                elif e.tag == "Iex_RdTmp" and e.tmp in gets:
+                    got = sorted(gets[e.tmp][0])
+                    k = NARROW.get(st.data.op) if (
+                        st.tag == "Ist_WrTmp" and st.data.tag == "Iex_Unop"
+                    ) else None
+                    used[e.tmp] |= set(got[:k] if k else got)
                 elif e.tag == "Iex_GetI":
                     return None  # an indexed register file (x87)
                 elif e.tag == "Iex_Load" and mem is None:
                     mem = "load"
             if st.tag == "Ist_Put":
-                b = self.arch.base.get(st.offset)
-                if b is None:
-                    return None  # a register this module does not know
-                n = None if b[0] in IGNORED else b[0]
-                full = (st.offset == b[1] and
-                        st.data.result_size(irsb.tyenv) == b[2] * 8)
-                if n in FLAGS:
-                    flags_put.add(n)
+                if st.offset in self.arch.thunk_offsets:
                     continue
-                if n:
-                    changes.add(n)
-                if n and full:
-                    writes.add(n)
-                    written.add(n)
-                elif n and n not in written:
-                    # A partial write keeps the rest, unless the
-                    # instruction wrote the whole register first (VEX does
-                    # for ARM64 writes of s0/d0).
-                    reads.add(n)
+                n = st.data.result_size(irsb.tyenv) // 8
+                for b in range(st.offset, st.offset + n):
+                    r = self.arch.base.get(b)
+                    if r is None:
+                        return None  # a register this module does not know
+                    if r[0] not in IGNORED:
+                        writes.add(b)
             elif st.tag in ("Ist_Store", "Ist_StoreG"):
                 mem = "store"
             elif st.tag == "Ist_LoadG" and mem is None:
@@ -135,21 +153,28 @@ class Liveness:
                 exits = True
             elif st.tag in ("Ist_PutI", "Ist_Dirty", "Ist_CAS", "Ist_LLSC"):
                 return None
-        reads = {"flags" if n in FLAGS else n for n in reads}
-        if flags_put:
-            changes.add("flags")
-        if flags_put == set(FLAGS):
-            writes.add("flags")
-        elif flags_put:
-            reads.add("flags")  # a partial update keeps the rest
-        return Effects(frozenset(reads), frozenset(writes),
-                       frozenset(changes), mem, exits)
+        for t, (got, before) in gets.items():
+            reads |= used[t] - before
+        freads, fwrites, fchanges = self.arch.flag_effects(irsb)
+        return Effects(frozenset(reads | freads), frozenset(writes | fwrites),
+                       frozenset(writes | fchanges), mem, exits)
 
-    def _name(self, off):
-        b = self.arch.base.get(off)
-        if b is None or b[0] in IGNORED:
-            return None
-        return b[0]
+    def _bytes(self, off, n):
+        """The bytes of registers from VEX offset off to off + n, but those
+        of IGNORED registers."""
+        return {b for b in range(off, off + n)
+                if (r := self.arch.base.get(b)) and r[0] not in IGNORED}
+
+    @functools.cache  # noqa: B019
+    def units(self, names):
+        """The units of the registers (canonical names) in names: their
+        bytes."""
+        return frozenset().union(*(self.arch.bytes_of.get(n, ())
+                                   for n in names))
+
+    def names(self, units):
+        """The canonical names of the registers that units has bytes of."""
+        return {self.arch.base[u][0] for u in units if isinstance(u, int)}
 
     def successors(self, a):
         """(kind, next addresses): kind is "next", "call" (returns to the
@@ -166,8 +191,9 @@ class Liveness:
         return self.arch.flow(i)
 
     def live(self, start, regs, callee=0):
-        """True if some register in regs may be read on a path from start
-        before it is written (or if that cannot be ruled out). callee > 0:
+        """True if some unit in regs (see effects()) may be read on a path
+        from start before it is written (or if that cannot be ruled out).
+        callee > 0:
         start is a called function's entry and only its own reads count
         (what happens after it returns is the caller's business)."""
         work, seen = [(start, frozenset(regs))], set()
@@ -190,7 +216,8 @@ class Liveness:
                                                              callee):
                 return True
             if kind in ("return", "tail"):
-                if not callee and pending & self.arch.ret_reads:
+                if not callee and pending & self.units(
+                        self.arch.ret_reads):
                     return True
                 continue
             # After a call every pending register may still hold its value.
@@ -211,7 +238,8 @@ class Liveness:
         if target in self.prototypes:
             # A standard library function: its prototype (ASSUMPTIONS).
             reads = self.arch.prototype_reads(self.prototypes[target])
-        by_def = pending & self.arch.by_definition
+        reads = self.units(reads)
+        by_def = pending & self.units(self.arch.by_definition)
         if (target in self.plt_local and by_def and callee < self.depth
                 and not self.live(self.plt_local[target], by_def,
                                   callee + 1)):
@@ -224,8 +252,8 @@ class Liveness:
     def dead_path(self, start, join, entry=None, loads=None, limit=16):
         """If the instructions from start reach join through nops,
         unconditional jumps and instructions that only write registers
-        (Arch.pure, and loads that cannot fault), the registers they
-        change (in whole or in part); else None. entry: the propagation prover's register values
+        (Arch.pure, and loads that cannot fault), the units they change
+        (see effects()); else None. entry: the propagation prover's register values
         at start; loads: its {load symbol: (constant address, size)}."""
         vals = {}  # register -> ("const", c) or ("object", size)
         for name, v in (entry or {}).items():
@@ -257,14 +285,16 @@ class Liveness:
                 a = t
                 continue
             eff = self.effects(a, self.bytes_at(a))
-            if (eff is None or eff.exits or eff.mem == "store"
-                    or self.arch.sp in eff.changes
-                    or (self.arch.lr and self.arch.lr in eff.changes)):
+            if eff is None:
+                return None
+            changed = self.names(eff.changes)
+            if (eff.exits or eff.mem == "store" or self.arch.sp in changed
+                    or (self.arch.lr and self.arch.lr in changed)):
                 return None
             v = step(i, eff, vals)
             if v is False:
                 return None
-            for r in eff.changes:
+            for r in changed:
                 vals.pop(r, None)
             if v is not None:
                 vals[v[0]] = v[1]

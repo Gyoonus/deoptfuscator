@@ -49,7 +49,8 @@ FOLDS = {
     "x86-64": {"fold_dead_mul", "fold_overwritten", "fold_got_load",
                "fold_callee_ignores", "fold_plt_local_ignores_rax",
                "fold_libc_prototype", "fold_long_jcc",
-               "fold_side_on_target"},
+               "fold_side_on_target", "fold_partial_write",
+               "fold_inc_keeps_carry"},
 }
 STACK = {"opaque_stack_spill", "opaque_stack_other_memory",
          "opaque_stack_frame_pointer", "opaque_stack_slot_part"}

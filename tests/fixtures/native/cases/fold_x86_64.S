@@ -377,6 +377,66 @@ func keep_partial_write_address
         ret
 endfunc keep_partial_write_address
 
+// setb cl writes only the low byte of rcx, and movzx reads only that byte
+// (VEX gets all of rcx and narrows it): the rest of rcx, written on one
+// side, is not read after the join.
+func fold_partial_write
+        cmp     edi, 10
+        jl      1f
+        mov     ecx, edi
+        imul    ecx, edi
+1:      cmp     esi, 1
+        setb    cl
+        movzx   eax, cl
+        ret
+endfunc fold_partial_write
+
+// inc keeps CF (the flags are written on one side), and nothing reads CF
+// after the join.
+func fold_inc_keeps_carry
+        mov     eax, esi
+        cmp     edi, 10
+        jl      1f
+        mov     ecx, edi
+        imul    ecx, edi
+1:      inc     eax
+        ret
+endfunc fold_inc_keeps_carry
+
+// inc keeps CF, which differs after the join, and setb reads it.
+func keep_carry_after_inc
+        xor     eax, eax
+        cmp     edi, 10
+        jl      1f
+        add     esi, esi
+1:      inc     r8d
+        setb    al
+        ret
+endfunc keep_carry_after_inc
+
+// adc reads CF, which differs after the join.
+func keep_carry_read
+        xor     eax, eax
+        cmp     edi, 10
+        jl      1f
+        add     esi, esi
+1:      adc     eax, 0
+        ret
+endfunc keep_carry_read
+
+// shl by cl keeps the flags when cl is 0 (VEX chooses between the old and
+// the new flags): sete reads them after the join.
+func keep_flags_shift
+        mov     ecx, esi
+        xor     eax, eax
+        cmp     edi, 10
+        jl      1f
+        cmp     edx, 0
+1:      shl     r8d, cl
+        sete    al
+        ret
+endfunc keep_flags_shift
+
         .bss
         .globl  gvar
         .type   gvar, @object

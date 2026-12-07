@@ -158,8 +158,11 @@ and kept candidates must have a reason.
   `cases/fold_x86_64.S` that fails when the rule is removed, and a mutation
   in `experiments/native_bcf/mutate.py` that shows it. The same holds for
   each rule of `stack.py`, with its cases in `cases/stack.S` and
-  `cases/stack_x86_64.S`. On x86-64, a partial
-  register write (`mov cl, 1`) reads the rest of the register and changes
-  it; do not let CFGFast scan gaps there (it decodes from the middle of
-  instructions). Add a function to `libc.py` only with its C11 prototype
-  (or the one glibc's headers declare for a reserved name).
+  `cases/stack_x86_64.S`. Liveness follows registers byte by byte (VEX
+  offsets) and the x86-64 flags one by one: a partial register write
+  (`mov cl, 1`) writes only its bytes, and VEX reads a whole register and
+  narrows it (`64to8`), so a read counts only the bytes the narrowing
+  keeps; `inc` and `dec` keep CF. On x86-64, do not let CFGFast scan gaps
+  (it decodes from the middle of instructions). Add a function to
+  `libc.py` only with its C11 prototype (or the one glibc's headers
+  declare for a reserved name).

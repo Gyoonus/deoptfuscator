@@ -12,8 +12,10 @@ no effect on one instruction set, or on any case, and their mutations are
 expected to patch nothing:
 
 - ARM64: division does not trap; no instruction writes part of a general
-  register; no call reads al (trap-allowed, partial-as-write,
-  partial-side-ignored, partial-keeps-value, proto-no-al).
+  register; no call reads al; the flags are one unit (trap-allowed,
+  partial-as-write, partial-side-ignored, partial-keeps-value,
+  proto-no-al, cond-reads-zf, carry-passes-any, inc-writes-cf,
+  thunk-other-ignored).
 - Both: no instruction the fold allows on a skipped side writes a vector
   register (proto-no-vector); keep_libc_vector_argument in fold.S is
   there for when one does.
@@ -63,7 +65,8 @@ MUTATIONS = {
     "no-call-reads": [("liveness", "        return bool(pending & reads)",
                        "        return False")],
     "no-ret-reads": [("liveness",
-                      "if not callee and pending & self.arch.ret_reads:",
+                      ("if not callee and pending & self.units(\n"
+                       "                        self.arch.ret_reads):"),
                       "if False:")],
     "any-load": [("liveness",
                   ("        if base is None:\n            return False\n"
@@ -76,8 +79,8 @@ MUTATIONS = {
                        "                continue\n"))],
     "store-allowed": [
         ("liveness",
-         "            if (eff is None or eff.exits or eff.mem == \"store\"",
-         "            if (eff is None or eff.exits"),
+         "            if (eff.exits or eff.mem == \"store\" or",
+         "            if (eff.exits or"),
         ("liveness",
          ("            if eff.mem is not None:\n                return False\n"
           "            return self._value_arm64(i, vals)"),
@@ -85,11 +88,8 @@ MUTATIONS = {
         ("liveness", "        if eff.mem != \"load\" or len(mems) != 1:",
          "        if len(mems) != 1:"),
         ("attr", "Arm64", "pure", {"str"})],
-    "flags-ignored": [("liveness",
-                       ("        reads = {\"flags\" if n in FLAGS else n "
-                        "for n in reads}"),
-                       ("        reads = {n for n in reads if n not in "
-                        "FLAGS}"))],
+    "flags-ignored": [("liveness", "frozenset(reads | freads)",
+                       "frozenset(reads)")],
     "callee-as-convention": [("liveness",
                               ("        if target in self.local_funcs and "
                                "callee < self.depth:\n"
@@ -100,29 +100,55 @@ MUTATIONS = {
                                "pending, callee + 1)\n"),
                               "            return False\n")],
     "trap-allowed": [("liveness",
-                      ("            if (eff is None or eff.exits or eff.mem "
-                       "== \"store\""),
-                      "            if (eff is None or eff.mem == \"store\""),
+                      "            if (eff.exits or eff.mem == \"store\"",
+                      "            if (False or eff.mem == \"store\""),
                      ("attr", "Amd64", "pure", {"div", "idiv"})],
     # A partial write at the join taken for a whole one; on a side, not
     # counted as a change; or keeping the value known for the register.
     "partial-as-write": [("liveness",
-                          ("                elif n and n not in written:\n"
-                           "                    # A partial write keeps the "
-                           "rest, unless the\n"
-                           "                    # instruction wrote the whole "
-                           "register first (VEX does\n"
-                           "                    # for ARM64 writes of "
-                           "s0/d0).\n"
-                           "                    reads.add(n)"),
-                          ("                elif n:\n"
-                           "                    writes.add(n)\n"
-                           "                    written.add(n)"))],
+                          "            pending = pending - eff.writes\n",
+                          ("            pending = pending - self.units("
+                           "frozenset(self.names(eff.writes)))\n"))],
     "partial-side-ignored": [("liveness", "            writes |= eff.changes",
-                              "            writes |= eff.writes")],
+                              ("            writes |= {u for u in eff.changes"
+                               " if not isinstance(u, int) or self.units("
+                               "frozenset({self.arch.base[u][0]})) <= "
+                               "eff.changes}"))],
     "partial-keeps-value": [("liveness",
-                             "            for r in eff.changes:\n",
-                             "            for r in eff.writes:\n")],
+                             "            for r in changed:\n",
+                             ("            for r in [n for n in changed if "
+                              "self.units(frozenset({n})) <= "
+                              "eff.changes]:\n"))],
+    # A get narrowed (64to8): taken to keep one byte, its high bytes, or
+    # any other use of a get taken to read nothing.
+    "narrow-one-byte": [("liveness",
+                         "used[e.tmp] |= set(got[:k] if k else got)",
+                         "used[e.tmp] |= set(got[:1])")],
+    "narrow-high": [("liveness", "used[e.tmp] |= set(got[:k] if k else got)",
+                     "used[e.tmp] |= set(got[-k:] if k else got)")],
+    "get-other-use-ignored": [("liveness",
+                               "used[e.tmp] |= set(got[:k] if k else got)",
+                               "used[e.tmp] |= set(got[:k] if k else ())")],
+    # x86-64 flags (Amd64.flag_effects): a condition taken to read ZF only;
+    # every carry read taken for inc's (kept, not read); inc taken to write
+    # CF; a use of the thunk other than a condition or a carry ignored.
+    "cond-reads-zf": [("arch",
+                       "reads |= self.COND_FLAGS.get(cond.con.value, every)",
+                       "reads |= {\"zf\"}")],
+    "carry-passes-any": [("arch",
+                          ("            if (isinstance(op, Const) and "
+                           "op.con.value in self.INC_DEC"),
+                          ("            if True or (isinstance(op, Const) "
+                           "and op.con.value in self.INC_DEC"))],
+    "inc-writes-cf": [("arch",
+                       ("                writes, changes = writes - {\"cf\"}, "
+                        "changes - {\"cf\"}"),
+                       "                changes = changes - {\"cf\"}")],
+    "thunk-other-ignored": [("arch",
+                             ("                    if e.tmp in held:\n"
+                              "                        reads |= every"),
+                             ("                    if False:\n"
+                              "                        reads |= every"))],
     # Standard library calls (libc.py): one argument fewer, a variadic call
     # taken to read its named arguments only, without al, or without the
     # vector argument registers.

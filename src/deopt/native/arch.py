@@ -8,11 +8,14 @@ which ones a callee or a caller may read).
 
 Register names in the sets below are canonical: one name per register,
 whatever part of it an instruction uses (x0 for w0, v0 for q0/d0/s0, rax
-for eax/al/ah). Flags are "flags".
+for eax/al/ah). Liveness follows the registers byte by byte (their VEX
+offsets, see Arch.bytes_of) and the flags as Arch.flag_units.
 """
 
 from types import MappingProxyType
 
+# VEX's flag thunk: the flags are computed from an operation and its
+# operands when they are read.
 FLAGS = ("cc_op", "cc_dep1", "cc_dep2", "cc_ndep")
 
 
@@ -35,6 +38,7 @@ class Arch:
     prototype_base = frozenset()
     variadic_reads = frozenset()
     pure = frozenset()           # mnemonics that only write registers
+    flag_units = ("flags",)      # the flags, as liveness follows them
     calling_convention = ""      # the assumption, for reports
     prototype_assumption = ""    # of calls to standard library functions
     decoding = None              # an assumption on instruction decoding
@@ -47,18 +51,42 @@ class Arch:
         """arch: angr's arch. Builds the canonical register names."""
         self.base = {}    # VEX byte offset -> (canonical name, offset, size)
         self.canon = {}   # any register name (angr, capstone) -> canonical
+        self.thunk = {}   # FLAGS name -> VEX offset
+        bytes_of = {}     # canonical name -> its VEX byte offsets
         for r in arch.register_list:
             if not r.size:
                 continue
             name = self.rename(r.name)
+            if name in FLAGS:
+                self.thunk[name] = r.vex_offset
             for b in range(r.vex_offset, r.vex_offset + r.size):
-                self.base.setdefault(b, (name, r.vex_offset, r.size))
+                if b not in self.base:
+                    self.base[b] = (name, r.vex_offset, r.size)
+                    bytes_of.setdefault(name, set()).add(b)
             for n in (r.name, *r.alias_names,
                       *(s[0] for s in r.subregisters)):
                 self.canon.setdefault(n, name)
+        self.bytes_of = {n: frozenset(b) for n, b in bytes_of.items()}
+        self.thunk_offsets = frozenset(self.thunk.values())
 
     def rename(self, name):
         return name
+
+    def flag_effects(self, irsb):
+        """(reads, writes, changes) of the flags by one lifted instruction,
+        in flag_units. Here the flags are one unit: a read of the thunk
+        reads them, a write of all of it writes them, and a write of part
+        of it changes them and reads them (the rest is kept)."""
+        gets = any(e.tag == "Iex_Get" and e.offset in self.thunk_offsets
+                   for st in irsb.statements for e in st.expressions)
+        puts = {st.offset for st in irsb.statements
+                if st.tag == "Ist_Put" and st.offset in self.thunk_offsets}
+        every = frozenset(self.flag_units)
+        none = frozenset()
+        whole = puts == self.thunk_offsets
+        return (every if gets or (puts and not whole) else none,
+                every if whole else none,
+                every if puts else none)
 
     def prototype_reads(self, n_args):
         """What a callee with a known prototype may read: n_args integer
@@ -268,10 +296,79 @@ class Amd64(Arch):
         "not patched, and the blocks it leads to are treated as entered "
         "from anywhere.")
     lifter = "angr's VEX lifter models the x86-64 instructions correctly."
+    flag_units = ("cf", "pf", "af", "zf", "sf", "of")
+    # The flags amd64g_calculate_condition tests, by condition (VEX's
+    # AMD64Condcode: O, NO, B, NB, Z, NZ, BE, NBE, S, NS, P, NP, L, NL, LE,
+    # NLE).
+    COND_FLAGS = MappingProxyType({
+        c: frozenset(f) for c, f in enumerate((
+            {"of"}, {"of"}, {"cf"}, {"cf"}, {"zf"}, {"zf"}, {"cf", "zf"},
+            {"cf", "zf"}, {"sf"}, {"sf"}, {"pf"}, {"pf"}, {"sf", "of"},
+            {"sf", "of"}, {"sf", "of", "zf"}, {"sf", "of", "zf"}))})
+    # The thunk operations that take CF from cc_ndep and the other flags
+    # from their result (AMD64G_CC_OP_INCB to _DECQ).
+    INC_DEC = range(21, 29)
     # Scanning the gaps (alignment padding) decodes from the middle of
     # instructions: decode only from symbols, references and branch
     # targets.
     complete_scan = False
+
+    def flag_effects(self, irsb):
+        """As Arch.flag_effects, flag by flag. A condition (jcc, setcc,
+        cmovcc) reads the flags it tests and a carry (adc, sbb, inc, dec)
+        reads CF; any other use of the thunk reads every flag. A write of
+        the whole thunk writes every flag, but inc and dec keep CF: they
+        put the carry they read into cc_ndep, and with their operation CF
+        comes from there. When that is all they do with it, they neither
+        read nor change CF."""
+        from pyvex.expr import CCall, Const, Get, RdTmp
+        every = frozenset(self.flag_units)
+        held = set()    # temporaries holding part of the thunk
+        carries = {}    # temporary holding CF, from the thunk -> statements
+        reads, puts = set(), {}
+        for st in irsb.statements:
+            data = getattr(st, "data", None)
+            if (st.tag == "Ist_WrTmp" and isinstance(data, Get)
+                    and data.offset in self.thunk_offsets):
+                held.add(st.tmp)
+                continue
+            if (st.tag == "Ist_WrTmp" and isinstance(data, CCall)
+                    and data.args and all(isinstance(x, RdTmp)
+                                          and x.tmp in held
+                                          for x in data.args[1:])):
+                cond = data.args[0]
+                if (data.cee.name == "amd64g_calculate_condition"
+                        and isinstance(cond, Const)):
+                    reads |= self.COND_FLAGS.get(cond.con.value, every)
+                    continue
+                if (data.cee.name == "amd64g_calculate_rflags_c"
+                        and isinstance(cond, RdTmp) and cond.tmp in held):
+                    carries[st.tmp] = []
+                    continue
+            for e in st.expressions:
+                if isinstance(e, RdTmp):
+                    if e.tmp in held:
+                        reads |= every
+                    if e.tmp in carries:
+                        carries[e.tmp].append(st)
+            if st.tag == "Ist_Put" and st.offset in self.thunk_offsets:
+                puts[st.offset] = data
+        writes = changes = frozenset()
+        if puts:
+            changes = every
+            if set(puts) == self.thunk_offsets:
+                writes = every
+            else:
+                reads |= every  # a write of part of the thunk keeps the rest
+        op = puts.get(self.thunk["cc_op"])
+        for uses in carries.values():
+            if (isinstance(op, Const) and op.con.value in self.INC_DEC
+                    and len(uses) == 1 and uses[0].tag == "Ist_Put"
+                    and uses[0].offset == self.thunk["cc_ndep"]):
+                writes, changes = writes - {"cf"}, changes - {"cf"}
+            else:
+                reads.add("cf")
+        return frozenset(reads), writes, changes
 
     def is_cond(self, insn):
         return insn.mnemonic in self.JCC

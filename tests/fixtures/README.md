@@ -103,7 +103,7 @@ Used by [../test_native.py](../test_native.py).
 | `cases/libcases.O0.so`, `libcases.O2.so` | `cases.c` built at `-O0` and `-O2` |
 | `cases/fold.S`, `libfold.so` | Soundness cases for folding sides that differ only in dead registers, in assembly so that the instructions stay where they are (MIT, as the repository) |
 | `cases/stack.S`, `libstack.so` | Soundness cases for stack slots (values a function stores in its own frame and loads again): each `opaque_*` branch is decided by a slot, each `keep_*` slot may be written by something else (a callee, a signal handler, a store at an unknown offset, or a store through an address in the frame that escaped). In assembly, so that the loads and stores stay where they are (MIT, as the repository) |
-| `cjson/x86_64/`, `cases/x86_64/` | The same libraries built for x86-64 Linux (glibc), and `cases/fold_x86_64.S`, the folding cases in x86-64 assembly with the rules only x86-64 needs (partial register writes, division traps, `jcc` encodings), built into `cases/x86_64/libfold.so`; `cases/stack_x86_64.S` has the stack cases, built into `cases/x86_64/libstack.so` |
+| `cjson/x86_64/`, `cases/x86_64/` | The same libraries built for x86-64 Linux (glibc), and `cases/fold_x86_64.S`, the folding cases in x86-64 assembly with the rules only x86-64 needs (partial register writes, flags that `inc` and `dec` keep, division traps, `jcc` encodings), built into `cases/x86_64/libfold.so`; `cases/stack_x86_64.S` has the stack cases, built into `cases/x86_64/libstack.so` |
 
 - The obfuscator is the original O-LLVM bogus control flow pass, as ported
   to LLVM 18's new pass manager by
