@@ -121,8 +121,13 @@ version with `uvx`. Brew downloads are not quarantined. For each release,
 set the formula's `url`, `version` (the PyPI version) and `sha256` (of the
 macOS tarball) and push to the tap's `main`.
 
-- TODO: not yet installed on a Mac. The formula's Ruby syntax was checked,
-  but not `brew audit` or `brew style`; it points at v2.1 (PyPI 2.1.0).
+Installed on a Mac (macOS 15, Apple silicon) on 2026-12-07: `redex-all`
+was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
+`deoptfuscator` on the 2buntu fixture removed 146 counter fields (585
+predicates, 1 kept), as in CI. The formula points at v2.1 (PyPI 2.1.0).
+
+- TODO: `brew audit` and `brew style` have not been run on the formula
+  (only its Ruby syntax was checked), and neither has `brew test`.
 - TODO: update the tap from `release.yml`. That needs a token that can
   push to the tap, stored as a secret; none is set up.
 - TODO: notarization would remove the dialogs for browser downloads too. It

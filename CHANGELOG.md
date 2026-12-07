@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Homebrew tap, [Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap):
+  `brew install gyoonus/tap/deoptfuscator` installs the macOS tarball,
+  with `redex-all` on `PATH` and a `deoptfuscator` command that runs the
+  PyPI package. Brew downloads are not quarantined. The README's quick
+  start shows it.
 - Project page in `site/`, published to GitHub Pages by the new `pages`
   workflow. Its control-flow graphs are real methods of the 2buntu
   fixture before and after deobfuscation, drawn by `scripts/make_cfg.py`
