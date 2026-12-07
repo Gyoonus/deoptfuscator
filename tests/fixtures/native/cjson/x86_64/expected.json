@@ -17,18 +17,18 @@
    "functions": 101
   },
   "after": {
-   "instructions": 8182,
-   "conditional_branches": 683,
+   "instructions": 8133,
+   "conditional_branches": 674,
    "self_loops": 11,
    "functions": 101
   },
-  "patched": 1136,
+  "patched": 1145,
   "patched_by": {
    "propagation": 640,
-   "dead-computation": 479,
-   "paths": 17
+   "dead-computation": 495,
+   "paths": 10
   },
-  "seconds": 1067.3
+  "seconds": 1575.7
  },
  "plain": {
   "before": {
@@ -55,6 +55,6 @@
    "0x7df7",
    "0x7eb7"
   ],
-  "seconds": 495.0
+  "seconds": 680.8
  }
 }
