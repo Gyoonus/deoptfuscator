@@ -586,6 +586,26 @@ def deobfuscate_so(path, output, depth=3, log=None):
                      "insn": f"{last.mnemonic} {last.op_str}".strip(),
                      "reason": reason})
 
+    kept_selects = []
+    for node, insn, sel in selects:
+        if sel.address in patches:
+            continue
+        if node.addr not in graph.live:
+            reason = "unreachable once the proven branches are patched"
+        elif graph.unprovable(node):
+            reason = "in code that a jump with unknown targets may reach"
+        elif node.addr in graph.roots:
+            reason = (f"{graph.root_reason(node)}; both sides feasible from "
+                      "an unknown state")
+        else:
+            reason = f"both sides feasible (paths up to {depth} blocks back)"
+            if paths.select_sides(node, sel) != BOTH:
+                reason = "no side feasible"
+        kept_selects.append({"function": graph.function_name(node),
+                             "addr": f"{insn.address:#x}",
+                             "insn": f"{insn.mnemonic} {insn.op_str}".strip(),
+                             "reason": reason})
+
     with open(path, "rb") as f:
         data = bytearray(f.read())
     for p in patches.values():
@@ -625,6 +645,8 @@ def deobfuscate_so(path, output, depth=3, log=None):
                                                   for p in patched)),
         "kept": kept,
         "kept_reasons": dict(collections.Counter(k["reason"] for k in kept)),
+        # The conditional selects (cmov, csel) that were not patched.
+        "kept_selects": kept_selects,
         # The indirect jumps outside the PLT: where they go inside the
         # file, or null (nothing is proven in the code around them).
         "indirect_jumps": jumps,

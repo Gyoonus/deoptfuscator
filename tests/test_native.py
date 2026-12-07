@@ -254,6 +254,14 @@ class NativeTestCase(unittest.TestCase):
         out = os.path.join(self.tmp, os.path.basename(src))
         report = deobfuscate_so(src, out)
         check_errors(self, report)
+        # Every conditional select is patched or listed as kept.
+        self.assertEqual(
+            len(report["kept_selects"]),
+            report["conditional_selects"] - report["patched_kinds"].get(
+                "select", 0))
+        self.assertEqual(len(report["kept"]),
+                         report["conditional_branches"]
+                         - report["patched_kinds"].get("branch", 0))
         return src, out, report
 
 

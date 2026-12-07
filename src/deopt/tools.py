@@ -351,16 +351,24 @@ class Workspace:
         lines = [
             f"wrote {output} ({report['seconds']} s)",
             (f"{report['arch']}; conditional branches: "
-             f"{report['conditional_branches']}; patched {len(patched)}: "
+             f"{report['conditional_branches']}; patched "
+             f"{len(patched) - by['always'] - by['never']}: "
              f"{by['taken']} always taken (now a jump), "
              f"{by['not-taken']} never taken (now nops), "
              f"{by['same-destination']} with both sides at the same place "
              f"(now nops), {by['equivalent']} with sides that differ only in "
              "registers nothing reads afterwards (now skip them)"),
-            f"kept: {len(report['kept'])}",
+            (f"conditional selects: {report['conditional_selects']}; "
+             f"patched {by['always'] + by['never']} that always pick the "
+             "same value (now a plain move or a nop)"),
+            f"kept: {len(report['kept'])} branches, "
+            f"{len(report['kept_selects'])} selects",
         ]
         reasons = collections.Counter(k["reason"] for k in report["kept"])
         lines += [f"  {n} x {r}" for r, n in reasons.most_common(6)]
+        reasons = collections.Counter(k["reason"]
+                                      for k in report["kept_selects"])
+        lines += [f"  selects: {n} x {r}" for r, n in reasons.most_common(3)]
         funcs = collections.Counter(p["function"] or "?" for p in patched)
         if funcs:
             lines.append("most patched functions: " + ", ".join(
