@@ -5,6 +5,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Project page in `site/`, published to GitHub Pages by the new `pages`
+  workflow. Its control-flow graphs are real methods of the 2buntu
+  fixture before and after deobfuscation, drawn by `scripts/make_cfg.py`
+  (androguard and Graphviz), which also marks the blocks that no path
+  reaches once the counters hold their initial values. Its native study
+  animates three cJSON functions shrinking as `deobfuscate-so` (on
+  `research/native`) patches their bogus control flow, drawn by
+  `scripts/make_cfg_native.py` (capstone, pyelftools and Graphviz).
+
 ### Changed
 - README: the server is listed in the MCP Registry
   (`io.github.Gyoonus/deoptfuscator`, from v2.1.1).
