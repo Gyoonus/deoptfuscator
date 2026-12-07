@@ -180,6 +180,7 @@ td.zero .b{background:transparent;border:1px dashed var(--sky);height:5px;width:
 
 .install{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,4vw,56px)}
 .install h3{margin-bottom:6px}
+.install>.span{grid-column:1/-1}
 .install p{color:var(--soft);font-size:15.5px;margin-bottom:10px}
 
 .pubs{display:grid;gap:0}
@@ -466,6 +467,12 @@ footer{border-top:1px solid var(--line)}
         <div class="copy"><pre id="i1">docker run --rm -v "$PWD:/work" ghcr.io/gyoonus/deoptfuscator app.apk</pre><button type="button" class="cp" data-copy="i1">Copy</button></div>
       </div>
       <div>
+        <h3>Homebrew (macOS, Apple silicon)</h3>
+        <p>macOS 15 or later. Installs <code>redex-all</code> and the <code>deoptfuscator</code> command. Signing needs the Android SDK's build tools, so <code>--no-sign</code> writes an unsigned APK.</p>
+        <div class="copy"><pre id="i5">brew install gyoonus/tap/deoptfuscator
+deoptfuscator app.apk --no-sign</pre><button type="button" class="cp" data-copy="i5">Copy</button></div>
+      </div>
+      <div>
         <h3>Claude Code</h3>
         <p>The MCP server and the analyze-apk skill, as a plugin.</p>
         <div class="copy"><pre id="i2">/plugin install deoptfuscator --marketplace Gyoonus/deoptfuscator</pre><button type="button" class="cp" data-copy="i2">Copy</button></div>
@@ -477,7 +484,7 @@ footer{border-top:1px solid var(--line)}
 deoptfuscator overview app.apk
 deoptfuscator deobfuscate app.apk --json</pre><button type="button" class="cp" data-copy="i3">Copy</button></div>
       </div>
-      <div>
+      <div class="span">
         <h3>Release tarball or source</h3>
         <p><a href="https://github.com/Gyoonus/deoptfuscator/releases/latest">Linux x86_64 and macOS (Apple silicon)</a> builds of <code>redex-all</code>, or build Redex with the pass at the pinned commit. The first build takes about an hour on 4 cores.</p>
         <div class="copy"><pre id="i4">scripts/build_redex.sh
