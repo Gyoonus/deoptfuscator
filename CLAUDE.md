@@ -80,6 +80,11 @@ Development and research run in separate sessions, on separate branches.
   goes to it as a note, not a commit: for example, experiment numbers in the
   README that a code change affects, or a tool feature an experiment needs.
 - Links from `main` to research work use the `research/` branch names.
+- Native code is part of the tool's scope, not a side project: every
+  document's introduction says that Deoptfuscator also deobfuscates native
+  libraries (ARM64 and x86-64 `.so`). The development session writes those
+  introductions on `main`; a research session does not rewrite them, and
+  keeps what it writes consistent with this.
 
 ## Build
 
