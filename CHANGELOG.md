@@ -30,6 +30,10 @@ All notable changes to this project are documented here. The format follows
   research prototype on `research/native`: the README, the project page,
   `docs/`, the PyPI, plugin and MCP Registry descriptions, and CLAUDE.md,
   which now asks every introduction to cover native code.
+- The project page's footer, the release guide (`docs/releasing.md`) and
+  CLAUDE.md's branch table mention native code too. CLAUDE.md's list of
+  introductions adds release notes, the Homebrew tap's README, the
+  repository's description and directory listings.
 - README: links the project page.
 - README: the server is listed in the MCP Registry
   (`io.github.Gyoonus/deoptfuscator`, from v2.1.1).
