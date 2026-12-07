@@ -26,6 +26,10 @@ All notable changes to this project are documented here. The format follows
   the MCP Registry entry. The registry description now contains the word
   "deobfuscation", which registry searches match on; it reaches the
   registry with the next release. More PyPI and plugin keywords.
+- Introductions say that native libraries are next, and point to the
+  research prototype on `research/native`: the README, the project page,
+  `docs/`, the PyPI, plugin and MCP Registry descriptions, and CLAUDE.md,
+  which now asks every introduction to cover native code.
 - README: links the project page.
 - README: the server is listed in the MCP Registry
   (`io.github.Gyoonus/deoptfuscator`, from v2.1.1).

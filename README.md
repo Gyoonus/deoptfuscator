@@ -21,6 +21,12 @@ Coding agents can use it too: an MCP server lets them deobfuscate an APK,
 read its code and record the names they work out. Everything is static,
 and no APK is installed or run.
 
+Native code is next. A research prototype on the
+[`research/native`](https://github.com/Gyoonus/deoptfuscator/tree/research/native#native-libraries-research-prototype)
+branch removes O-LLVM-style bogus control flow from ARM64 and x86-64
+`.so` libraries, with the same rule: it changes only the branches it
+proves go the same way for every input. It is not in the release yet.
+
 ![The deoptfuscator command on the obfuscated 2buntu fixture: a method full of opaque predicates, the same method after deobfuscate, and a recorded class name](docs/demo.gif)
 
 <sub>This is real output on the obfuscated test fixture. It shows one method with its opaque predicates (the

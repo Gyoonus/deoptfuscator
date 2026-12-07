@@ -12,6 +12,10 @@ after proving, with a parity (mod 2) analysis over the whole program, that the
 rewrite preserves the app's behaviour. Redex's constant propagation and dead
 code elimination then fold the predicates.
 
+Native code (ARM64 and x86-64 `.so`) is the project's next target:
+`deobfuscate-so`, a research prototype on `research/native`, removes
+O-LLVM-style bogus control flow under the same rule.
+
 The original ART-based implementation described in the IEEE Access 2022 paper
 is kept at tag `v1`. Do not reintroduce its dependencies (AOSP build, prebuilt
 ART libraries, Git LFS).
@@ -130,6 +134,12 @@ removed field must be justified, and kept candidates must have a reason.
 ## Conventions
 
 - Commit messages: imperative subject, wrapped body explaining why.
+- Every introduction presents the project as covering Android apps and
+  native code: the README, the project page, `docs/`, the PyPI, plugin and
+  MCP Registry descriptions, and this file. Until native support is on
+  `main`, say what it is: a research prototype on `research/native`.
+  Text that tells users or agents what the released tool does (the skill,
+  MCP tool descriptions, `--help`) describes only that.
 - Keep the README's results table in sync with `tests/test_golden.py`, and
   the project page (`site/index.html`) in sync with the README's numbers.
   After a change to the pass, re-run `scripts/make_cfg.py`. The page's
