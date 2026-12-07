@@ -22,7 +22,7 @@ ART libraries, Git LFS).
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
-| `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx` from GitHub) and the `analyze-apk` skill |
+| `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx deoptfuscator mcp`, from PyPI) and the `analyze-apk` skill |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output) |
@@ -120,7 +120,8 @@ python3 tests/test_golden.py
   parses the 2buntu fixture, checks renaming rules and drives the MCP server
   over stdio.
 - Plugin: `claude plugin validate .` (the missing `version` is deliberate:
-  users follow commits, as `uvx` installs from the default branch).
+  the plugin and its skill follow the default branch's commits; the MCP
+  server it starts is the `deoptfuscator` package from PyPI).
 
 When changing the pass, also check its report (`--report FILE`, or
 `--keep-workdir` and then `out/meta/deoptfuscator-report.json`): every
