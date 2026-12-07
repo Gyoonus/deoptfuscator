@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "deoptfuscator"
 dynamic = ["version", "readme"]
-description = "Undo counter-based control-flow obfuscation in Android apps and read their code: a CLI and an MCP server for agents"
+description = "Sound deobfuscation for AI agents: undo counter-based control-flow obfuscation in Android apps and read their code, with a CLI and an MCP server. Native libraries are next"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Gyoosik Kim" }]
-keywords = ["android", "apk", "dex", "deobfuscation", "reverse-engineering", "mcp", "redex"]
+keywords = ["deobfuscation", "deobfuscator", "obfuscation", "opaque-predicates", "android", "apk", "dex", "reverse-engineering", "static-analysis", "mcp", "mcp-server", "ai-agents", "redex"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",

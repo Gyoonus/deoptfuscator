@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deoptfuscator</title>
-<meta name="description" content="Deoptfuscator removes counter-based opaque predicates from Android apps, after proving each removal safe. A Redex pass, a command-line tool and an MCP server for coding agents.">
-<meta property="og:title" content="Deoptfuscator">
-<meta property="og:description" content="Undo counter-based control-flow obfuscation in Android apps, with a proof for every field it rewrites.">
+<title>Deoptfuscator: sound deobfuscation for AI agents</title>
+<meta name="description" content="Sound deobfuscation for AI agents. Deoptfuscator removes counter-based opaque predicates from Android apps, after proving each removal safe, and a research prototype does the same for ARM64 and x86-64 native libraries. A Redex pass, a command-line tool and an MCP server for coding agents.">
+<meta property="og:title" content="Deoptfuscator: sound deobfuscation for AI agents">
+<meta property="og:description" content="Sound deobfuscation for AI agents: undo counter-based control-flow obfuscation in Android apps, with a proof for every field it rewrites. Native libraries are next.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gyoonus.github.io/deoptfuscator/">
 <meta property="og:image" content="https://gyoonus.github.io/deoptfuscator/og.png">
@@ -261,7 +261,7 @@ footer{border-top:1px solid var(--line)}
     <div class="text">
       <h1>Deoptfuscator</h1>
       <p class="lede">Removes counter-based opaque predicates from Android apps, and proves that each removal keeps the app's behaviour.</p>
-      <p class="soft">A <a href="https://github.com/facebook/redex">Redex</a> pass, a command-line tool and an MCP server for coding agents. Everything is static: no APK is installed or run.</p>
+      <p class="soft">A <a href="https://github.com/facebook/redex">Redex</a> pass, a command-line tool and an MCP server for coding agents. Everything is static: no APK is installed or run. Native libraries are next: a <a href="#research">research prototype</a> removes bogus control flow from ARM64 and x86-64 code.</p>
       <div class="cta">
         <a class="btn primary" href="#install">Install</a>
         <a class="btn" href="#agents">Use with agents</a>

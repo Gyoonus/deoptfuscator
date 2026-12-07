@@ -4,12 +4,12 @@
     "name": "Gyoosik Kim",
     "url": "https://github.com/Gyoonus"
   },
-  "description": "Deoptfuscator for Claude Code: static Android app analysis tools and a skill that uses them",
+  "description": "Deoptfuscator for Claude Code: sound deobfuscation for AI agents, for Android apps now and native libraries next. Static analysis tools and a skill that uses them",
   "plugins": [
     {
       "name": "deoptfuscator",
       "source": "./plugin",
-      "description": "Remove counter-based opaque predicates from Android apps, read their bytecode and record recovered names. MCP server and a skill; everything is static."
+      "description": "Sound deobfuscation for AI agents: remove counter-based opaque predicates from Android apps, read their bytecode and record recovered names. MCP server and a skill; everything is static. Native libraries (ARM64, x86-64) are next, as a research prototype."
     }
   ]
 }
