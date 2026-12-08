@@ -260,9 +260,18 @@ attached to the older releases:
 - After v2.3 was published: jadx 1.5.7 and 1.5.1 installed v2.3's jar
   (2.3.0, the same SHA-256 as the release asset).
 
-- TODO: the list pull request,
-  [jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28)
-  (opened on 2026-12-08), is not merged yet.
+The list pull request,
+[jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28),
+was merged on 2026-12-08 without review comments, and the list's release
+v27 carries the entry: plugin id `deoptfuscator`, the location id above,
+name "Deoptfuscator", and the plugin's description and homepage. In
+jadx-gui 1.5.7 the list is under Plugins > Manage plugins, Available,
+whose Install installs the location id, as `jadx plugins --install` does
+(above).
+
+- TODO: jadx-gui's Available list has not been opened since the merge:
+  this repository's cloud sessions cannot fetch the list (their network
+  refuses GitHub's API for jadx-decompiler's repositories).
 - TODO: not tested on macOS. Windows: see 6.
 
 ## 6. Windows zip
