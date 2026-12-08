@@ -37,6 +37,14 @@ class Error(Exception):
     pass
 
 
+def error_text(e):
+    """An error's message, with an OSError as "path: reason": str() quotes
+    the path with repr(), which doubles every backslash of a Windows path."""
+    if isinstance(e, OSError) and e.filename and e.strerror:
+        return f"{e.filename}: {e.strerror}"
+    return str(e)
+
+
 def find_tool(name, override=None):
     # The release tarball ships redex-all in bin/ next to this script (the
     # Windows zip ships bin/redex-all.exe).
@@ -90,12 +98,19 @@ def run(cmd, verbose):
     # check=False: the exit code is reported below.
     if verbose:
         print("$ " + " ".join(cmd), file=sys.stderr, flush=True)
-        # The tool's output goes to stderr too, so that stdout only carries
-        # the result (with --json, one JSON object).
-        proc = subprocess.run(cmd, stdout=sys.stderr.fileno(), check=False)
-    else:
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              check=False)
+    try:
+        if verbose:
+            # The tool's output goes to stderr too, so that stdout only
+            # carries the result (with --json, one JSON object).
+            proc = subprocess.run(cmd, stdout=sys.stderr.fileno(),
+                                  check=False)
+        else:
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  check=False)
+    except OSError as e:
+        # Windows' message ("The system cannot find the file specified")
+        # does not name the program.
+        raise Error(f"cannot run {cmd[0]}: {e.strerror or e}") from None
     if proc.returncode != 0:
         detail = "" if verbose else "\n" + (proc.stderr or proc.stdout)[-4000:]
         raise Error(f"{os.path.basename(cmd[0])} failed "
@@ -322,9 +337,9 @@ def main(argv=None):
         if args.report:
             write_report(result["report"], args.report)
     except (Error, OSError, zipfile.BadZipFile) as e:
-        print(f"error: {e}", file=sys.stderr)
+        print(f"error: {error_text(e)}", file=sys.stderr)
         if args.json:
-            print(json.dumps({"error": str(e)}, ensure_ascii=False))
+            print(json.dumps({"error": error_text(e)}, ensure_ascii=False))
         return 1
 
     if args.json:

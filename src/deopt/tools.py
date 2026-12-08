@@ -286,11 +286,12 @@ class Workspace:
                                         log=lambda *_: None)
         except driver.Error as e:
             message = str(e)
-            if "redex-all" in message and "not found" in message:
+            if "redex-all" in message and ("not found" in message or
+                                           message.startswith("cannot run")):
                 message += REDEX_HELP
             raise ToolError(message) from None
         except (OSError, zipfile.BadZipFile) as e:
-            raise ToolError(f"{type(e).__name__}: {e}") from None
+            raise ToolError(driver.error_text(e)) from None
         report = result.get("report") or {}
         report_path = os.path.splitext(output)[0] + ".report.json"
         driver.write_report(report, report_path)
