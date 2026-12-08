@@ -207,11 +207,12 @@ final class Deobfuscator {
 		for (Path dir : extraDirs()) {
 			path.add(dir.toString());
 		}
-		String current = env.get("PATH");
+		String key = pathKey(env);
+		String current = env.get(key);
 		if (current != null) {
 			path.addAll(Arrays.asList(current.split(File.pathSeparator)));
 		}
-		env.put("PATH", String.join(File.pathSeparator, path));
+		env.put(key, String.join(File.pathSeparator, path));
 		Process process = pb.start();
 		if (!process.waitFor(timeout, TimeUnit.SECONDS)) {
 			process.destroyForcibly();
@@ -261,6 +262,19 @@ final class Deobfuscator {
 				+ " (brew install gyoonus/tap/deoptfuscator, or pip install deoptfuscator with redex-all)"
 				+ " or set option {}.path. Loading the original files.", extraDirs(), DeoptfuscatorPlugin.PLUGIN_ID);
 		return null;
+	}
+
+	/**
+	 * The name of the PATH variable in {@code env}: Windows calls it Path, and
+	 * ProcessBuilder's environment is case-sensitive there too.
+	 */
+	static String pathKey(Map<String, String> env) {
+		for (String key : env.keySet()) {
+			if (key.equalsIgnoreCase("PATH")) {
+				return key;
+			}
+		}
+		return "PATH";
 	}
 
 	private static List<Path> extraDirs() {

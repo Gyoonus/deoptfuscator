@@ -3,14 +3,16 @@ package io.github.gyoonus.jadx.deoptfuscator;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Where the plugin looks for pip's Scripts folders on Windows. */
+/** How the plugin finds the command's folders on Windows, tested on any system. */
 class PythonScriptDirsTest {
 	@TempDir
 	Path tmp;
@@ -30,5 +32,14 @@ class PythonScriptDirsTest {
 	@Test
 	void missingBaseFolder() {
 		assertEquals(List.of(), Deobfuscator.pythonScriptDirs(tmp.resolve("missing")));
+	}
+
+	@Test
+	void findsThePathVariableWhateverItsCase() {
+		Map<String, String> env = new HashMap<>();
+		env.put("Path", "C:\\Windows");
+		env.put("PATHEXT", ".EXE");
+		assertEquals("Path", Deobfuscator.pathKey(env));
+		assertEquals("PATH", Deobfuscator.pathKey(new HashMap<>()));
 	}
 }

@@ -53,6 +53,18 @@ def java_metrics(out_dir):
     return m
 
 
+def show_plugin_files(cache_dir):
+    """Print what the plugin left in jadx's cache: the command's output."""
+    for path in sorted(glob.glob(os.path.join(cache_dir, "**", "*"),
+                                 recursive=True)):
+        if not os.path.isfile(path):
+            continue
+        print(f"--- {path} ({os.path.getsize(path)} bytes)")
+        if path.endswith((".json", ".log", ".txt")):
+            with open(path, encoding="utf-8", errors="replace") as f:
+                print(f.read()[-4000:])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jadx", required=True,
@@ -75,11 +87,14 @@ def main():
     metrics, exits = {}, {}
     for mode in ("no", "yes"):
         out_dir = os.path.join(tmp, "out-" + mode)
+        # At info level, jadx shows what the plugin logs.
         exits[mode], out = jadx(args.jadx, env, "--no-res",
+                                "--log-level", "info",
                                 f"-Pdeoptfuscator.enable={mode}",
                                 "-d", out_dir, args.apk)
         print(f"--- plugin enable={mode}: exit {exits[mode]}")
-        print(out.strip()[-2000:])
+        print("\n".join(line for line in out.splitlines()
+                        if "progress:" not in line)[-4000:])
         metrics[mode] = java_metrics(out_dir)
 
     results = glob.glob(os.path.join(env["JADX_CACHE_DIR"], "**",
@@ -97,8 +112,9 @@ def main():
     print(f"plugin result: {result or 'none'}")
 
     if not result.get("counter_fields_removed"):
+        show_plugin_files(env["JADX_CACHE_DIR"])
         sys.exit("the plugin removed no counter field (see the jadx output "
-                 f"above, and the plugin's files under {tmp})")
+                 f"and the plugin's files above, under {tmp})")
     if metrics["yes"]["lines"] >= metrics["no"]["lines"]:
         sys.exit("jadx did not write less Java with the plugin")
     print("ok")
