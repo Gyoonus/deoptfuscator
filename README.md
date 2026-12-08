@@ -98,6 +98,7 @@ Other MCP clients:
 | `rename` | Records a name, with the evidence, for a class, method or field (see below) |
 | `export_names` | Writes the names as a ProGuard mapping |
 | `deobfuscate_so` | Removes bogus control flow from an ARM64 or x86-64 `.so`; writes `lib_deobfuscated.so` and a JSON report (research prototype, needs the `[native]` extra; see [Native libraries](#native-libraries-research-prototype)) |
+| `check_branch` | Asks whether one conditional branch or select of such a file is constant: proven, constant if facts you assume about registers hold (`assumed`), refuted, or open (see [Asking about one branch](#asking-about-one-branch)) |
 
 Classes, methods and fields are referred to by short ids (`c12`, `m345`,
 `f6`) that stay the same for a given file, or by descriptor or Java name.
@@ -369,6 +370,34 @@ The proofs rest on these assumptions, which are repeated in every report:
 - loads from the GOT, and from the objects its slots point to, do not
   fault;
 - angr's VEX lifter models the instructions correctly.
+
+### Asking about one branch
+
+`deoptfuscator check-branch lib.so 0x1234`, and the MCP tool
+`check_branch`, answer for one branch or select, at the address the report
+of `deobfuscate-so` gives (it lists what it kept). An agent that reads
+decompiled code can state a hypothesis the provers do not make by
+themselves, as facts about registers at the start of the block that ends
+in the instruction (`--assume 'w8 in 1, 2, 3'`, `'x8 = 5'`, `'rax in
+0x10..0x20'`; general registers only), and a claim (`--claim taken`,
+`not-taken`; for a select `holds`, `fails`). The answer is one of:
+
+| Answer | Meaning |
+|---|---|
+| `proven` | One side only is feasible, with the assumptions above and no fact: the proof that `deobfuscate-so` patches the branch with. |
+| `assumed` | Both sides are feasible, and with the facts only one is. This is a statement about the facts, which the tool does not check. |
+| `refuted` | The claim is false: the prover shows the other side only (with the facts, if given: the claim fails wherever they hold). |
+| `open` | Both sides stay feasible on the paths looked at (3 blocks back by default). Not a proof that both occur. |
+| `contradicted` | The facts leave no side feasible: they cannot hold where the block is entered. |
+| `unreachable`, `unknown` | The block cannot be reached once the graph is settled, or is code that a jump with unknown targets may reach. |
+
+Nothing is executed; the first question about a file takes as long as the
+analysis of `deobfuscate-so` (minutes for a library of a few thousand
+branches), and the MCP server keeps that file's analysis for the next
+ones. Facts are put on the registers at the start of the block, not at the
+instruction, and nothing here finds where a value of a state variable
+comes from: that is the agent's part (TODO: facts about memory; a way to
+list the values a register takes at a block).
 
 ### Results on cJSON
 

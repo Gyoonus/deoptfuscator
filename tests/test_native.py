@@ -469,6 +469,226 @@ class SelectTest(unittest.TestCase):
             self.assertIsNone(arch_of(proj).select(insn), code.hex())
 
 
+class QueryTest(NativeTestCase):
+    """check_branch (src/deopt/native/query.py) on the path cases: a branch
+    that depends on an argument (keep_paths_guard_on_one_way), one proven
+    by the paths (opaque_paths_sub_or) and a select proven by propagation.
+    Registers named in the facts are the first argument's, and r9's."""
+
+    # Per instruction set: the register of the facts (the second argument,
+    # tested by the branch), another one the branch is not decided by, and
+    # the index of the select in opaque_paths_sub_or that is constant.
+    SETUP = {"AArch64": ("w1", "w9", 1), "x86-64": ("esi", "r9d", 0)}
+
+    @classmethod
+    def setUpClass(cls):
+        from deopt.native import prepare
+        cls.fronts = {}
+        for arch, sub in ARCHS.items():
+            lib = os.path.join(FIXTURES, "cases", sub, "libpaths.so")
+            cls.fronts[arch] = (lib, prepare(lib))
+
+    def nth(self, front, func, index, select=False):
+        graph = front.graph
+        if select:
+            xs = [sel.address for n, _insn, sel in front.selects
+                  if graph.function_name(n) == func]
+        else:
+            xs = [last.address for n, last in front.branches
+                  if graph.function_name(n) == func]
+        return xs[index]
+
+    def ask(self, arch, address, facts=(), claim=None):
+        from deopt.native import check_branch
+        lib, front = self.fronts[arch]
+        return check_branch(lib, address, facts, claim, front=front)
+
+    def test_a_branch_that_depends_on_an_argument(self):
+        for arch in ARCHS:
+            reg, _other, _sel = self.SETUP[arch]
+            front = self.fronts[arch][1]
+            a = self.nth(front, "keep_paths_guard_on_one_way", 1)
+            with self.subTest(arch=arch):
+                r = self.ask(arch, a)
+                self.assertEqual((r["verdict"], r["side"]), ("open", None))
+                self.assertEqual(r["facts"], [])
+                r = self.ask(arch, a, [f"{reg} = 0"])
+                self.assertEqual((r["verdict"], r["side"], r["by"]),
+                                 ("assumed", "taken", "paths with facts"))
+                self.assertEqual(r["facts"], [f"{reg} = 0"])
+                r = self.ask(arch, a, [f"{reg} in 1..0xffffffff"])
+                self.assertEqual((r["verdict"], r["side"]),
+                                 ("assumed", "not-taken"))
+                r = self.ask(arch, a, [f"{reg} in 3, 9..20"])
+                self.assertEqual((r["verdict"], r["side"]),
+                                 ("assumed", "not-taken"))
+                # A fact that leaves both sides open is no answer; nor is
+                # one that does not hold anywhere.
+                r = self.ask(arch, a, [f"{reg} in 0, 5"])
+                self.assertEqual(r["verdict"], "open")
+                r = self.ask(arch, a, [f"{reg} = 0", f"{reg} = 5"])
+                self.assertEqual((r["verdict"], r["side"]),
+                                 ("contradicted", None))
+                # Claims: the right one is assumed, the wrong one refuted
+                # (by the facts), and with no facts the claim stays open.
+                r = self.ask(arch, a, [f"{reg} = 0"], "taken")
+                self.assertEqual(r["verdict"], "assumed")
+                r = self.ask(arch, a, [f"{reg} = 0"], "not taken")
+                self.assertEqual((r["verdict"], r["side"]),
+                                 ("refuted", "taken"))
+                r = self.ask(arch, a, [], "taken")
+                self.assertEqual(r["verdict"], "open")
+
+    def test_a_proven_branch(self):
+        for arch in ARCHS:
+            _reg, other, _sel = self.SETUP[arch]
+            front = self.fronts[arch][1]
+            b = self.nth(front, "opaque_paths_sub_or", 2)
+            with self.subTest(arch=arch):
+                r = self.ask(arch, b)
+                self.assertEqual((r["verdict"], r["side"], r["by"]),
+                                 ("proven", "not-taken", "paths"))
+                self.assertTrue(r["assumptions"])
+                self.assertEqual(self.ask(arch, b, [], "not-taken")
+                                 ["verdict"], "proven")
+                r = self.ask(arch, b, [], "taken")
+                self.assertEqual((r["verdict"], r["side"]),
+                                 ("refuted", "not-taken"))
+                # Facts change nothing about a proof; a fact that cannot
+                # hold there is said so (r9 is 0 where the block starts).
+                r = self.ask(arch, b, [f"{other} = 0"])
+                self.assertEqual(r["verdict"], "proven")
+                self.assertEqual(r["note"], "the facts were not needed")
+                r = self.ask(arch, b, [f"{other} = 7"])
+                self.assertEqual(r["verdict"], "proven")
+                self.assertIn("cannot hold", r["note"])
+
+    def test_a_select(self):
+        for arch in ARCHS:
+            _reg, _other, index = self.SETUP[arch]
+            front = self.fronts[arch][1]
+            c = self.nth(front, "opaque_paths_sub_or", index, select=True)
+            with self.subTest(arch=arch):
+                r = self.ask(arch, c)
+                self.assertEqual(r["kind"], "select")
+                self.assertEqual(r["verdict"], "proven")
+                holds = r["side"]
+                self.assertIn(holds, ("holds", "fails"))
+                other = "fails" if holds == "holds" else "holds"
+                self.assertEqual(self.ask(arch, c, [], holds)["verdict"],
+                                 "proven")
+                r = self.ask(arch, c, [], other)
+                self.assertEqual((r["verdict"], r["side"]),
+                                 ("refuted", holds))
+
+    def test_proven_is_what_deobfuscate_so_patches(self):
+        # No branch of a keep_* function is proven (a select may be: the
+        # bogus half of the predicates is), and everything proven is
+        # patched (the other way round is not asked: a later round proves
+        # what an earlier patch decides).
+        for arch, sub in ARCHS.items():
+            lib, front = self.fronts[arch]
+            report = deobfuscate_so(lib, os.path.join(self.tmp, "o.so"))
+            patched = {int(p["addr"], 16) for p in report["patched"]}
+            addresses = ([last.address for _n, last in front.branches]
+                         + [sel.address for _n, _i, sel in front.selects])
+            with self.subTest(arch=arch):
+                proven = set()
+                for a in addresses:
+                    r = self.ask(arch, a)
+                    if r["verdict"] == "proven":
+                        proven.add(a)
+                        self.assertFalse(
+                            r["kind"] == "branch"
+                            and r["function"].startswith("keep_"), r)
+                self.assertTrue(proven)
+                self.assertLessEqual(proven, patched)
+
+    def test_wrong_questions(self):
+        from deopt.native import NativeError
+        for arch in ARCHS:
+            reg, _other, _sel = self.SETUP[arch]
+            front = self.fronts[arch][1]
+            a = self.nth(front, "keep_paths_guard_on_one_way", 1)
+            with self.subTest(arch=arch):
+                for address, facts, claim in (
+                        (a + 1, [], None),  # not an instruction
+                        (a, ["nonsense"], None),
+                        (a, ["rip = 1" if arch == "x86-64" else "pc = 1"],
+                         None),  # not a general register
+                        (a, [f"{reg} = 0x1ffffffff"], None),  # too wide
+                        (a, [f"{reg} in 5..2"], None),  # empty range
+                        (a, [f"{reg} = 1, 2"], None),  # needs `in`
+                        (a, [], "sometimes")):
+                    with self.assertRaises(NativeError, msg=(address, facts,
+                                                            claim)):
+                        self.ask(arch, address, facts, claim)
+
+
+class QueryToolTest(unittest.TestCase):
+    """check_branch as an agent calls it: over MCP (stdio), and from the
+    command line."""
+
+    LIB = os.path.join(FIXTURES, "cases", "libpaths.so")
+
+    def address(self):
+        from deopt.native import prepare
+        front = prepare(self.LIB)
+        return [last.address for n, last in front.branches
+                if front.graph.function_name(n)
+                == "keep_paths_guard_on_one_way"][1]
+
+    def test_over_mcp(self):
+        import asyncio
+
+        try:
+            from mcp import ClientSession, StdioServerParameters
+            from mcp.client.stdio import stdio_client
+        except ImportError as e:
+            self.skipTest(f"mcp not installed: {e}")
+        address = f"{self.address():#x}"
+        params = StdioServerParameters(
+            command=sys.executable, args=["-I", "-m", "deopt", "mcp"],
+            env=dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src")))
+
+        async def session():
+            async with stdio_client(params) as (read, write), \
+                    ClientSession(read, write) as s:
+                await s.initialize()
+                args = {"path": self.LIB, "address": address}
+                out = []
+                for extra in ({}, {"assume": ["w1 = 0"], "claim": "taken"},
+                              {"address": "0x10415"}):
+                    out.append(await s.call_tool("check_branch",
+                                                 {**args, **extra}))
+                return out
+
+        open_, assumed, bad = asyncio.run(session())
+        self.assertIn("open", open_.content[0].text)
+        self.assertIn("assumed, taken side only", assumed.content[0].text)
+        self.assertIn("facts (assumed at the start of block",
+                      assumed.content[0].text)
+        self.assertTrue(getattr(bad, "is_error", getattr(bad, "isError",
+                                                         None)))
+        self.assertIn("no conditional branch", bad.content[0].text)
+
+    def test_command_line(self):
+        import contextlib
+        import io
+
+        from deopt.cli import main
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["check-branch", self.LIB, f"{self.address():#x}",
+                         "--assume", "w1 = 0", "--claim", "not-taken"])
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertIn("refuted, taken side only", out.getvalue())
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["check-branch", self.LIB, "0x10415"])
+        self.assertEqual(code, 1)
+        self.assertIn("no conditional branch", err.getvalue())
+
+
 @unittest.skipIf(os.environ.get("DEOPT_NATIVE_QUICK"), "DEOPT_NATIVE_QUICK")
 class CJsonTest(NativeTestCase):
     @classmethod

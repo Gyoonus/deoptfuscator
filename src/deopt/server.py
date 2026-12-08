@@ -49,6 +49,12 @@ library (for an app, unzip lib/arm64-v8a/*.so or lib/x86_64/*.so first)
 and patches the conditional
 branches it proves constant (O-LLVM-style bogus control flow) into
 <name>_deobfuscated.so, for a disassembler or decompiler to read.
+check_branch(path, address, assume, claim) asks about one branch or select of
+such a file: proven constant (the proof deobfuscate_so would patch it with),
+constant if facts you assume about registers at the start of its block hold
+(say which: "assumed"), or neither. Use it on what the report keeps, or on
+a hypothesis from reading the code (the state variable of a flattened
+function takes only these values).
 """
 
 APK = Annotated[str, Field(description="Path of the APK (or dex file)")]
@@ -121,6 +127,41 @@ def build(workspace=None):
         extra (angr). Takes minutes for a library of a few thousand
         branches."""
         return _call(ws.deobfuscate_so, path, output, depth)
+
+    @tool(READ)
+    def check_branch(
+            path: Annotated[str, Field(description=(
+                "Path of an ARM64 (AArch64) or x86-64 ELF shared library "
+                "or executable"))],
+            address: Annotated[str, Field(description=(
+                "Address of the conditional branch or select instruction "
+                "(0x1234, as in the report of deobfuscate_so)"))],
+            assume: Annotated[list[str] | None, Field(description=(
+                "Facts to assume about general registers at the start of "
+                "the block that ends in the instruction: 'x8 = 5', "
+                "'w9 in 1, 2, 3', 'rax in 0x10..0x20' (unsigned, "
+                "inclusive). Nothing shows that they hold."))] = None,
+            claim: Annotated[str | None, Field(description=(
+                "What you think the instruction always does: 'taken' "
+                "(a select: 'holds') or 'not-taken' ('fails'). The "
+                "answer is 'refuted' if the prover shows the other"))] = None,
+            depth: Annotated[int, Field(description=(
+                "How many blocks back the path prover looks (default 3)"),
+                ge=0, le=8)] = 3) -> str:
+        """Is one conditional branch or conditional select of native code
+        (ARM64 or x86-64) constant? Answers 'proven' (only one side is
+        feasible, with the assumptions every report lists: what
+        deobfuscate_so patches), 'assumed' (both are, but only one if
+        your facts hold at the start of the block: a statement about the
+        facts, which are not checked), 'refuted' (your claim is false: the
+        other side is the only one feasible), 'open' (both sides stay
+        feasible on the paths looked at: not a proof that both occur),
+        'contradicted' (the facts cannot hold there), 'unreachable' or
+        'unknown' (code that a jump with unknown targets may reach). Static
+        only. The first call on a file takes as long as deobfuscate_so's
+        analysis; the file's analysis is kept for the next ones. Needs the
+        [native] extra (angr)."""
+        return _call(ws.check_branch, path, address, assume, claim, depth)
 
     @tool(READ)
     def list_classes(

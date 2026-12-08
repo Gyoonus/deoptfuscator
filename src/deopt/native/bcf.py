@@ -25,6 +25,7 @@ import collections
 import logging
 import os
 import time
+import types
 
 from .jumps import (
     StaticMemory,
@@ -441,21 +442,18 @@ def _settle(proj, graph, paths, last, log):
     return props
 
 
-def deobfuscate_so(path, output, depth=3, log=None):
-    """Patch the constant branches and selects of the ARM64 or x86-64 ELF
-    file at path into output. Returns the report (a dict)."""
+def _prepare(path, depth, log):
+    """Load the ELF file at path and settle its graph (the CFG, built again
+    until every indirect jump is checked, and the propagation on it):
+    what deobfuscate_so and check_branch (query.py) both start from.
+    Returns a namespace of the project, the architecture, the graph, the
+    path prover, the last propagation and the branches and selects."""
     _import_angr()
     import angr
 
     from .arch import arch_of
-    from .common import BOTH, TAKEN
-    from .libc import plt_prototypes
-    from .liveness import Liveness, plt_local_functions
     from .paths import PathProver
-    from .propagate import Propagator
 
-    log = log or (lambda *_: None)
-    t0 = time.time()
     try:
         proj = angr.Project(path, auto_load_libs=False,
                             main_opts={"base_addr": 0})
@@ -487,9 +485,30 @@ def deobfuscate_so(path, output, depth=3, log=None):
         pathsteps += paths.steps
         patherrors += paths.errors
         known = graph.listed()
-    prop = props[-1]
-    branches = _branches(cfg, obj, arch, graph)
-    selects = _selects(cfg, obj, arch, graph)
+    return types.SimpleNamespace(
+        proj=proj, arch=arch, obj=obj, cfg=cfg, graph=graph, paths=paths,
+        prop=props[-1], builds=builds, psteps=psteps, perrors=perrors,
+        pathsteps=pathsteps, patherrors=patherrors,
+        branches=_branches(cfg, obj, arch, graph),
+        selects=_selects(cfg, obj, arch, graph))
+
+
+def deobfuscate_so(path, output, depth=3, log=None):
+    """Patch the constant branches and selects of the ARM64 or x86-64 ELF
+    file at path into output. Returns the report (a dict)."""
+    from .common import BOTH, TAKEN
+    from .libc import plt_prototypes
+    from .liveness import Liveness, plt_local_functions
+    from .propagate import Propagator
+
+    log = log or (lambda *_: None)
+    t0 = time.time()
+    front = _prepare(path, depth, log)
+    proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
+    graph, paths, prop = front.graph, front.paths, front.prop
+    builds, psteps, perrors = front.builds, front.psteps, front.perrors
+    pathsteps, patherrors = front.pathsteps, front.patherrors
+    branches, selects = front.branches, front.selects
     patches = {}  # address of the instruction -> patch
     rnd = 0
 

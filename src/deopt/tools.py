@@ -51,6 +51,8 @@ class Workspace:
         # Agents call tools in parallel (the MCP SDK runs them in threads):
         # the cache and each read-modify-write of a names file are guarded.
         self.lock = threading.RLock()
+        self.native_lock = threading.Lock()
+        self.native_front = None
 
     def open(self, apk):
         with self.lock:
@@ -319,11 +321,8 @@ class Workspace:
         return "\n".join(lines)
 
 
-    def deobfuscate_so(self, path, output=None, depth=3):
-        """Patch the provably constant branches of an ARM64 or x86-64 ELF
-        file."""
-        from .native import NativeError, deobfuscate_so
-
+    @staticmethod
+    def _elf(path):
         src = os.path.abspath(os.path.expanduser(path))
         if not os.path.isfile(src):
             raise ToolError(f"{src}: no such file")
@@ -332,6 +331,49 @@ class Workspace:
                 raise ToolError(f"{src}: not an ELF file (for an APK, "
                                 "unzip lib/arm64-v8a/*.so or "
                                 "lib/x86_64/*.so first)")
+        return src
+
+    def check_branch(self, path, address, assume=None, claim=None, depth=3):
+        """Whether one conditional branch or select of an ARM64 or x86-64
+        ELF file is constant, with facts assumed at the start of its block
+        (see native/query.py)."""
+        from .native import NativeError, check_branch, prepare
+
+        src = self._elf(path)
+        st = os.stat(src)
+        key = (src, st.st_mtime_ns, st.st_size, depth)
+        try:
+            # One file's settled graph is kept: the CFG and the
+            # propagation take minutes, and the questions come in series.
+            with self.native_lock:
+                if self.native_front is None or self.native_front[0] != key:
+                    self.native_front = None
+                    self.native_front = (key, prepare(src, depth))
+                r = check_branch(src, address, assume or (), claim, depth,
+                                 front=self.native_front[1])
+        except NativeError as e:
+            raise ToolError(str(e)) from None
+        lines = [f"{r['address']} in {r['function'] or '?'} "
+                 f"({r['kind']}): {r['insn']}",
+                 f"{r['verdict']}" + (f", {r['side']} side only"
+                                      if r["side"] else "")
+                 + f": {r['reason']}"]
+        if r["facts"]:
+            lines.append("facts (assumed at the start of block "
+                         f"{r['block']}): " + "; ".join(r["facts"]))
+        if r.get("note"):
+            lines.append(f"note: {r['note']}")
+        if r["verdict"] in ("proven", "refuted") and not r["facts"]:
+            lines.append("proven with the assumptions of the reports of "
+                         "deobfuscate_so (ASSUMPTIONS)")
+        return "\n".join(lines)
+
+    def deobfuscate_so(self, path, output=None, depth=3):
+        """Patch the provably constant branches of an ARM64 or x86-64 ELF
+        file."""
+        from .native import NativeError, deobfuscate_so
+
+        src = self._elf(path)
         if output is None:
             stem, ext = os.path.splitext(os.path.basename(src))
             output = os.path.join(os.path.dirname(src),

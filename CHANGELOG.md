@@ -105,6 +105,13 @@ All notable changes to this project are documented here. The format follows
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in
   experiments/native_bcf/README.md.
+- `deoptfuscator check-branch` and the MCP tool `check_branch` ask whether
+  one conditional branch or select of an ARM64 or x86-64 file is constant,
+  optionally with facts the caller assumes about registers at the start of
+  its block and a claim ("taken", "not-taken"): proven (the proof
+  `deobfuscate-so` patches with), assumed (only if the facts hold), refuted,
+  open or contradicted (`src/deopt/native/query.py`; the MCP server keeps
+  the file's analysis between questions). Static only.
 - `experiments/native_bcf/mutate.py` removes each rule of the
   dead-computation fold in turn and lists the `keep_*` cases that fail.
 - `experiments/native_bcf/`: a ground truth for O-LLVM-style builds (taint

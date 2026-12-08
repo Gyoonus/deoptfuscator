@@ -58,6 +58,9 @@ class PathProver:
         self.entry = {}  # block address -> {register: value}, from propagate
         self.loads = {}  # its load symbols -> (constant address, bytes)
         self.memory = None  # jumps.StaticMemory, for targets()
+        # Facts assumed at the start of the last block of every path: a
+        # function of the state there, returning constraints (query.py).
+        self.facts = None
         self.steps = 0
         self.errors = collections.Counter()  # paths angr could not run
 
@@ -148,6 +151,8 @@ class PathProver:
             if st is None:
                 raise Unknown("path edge not lifted")
             guards.append(st.history.jump_guard)
+        if self.facts is not None:
+            guards = guards + self.facts(st)
         return st, guards
 
     @staticmethod

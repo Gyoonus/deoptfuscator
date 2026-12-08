@@ -3,5 +3,7 @@ style of O-LLVM) from ARM64 ELF shared libraries. Needs angr
 (pip install 'deoptfuscator[native]'); see bcf.py."""
 
 from .bcf import ASSUMPTIONS, NativeError, deobfuscate_so
+from .query import check_branch, prepare
 
-__all__ = ["ASSUMPTIONS", "NativeError", "deobfuscate_so"]
+__all__ = ["ASSUMPTIONS", "NativeError", "check_branch", "deobfuscate_so",
+           "prepare"]

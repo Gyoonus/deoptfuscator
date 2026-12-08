@@ -11,8 +11,9 @@ import sys
 
 from . import __version__
 
-COMMANDS = ("mcp", "deobfuscate", "deobfuscate-so", "overview", "classes",
-            "show", "search", "xrefs", "rename", "export")
+COMMANDS = ("mcp", "deobfuscate", "deobfuscate-so", "check-branch",
+            "overview", "classes", "show", "search", "xrefs", "rename",
+            "export")
 
 HELP = f"""\
 Deoptfuscator {__version__}: undo counter-based control-flow obfuscation in
@@ -30,6 +31,10 @@ Android apps and read their code. Nothing is installed or run.
       deoptfuscator[native]):
       patches the conditional branches it proves constant (O-LLVM-style
       bogus control flow) into LIB_deobfuscated.so, with a report.
+  deoptfuscator check-branch LIB.so ADDRESS [--assume FACT]... [--claim C]
+      Is the branch or select at ADDRESS constant: proven, assumed (if the
+      facts hold at the start of its block: "x8 = 5", "w9 in 1, 2, 3"),
+      refuted (the claim "taken" or "not-taken" is false), or open.
   deoptfuscator overview APK
   deoptfuscator classes APK [QUERY]
   deoptfuscator show APK TARGET [--outline]
@@ -69,6 +74,17 @@ def main(argv=None):
     s = sub.add_parser("deobfuscate-so")
     s.add_argument("lib")
     s.add_argument("-o", "--output")
+    s.add_argument("--depth", type=int, default=3,
+                   help="blocks the path prover goes back (default 3)")
+    s = sub.add_parser("check-branch")
+    s.add_argument("lib")
+    s.add_argument("address", help="of the branch or select instruction")
+    s.add_argument("--assume", action="append", default=[], metavar="FACT",
+                   help="a fact about a register at the start of the block "
+                        "(x8 = 5, w9 in 1, 2, 3, rax in 0x10..0x20); "
+                        "repeatable")
+    s.add_argument("--claim", help="taken or not-taken (for a select: "
+                                   "holds or fails)")
     s.add_argument("--depth", type=int, default=3,
                    help="blocks the path prover goes back (default 3)")
     s = sub.add_parser("overview")
@@ -119,6 +135,9 @@ def main(argv=None):
                                               args.config),
         "deobfuscate-so": lambda: ws.deobfuscate_so(args.lib, args.output,
                                                     args.depth),
+        "check-branch": lambda: ws.check_branch(args.lib, args.address,
+                                                args.assume, args.claim,
+                                                args.depth),
         "overview": lambda: ws.overview(args.apk),
         "classes": lambda: ws.list_classes(args.apk, args.query, args.limit,
                                            args.offset),
