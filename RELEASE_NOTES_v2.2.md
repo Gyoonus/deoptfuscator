@@ -15,8 +15,9 @@ libraries. It is not in this release.
   opens and loads the deobfuscated copy in its place, so the opaque
   predicates are gone before jadx decompiles. An app without this
   obfuscation opens unchanged. Results are cached per APK. On the 2buntu
-  fixture with jadx 1.5.6, the output goes from 18,524 to 6,481 lines of
-  Java and from 14 errors to none. This release attaches the plugin's jar,
+  fixture with jadx 1.5.6, the output goes from 15,433 to 6,481 lines of
+  Java, not counting the stack traces jadx writes for the methods it fails
+  on, and from 14 errors to none. This release attaches the plugin's jar,
   `jadx-deoptfuscator-2.2.0.jar`.
 - **Homebrew.** `brew install gyoonus/tap/deoptfuscator` installs the macOS
   tarball with `redex-all` on `PATH`, and macOS does not ask about each
