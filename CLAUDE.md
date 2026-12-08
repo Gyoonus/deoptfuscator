@@ -27,6 +27,7 @@ ART libraries, Git LFS).
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx deoptfuscator mcp`, from PyPI) and the `analyze-apk` skill |
+| `jadx-plugin/` | jadx plugin (Java 11, Gradle): runs the `deoptfuscator` command on each APK before jadx loads it; its jar is attached to releases (`release.yml`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `logo.png` (400 × 400 logo, for directories that list the MCP server), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output) |
@@ -126,6 +127,10 @@ python3 tests/test_golden.py
 - Plugin: `claude plugin validate .` (the missing `version` is deliberate:
   the plugin and its skill follow the default branch's commits; the MCP
   server it starts is the `deoptfuscator` package from PyPI).
+- jadx plugin: `gradle -p jadx-plugin build` (Gradle 8, JDK 11 or later; no
+  wrapper is committed). Its tests use a stand-in for the `deoptfuscator`
+  command, so they need neither `redex-all` nor Python. The jar's version is
+  `__version__` from `src/deopt/__init__.py`.
 
 When changing the pass, also check its report (`--report FILE`, or
 `--keep-workdir` and then `out/meta/deoptfuscator-report.json`): every
