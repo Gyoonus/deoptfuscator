@@ -467,17 +467,17 @@ rcx, rdx and rsi (arguments) and al (the vector count of a variadic
 call), and lets a caller read rax and rdx after a return (the return
 value). On ARM64 the same computation lands mostly in w8–w15, and of
 those only x8 is ever passed to a callee.
-Of the 170 left at `fdf122b` (counted then; the 155 left now were not
-counted again, TODO): in 54 the next call goes through a function
-pointer (cJSON's allocator hooks), whose callee is unknown; in 37 a
-written register reaches a return of an exported function; in 23 another
-call may read it; in 6 rax is read after the two sides meet. In the other
-50, neither side is only register writes: in 42 of them one side, or both,
-runs another conditional branch before the sides meet. This README used
-to put those down to predicates spilled to the stack, from the few
-examined; following stack slots removed 4 of them (in
-`cJSON_ParseWithLengthOpts`), so most are kept by something else (TODO:
-find what).
+Of the 155 left (counted at `b441b6e`): in 54 the next call goes through
+a function pointer (cJSON's allocator hooks) or reaches one, and its
+callee is unknown; in 36 a written register reaches a return of an
+exported function; in 23 another call may read it; in 6 rax is read after
+the two sides meet. In the other 36, neither side is only register
+writes, and in 31 of them one side, or both, runs another conditional
+branch before the sides meet (in 43 of the other 119 the side that is
+not only register writes does so too). This README used to put those down to
+predicates spilled to the stack, from the few examined; following stack
+slots removed 4 of them (in `cJSON_ParseWithLengthOpts`), so most are
+kept by something else (TODO: find what).
 
 The tool patched 15 (ARM64 O-LLVM), 6 (Pluto) and 15 (x86-64) branches
 that the taint analysis labels the program's own; they are constant on

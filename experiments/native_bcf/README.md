@@ -183,8 +183,8 @@ The selects
 patched on ARM64 are described in "Selects" below; the 5 selects of the
 x86-64 build are not the obfuscator's and all stay.
 
-What keeps the branches that are left (`fdf122b`, ground truth of
-`6276158`):
+What keeps the branches that are left (ARM64: `fdf122b`, ground truth
+of `6276158`; x86-64: recounted at `b441b6e`):
 
 - ARM64 O-LLVM, 1: the computation writes x1, which reaches a return,
   where it may be part of the return value.
@@ -197,40 +197,47 @@ What keeps the branches that are left (`fdf122b`, ground truth of
   unsound in general, proves all 8), or at a store into a local array at
   an index it does not know (1, in `parse_number`: the copy into
   `number_c_string`; that run does not prove it).
-- x86-64 O-LLVM, 170. The compiler puts the junk computation mostly in
-  ecx, edx, esi and eax, registers that the System V ABI passes to
-  callees (rcx, rdx, rsi, al) or returns (rax, rdx); on ARM64 it uses
-  w8-w15, and only x8 of those is passed. Counted with a diagnostic
-  script (not in the repository) that asks the fold why each side
-  failed:
-  - 54: the next call goes through a function pointer (cJSON's
-    allocator hooks, inside `cJSON_New_Item` and elsewhere), which may
-    read rcx and al;
-  - 37: rax or rdx reaches a return of an exported function, whose return
-    type the binary does not show;
-  - 23: another call may read a written register (mostly argument
-    registers at PLT calls to cJSON's own exported functions). 2 of them
-    were in the next group with `f112565`: `setb cl` writes the low byte
-    of rcx after the sides meet, and the upper bytes reach a PLT call to
-    `cJSON_DetachItemViaPointer` or `cJSON_ReplaceItemViaPointer`. Both
-    take two arguments, but rcx is an argument register, and an
-    interposing definition is assumed to match the library's only in
-    reading al;
-  - 6: rax, which the junk computation writes, is read after the sides
-    meet (by `test` or `add`). Not checked by hand: the path that reads
-    it may not run. With `f112565` this group had 17: the 9 removed
-    above and the 2 now in the previous group;
-  - 50: neither side is only register writes. In 42, one side or both
-    runs another conditional branch before the sides meet (20 both). In
-    the other 8, each side has a store, a load that may fault, another
-    instruction that does more than write registers (such as `pop`), or
-    more than 16 instructions.
-  The first four groups hold the same branches as with `8570ef9`, but
-  for the 9 that `fdf122b` removed and the 2 it moved. Of the 51 that
-  `8570ef9` left in the last group, this file said that the ones examined
-  had the predicate spilled to the stack; following stack slots removed
-  only 4 (in `cJSON_ParseWithLengthOpts`), and the ground truth added 3.
-  TODO: find what keeps the other half of those predicates.
+- x86-64 O-LLVM, 155 (recounted at `b441b6e`, whose analysis is that of
+  `6d9b972` apart from moving the rounds into `_analyse`; the ground truth
+  labels all 155 as the obfuscator's). The compiler puts the junk
+  computation mostly in ecx, edx, esi and eax, registers that the System V
+  ABI passes to callees (rcx, rdx, rsi, al) or returns (rax, rdx); on
+  ARM64 it uses w8-w15, and only x8 of those is passed. Counted with a
+  diagnostic script (not in the repository) that asks the fold why each
+  direction of each branch failed. The fold needs one direction whose
+  side is only register writes that nothing reads before the sides meet;
+  all 155 fail in both directions. The tool's own reasons for keeping
+  them: 111 "both sides feasible (paths up to 3 blocks back)" and 44
+  "function entry; both sides feasible from an unknown state".
+  - 119: in one direction the side is only register writes, but one it
+    writes is read afterwards, and the other direction does more than
+    write registers (49 a store or a call, 43 another conditional branch
+    before the sides meet, 21 an instruction such as `pop` or `ret`, 6 a
+    store by `mov`). The registers that are read:
+    - 54 by the next call, which goes through a function pointer or
+      reaches one (15 directly; 39 call `cJSON_New_Item`, which calls
+      cJSON's allocator hook), and may read rcx and al;
+    - 23 by another call that may read them (mostly argument registers at
+      PLT calls to cJSON's own exported functions, where an interposing
+      definition is assumed to match the library's only in reading al);
+    - 36 by a return of an exported function, whose return type the
+      binary does not show (rax or rdx);
+    - 6 by an instruction after the sides meet (`test` or `add`). Not
+      checked by hand: the path that reads it may not run;
+  - 36: neither direction is only register writes (a store, a load that
+    may fault, another conditional branch before the sides meet in 31,
+    `pop`, or more than 16 instructions).
+  Against `fdf122b` (170): the groups of 54, 23 and 6 have the same
+  counts, the return group has 1 fewer (37) and the last has 14 fewer
+  (50). The changes in between were not run apart, so the 15 are not
+  attributed to one of them. This file said before that the ones
+  examined in the last group had the predicate spilled to the stack;
+  following stack slots removed only 4 (in `cJSON_ParseWithLengthOpts`)
+  of the 51 then. TODO: find what keeps the 36 of the last group, and look
+  at the 74 branches (43 and 31 above) where a direction runs another
+  conditional branch before the sides meet (not read by hand: whether
+  that branch is a second test of the same junk, which the fold does not
+  follow, or the program's own).
 
 Next:
 
