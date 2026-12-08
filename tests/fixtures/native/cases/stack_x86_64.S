@@ -141,6 +141,22 @@ func keep_stack_below_sp
         check   [rsp-0x100]
 endfunc keep_stack_below_sp
 
+// A slot in the red zone, the 128 bytes below the stack pointer that the
+// System V AMD64 ABI keeps from signal handlers (functions that call
+// nothing keep their locals there).
+func opaque_stack_red_zone
+        sub     rsp, 40
+        mov     dword ptr [rsp-0x80], 3
+        check   [rsp-0x80]
+endfunc opaque_stack_red_zone
+
+// Its last byte is just past the red zone.
+func keep_stack_red_zone_edge
+        sub     rsp, 40
+        mov     dword ptr [rsp-0x81], 3
+        check   [rsp-0x81]
+endfunc keep_stack_red_zone_edge
+
 // The store goes to [rsp+8] if rdi is 2.
 func keep_stack_unknown_offset
         sub     rsp, 40
@@ -333,6 +349,15 @@ endfunc keep_stack_caller_frame
         sub     rsp, 40
         .endm
 
+// A deeper frame, for the cases whose slot must end up more than 128
+// bytes below the stack pointer (past the red zone, where a signal
+// handler may write).
+        .macro enterdeep
+        push    rbp
+        mov     rbp, rsp
+        sub     rsp, 0x100
+        .endm
+
         .macro checkfp slot
         cmp     dword ptr \slot, 3
         jne     9f
@@ -358,27 +383,28 @@ func opaque_stack_alloca_loop
 endfunc opaque_stack_alloca_loop
 
 // On one of the two ways into the join the stack pointer is above the
-// slot, where a signal handler may write.
+// slot, by more than the red zone: a signal handler may write the slot.
 func keep_stack_sp_two_ways
-        enterfp
+        enterdeep
         test    edi, edi
         jz      1f
-        add     rsp, 32
+        add     rsp, 0xa0
         jmp     2f
 1:      sub     rsp, 16
-2:      mov     dword ptr [rbp-32], 3
-        checkfp [rbp-32]
+2:      mov     dword ptr [rbp-0xf0], 3
+        checkfp [rbp-0xf0]
 endfunc keep_stack_sp_two_ways
 
-// After the join the stack pointer goes up by 32, above the slot.
+// After the join the stack pointer goes up by 0xa0, past the red zone
+// above the slot on the way without the sub.
 func keep_stack_sp_offset
-        enterfp
+        enterdeep
         test    edi, edi
         jz      1f
         sub     rsp, 16
-1:      mov     dword ptr [rbp-32], 3
-        add     rsp, 32
-        checkfp [rbp-32]
+1:      mov     dword ptr [rbp-0xf0], 3
+        add     rsp, 0xa0
+        checkfp [rbp-0xf0]
 endfunc keep_stack_sp_offset
 
 // The store through the stack pointer writes the slot on one of the two
@@ -395,9 +421,10 @@ endfunc keep_stack_sp_store
 
 // The third way into the join goes through more blocks, so it is seen
 // after the block of the join has run; on it the stack pointer is above
-// the slot. (lea, so that the flags are the same on every way.)
+// the slot, past the red zone. (lea, so that the flags are the same on
+// every way.)
 func keep_stack_sp_late_way
-        enterfp
+        enterdeep
         cmp     edi, 1
         je      1f
         ja      2f
@@ -405,16 +432,16 @@ func keep_stack_sp_late_way
         jmp     6f
 1:      lea     rsp, [rsp-32]
         jmp     6f
-2:      lea     rsp, [rsp+32]
+2:      lea     rsp, [rsp+0xa0]
         jmp     3f
 3:      nop
         jmp     4f
 4:      nop
         jmp     5f
 5:      nop
-6:      mov     dword ptr [rbp-32], 3
+6:      mov     dword ptr [rbp-0xf0], 3
         jmp     7f
-7:      checkfp [rbp-32]
+7:      checkfp [rbp-0xf0]
 endfunc keep_stack_sp_late_way
 
 // Each trip of the loop frees 16 bytes: from the second on, the stack

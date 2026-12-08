@@ -343,9 +343,14 @@ patched, the tool threads such jumps
 executes the code at the target, on the patched code, from the values the
 propagation prover has for the block of the jump. If every conditional
 branch on the way has one feasible side only (and there is at least one),
-and that code stores nothing, loads only from the function's frame and
-writes only registers and flags that nothing reads where it arrives, the
-jump goes there directly. A select of the next state at the end of a
+and that code loads and stores only in the function's frame, and writes
+only registers, flags and bytes of the frame that nothing reads where it
+arrives, the jump goes there directly. Code built at `-O0` keeps the
+state, and what the dispatcher computes from it, in the frame: a byte the
+dispatcher stores counts as unread where every way from there stores it
+again before a load, a call or a tail call may read it, or returns; once
+an address in the frame has been passed to a call or stored, any of its
+bytes may be read. A select of the next state at the end of a
 block (`csel`, `cmovcc`) is threaded for each value of its condition: the
 select and the instructions after it in its block become a conditional
 branch on the select's condition and a jump (`b.cond` and `b`, `jcc` and
@@ -357,13 +362,16 @@ flags where it is put, goes the way the select would. The dispatcher's
 code stays in place; a disassembler then shows each block going to the
 next one.
 
-Not threaded (TODO): a state kept in a stack slot where the dispatcher
-also stores (as compilers do at `-O0`); a shared tail whose block has no
-instruction to give up for the branch and the jump (on x86-64 they take
-up to 11 bytes), as the tool does not keep an instruction of the tail it
-replaces whose result is still needed; loads from a constant address (the file is analysed at
-base 0, not where it runs). A state computed from input, rather than
-selected from constants, is a real decision and stays.
+Not threaded (TODO): a shared tail whose block has no instruction to give
+up for the branch and the jump (on x86-64 they take up to 11 bytes), as
+the tool does not keep an instruction of the tail it replaces whose
+result is still needed; loads from a constant address (the file is
+analysed at base 0, not where it runs); a dispatcher in a function whose
+frame escapes (at `-O0`, a local buffer passed to `memset`, `memcpy` or
+`scanf` is enough, and the dispatcher's loop carries the escape to every
+case: it stops 245 of the 249 jumps of RoarCTF `polyre` and WaniCTF
+`home`). A state computed from input, rather than selected
+from constants, is a real decision and stays.
 
 The report (`lib_deobfuscated.report.json`) lists every branch: how each
 patched branch was proven, and why each kept branch was kept; and each

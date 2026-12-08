@@ -15,10 +15,14 @@ reaches the jump:
   A's entry (they hold on every way into A), only one side is feasible;
 - that code (A excluded) is made of instructions that only write
   registers (Arch.pure, nops, direct branches, and ARM64's loads of one
-  register: no store, call, return, system call, division or barrier),
-  and its loads cannot fault: they read the function's frame, between
-  the stack pointer and the stack pointer at the function's start;
-- the registers and flags it changes are dead at B (liveness.py).
+  register: no call, return, system call, division or barrier), or
+  store one register into the frame (Arch.STORES); its loads and stores
+  cannot fault: they access the function's frame, between the stack
+  pointer (on x86-64, the 128 bytes of its red zone included) and the
+  stack pointer at the function's start, and a store is at an offset
+  known from that start;
+- the registers and flags it changes are dead at B (liveness.py), and
+  so are the bytes of the frame it stores (slots_dead).
 
 The jump then goes where the execution went, minus code that has no
 effect. Each jump is threaded as far as it can go: to the last block of
@@ -47,11 +51,28 @@ changes dead at both places. The branch tests the flags where it is put,
 not where the select is, so the solver checks that it goes to the first
 place exactly when the select would have moved its first operand.
 
+Code built at -O0 keeps the state, and what the dispatcher computes
+from it, in slots of the frame: the dispatcher stores. A byte the walk
+stores is dead at B when, on every way from B, it is stored again before
+anything may read it, or the function returns (slots_dead). That search
+runs on the code before any threading, with the propagation's values at
+each block: a threaded jump only skips stores whose bytes are dead, so
+a byte dead before the threading stays dead after it. A byte is taken
+as read where the frame may have escaped (any code may then read it),
+by a load at an offset not known, by a call (it may read its stack
+arguments, in the caller's frame) unless the callee is a standard C
+function whose arguments all fit in registers (libc.py), by a jump to a
+function's start while the frame is still there, and by code the graph
+does not know (a block an unknown jump may reach, a call to a function
+that moves its return).
+
 Nothing else changes: the dispatcher stays, for the jumps not threaded.
-TODO: the dispatcher of -O0 code stores the state it compares into the
-frame (threading it needs the liveness of stack slots); a shared tail
-whose block has no instruction to give up for the room (on x86-64 a jcc
-and a jmp to far places take 11 bytes) is not threaded.
+TODO: a shared tail whose block has no instruction to give up for the
+room (on x86-64 a jcc and a jmp to far places take 11 bytes) is not
+threaded. In most -O0 functions with a dispatcher in the CTF files
+(experiments/native_bcf/README.md), the frame escapes: an address in it
+is passed to a call or stored outside it (a buffer to read into, an
+array), and nothing in the frame is known after that.
 
 The walk runs on the code as patched so far (the proven branches and
 selects, and what was threaded before): each patch keeps the behaviour
@@ -68,6 +89,7 @@ from .common import blank_state, select_condition
 from .stack import Frames
 
 STEPS = 64  # blocks walked from the target of a jump
+LIMIT = 4096  # (block, bytes) pairs a search of slot liveness visits
 TRIES = 3  # tails of a block tried for a branch on a shared select
 # Exits that end an execution with a signal: an alignment check (movaps)
 # or a division by zero in the block of the jump. The executions that
@@ -95,21 +117,32 @@ class Threader:
         obj = proj.loader.main_object
         self.obj = obj
         self.keys = sorted(lv.code)
+        # The code before any threading, on which the liveness of stack
+        # slots is found (slots_dead).
+        self.code0 = dict(lv.code)
+        self.keys0 = list(self.keys)
+        self.nodes = {n.addr: n for n in graph.cfg.model.graph.nodes}
+        self._summaries = {}
         self.steps = 0
         self.errors = {}
+        # Why a walk that stored did not end where it could have: counts.
+        self.slot_reasons = {}
 
     # The code as patched.
 
-    def code(self, addr, n):
-        """n bytes from addr, with the patches applied."""
+    def code(self, addr, n, before=False):
+        """n bytes from addr, with the patches applied (before: those
+        made before the threading)."""
         try:
             data = bytearray(self.proj.loader.memory.load(addr, n))
         except KeyError:
             return b""
-        i = bisect.bisect_left(self.keys, addr)
-        while i < len(self.keys) and self.keys[i] < addr + len(data):
-            a = self.keys[i]
-            c = self.lv.code[a]
+        keys, code = ((self.keys0, self.code0) if before
+                      else (self.keys, self.lv.code))
+        i = bisect.bisect_left(keys, addr)
+        while i < len(keys) and keys[i] < addr + len(data):
+            a = keys[i]
+            c = code[a]
             data[a - addr:a - addr + len(c)] = c
             i += 1
         return bytes(data[:n])
@@ -124,7 +157,8 @@ class Threader:
 
     def _safe_load(self, s, n, address):
         """Whether an n-byte load at address cannot fault: in the
-        function's frame at or above the stack pointer. Not at a constant
+        function's frame at or above the stack pointer, or in its red zone
+        (x86-64; the ABI lets a function use it). Not at a constant
         address: the file is loaded at address 0 here, so a constant
         inside its segments may be one the code computed from where it
         runs (adrp, lea rip) or one that is fixed (mov x10, #16), and
@@ -135,7 +169,8 @@ class Threader:
         if loc is None or loc[1] + n > 0:
             return False
         top = self.frames.upper(s.regs.sp)
-        return top is not None and top[0] == loc[0] and loc[1] >= top[1]
+        return (top is not None and top[0] == loc[0]
+                and loc[1] >= top[1] - self.arch.red_zone)
 
     def _walk_loads(self):
         """Loads for the walk: a stack slot's value, else a fresh symbol
@@ -150,11 +185,31 @@ class Threader:
             return self.frames.load(s, n, address, symbol)
         return load
 
-    def _run(self, st, addr, size=None, num=None, data=None):
+    def _walk_store(self, s, address, data, n, condition):
+        """A store of the walk: allowed into the function's frame at a
+        known offset, at or above the stack pointer (or in its red zone),
+        where it cannot fault, and not above the frame's start (the return
+        address, the caller's frame), which outlives the function. It is
+        recorded in the slots, and its bytes in "written": they must be
+        dead where the walk ends (slots_dead, which also finds them live
+        if the frame has escaped). Any other store marks the state."""
+        frames = self.frames
+        loc = frames._locate(address)
+        top = frames.upper(s.regs.sp)
+        if (loc is None or loc[1] + n > 0 or top is None
+                or top[0] != loc[0]
+                or loc[1] < top[1] - self.arch.red_zone):
+            s.globals["unsafe"] = True
+            return
+        frames.store(s, address, data, n, condition)
+        s.globals["written"] = s.globals["written"] | {
+            (loc[0], loc[1] + k) for k in range(n)}
+
+    def _run(self, st, addr, size=None, num=None, data=None, before=False):
         """The successors of st at addr over the patched bytes, or over
         data (one VEX block, or num instructions in size bytes)."""
         self.steps += 1
-        data = data or self.code(addr, size or 400)
+        data = data or self.code(addr, size or 400, before)
         if not data:
             raise _Stop("no code")
         kw = {"num_inst": num} if num else {}
@@ -191,14 +246,15 @@ class Threader:
 
     def _restart(self, s, addr):
         """A state at addr with the registers and slots of s, whose loads
-        are checked (_walk_loads) and whose stores are not recorded (a
-        block that stores stops the walk)."""
+        and stores are checked (_walk_loads, _walk_store), and the bytes
+        of slots a walk to s stored ("written"), if s comes from one."""
         self.frames.below_sp(s)
         values = {r.name: s.registers.load(r.name) for r in self.prop.regs}
         st = blank_state(self.proj, addr, values, self._walk_loads(),
-                         None, self.frames.below_sp)
+                         self._walk_store, self.frames.below_sp)
         Frames.start(st, s.globals["slots"], s.globals["escaped"])
         st.globals["unsafe"] = False
+        st.globals["written"] = s.globals.get("written", frozenset())
         return st
 
     def _block(self, addr):
@@ -220,12 +276,13 @@ class Threader:
             eff = lv.effects(a, lv.bytes_at(a))
             if i is None or eff is None:
                 raise _Stop("not lifted")
+            # Its loads and stores are checked as they run (_walk_loads,
+            # _walk_store); a writeback changes a register like any write.
             if not (arch.jump_target(i) is not None or arch.is_cond(i)
                     or arch.is_nop(i) or i.mnemonic in arch.pure
-                    or i.mnemonic in getattr(arch, "LOADS", ())):
+                    or i.mnemonic in getattr(arch, "LOADS", ())
+                    or i.mnemonic in arch.STORES):
                 raise _Stop(f"{i.mnemonic} is not pure")
-            if eff.mem == "store":
-                raise _Stop("store")
             changes |= eff.changes
         return frozenset(changes)
 
@@ -258,6 +315,173 @@ class Threader:
                              for k, v in st.globals["slots"].items()))
         return regs, slots, st.globals["escaped"]
 
+    # Liveness of stack slots, on the code before threading.
+
+    def _summary(self, node):
+        """What node does with its function's frame, from the
+        propagation's values at its entry, on the code before threading:
+        (escaped, unknown offset, [(kind, (frame, offset), bytes)], the
+        targets of its calls, {target of a jump: the stack pointer
+        there}), kind "load" or "kill" (a store made on every way through
+        node), in the order they run; or None if not known. escaped: the
+        frame may have escaped at its entry or in it (another thread, a
+        signal handler or a callee may read it through an address in
+        it); unknown offset: a load reads the frame at an unknown offset.
+        Either reads all of the frame."""
+        if node.addr not in self._summaries:
+            try:
+                self._summaries[node.addr] = self._summarize(node)
+            except _Stop:
+                self._summaries[node.addr] = None
+        return self._summaries[node.addr]
+
+    def _summarize(self, node):
+        prop, frames = self.prop, self.frames
+        if node.addr not in prop.entry or not node.size:
+            return None
+        acc, escaped, unknown = [], [prop.escaped[node.addr]], [False]
+        inner = prop._loads()
+
+        def load(s, n, address):
+            loc = frames._locate(address)
+            if loc is not None:
+                acc.append(("load", loc, n))
+            elif frames.derived(address):
+                unknown[0] = True
+            return inner(s, n, address)
+
+        def store(s, address, data, n, condition):
+            loc = frames._locate(address)
+            if loc is not None and (condition is None or condition.is_true()):
+                acc.append(("kill", loc, n))
+            frames.store(s, address, data, n, condition)
+
+        st = blank_state(self.proj, node.addr, prop.entry[node.addr], load,
+                         store, frames.below_sp)
+        Frames.start(st, prop.slots[node.addr], prop.escaped[node.addr])
+        succs = self._run(st, node.addr, node.size, before=True)
+        # An exit before the last instruction (a trap) leaves the stores
+        # after it undone on that way: none counts.
+        addrs = [i.address for i in self.proj.arch.capstone.disasm(
+            self.code(node.addr, node.size, True), node.addr)]
+        for a in addrs[:-1]:
+            eff = self.lv.effects(a, self.code(a, self.arch.max_insn, True))
+            if eff is None or eff.exits:
+                acc = [x for x in acc if x[0] == "load"]
+                break
+        calls, jumps = [], {}
+        for s in succs.all_successors:
+            if s.history.jump_guard.is_false() or s.history.jumpkind in FAULTS:
+                continue
+            escaped[0] = escaped[0] or s.globals["escaped"]
+            pc = None if s.regs.pc.symbolic else s.regs.pc.concrete_value
+            if s.history.jumpkind == "Ijk_Call":
+                values = {r.name: s.registers.load(r.name)
+                          for r in prop.regs}
+                escaped[0] = escaped[0] or frames.call_escapes(
+                    values, s.globals["slots"])
+                calls.append(pc)
+            elif s.history.jumpkind == "Ijk_Boring" and pc is not None:
+                jumps[pc] = frames._locate(s.regs.sp)
+        return escaped[0], unknown[0], acc, calls, jumps
+
+    def _no_stack_arguments(self, target):
+        """Whether a call to target reads nothing of its caller's frame
+        but through addresses passed to it (an escape): a standard
+        function whose arguments all fit in registers (libc.py)."""
+        n = self.lv.prototypes.get(target, False)
+        return n is not None and n is not False and n <= len(self.arch.args)
+
+    def slots_dead(self, start, written):
+        """Whether the bytes written ({(frame, offset)}) of the stack are
+        dead at start: on every way from it, on the code before
+        threading, each is stored again before anything may read it, or
+        the function returns. A call may read its stack arguments, which
+        are in its caller's frame above the stack pointer: every byte,
+        but for a standard function that takes none (and through an
+        address in the frame, as anything may once the frame escapes).
+        A jump to a function's start ends the frame if the stack pointer
+        is back where it was at the start. Unknown code reads all."""
+        if not written:
+            return True
+        bases = {b for b, _ in written}
+        if len(bases) != 1:
+            return False
+        base = next(iter(bases))
+        g, model = self.g, self.g.cfg.model
+        work = [(start, frozenset(o for _, o in written))]
+        seen = set()
+        while work:
+            a, pending = work.pop()
+            if (a, pending) in seen:
+                continue
+            seen.add((a, pending))
+            why = self._slot_step(a, pending, base, seen)
+            if isinstance(why, str):
+                self._count(why)
+                return False
+            node, pending = why
+            if not pending:
+                continue
+            for m, kind in model.get_successors_and_jumpkinds(
+                    node, excluding_fakeret=False):
+                if (a, m.addr) in g.dead or m.addr not in g.live:
+                    continue
+                if kind == "Ijk_FakeRet":
+                    work.append((m.addr, pending))
+                elif kind == "Ijk_Boring":
+                    if m.addr in self.tails:
+                        sp = self._summary(node)[4].get(m.addr)
+                        if sp != (base, 0):
+                            self._count("tail call")
+                            return False
+                        continue  # the frame ends there
+                    work.append((m.addr, pending))
+                elif kind not in ("Ijk_Call", "Ijk_Ret"):
+                    self._count(kind)
+                    return False
+        return True
+
+    def _count(self, why):
+        self.slot_reasons[why] = self.slot_reasons.get(why, 0) + 1
+
+    def _slot_step(self, a, pending, base, seen):
+        """The node at a and the bytes still pending after it, or why a
+        byte may be read (a string)."""
+        g = self.g
+        node = self.nodes.get(a)
+        if len(seen) > LIMIT:
+            return "limit"
+        # Code that a jump with unknown targets may reach, or whose own
+        # jump or return goes where the graph does not say (none in a
+        # function that has a jump to thread: _candidate). A block entered
+        # from an unknown state starts with the frame escaped.
+        if (node is None or a not in g.live or a in g.conflicted
+                or g.unprovable(node) or not node.instruction_addrs
+                or node.instruction_addrs[-1] in g.unresolved):
+            return "unknown code"
+        summ = self._summary(node)
+        if summ is None:
+            return "not run"
+        escaped, unknown, acc, calls, _ = summ
+        if any(t in g.moved_returns for t in calls):
+            return "unknown code"
+        if escaped:
+            return "escaped"
+        if unknown:
+            return "unknown offset"
+        for kind, (b, off), n in acc:
+            if b != base:
+                return "other frame"
+            hit = {off + k for k in range(n)}
+            if kind == "load" and hit & pending:
+                return "read"
+            if kind == "kill":
+                pending = pending - hit
+        if pending and not all(self._no_stack_arguments(t) for t in calls):
+            return "call"
+        return node, pending
+
     def thread(self, node, target):
         """Where the jump from node to target can go instead (an address),
         with the number of blocks skipped; None if nowhere."""
@@ -276,7 +500,8 @@ class Threader:
         best, seen, decided = None, set(), 0
         for k in range(STEPS):
             if (decided and pos not in avoid
-                    and not self.lv.live(pos, changed)):
+                    and not self.lv.live(pos, changed)
+                    and self.slots_dead(pos, st.globals["written"])):
                 best = (pos, k)
             key = (pos, self._fingerprint(st))
             if key in seen:

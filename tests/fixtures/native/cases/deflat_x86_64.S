@@ -255,8 +255,8 @@ func keep_thread_undecided
         dispatch
 endfunc keep_thread_undecided
 
-// A store on the way: it is not skipped (mov is an instruction that
-// may only write registers, so the store itself stops the walk).
+// A store on the way, through an argument: it is not skipped (only
+// stores into the function's frame at a known offset are).
 func keep_thread_store
         mov     ecx, 1
         jmp     1f
@@ -331,14 +331,14 @@ func keep_thread_load_constant
         jmp     2b
 endfunc keep_thread_load_constant
 
-// A load below the stack pointer, in memory no function has made its
-// frame (the red zone is not relied on).
+// A load below the stack pointer, past its red zone (128 bytes): nothing
+// need be mapped there.
 func keep_thread_load_below_sp
         mov     ecx, 1
         jmp     1f
 2:      mov     ecx, 2
         jmp     1f
-1:      mov     r8d, dword ptr [rsp - 16]
+1:      mov     r8d, dword ptr [rsp - 0x100]
         cmp     ecx, 1
         je      3f
         ret
@@ -394,3 +394,213 @@ func keep_thread_unknown_jump
         jmp     9f
         dispatch
 endfunc keep_thread_unknown_jump
+
+// Code built at -O0 keeps every value in a slot of the frame, the state
+// and what the dispatcher computes from it. The walk then stores, into
+// the frame at known offsets between the stack pointer (on x86-64, its
+// red zone included) and the frame's start; the bytes it stores must be
+// dead where the jump goes, as the registers it writes: on every way
+// from there, stored again before anything may read them, or the
+// function returns.
+
+// Flattened at -O0: the state in [rbp - 4], the dispatcher's values in
+// [rbp - 8], [rbp - 12] and [rbp - 16]. Each case stores the state, and
+// the dispatcher stores its slots before it reads them. Case 2 calls
+// strlen, which takes all of its arguments in registers.
+func opaque_flat_o0
+        push    rbp
+        mov     rbp, rsp
+        sub     rsp, 16
+        mov     dword ptr [rbp - 4], 1
+        jmp     1f                  // threaded to 7f
+7:      mov     dword ptr [rsi], edi
+        mov     dword ptr [rbp - 4], 2
+        jmp     1f                  // threaded to 8f
+8:      mov     dword ptr [rsi + 4], edi
+        mov     rdi, rsi
+        call    strlen@PLT
+        mov     dword ptr [rbp - 4], 3
+        jmp     1f                  // threaded to 3f
+1:      mov     eax, dword ptr [rbp - 4]
+        mov     dword ptr [rbp - 8], eax
+        sub     eax, 1
+        mov     dword ptr [rbp - 12], eax
+        je      7b
+        mov     eax, dword ptr [rbp - 8]
+        sub     eax, 2
+        mov     dword ptr [rbp - 16], eax
+        je      8b
+3:      xor     eax, eax
+        add     rsp, 16
+        pop     rbp
+        ret
+endfunc opaque_flat_o0
+
+// The same in a function that calls nothing, without moving the stack
+// pointer: [rbp - 16] is in the red zone, which the walk may store to.
+func opaque_flat_red_zone
+        push    rbp
+        mov     rbp, rsp
+        mov     dword ptr [rbp - 4], 1
+        jmp     1f                  // threaded to 7f
+7:      mov     dword ptr [rsi], edi
+        mov     dword ptr [rbp - 4], 2
+        jmp     1f                  // threaded to 8f
+8:      mov     dword ptr [rsi + 4], edi
+        mov     dword ptr [rbp - 4], 3
+        jmp     1f                  // threaded to 3f
+1:      mov     eax, dword ptr [rbp - 4]
+        mov     dword ptr [rbp - 8], eax
+        sub     eax, 1
+        mov     dword ptr [rbp - 12], eax
+        je      7b
+        mov     eax, dword ptr [rbp - 8]
+        sub     eax, 2
+        mov     dword ptr [rbp - 16], eax
+        je      8b
+3:      xor     eax, eax
+        pop     rbp
+        ret
+endfunc opaque_flat_red_zone
+
+// The keep_thread_slot_* functions: state 1 jumps to the dispatcher,
+// state 2 falls into it, so the dispatcher's branch is not constant and
+// only the jump of state 1 can be threaded, to 7f. The dispatcher stores
+// [rbp - 8] and [rbp - 12]; what 7f does with them keeps the jump. It
+// works in r11d, which no call or return reads (al is read by a variadic
+// call, rax by a return), so that only the slots keep it.
+        .macro enter_o0
+        push    rbp
+        mov     rbp, rsp
+        sub     rsp, 16
+        test    edx, edx
+        je      2f
+        mov     dword ptr [rbp - 4], 1
+        jmp     1f
+2:      mov     dword ptr [rbp - 4], 2
+        .endm
+
+        .macro dispatch_o0
+1:      mov     r11d, dword ptr [rbp - 4]
+        mov     dword ptr [rbp - 8], r11d
+        sub     r11d, 1
+        mov     dword ptr [rbp - 12], r11d
+        je      7f
+        mov     dword ptr [rsi], edi
+        leave
+        ret
+        .endm
+
+// Case 1 reads a slot the dispatcher stores.
+func keep_thread_slot_read
+        enter_o0
+        dispatch_o0
+7:      mov     eax, dword ptr [rbp - 12]
+        leave
+        ret
+endfunc keep_thread_slot_read
+
+// Case 1 stores one byte of [rbp - 12], then reads all four.
+func keep_thread_slot_partial
+        enter_o0
+        dispatch_o0
+7:      mov     byte ptr [rbp - 12], 0
+        mov     eax, dword ptr [rbp - 12]
+        leave
+        ret
+endfunc keep_thread_slot_partial
+
+// Case 1 reads the frame at an offset that depends on the argument.
+func keep_thread_slot_index
+        enter_o0
+        dispatch_o0
+7:      mov     eax, edi
+        mov     eax, dword ptr [rbp + 4*rax - 16]
+        leave
+        ret
+endfunc keep_thread_slot_index
+
+// Case 1 stores the address of [rbp - 12] through an argument: another
+// thread may read the slot through it, before the function returns.
+func keep_thread_slot_escaped
+        enter_o0
+        dispatch_o0
+7:      lea     rax, [rbp - 12]
+        mov     qword ptr [rsi], rax
+        leave
+        ret
+endfunc keep_thread_slot_escaped
+
+// Case 1 calls a function that may take arguments on the stack, where
+// the slots are.
+func keep_thread_slot_call
+        enter_o0
+        dispatch_o0
+7:      call    ext_call@PLT
+        leave
+        ret
+endfunc keep_thread_slot_call
+
+// Case 1 calls sprintf: it may read as many arguments as the format
+// says, past the six of the registers.
+func keep_thread_slot_variadic
+        enter_o0
+        dispatch_o0
+7:      call    sprintf@PLT
+        leave
+        ret
+endfunc keep_thread_slot_variadic
+
+// Case 1 jumps to a function with the frame still in place: the
+// function takes it for its caller's, where its stack arguments are.
+func keep_thread_slot_tail
+        enter_o0
+        dispatch_o0
+7:      jmp     ext_call@PLT
+endfunc keep_thread_slot_tail
+
+// Case 1 passes the address of [rbp - 12] to a system call (write),
+// which reads the slot. (Liveness takes a system call to read every
+// register: r11d and the flags are written first.)
+func keep_thread_slot_syscall
+        enter_o0
+        dispatch_o0
+7:      xor     r11d, r11d
+        lea     rsi, [rbp - 12]
+        mov     edi, 1
+        mov     edx, 4
+        mov     eax, 1
+        syscall
+        leave
+        ret
+endfunc keep_thread_slot_syscall
+
+// The dispatcher stores into its caller's frame ([rbp + 16]), which
+// outlives the function.
+func keep_thread_store_above
+        enter_o0
+1:      mov     r11d, dword ptr [rbp - 4]
+        mov     dword ptr [rbp + 16], r11d
+        cmp     r11d, 1
+        je      7f
+        mov     dword ptr [rsi], edi
+        leave
+        ret
+7:      leave
+        ret
+endfunc keep_thread_store_above
+
+// The dispatcher stores below the stack pointer, past its red zone:
+// nothing need be mapped there.
+func keep_thread_store_below_sp
+        enter_o0
+1:      mov     r11d, dword ptr [rbp - 4]
+        mov     dword ptr [rsp - 0x100], r11d
+        cmp     r11d, 1
+        je      7f
+        mov     dword ptr [rsi], edi
+        leave
+        ret
+7:      leave
+        ret
+endfunc keep_thread_store_below_sp

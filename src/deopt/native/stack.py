@@ -13,7 +13,9 @@ Slots are dropped ("killed") where the memory may change in a way the
 prover does not follow:
 
 - below the stack pointer, at every instruction boundary: a signal handler
-  may write there (the red zone of x86-64 is not relied on);
+  may write there, but in the 128 bytes just below it on x86-64 (the red
+  zone, which the System V AMD64 ABI keeps from signal handlers; AAPCS64
+  has none);
 - at a call, all of them: the callee may write its stack arguments, which
   the caller passes in its own frame;
 - at a store whose address is in the frame but not at a known offset (a
@@ -119,9 +121,11 @@ class Frames:
     """The frames of one solve: which symbols are the stack pointers at
     function starts, and the rules above."""
 
-    def __init__(self, sp, callee_saved, ret_slot=0):
+    def __init__(self, sp, callee_saved, ret_slot=0, red_zone=0):
         self.sp = sp                    # angr name of the stack pointer
         self.callee_saved = callee_saved
+        # Bytes below the stack pointer that keep their value (x86-64).
+        self.red_zone = red_zone
         # Bytes of the return address at the stack pointer of a function's
         # start (x86-64: the call pushed it; ARM64: none, it is in x30),
         # and the frames whose function stores there (`moved`).
@@ -278,12 +282,14 @@ class Frames:
         return symbol("ld_")
 
     def below_sp(self, s):
-        """Kill the slots that may be below the stack pointer."""
+        """Kill the slots that may be below the stack pointer and its red
+        zone."""
         if s.globals["escaped"] or not s.globals["slots"]:
             return
         top = self.upper(s.regs.sp)
         self._kill(s, [k for k in s.globals["slots"]
-                       if top is None or k[0] != top[0] or k[1] < top[1]])
+                       if top is None or k[0] != top[0]
+                       or k[1] < top[1] - self.red_zone])
 
     def cover(self, name, value):
         """Raise the bound of the merged stack pointer `name` so that it

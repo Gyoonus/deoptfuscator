@@ -50,6 +50,12 @@ class Arch:
     prototype_base = frozenset()
     variadic_reads = frozenset()
     pure = frozenset()           # mnemonics that only write registers
+    # Mnemonics that store one register (or an immediate) and do nothing
+    # else, without writeback: the stores a walk of deflat.py may skip.
+    STORES = frozenset()
+    # Bytes below the stack pointer that a signal handler leaves as they
+    # are (the System V AMD64 ABI's red zone; AAPCS64 has none).
+    red_zone = 0
     flag_units = ("flags",)      # the flags, as liveness follows them
     calling_convention = ""      # the assumption, for reports
     prototype_assumption = ""    # of calls to standard library functions
@@ -169,6 +175,7 @@ class Arm64(Arch):
         "ldr": None, "ldur": None, "ldrb": 1, "ldurb": 1, "ldrsb": 1,
         "ldursb": 1, "ldrh": 2, "ldurh": 2, "ldrsh": 2, "ldursh": 2,
         "ldrsw": 4, "ldursw": 4})  # access size; None: the register's
+    STORES = frozenset({"str", "stur", "strb", "sturb", "strh", "sturh"})
     calling_convention = (
         "Calls follow AAPCS64: a call returns to the instruction after it "
         "(the prover checks a return whose address it knows: one that is "
@@ -301,6 +308,8 @@ class Arm64(Arch):
 
 class Amd64(Arch):
     name = "x86-64"
+    STORES = frozenset({"mov"})  # with a memory operand: a store
+    red_zone = 128
     angr_name = "AMD64"
     max_insn = 15
     ret_sp = 8  # the call pushed the return address, the return pops it

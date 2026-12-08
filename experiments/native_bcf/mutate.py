@@ -66,12 +66,21 @@ set, or on any case, and their mutations are expected to patch nothing:
   and are given up (jump-one-pass); it does not decode the code after a
   return that nothing leads to, so it makes no function of it
   (tail-at-angr-function).
-- ARM64, threading: `str` is not an instruction the walk allows, so the
-  rule against stores is never reached (thread-store), and without the
-  rule of allowed instructions (thread-impure) the rule against stores
-  still keeps keep_thread_store and keep_thread_tail_store. On x86-64
-  their stores are `mov`s, which the walk allows, and thread-store
-  threads both.
+- ARM64, threading: no red zone (red-zone, red-zone-edge: the cases are
+  in deflat_x86_64.S and stack_x86_64.S).
+- Both, threading: the bytes a walk stores are in its own function's
+  frame (_walk_store), and the search of slots_dead does not leave the
+  function, so it never meets a second frame (the single base, the
+  "other frame" reason); it reaches no code the graph does not know
+  ("unknown code"), as a function that has some has no jump to thread
+  (_candidate); no case stores under a condition or has an exit before
+  the last instruction of a block, which a store must come before to
+  count as a kill; the bound on the search (LIMIT) only makes it give
+  up. None of these has a mutation. The code after a system call starts
+  with the frame escaped (propagate.py takes the call as one it knows
+  nothing of), so keep_thread_slot_syscall stays without the rule for
+  edges other than jumps, calls and returns (thread-slot-edges), and is
+  threaded only without slots_dead as a whole (thread-slots-dead).
 - Both, threading: a select's rewrite never lands on the bytes it
   replaces in the cases (the `avoid` ranges of Threader.thread_select and
   Threader._tail_at have no mutation: the rewrite would move instruction
@@ -581,11 +590,13 @@ MUTATIONS = {
                       "not in graph.live):\n"))],
     # Jumps threaded past a dispatcher (deflat.py): a branch on the way
     # taken though both sides are feasible; an instruction that is not
-    # known to write registers alone, or a store, skipped; a load that
-    # may fault skipped (from any address, a constant one, one below the
-    # stack pointer or one above the function's start); what the skipped
-    # code writes not checked dead, or the register of a select that
-    # becomes a branch; a jump that an unknown jump may reach threaded.
+    # known to write registers alone or store one skipped; a store skipped
+    # that is not at a known offset in the frame, above the frame's start
+    # or below the stack pointer, or counted as one byte; a load that may
+    # fault skipped (from any address, a constant one, one below the stack
+    # pointer or one above the function's start); what the skipped code
+    # writes not checked dead, or the register of a select that becomes a
+    # branch; a jump that an unknown jump may reach threaded.
     "thread-undecided": [("deflat",
                           "        if len(live) != 1:\n",
                           "        if not live:\n")],
@@ -593,9 +604,26 @@ MUTATIONS = {
                        ("                raise _Stop(f\"{i.mnemonic} is not "
                         "pure\")\n"),
                        "                pass\n")],
-    "thread-store": [("deflat",
-                      "                raise _Stop(\"store\")\n",
-                      "                pass\n")],
+    "thread-store-known": [("deflat",
+                            ("        if (loc is None or loc[1] + n > 0 or "
+                             "top is None\n"),
+                            ("        if loc is None:\n"
+                             "            frames.store(s, address, data, n, "
+                             "condition)\n"
+                             "            return\n"
+                             "        if (loc[1] + n > 0 or top is None\n"))],
+    "thread-store-above": [("deflat",
+                            ("        if (loc is None or loc[1] + n > 0 or "
+                             "top is None\n"),
+                            "        if (loc is None or top is None\n")],
+    "thread-store-below-sp": [("deflat",
+                               ("                or top[0] != loc[0]\n"
+                                "                or loc[1] < top[1] - "
+                                "self.arch.red_zone):\n"),
+                               "                or top[0] != loc[0]):\n")],
+    "thread-store-bytes": [("deflat",
+                            "            (loc[0], loc[1] + k) for k in range(n)}\n",
+                            "            (loc[0], loc[1] + k) for k in range(1)}\n")],
     "thread-load-any": [("deflat",
                          ("            if not self._safe_load(s, n, "
                           "address):\n"),
@@ -606,15 +634,23 @@ MUTATIONS = {
                               ("        if not address.symbolic:\n"
                                "            return True\n"))],
     "thread-load-below-sp": [("deflat",
+                              ("        return (top is not None and top[0] == "
+                               "loc[0]\n"
+                               "                and loc[1] >= top[1] - "
+                               "self.arch.red_zone)\n"),
                               ("        return top is not None and top[0] == "
-                               "loc[0] and loc[1] >= top[1]\n"),
-                              "        return True\n")],
+                               "loc[0]\n"))],
+    # The red zone of x86-64 taken larger than 128 bytes (any, or by one
+    # byte).
+    "red-zone": [("arch", "    red_zone = 128\n", "    red_zone = 4096\n")],
+    "red-zone-edge": [("arch", "    red_zone = 128\n",
+                       "    red_zone = 129\n")],
     "thread-load-above": [("deflat",
                            "        if loc is None or loc[1] + n > 0:\n",
                            "        if loc is None:\n")],
     "thread-live": [("deflat",
-                     "                    and not self.lv.live(pos, changed)):\n",
-                     "                    ):\n")],
+                     "                    and not self.lv.live(pos, changed)\n",
+                     "\n")],
     "thread-select-live": [("deflat",
                             ("            found.append(self._walk(st, after, "
                              "[*guards, c], eff.changes,\n"),
@@ -637,6 +673,48 @@ MUTATIONS = {
                            "at.regs.pc.concrete_value != target:\n"),
                           ("        if at.regs.pc.concrete_value != target:"
                            "\n"))],
+    # The stack slots a walk stores (-O0 code): not checked dead where it
+    # ends, or dead though read there, read in part after a store of one
+    # byte, read through an address the frame escaped by, read at an
+    # offset not known, read by a call (that may take stack arguments, or
+    # is variadic) or by a function jumped to before the frame is freed.
+    "thread-slots-dead": [("deflat",
+                           ("                    and self.slots_dead(pos, "
+                            "st.globals[\"written\"])):\n"),
+                           "                    ):\n")],
+    "thread-slot-read": [("deflat",
+                          "                return \"read\"\n",
+                          "                pass\n")],
+    "thread-slot-kill-bytes": [("deflat",
+                                "                pending = pending - hit\n",
+                                ("                pending = pending - {off + k "
+                                 "for k in range(8)}\n"))],
+    "thread-slot-escaped": [("deflat",
+                             ("        if escaped:\n"
+                              "            return \"escaped\"\n"),
+                             ("        if False:\n"
+                              "            return \"escaped\"\n"))],
+    "thread-slot-index": [("deflat",
+                           ("        if unknown:\n"
+                            "            return \"unknown offset\"\n"),
+                           ("        if False:\n"
+                            "            return \"unknown offset\"\n"))],
+    "thread-slot-call": [("deflat",
+                          ("        if pending and not all(self._no_stack_"
+                           "arguments(t) for t in calls):\n"),
+                          "        if False:\n")],
+    "thread-slot-variadic": [("deflat",
+                              ("        return n is not None and n is not "
+                               "False and n <= len(self.arch.args)\n"),
+                              ("        return n is not False and (n is None "
+                               "or n <= len(self.arch.args))\n"))],
+    "thread-slot-tail": [("deflat",
+                          "                        if sp != (base, 0):\n",
+                          "                        if False:\n")],
+    "thread-slot-edges": [("deflat",
+                           ("                elif kind not in (\"Ijk_Call\", "
+                            "\"Ijk_Ret\"):\n"),
+                           "                elif False:\n")],
     "thread-unprovable": [("deflat",
                            ("                    or node.addr not in g.live "
                             "or g.unprovable(node)\n"),

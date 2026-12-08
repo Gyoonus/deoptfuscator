@@ -198,10 +198,17 @@ and kept candidates must have a reason.
   (`cases/deflat.S`, `cases/deflat_x86_64.S`): a jump, or a select of the next state, is
   retargeted only past code that every input takes the same way (at
   least one conditional branch decided, each with one feasible side),
-  that stores nothing and loads only from the frame above the stack
-  pointer (not from a constant address: the file is analysed at base 0,
-  not where it runs), and whose register and flag writes are dead at
-  the new target; a branch put in place of a select tests the select's
+  that loads only from the frame above the stack pointer (on x86-64,
+  from its 128-byte red zone up; not from a constant address: the file
+  is analysed at base 0, not where it runs), stores only into that same
+  part of the frame, at an offset known from the frame's start and not
+  above it, and whose register,
+  flag and frame byte writes are dead at the new target. A frame byte is
+  dead where every way from there, on the code before any threading,
+  stores it again before it may be read, or returns: escaped frames, loads
+  at unknown offsets, calls (but to a standard C function whose arguments
+  fit in registers), tail calls before the frame is freed and unknown code
+  read it. A branch put in place of a select tests the select's
   condition, checked with the solver where it is not the select's own
   place (a tail several blocks share). Liveness follows
   registers byte by byte (VEX offsets) and the x86-64 flags one by one: a

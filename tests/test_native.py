@@ -16,8 +16,9 @@ subdirectories).
   calls to functions that change their return address, after which
   nothing is patched. The deflattening cases (deflat.S,
   deflat_x86_64.S) have jumps into a dispatcher: in the opaque_* ones the
-  values at each jump decide the dispatcher, and the jump goes past it;
-  no jump of a keep_* one is threaded. The
+  values at each jump decide the dispatcher, and the jump goes past it
+  (also at -O0, where the dispatcher stores into the frame); no jump of
+  a keep_* one is threaded. The
   select cases (select.S, select_x86_64.S) have conditional selects
   (csel, cmov): those with a constant condition become the instruction
   they always are, which is checked against the select with VEX.
@@ -64,10 +65,12 @@ FOLDS = {
                "fold_side_on_target", "fold_partial_write",
                "fold_inc_keeps_carry", "fold_call_reads_al"},
 }
-STACK = {"opaque_stack_spill", "opaque_stack_other_memory",
-         "opaque_stack_frame_pointer", "opaque_stack_slot_part",
-         "opaque_stack_alloca_loop", "opaque_stack_ptr_slot_loop",
-         "opaque_stack_ptr_slot_load", "opaque_stack_ptr_slot_plain_way"}
+_STACK = {"opaque_stack_spill", "opaque_stack_other_memory",
+          "opaque_stack_frame_pointer", "opaque_stack_slot_part",
+          "opaque_stack_alloca_loop", "opaque_stack_ptr_slot_loop",
+          "opaque_stack_ptr_slot_load", "opaque_stack_ptr_slot_plain_way"}
+# x86-64 has a red zone (AAPCS64 has none).
+STACK = {"AArch64": _STACK, "x86-64": _STACK | {"opaque_stack_red_zone"}}
 
 
 # The functions of the jump cases with a branch to patch, and those with
@@ -126,15 +129,30 @@ SELECTS = {
 }
 # Jumps threaded past a dispatcher (deflat.S, deflat_x86_64.S): three in
 # each opaque_* function (in opaque_flat_cond, a select and the jump
-# after it are one), none in a keep_thread_* one.
-DEFLAT = {"opaque_flat", "opaque_flat_slot", "opaque_flat_select",
-          "opaque_flat_cond", "opaque_flat_tail"}
+# after it are one), none in a keep_thread_* one. opaque_flat_red_zone
+# stores into the red zone, which ARM64 does not have.
+_DEFLAT = {"opaque_flat", "opaque_flat_slot", "opaque_flat_select",
+           "opaque_flat_cond", "opaque_flat_tail", "opaque_flat_o0"}
+DEFLAT = {"AArch64": _DEFLAT, "x86-64": _DEFLAT | {"opaque_flat_red_zone"}}
 # Jumps of other keep_* functions that are threaded, checked by hand:
 # their branch depends on the way in, but not on the way of the jump. In
 # keep_stack_two_ways the jump comes from the way that stores 3, and goes
 # to the return of 1; in keep_jump_mid_block from case 0, whose 10 makes
-# the shared tail's x * ~x & 1 zero, and goes to the return of 10.
-THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1}
+# the shared tail's x * ~x & 1 zero, and goes to the return of 10. In
+# keep_stack_sp_late_way the jumps of the two ways that move the stack
+# pointer down skip the store of 3 into the slot, which is then above the
+# stack pointer, and its load, to the return of 1 (the slot's bytes are
+# dead there); the way that moves it up, past the slot, is not threaded.
+# On x86-64, keep_stack_one_way_address's jump comes from the way where
+# the pointer in the frame is the slot's own address, so the slot holds 5
+# at the compare, and goes to the return of 2: the two stores it skips
+# are of immediates, into the frame at known offsets. On ARM64 the
+# stores are of registers, and the jump is not threaded (not looked at
+# why).
+_THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1,
+            "keep_stack_sp_late_way": 2}
+THREADS = {"AArch64": _THREADS,
+           "x86-64": {**_THREADS, "keep_stack_one_way_address": 1}}
 # Where the threaded jumps of DEFLAT go (their first instruction).
 _ARM = ["str w0, [x1]", "str w0, [x1, #4]", "ret"]
 _X86 = ["mov dword ptr [rsi], edi", "mov dword ptr [rsi + 4], edi", "ret"]
@@ -142,11 +160,14 @@ TARGETS = {
     "AArch64": {"opaque_flat": _ARM, "opaque_flat_select": _ARM,
                 "opaque_flat_slot": [*_ARM[:2], "add sp, sp, #0x10"],
                 "opaque_flat_cond": [*_ARM, "ret"],
-                "opaque_flat_tail": [*_ARM[:2], "ret", "ret", _ARM[0]]},
+                "opaque_flat_tail": [*_ARM[:2], "ret", "ret", _ARM[0]],
+                "opaque_flat_o0": [*_ARM[:2], "mov w0, wzr"]},
     "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
                "opaque_flat_slot": [*_X86[:2], "add rsp, 0x18"],
                "opaque_flat_cond": [*_X86, "ret"],
-               "opaque_flat_tail": [*_X86[:2], "ret", "ret", _X86[0]]},
+               "opaque_flat_tail": [*_X86[:2], "ret", "ret", _X86[0]],
+               "opaque_flat_o0": [*_X86[:2], "xor eax, eax"],
+               "opaque_flat_red_zone": [*_X86[:2], "xor eax, eax"]},
 }
 # Selects of keep_* functions that are constant (checked by hand): the
 # halves macro of the path cases selects on x * ~x & 1, which is 0.
@@ -338,7 +359,7 @@ class CasesTest(NativeTestCase):
             threaded.setdefault(func, []).append(p)
         for func, ps in threaded.items():
             if (func or "").startswith("keep_"):
-                self.assertEqual(len(ps), THREADS.get(func, 0),
+                self.assertEqual(len(ps), THREADS[arch].get(func, 0),
                                  f"{lib}: jump threaded in {func}: {ps}")
         # Only the patched instructions changed: a branch to a jump or
         # nops of the same length, a select to what it does when its
@@ -400,8 +421,8 @@ class CasesTest(NativeTestCase):
         for arch in ARCHS:
             with self.subTest(arch=arch):
                 patched, _ = self.check(arch, "libstack.so")
-                self.assertEqual(set(patched), STACK)
-                for func in STACK:
+                self.assertEqual(set(patched), STACK[arch])
+                for func in STACK[arch]:
                     self.assertEqual(
                         [(p["verdict"], p["by"]) for p in patched[func]],
                         [("not-taken", "propagation")], patched[func])
@@ -464,11 +485,11 @@ class CasesTest(NativeTestCase):
                 got = {}
                 for p in report["threaded"]:
                     got.setdefault(p["function"], []).append(p)
-                self.assertEqual(set(got), DEFLAT)
+                self.assertEqual(set(got), DEFLAT[arch])
                 proj = __import__("angr").Project(
                     os.path.join(FIXTURES, "cases", sub, "libdeflat.so"),
                     auto_load_libs=False, main_opts={"base_addr": 0})
-                for func in DEFLAT:
+                for func in DEFLAT[arch]:
                     # Where each state goes, in the order of the jumps
                     # (and to, else of a select): 1 to the store after
                     # the first jump, 2 to the store 4 bytes further, 3

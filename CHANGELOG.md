@@ -158,6 +158,33 @@ All notable changes to this project are documented here. The format follows
   the same 7,916 instructions and 557 conditional branches left; on
   x86-64, 1,158 instead of 1,170 (489 instead of 501), and 8,100
   instructions and 651 branches left instead of 8,106 and 652.
+- deobfuscate-so threads jumps past the dispatchers of code built at
+  `-O0`, which keeps the state, and what the dispatcher computes from it,
+  in slots of the frame. The code a jump skips may now store a register
+  into the frame, at an offset known from the frame's start and between
+  the stack pointer and that start, if each byte it stores is dead where
+  the jump goes: on every way from there, stored again before anything
+  may read it, or the function returns. A load at an unknown offset, a
+  call (but to a standard C function whose arguments fit in registers;
+  others may read stack arguments, which are in the caller's frame), a
+  jump to another function before the frame is freed, and any code once
+  the frame has escaped (an address in it passed to a call or stored
+  elsewhere) count as reading every byte. On x86-64 the 128 bytes below
+  the stack pointer (the System V ABI's red zone, which signal handlers
+  leave alone) count as part of the frame, here and for the stack slots
+  of the propagation prover: leaf functions at `-O0` keep their locals
+  there. `cases/deflat.S` and `cases/deflat_x86_64.S` have flattened
+  functions at `-O0` (one in the red zone) and a `keep_*` case for each
+  rule, `cases/stack_x86_64.S` the red zone's edge, and `mutate.py` a
+  mutation for each. On the CTF challenges built at `-O0`, where nothing
+  was threaded before: 10 in Qiangwang 2023 `Vanguard-ezre` (7 jumps and
+  3 selects), 2 in `Reverse-ezre` and 1 in SUCTF `hardCpp`; none in
+  RoarCTF `polyre` and WaniCTF `home`, where a local buffer passed to a
+  call (`memset`, `scanf`, `memcpy`, `getcwd`) lets the frame escape,
+  the dispatcher's loop carries that to every case, and nothing in the
+  frame is known there (see
+  experiments/native_bcf/README.md). CPCTF `Fortune_Teller` (`-O2`) keeps
+  its 8.
 - experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in

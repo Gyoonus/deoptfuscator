@@ -253,7 +253,8 @@ func keep_thread_undecided
         dispatch
 endfunc keep_thread_undecided
 
-// A store on the way: it is not skipped.
+// A store on the way, through an argument: it is not skipped (only
+// stores into the function's frame at a known offset are).
 func keep_thread_store
         mov     w9, #1
         b       1f
@@ -313,7 +314,7 @@ func keep_thread_load_constant
 endfunc keep_thread_load_constant
 
 // A load below the stack pointer, in memory no function has made its
-// frame.
+// frame (AAPCS64 has no red zone).
 func keep_thread_load_below_sp
         mov     w9, #1
         b       1f
@@ -375,3 +376,194 @@ func keep_thread_unknown_jump
         b       9f
         dispatch
 endfunc keep_thread_unknown_jump
+
+// Code built at -O0 keeps every value in a slot of the frame, the state
+// and what the dispatcher computes from it. The walk then stores, into
+// the frame at known offsets between the stack pointer and the frame's
+// start; the bytes it stores must be dead where the jump goes, as the
+// registers it writes: on every way from there, stored again before
+// anything may read them, or the function returns.
+
+// Flattened at -O0: the state in [x29, #-4], the dispatcher's values in
+// [sp, #8], [sp, #4] and [sp]. Each case stores the state, and the
+// dispatcher stores its slots before it reads them. Case 2 calls strlen,
+// which takes all of its arguments in registers.
+func opaque_flat_o0
+        sub     sp, sp, #32
+        stp     x29, x30, [sp, #16]
+        add     x29, sp, #16
+        mov     w8, #1
+        stur    w8, [x29, #-4]
+        b       1f                  // threaded to 7f
+7:      str     w0, [x1]
+        mov     w8, #2
+        stur    w8, [x29, #-4]
+        b       1f                  // threaded to 8f
+8:      str     w0, [x1, #4]
+        mov     x0, x1
+        bl      strlen
+        mov     w8, #3
+        stur    w8, [x29, #-4]
+        b       1f                  // threaded to 3f
+1:      ldur    w8, [x29, #-4]
+        str     w8, [sp, #8]
+        subs    w8, w8, #1
+        str     w8, [sp, #4]
+        b.eq    7b
+        ldr     w8, [sp, #8]
+        subs    w8, w8, #2
+        str     w8, [sp]
+        b.eq    8b
+3:      mov     w0, wzr
+        ldp     x29, x30, [sp, #16]
+        add     sp, sp, #32
+        ret
+endfunc opaque_flat_o0
+
+// The keep_thread_slot_* functions: state 1 jumps to the dispatcher,
+// state 2 falls into it, so the dispatcher's branch is not constant and
+// only the jump of state 1 can be threaded, to 7f. The dispatcher stores
+// [sp, #8] and [sp, #4]; what 7f does with them keeps the jump. It works
+// in w9, which no call reads (x8 is the indirect result register), so
+// that only the slots keep it.
+        .macro enter_o0
+        sub     sp, sp, #32
+        stp     x29, x30, [sp, #16]
+        add     x29, sp, #16
+        cbz     w2, 2f
+        mov     w9, #1
+        stur    w9, [x29, #-4]
+        b       1f
+2:      mov     w9, #2
+        stur    w9, [x29, #-4]
+        .endm
+
+        .macro leave_o0
+        ldp     x29, x30, [sp, #16]
+        add     sp, sp, #32
+        .endm
+
+        .macro dispatch_o0
+1:      ldur    w9, [x29, #-4]
+        str     w9, [sp, #8]
+        subs    w9, w9, #1
+        str     w9, [sp, #4]
+        b.eq    7f
+        str     w0, [x1]
+        leave_o0
+        ret
+        .endm
+
+// Case 1 reads a slot the dispatcher stores.
+func keep_thread_slot_read
+        enter_o0
+        dispatch_o0
+7:      ldr     w0, [sp, #4]
+        leave_o0
+        ret
+endfunc keep_thread_slot_read
+
+// Case 1 stores one byte of [sp, #4], then reads all four.
+func keep_thread_slot_partial
+        enter_o0
+        dispatch_o0
+7:      strb    wzr, [sp, #4]
+        ldr     w0, [sp, #4]
+        leave_o0
+        ret
+endfunc keep_thread_slot_partial
+
+// Case 1 reads the frame at an offset that depends on the argument.
+func keep_thread_slot_index
+        enter_o0
+        dispatch_o0
+7:      add     x9, sp, w0, uxtw #2
+        ldr     w0, [x9]
+        leave_o0
+        ret
+endfunc keep_thread_slot_index
+
+// Case 1 stores the address of [sp, #4] through an argument: another
+// thread may read the slot through it, before the function returns.
+func keep_thread_slot_escaped
+        enter_o0
+        dispatch_o0
+7:      add     x8, sp, #4
+        str     x8, [x1]
+        leave_o0
+        ret
+endfunc keep_thread_slot_escaped
+
+// Case 1 calls a function that may take arguments on the stack, where
+// the slots are.
+func keep_thread_slot_call
+        enter_o0
+        dispatch_o0
+7:      bl      ext_call
+        leave_o0
+        ret
+endfunc keep_thread_slot_call
+
+// Case 1 calls sprintf: it may read as many arguments as the format
+// says, past the eight of the registers.
+func keep_thread_slot_variadic
+        enter_o0
+        dispatch_o0
+7:      bl      sprintf
+        leave_o0
+        ret
+endfunc keep_thread_slot_variadic
+
+// Case 1 jumps to a function with the frame still in place: the
+// function takes it for its caller's, where its stack arguments are.
+func keep_thread_slot_tail
+        enter_o0
+        dispatch_o0
+7:      b       ext_call
+endfunc keep_thread_slot_tail
+
+// Case 1 passes the address of [sp, #4] to a system call (write), which
+// reads the slot. (Liveness takes a system call to read every register:
+// w9 and the flags are written first.)
+func keep_thread_slot_syscall
+        enter_o0
+        dispatch_o0
+7:      adds    w9, wzr, wzr
+        add     x1, sp, #4
+        mov     x0, #1
+        mov     x2, #4
+        mov     x8, #64
+        svc     #0
+        leave_o0
+        ret
+endfunc keep_thread_slot_syscall
+
+// The dispatcher stores into its caller's frame ([sp, #32] is the stack
+// pointer at the function's start), which outlives the function.
+func keep_thread_store_above
+        enter_o0
+1:      ldur    w9, [x29, #-4]
+        str     w9, [sp, #32]
+        cmp     w9, #1
+        b.eq    7f
+        str     w0, [x1]
+        leave_o0
+        ret
+7:      leave_o0
+        ret
+endfunc keep_thread_store_above
+
+// The dispatcher stores below the stack pointer: nothing need be mapped
+// there (AAPCS64 has no red zone).
+func keep_thread_store_below_sp
+        enter_o0
+1:      ldur    w9, [x29, #-4]
+        stur    w9, [sp, #-16]
+        cmp     w9, #1
+        b.eq    7f
+        str     w0, [x1]
+        leave_o0
+        ret
+7:      leave_o0
+        ret
+endfunc keep_thread_store_below_sp

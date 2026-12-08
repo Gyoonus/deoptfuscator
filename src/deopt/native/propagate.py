@@ -51,7 +51,7 @@ class Propagator:
         # Stack slots (stack.py) on entry to each block, and whether the
         # frame may have escaped.
         self.frames = Frames(self.sp, self.arch.callee_saved,
-                             self.arch.ret_sp)
+                             self.arch.ret_sp, self.arch.red_zone)
         # Functions (their starts) whose return may not go to the
         # instruction after their call: see moved_returns.
         self.ret_moved = set()
