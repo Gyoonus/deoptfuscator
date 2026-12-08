@@ -40,14 +40,17 @@ Then, for each release:
 1. Set `__version__` in `src/deopt/__init__.py` and both versions in
    `server.json` to the release, for example `2.1.0`, and move the
    CHANGELOG's Unreleased entries under it.
-2. Commit, tag `v2.1` and push the tag. Creating the release on the web
-   with a new tag works too (v2.1 was released that way from a phone):
-   `release.yml` then fills its notes from `RELEASE_NOTES_<tag>.md` if
-   they are empty. `pypi.yml` checks that the tag
-   matches the version and is not a dev release. It then builds the package
-   and runs the smoke test on the wheel. Last, it uploads the package with
-   trusted publishing, so no token is stored. `release.yml` publishes the
-   Docker image and the Linux tarball for the same tag.
+2. Commit, tag `v2.1` and push the tag. `release.yml` creates the
+   release, with `RELEASE_NOTES_<tag>.md` as its notes. Creating the
+   release on the web with a new tag works too (v2.1 was released that way
+   from a phone): `release.yml` then fills the notes from that file if
+   they are empty. A Claude Code cloud session cannot push tags (HTTP
+   403); v2.3's tag was pushed from the maintainer's Mac. `pypi.yml`
+   checks that the tag matches the version and is not a dev release. It
+   then builds the package and runs the smoke test on the wheel. Last, it
+   uploads the package with trusted publishing, so no token is stored.
+   `release.yml` publishes the Docker image and the Linux tarball for the
+   same tag.
 3. Done after v2.1: the README and `plugin/.mcp.json` install with
    `uvx deoptfuscator mcp` (`tests/test_agent.py` checks that the two
    match).
@@ -131,9 +134,10 @@ Installed on a Mac (macOS 15, Apple silicon) on 2026-12-07: `redex-all`
 was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
 `deoptfuscator` on the 2buntu fixture removed 146 counter fields (585
 predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0). The
-formula pointed at v2.1.1 the same day and at v2.2 (PyPI 2.2.0) on
-2026-12-08, its checksum matching the release asset's digest; neither has
-been installed on a Mac yet.
+formula pointed at v2.1.1 the same day, and at v2.2 (PyPI 2.2.0) and
+v2.3 (PyPI 2.3.0) on 2026-12-08, each time with the checksum matching the
+release asset's digest; none of those three has been installed on a Mac
+yet.
 
 - TODO: `brew audit` and `brew style` have not been run on the formula
   (only its Ruby syntax was checked), and neither has `brew test`.
@@ -245,6 +249,8 @@ attached to the older releases:
   fields removed (585 predicates, 1 kept), and the same output as with
   1.5.6 above (15,433 → 6,481 lines of Java, `JADX WARN` 370 → 36,
   "Code decompiled incorrectly" 8 → 1, errors 14 → 0).
+- After v2.3 was published: jadx 1.5.7 and 1.5.1 installed v2.3's jar
+  (2.3.0, the same SHA-256 as the release asset).
 
 - TODO: the list pull request,
   [jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28)
@@ -264,9 +270,16 @@ nothing outside Windows' own system folder, and would bundle a MinGW DLL
 if it did.
 
 The release workflow runs `windows.yml` for each tag and attaches
-`deoptfuscator-<tag>-windows-x86_64.zip` (tags after v2.2: earlier tags do
+`deoptfuscator-<tag>-windows-x86_64.zip` (from v2.3 on: earlier tags do
 not build on Windows). A failure there leaves the other assets published;
 re-run the run's failed jobs to attach the zip.
+
+v2.3 (2026-12-08) was the first release with the zip. Its release run
+took 8 minutes, the Windows job 5 of them: tag runs restore the build
+directory that `main`'s runs cache (pull request runs cannot, and built
+Redex from scratch, in up to 56 minutes). The zip's `INSTALL.txt` sets
+`REDEX` with `setx`, so that jadx-gui started from the Start menu sees
+it.
 
 Measured on 2026-12-08, in runs of `windows.yml`:
 
