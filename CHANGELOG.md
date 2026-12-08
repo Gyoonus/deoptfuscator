@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Windows (x86-64): releases attach `deoptfuscator-<tag>-windows-x86_64.zip`
+  with `redex-all.exe`, built with MSYS2's MinGW-w64 toolchain (a build
+  Redex calls experimental) and statically linked. The `windows` workflow
+  builds it and runs the golden test with the packaged binary outside
+  MSYS2, and the jadx plugin in jadx-cli 1.5.7 (`tests/jadx_e2e.py`).
+- jadx plugin: on Windows it also looks for `deoptfuscator.exe` in pip's
+  `Scripts` folders, which python.org's installer leaves off `PATH`.
+
 ## [v2.2] - 2026-12-08
 
 ### Added

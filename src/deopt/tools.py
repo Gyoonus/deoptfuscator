@@ -344,9 +344,11 @@ class Workspace:
 
 REDEX_HELP = """
 redex-all (Redex with the DeoptfuscatorPass) is needed to deobfuscate; the
-other tools work without it. Get it from the release tarball (Linux x86_64),
-the Docker image, or build it with scripts/build_redex.sh, then put it on
-PATH or set $REDEX. See https://github.com/Gyoonus/deoptfuscator#readme"""
+other tools work without it. Get it from a release (Linux x86_64 and macOS
+tarballs; a Windows x86-64 zip after v2.2), with Homebrew on a Mac
+(brew install gyoonus/tap/deoptfuscator), from the Docker image, or build it
+with scripts/build_redex.sh, then put it on PATH or set $REDEX. See
+https://github.com/Gyoonus/deoptfuscator#readme"""
 
 
 def resolve(p, r, target):

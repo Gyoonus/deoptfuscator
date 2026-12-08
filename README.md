@@ -64,7 +64,8 @@ Or build the image yourself with `docker build -t deoptfuscator .` and run
 `deoptfuscator` instead of `ghcr.io/gyoonus/deoptfuscator`. Without Docker
 or Homebrew, use the
 [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
-for Linux or macOS.
+for Linux or macOS, or the zip for Windows (x86-64, attached to releases
+after v2.2).
 
 Options:
 
@@ -104,10 +105,14 @@ from v2.2 on. The plugin runs the `deoptfuscator` command, so install that
 too: `brew install gyoonus/tap/deoptfuscator` on a Mac, or
 `pip install deoptfuscator` with `redex-all` from the
 [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
-on `PATH`. The plugin looks for the command on `PATH`, in
-`/opt/homebrew/bin`, `/usr/local/bin` and `~/.local/bin` (jadx-gui started
-from the macOS Finder gets a short `PATH`), or where the option
-`deoptfuscator.path` says.
+on `PATH`. On Windows, `pip install deoptfuscator` and take
+`redex-all.exe` from the Windows zip (releases after v2.2); put it on
+`PATH` or set the `REDEX` environment variable to it. The plugin looks for
+the command on `PATH`, in `~/.local/bin`, in `/opt/homebrew/bin` and
+`/usr/local/bin` (jadx-gui started from the macOS Finder gets a short
+`PATH`), on Windows in pip's `Scripts` folders (which python.org's
+installer leaves off `PATH`), or where the option `deoptfuscator.path`
+says.
 
 - jadx loads the deobfuscated copy in place of the APK only when the
   DeoptfuscatorPass removed at least one counter field. An app without this
@@ -223,7 +228,8 @@ once in a terminal, then reconnect.
 with Apple silicon, `brew install gyoonus/tap/deoptfuscator` puts it on
 `PATH`. Otherwise take it from the
 [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
-for Linux x86_64 or macOS (Apple silicon, macOS 15 or later), or
+for Linux x86_64 or macOS (Apple silicon, macOS 15 or later), the zip for
+Windows x86-64 (releases after v2.2; `redex-all.exe`), or
 [build it from source](#building-without-docker). The macOS binaries are
 not notarized: download the tarball with `curl` or `gh`, or after a browser
 download run `xattr -dr com.apple.quarantine` on the extracted directory.
