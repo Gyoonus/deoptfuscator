@@ -94,7 +94,9 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
 
 A [jadx](https://github.com/skylot/jadx) plugin runs Deoptfuscator on each
 APK that jadx opens, before jadx decompiles it, so jadx shows the
-deobfuscated code. Install it in jadx 1.5.1 or later:
+deobfuscated code. It needs jadx 1.5.1 or later, and is in jadx's plugin
+list: in jadx-gui, open Plugins > Manage plugins, select Deoptfuscator
+under Available and press Install. Or, from the command line:
 
 ```sh
 jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"

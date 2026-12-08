@@ -136,8 +136,16 @@ was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
 predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0). The
 formula pointed at v2.1.1 the same day, and at v2.2 (PyPI 2.2.0) and
 v2.3 (PyPI 2.3.0) on 2026-12-08, each time with the checksum matching the
-release asset's digest; none of those three has been installed on a Mac
-yet.
+release asset's digest.
+
+v2.3 installed on a Mac mini (Apple silicon, Homebrew 7.0.19) on
+2026-12-08: `brew install gyoonus/tap/deoptfuscator` put 2.3.0 in the
+Cellar and `redex-all` in `/opt/homebrew/bin`; `deoptfuscator --version`
+printed 2.3.0, after uvx fetched PyPI's 2.3.0 on first use; and
+`deoptfuscator deobfuscate --json` on the 2buntu fixture removed 146
+counter fields (585 predicates resolved, 1 kept), as in CI, in about 3
+seconds. Homebrew warned that the Mac's Command Line Tools were outdated,
+which did not affect the install.
 
 - TODO: `brew audit` and `brew style` have not been run on the formula
   (only its Ruby syntax was checked), and neither has `brew test`.
@@ -252,9 +260,18 @@ attached to the older releases:
 - After v2.3 was published: jadx 1.5.7 and 1.5.1 installed v2.3's jar
   (2.3.0, the same SHA-256 as the release asset).
 
-- TODO: the list pull request,
-  [jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28)
-  (opened on 2026-12-08), is not merged yet.
+The list pull request,
+[jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28),
+was merged on 2026-12-08 without review comments, and the list's release
+v27 carries the entry: plugin id `deoptfuscator`, the location id above,
+name "Deoptfuscator", and the plugin's description and homepage. In
+jadx-gui 1.5.7 the list is under Plugins > Manage plugins, Available,
+whose Install installs the location id, as `jadx plugins --install` does
+(above).
+
+- TODO: jadx-gui's Available list has not been opened since the merge:
+  this repository's cloud sessions cannot fetch the list (their network
+  refuses GitHub's API for jadx-decompiler's repositories).
 - TODO: not tested on macOS. Windows: see 6.
 
 ## 6. Windows zip
