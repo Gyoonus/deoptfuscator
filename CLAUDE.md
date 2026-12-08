@@ -218,4 +218,13 @@ and kept candidates must have a reason.
   keeps; `inc` and `dec` keep CF. On x86-64, do not let CFGFast scan gaps
   (it decodes from the middle of instructions). Add a function to
   `libc.py` only with its C11 prototype (or the one glibc's headers
-  declare for a reserved name).
+  declare for a reserved name), and put it in `KEEPS` or `MAKES` if it
+  keeps a pointer it is given or stores one through an argument, in
+  `RETURNS` if it returns a pointer into what an argument points to, and
+  in `COPIES` if it may copy bytes from one argument's object into
+  another's. Those lists are for an assumption made only when asked
+  (`--assume-libc-pointers`, `LIBC` in `bcf.py`, `Frames.after_call` in
+  `stack.py`): a standard function reads and writes the caller's frame
+  only through the pointers passed to it and keeps none. Each rule of it
+  needs a case (`cases/assume.S`, `cases/assume_x86_64.S`, run with and
+  without the assumption) and a mutation too.

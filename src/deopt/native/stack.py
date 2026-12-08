@@ -57,6 +57,16 @@ that follow, when such a value
 Blocks entered from an unknown state (any other root, or an edge angr
 could not run) start escaped.
 
+With the assumption on standard C functions (LIBC in bcf.py, made only
+when asked), a call to one of them (libc.py) is not a way out for an
+address passed to it or held in a slot: it reads and writes the frame
+only through the addresses passed, and keeps none (Frames.after_call).
+The slots are still dropped at the call, but one that may hold an
+address in a frame becomes a fresh fld_ symbol; its result may be such
+an address if it returns one it was given (RETURNS); and a function
+that copies memory (COPIES), given an address in the frame while a slot
+holds one, makes the frame escape.
+
 On x86-64 the return address is at the stack pointer of the function's
 start, above the frame. A store there, at an offset the prover knows (an
 obfuscator's `add qword ptr [rsp], 0x21` before `ret`, or `pop` then
@@ -121,9 +131,15 @@ class Frames:
     """The frames of one solve: which symbols are the stack pointers at
     function starts, and the rules above."""
 
-    def __init__(self, sp, callee_saved, ret_slot=0, red_zone=0):
+    def __init__(self, sp, callee_saved, ret_slot=0, red_zone=0,
+                 libc=None, args=(), result=None):
         self.sp = sp                    # angr name of the stack pointer
         self.callee_saved = callee_saved
+        # The PLT stubs of the standard functions under the assumption of
+        # libc.py ({stub: name}; empty if it is not made), the integer
+        # argument registers and the result register.
+        self.libc = libc or {}
+        self.args, self.result = args, result
         # Bytes below the stack pointer that keep their value (x86-64).
         self.red_zone = red_zone
         # Bytes of the return address at the stack pointer of a function's
@@ -349,6 +365,38 @@ class Frames:
         return any(self.derived(v) for r, v in values.items()
                    if r not in self.callee_saved and r != self.sp
                    and not r.startswith("cc_"))
+
+    def after_call(self, values, slots, target, site):
+        """What a call to target made with these register values and slots
+        does to the frame: (escaped, the slots after it, whether its
+        result may be an address in a frame, whether an address in a frame
+        is passed to it). site: where the call returns.
+
+        A call to a standard function under the assumption of libc.py
+        reads and writes the frame only through the addresses passed to it
+        (in its prototype's argument registers, or in a slot for a
+        variadic one, which may read stack arguments), and keeps none.
+        The slots it may write are dropped; one that may hold an address
+        in a frame keeps that it may (a fresh fld_ symbol), as nothing
+        moves that address elsewhere in the frame: but for a function that
+        copies memory, given an address in the frame, which makes the frame
+        escape. Any other call: call_escapes, and every slot dropped."""
+        name = self.libc.get(target)
+        if name is None:
+            return self.call_escapes(values, slots), {}, False, False
+        from .libc import COPIES, PROTOTYPES, RETURNS
+
+        n = PROTOTYPES[name]
+        stack = n is None or n > len(self.args)  # may read stack arguments
+        regs = self.args if stack else self.args[:n]
+        kept = {k: v for k, v in slots.items() if self.derived(v)}
+        passed = (any(self.derived(values[r]) for r in regs)
+                  or (stack and bool(kept)))
+        if passed and kept and name in COPIES:
+            return True, {}, False, True
+        after = {k: self.phi_symbol("fld_", site, k, v.size())
+                 for k, v in kept.items()}
+        return False, after, passed and name in RETURNS, passed
 
     def merge(self, cur, inc, phi):
         """The slots on entry to a block whose ways in so far give cur and

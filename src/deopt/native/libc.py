@@ -58,6 +58,39 @@ PROTOTYPES = {
 }
 
 
+# What a standard function may do with the pointers it is given, for an
+# assumption deobfuscate_so makes only when asked (libc_pointers, LIBC in
+# bcf.py): that a function of PROTOTYPES keeps no pointer it is given once
+# it returns, and makes no address in the caller's memory but by returning
+# one it was given, except those below.
+#
+# KEEPS: keep a pointer they are given (strtok, for its next calls), or
+# call a function they are given with pointers into an argument (qsort,
+# bsearch), or register one (atexit). MAKES: store, through an argument, a
+# pointer into another argument (strtol's endptr). Neither is under the
+# assumption.
+KEEPS = frozenset({"strtok", "qsort", "bsearch", "atexit"})
+MAKES = frozenset({"strtod", "strtof", "strtol", "strtoll", "strtoul",
+                   "strtoull"})
+# RETURNS: return a pointer into an object an argument points to.
+RETURNS = frozenset({"memcpy", "memmove", "memset", "memchr", "strcpy",
+                     "strncpy", "strcat", "strncat", "strchr", "strrchr",
+                     "strstr", "strpbrk", "fgets"})
+# COPIES: may copy bytes from an object one argument points to into one
+# another points to (a pointer stored in the first moves with them).
+COPIES = frozenset({"memcpy", "memmove", "strcpy", "strncpy", "strcat",
+                    "strncat", "strxfrm", "sprintf", "snprintf", "sscanf",
+                    "__isoc99_sscanf"})
+
+
+def plt_names(functions):
+    """{PLT stub address: name} for the PLT stubs of functions listed in
+    PROTOTYPES that the assumption above covers (not KEEPS or MAKES)."""
+    return {a: f.name for a, f in functions.items()
+            if f.is_plt and f.name in PROTOTYPES
+            and f.name not in KEEPS | MAKES}
+
+
 def plt_prototypes(functions):
     """{PLT stub address: PROTOTYPES entry} for the PLT stubs of functions
     listed in PROTOTYPES."""

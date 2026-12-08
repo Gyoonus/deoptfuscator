@@ -503,8 +503,46 @@ block where what it changed is dead, after a branch it decided (not
 looked at one by one). A callee that writes only the objects its
 arguments point to (C11 bounds what `memcpy` and `memset` write;
 `scanf`'s `%s` writes as many bytes as the input has) would keep the
-rest of the frame known; that is an assumption, and it is not made
-(TODO: measure what it would thread).
+rest of the frame known. That is an assumption, made only when asked
+(`--assume-libc-pointers`; `LIBC` in `bcf.py`, `Frames.after_call` in
+`stack.py`, cases in `cases/assume.S` and `assume_x86_64.S`): a standard
+C function of `libc.py` called through the PLT, but `strtok`, `qsort`,
+`bsearch`, `atexit` and the `strto*` functions, reads and writes the
+caller's frame only through the pointers passed to it and keeps none.
+With it, by the same script:
+
+| Binary | Jumps | Threaded | Frame escaped at the jump | No place found | Other |
+|---|---:|---:|---:|---:|---|
+| Reverse-ezre `chall` | 385 | 2 | 339 | 44 | |
+| Vanguard-ezre `ezre` | 216 | 13 | 105 | 95 | 3 (a call or return on the way) |
+| `hardCpp` | 79 | 1 | 53 | 25 | |
+| `polyre` | 201 | 0 | 199 | 2 | |
+| WaniCTF `home` | 48 | 8 | 4 | 36 | |
+
+In all, `ezre` gets 16 threaded (13 jumps and 3 selects, 6 more than
+without the assumption, all in the function at `0x401250`) and `home`
+8, all in `constructFlag`, whose frame no longer escapes at `memcpy`.
+On these five files, L3HCTF `obfuscate` and CPCTF `Fortune_Teller`
+(below), the branches and selects patched are the same with and without
+it, and so are the jumps threaded without it. Where the frame no longer
+escapes, most jumps still have no place found: the search of where the
+dispatcher's stores are dead stops at a load of one of their bytes
+(1,890 times in `ezre`, 123 in `home`; not looked at one by one). The other frames still escape where the assumption says
+nothing: `chall` passes addresses in its frame to `ptrace` and `wait`
+(POSIX functions, not in `libc.py`), `hardCpp` to its own C++ functions,
+`home`'s `main` to `getcwd`, and `ezre` to its own functions and to
+`strncpy` and `sscanf` (which copy memory while a slot holds an address
+in the frame, and so let it escape). `polyre`'s `main` escapes at a store
+through a pointer to a local array at a computed index (`&buf[i]`, kept
+in a slot), which may overwrite the slot that holds that pointer.
+Keeping such a slot as an address that may be in the frame, instead of
+letting the frame escape, was tried and changed nothing on `polyre`,
+`ezre`, `home`, `chall` and `hardCpp`: `polyre`'s frame then escapes at a
+store of a value loaded from a local array at a computed index, which
+may be the pointer (TODO: bounds of array indexes). On the cJSON
+fixtures (bogus control flow) the assumption changes nothing: on ARM64,
+1,266 branches and 23 selects patched and 12 jumps threaded with it and
+without it; on x86-64, 1,158 branches and 9 jumps.
 
 Two changes to the tool came from these binaries, each with its soundness
 cases (`cases/stack.S`, `cases/stack_x86_64.S`) and mutations:
@@ -872,6 +910,19 @@ on all eight:
   of precision above lose their `opaque_*` patches, and the 4 that need a
   block entered from an unknown state or from another frame have no
   effect, as before.
+- The assumption on standard C functions (`--assume-libc-pointers`), on
+  both `libassume.so`, run with it: on both instruction sets
+  `libc-copies` gets `keep_libc_copies` and `keep_libc_stack_copy`
+  patched, `libc-drop-derived` `keep_libc_pointer_slot`,
+  `libc-keep-derived` `keep_libc_pointer_written` (and
+  `keep_libc_pointer_slot`, the right way), `libc-keep-slots` both and
+  `keep_libc_written`, `libc-returns` `keep_libc_returns`,
+  `libc-stack-args` `keep_libc_stack_copy`, `libc-keeps`
+  `keep_libc_strtok` and `libc-makes` `keep_libc_strtol`, and
+  `thread-slot-passed` gets `keep_thread_libc_passed` threaded; the
+  unmutated run patches only `opaque_libc_passed` and threads only
+  `opaque_libc_deflat`. Without the assumption it patches and threads
+  nothing in that file.
 
 ## Reproduce
 

@@ -412,9 +412,10 @@ class Workspace:
             lines.append(f"  {step['block']} ({step['ends']}){more}")
         return "\n".join(lines)
 
-    def deobfuscate_so(self, path, output=None, depth=3):
+    def deobfuscate_so(self, path, output=None, depth=3,
+                       assume_libc_pointers=False):
         """Patch the provably constant branches of an ARM64 or x86-64 ELF
-        file."""
+        file (assume_libc_pointers: the assumption LIBC of bcf.py too)."""
         from .native import NativeError, deobfuscate_so
 
         src = self._elf(path)
@@ -426,7 +427,8 @@ class Workspace:
         if output == src:
             raise ToolError("the output must not overwrite the input")
         try:
-            report = deobfuscate_so(src, output, depth=depth)
+            report = deobfuscate_so(src, output, depth=depth,
+                                    libc_pointers=assume_libc_pointers)
         except NativeError as e:
             raise ToolError(str(e)) from None
         report_path = os.path.splitext(output)[0] + ".report.json"
@@ -464,6 +466,9 @@ class Workspace:
         if funcs:
             lines.append("most patched functions: " + ", ".join(
                 f"{f} ({n})" for f, n in funcs.most_common(8)))
+        if assume_libc_pointers:
+            lines.append("assumed (asked): the standard C functions keep no "
+                         "pointer to the caller's frame after they return")
         lines.append(f"full report (every branch, proofs' assumptions): "
                      f"{report_path}")
         lines.append("The code computing the predicates stays in place, "

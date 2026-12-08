@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
 """Mutation tests of the rules of the dead-computation fold, of the stack
-slots, of the indirect jumps, of the returns, of the conditional selects
-and of the threading of jumps past a flattening dispatcher.
+slots, of the indirect jumps, of the returns, of the conditional selects,
+of the threading of jumps past a flattening dispatcher and of the
+assumption on standard C functions.
 
 Each mutation removes one rule from src/deopt/native (by editing the source
 text of a module in memory) and runs deobfuscate-so on the folding cases
 (libfold.so), the stack cases (libstack.so), the jump cases (libjumps.so),
-the select cases (libselect.so) and the flattened cases (libdeflat.so). A
-rule is covered when some keep_* branch or select gets patched without it,
-or a keep_thread_* jump or select threaded (a fold mutation may also be
-caught by a stack case, as the stack cases have branches whose sides
-differ by a store). Three rules are of precision, not of soundness: what
-they take away only makes the prover keep more, so no keep_* branch is
-patched without them, and the mutation shows as a lost opaque_* patch
-(libstack.so, both instruction sets): stack-slotphi-no-bound loses
-opaque_stack_ptr_slot_loop and opaque_stack_ptr_slot_plain_way,
-stack-slotphi-plain-way loses the second and stack-load-no-bound loses
-opaque_stack_ptr_slot_load. Some rules have no effect on one instruction
-set, or on any case, and their mutations are expected to patch nothing:
+the select cases (libselect.so), the flattened cases (libdeflat.so) and,
+with the assumption on standard C functions (libc_pointers), its cases
+(libassume.so). A rule is covered when some keep_* branch or select gets
+patched without it, or a keep_thread_* jump or select threaded (a fold
+mutation may also be caught by a stack case, as the stack cases have
+branches whose sides differ by a store; libc-keep-derived patches
+keep_libc_pointer_slot the right way, as p does point to x there, and is
+caught by keep_libc_pointer_written). Three rules are of precision, not
+of soundness: what they take away only makes the prover keep more, so no
+keep_* branch is patched without them, and the mutation shows as a lost
+opaque_* patch (libstack.so, both instruction sets):
+stack-slotphi-no-bound loses opaque_stack_ptr_slot_loop and
+opaque_stack_ptr_slot_plain_way, stack-slotphi-plain-way loses the second
+and stack-load-no-bound loses opaque_stack_ptr_slot_load. Some rules have
+no effect on one instruction set, or on any case, and their mutations are
+expected to patch nothing:
 
 - ARM64: division does not trap; no instruction writes part of a general
   register, so which bytes a read keeps does not matter either; no call
@@ -87,7 +92,7 @@ set, or on any case, and their mutations are expected to patch nothing:
   boundaries on x86-64).
 
 Usage: mutate.py [LIB.so ...]   (default: the libfold.so, libstack.so,
-libjumps.so, libselect.so and libdeflat.so fixtures)
+libjumps.so, libselect.so, libdeflat.so and libassume.so fixtures)
 """
 
 import os
@@ -98,11 +103,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CASES = os.path.join(ROOT, "tests", "fixtures", "native", "cases")
 LIBS = [os.path.join(CASES, d, f"lib{n}.so")
-        for n in ("fold", "stack", "jumps", "select", "deflat")
+        for n in ("fold", "stack", "jumps", "select", "deflat", "assume")
         for d in ("", "x86_64")]
+# Run with the assumption on standard C functions (libc_pointers).
+ASSUME = "libassume.so"
 # Executed in this order: a module takes names from the ones before it.
-MODULES = ("arch", "jumps", "stack", "liveness", "propagate", "paths", "bcf",
-           "deflat")
+MODULES = ("libc", "arch", "jumps", "stack", "liveness", "propagate", "paths",
+           "bcf", "deflat")
 
 # name -> [(module, old source text, new)] or [("attr", class, name, added)]
 MUTATIONS = {
@@ -715,6 +722,50 @@ MUTATIONS = {
                            ("                elif kind not in (\"Ijk_Call\", "
                             "\"Ijk_Ret\"):\n"),
                            "                elif False:\n")],
+    # The assumption on standard C functions (libassume.so): a function
+    # that copies memory, given an address in the frame while a slot holds
+    # one; a slot that holds one, dropped, kept with its value, or every
+    # slot kept; the result of a function of RETURNS; the stack arguments
+    # of a variadic function; the functions of KEEPS and of MAKES taken
+    # as under it; a call given an address in the frame, for the
+    # threading.
+    "libc-copies": [("stack",
+                     "        if passed and kept and name in COPIES:\n",
+                     "        if False:\n")],
+    "libc-drop-derived": [("stack",
+                           ("        after = {k: self.phi_symbol(\"fld_\", "
+                            "site, k, v.size())\n"
+                            "                 for k, v in kept.items()}\n"),
+                           "        after = {}\n")],
+    "libc-keep-derived": [("stack",
+                           ("        after = {k: self.phi_symbol(\"fld_\", "
+                            "site, k, v.size())\n"
+                            "                 for k, v in kept.items()}\n"),
+                           "        after = kept\n")],
+    "libc-keep-slots": [("stack",
+                         ("        after = {k: self.phi_symbol(\"fld_\", "
+                          "site, k, v.size())\n"
+                          "                 for k, v in kept.items()}\n"),
+                         "        after = dict(slots)\n")],
+    "libc-returns": [("stack",
+                      ("        return False, after, passed and name in "
+                       "RETURNS, passed\n"),
+                      "        return False, after, False, passed\n")],
+    "libc-stack-args": [("stack",
+                         ("        passed = (any(self.derived(values[r]) for "
+                          "r in regs)\n"
+                          "                  or (stack and bool(kept)))\n"),
+                         ("        passed = any(self.derived(values[r]) for "
+                          "r in regs)\n"))],
+    "libc-keeps": [("libc", "            and f.name not in KEEPS | MAKES}",
+                    "            and f.name not in MAKES}")],
+    "libc-makes": [("libc", "            and f.name not in KEEPS | MAKES}",
+                    "            and f.name not in KEEPS}")],
+    "thread-slot-passed": [("deflat",
+                            ("        if pending and passed:\n"
+                             "            return \"passed to a call\"\n"),
+                            ("        if False:\n"
+                             "            return \"passed to a call\"\n"))],
     "thread-unprovable": [("deflat",
                            ("                    or node.addr not in g.live "
                             "or g.unprovable(node)\n"),
@@ -729,13 +780,15 @@ def run_one(name, lib, out):
         bcf,
         deflat,
         jumps,
+        libc,
         liveness,
         paths,
         propagate,
         stack,
     )
 
-    modules = {"arch": arch, "jumps": jumps, "liveness": liveness,
+    modules = {"libc": libc, "arch": arch, "jumps": jumps,
+               "liveness": liveness,
                "stack": stack, "propagate": propagate, "paths": paths,
                "bcf": bcf, "deflat": deflat}
     srcs = {}
@@ -763,7 +816,8 @@ def run_one(name, lib, out):
         if m[0] == "attr":
             cls = getattr(arch, m[1])
             setattr(cls, m[2], getattr(cls, m[2]) | m[3])
-    r = bcf.deobfuscate_so(lib, out)
+    r = bcf.deobfuscate_so(lib, out,
+                           libc_pointers=os.path.basename(lib) == ASSUME)
     keep = sorted({p["function"] for p in r["patched"]
                    if (p["function"] or "").startswith("keep_")})
     # A jump of a keep_* function threaded (but those checked by hand in

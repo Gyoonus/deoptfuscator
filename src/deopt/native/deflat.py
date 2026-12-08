@@ -322,12 +322,14 @@ class Threader:
         propagation's values at its entry, on the code before threading:
         (escaped, unknown offset, [(kind, (frame, offset), bytes)], the
         targets of its calls, {target of a jump: the stack pointer
-        there}), kind "load" or "kill" (a store made on every way through
-        node), in the order they run; or None if not known. escaped: the
-        frame may have escaped at its entry or in it (another thread, a
-        signal handler or a callee may read it through an address in
-        it); unknown offset: a load reads the frame at an unknown offset.
-        Either reads all of the frame."""
+        there}, passed), kind "load" or "kill" (a store made on every way
+        through node), in the order they run; or None if not known.
+        escaped: the frame may have escaped at its entry or in it (another
+        thread, a signal handler or a callee may read it through an
+        address in it); unknown offset: a load reads the frame at an
+        unknown offset; passed: an address in the frame is passed to a
+        standard function that keeps none (stack.py, after_call). Each
+        reads all of the frame."""
         if node.addr not in self._summaries:
             try:
                 self._summaries[node.addr] = self._summarize(node)
@@ -369,7 +371,7 @@ class Threader:
             if eff is None or eff.exits:
                 acc = [x for x in acc if x[0] == "load"]
                 break
-        calls, jumps = [], {}
+        calls, jumps, passed = [], {}, False
         for s in succs.all_successors:
             if s.history.jump_guard.is_false() or s.history.jumpkind in FAULTS:
                 continue
@@ -378,12 +380,14 @@ class Threader:
             if s.history.jumpkind == "Ijk_Call":
                 values = {r.name: s.registers.load(r.name)
                           for r in prop.regs}
-                escaped[0] = escaped[0] or frames.call_escapes(
-                    values, s.globals["slots"])
+                esc, _, _, given = frames.after_call(
+                    values, s.globals["slots"], pc, 0)
+                escaped[0] = escaped[0] or esc
+                passed = passed or given
                 calls.append(pc)
             elif s.history.jumpkind == "Ijk_Boring" and pc is not None:
                 jumps[pc] = frames._locate(s.regs.sp)
-        return escaped[0], unknown[0], acc, calls, jumps
+        return escaped[0], unknown[0], acc, calls, jumps, passed
 
     def _no_stack_arguments(self, target):
         """Whether a call to target reads nothing of its caller's frame
@@ -463,7 +467,7 @@ class Threader:
         summ = self._summary(node)
         if summ is None:
             return "not run"
-        escaped, unknown, acc, calls, _ = summ
+        escaped, unknown, acc, calls, _, passed = summ
         if any(t in g.moved_returns for t in calls):
             return "unknown code"
         if escaped:
@@ -478,6 +482,9 @@ class Threader:
                 return "read"
             if kind == "kill":
                 pending = pending - hit
+        # A call ends its block: it runs after the loads and stores above.
+        if pending and passed:
+            return "passed to a call"
         if pending and not all(self._no_stack_arguments(t) for t in calls):
             return "call"
         return node, pending

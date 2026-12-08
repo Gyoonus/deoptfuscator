@@ -185,6 +185,28 @@ All notable changes to this project are documented here. The format follows
   frame is known there (see
   experiments/native_bcf/README.md). CPCTF `Fortune_Teller` (`-O2`) keeps
   its 8.
+- `deoptfuscator deobfuscate-so --assume-libc-pointers` (the MCP tool's
+  `assume_libc_pointers`): an assumption that is off by default and
+  listed in the report when made. A call through the PLT to a standard C
+  function of `libc.py`, but `strtok`, `qsort`, `bsearch`, `atexit` and
+  the `strto*` functions, reads and writes the caller's frame only
+  through the pointers passed to it, and keeps none of them. A local
+  buffer passed to `memset`, `strlen` or `scanf` then no longer lets the
+  frame escape: the slots are dropped at the call, as at any call, but
+  the code after it keeps the slots it stores. A slot that holds an
+  address in the frame keeps that it may, the result of a function that
+  returns a pointer it was given (`memcpy`, `strchr`, `fgets`) may be
+  one, a function that copies memory (`memcpy`, `sprintf`, `sscanf`)
+  lets the frame escape if a slot holds an address in it, and for the
+  threading a call given an address in the frame reads all of it
+  (`Frames.after_call` in `stack.py`). `cases/assume.S` and
+  `cases/assume_x86_64.S` have a `keep_*` case for each rule and
+  `mutate.py` a mutation for each. With it, 6 more jumps of Vanguard-ezre
+  and 8 of WaniCTF `home` are threaded; `polyre`, `hardCpp` and
+  Reverse-ezre gain none (their frames escape at a store through a
+  pointer to a local array, at calls to POSIX functions such as `ptrace`,
+  or at calls to their own functions), and the cJSON fixtures do not
+  change.
 - experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in

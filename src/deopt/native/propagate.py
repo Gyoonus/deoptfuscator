@@ -37,7 +37,9 @@ MAX_DEPTH = 48  # larger expressions become a phi
 
 
 class Propagator:
-    def __init__(self, proj, graph):
+    def __init__(self, proj, graph, libc=None):
+        """libc: {PLT stub: name} of the standard functions under the
+        assumption of libc.py (stack.py, Frames.after_call), if made."""
         self.proj, self.g = proj, graph
         self.regs = registers(proj.arch)
         self.reg = {r.name: r for r in self.regs}
@@ -51,7 +53,8 @@ class Propagator:
         # Stack slots (stack.py) on entry to each block, and whether the
         # frame may have escaped.
         self.frames = Frames(self.sp, self.arch.callee_saved,
-                             self.arch.ret_sp, self.arch.red_zone)
+                             self.arch.ret_sp, self.arch.red_zone, libc,
+                             self.arch.args, self.arch.result)
         # Functions (their starts) whose return may not go to the
         # instruction after their call: see moved_returns.
         self.ret_moved = set()
@@ -265,7 +268,9 @@ class Propagator:
                     if s.history.jumpkind == "Ijk_Ret":
                         self._check_return(n, s)
                     elif s.history.jumpkind == "Ijk_Call":
-                        out["call"] = self._out(s)
+                        pc = s.regs.pc
+                        out["call"] = (*self._out(s), None if pc.symbolic
+                                       else pc.concrete_value)
                     elif s.history.jumpkind != "Ijk_Boring":
                         continue
                     elif not s.regs.pc.symbolic:
@@ -285,17 +290,25 @@ class Propagator:
                     inc, slots, escaped = (out.get(m.addr) or out.get("jump")
                                            or (top, {}, True))
                 elif kind == "Ijk_FakeRet":
-                    vals, slots, escaped = out.get("call", (None, {}, True))
+                    vals, slots, escaped, target = out.get(
+                        "call", (None, {}, True, None))
                     inc = {r.name: (vals[r.name] if vals and
                                     r.name in self.arch.callee_saved else TOP)
                            for r in self.regs}
                     if vals and self.arch.ret_sp:  # the return pops it
                         inc[self.sp] = self._fold(
                             vals[self.sp] + self.arch.ret_sp)
-                    # The callee may write every slot.
-                    escaped = (escaped or vals is None
-                               or self.frames.call_escapes(vals, slots))
-                    slots = {}
+                    if vals is None:
+                        escaped, slots = True, {}
+                    else:
+                        # The callee may write every slot (stack.py).
+                        esc, slots, result, _ = self.frames.after_call(
+                            vals, slots, target, m.addr)
+                        escaped = escaped or esc
+                        if result:
+                            inc[self.arch.result] = claripy.BVS(
+                                f"fld_{m.addr:x}_result", 64,
+                                explicit_name=True)
                 else:
                     continue
                 if (self._merge(m, inc, slots, escaped)

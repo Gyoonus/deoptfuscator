@@ -75,6 +75,20 @@ STACK = (
     "offset, also after a loop that moves the stack pointer.")
 
 
+LIBC = (
+    "Made only when asked (libc_pointers): a call through the PLT to a "
+    "standard C function of libc.py, but strtok, qsort, bsearch, atexit "
+    "and the strto* functions, reads and writes the caller's frame only "
+    "through the pointers passed to it (in its arguments, and for a "
+    "variadic one also in the caller's slots), and keeps none of them once "
+    "it returns: no address in the frame is left anywhere by it but in "
+    "its result, for the functions that return a pointer into what an "
+    "argument points to (memcpy, strchr, fgets and the like), as the "
+    "caller reads no other register the call may have written. No address "
+    "in a frame is read back from what the program printed or wrote "
+    "(scanf's %p, fread).")
+
+
 def assumptions(arch):
     """The assumptions of a run on arch (an arch.Arch class)."""
     return [x for x in (ENTRY, arch.decoding, arch.calling_convention,
@@ -493,7 +507,7 @@ def _cfg(proj, arch, known):
                                  force_smart_scan=arch.complete_scan, **kw)
 
 
-def _settle(proj, graph, paths, last, log):
+def _settle(proj, graph, paths, last, log, libc=None):
     """Check every indirect jump on the graph that has the edges of all
     of them, until none adds any (see jumps.py); nothing is proven before.
     Returns the propagations run, the last one on the settled graph; with
@@ -507,7 +521,7 @@ def _settle(proj, graph, paths, last, log):
     if graph.resolve(paths.targets, final=False):
         paths.cache.clear()
     while not (graph.missing and not last):
-        prop = Propagator(proj, graph)
+        prop = Propagator(proj, graph, libc)
         prop.solve()
         props.append(prop)
         paths.entry, paths.loads = prop.entry, prop.load_address
@@ -524,18 +538,20 @@ def _settle(proj, graph, paths, last, log):
     return props
 
 
-def _prepare(path, depth, log, moved=()):
+def _prepare(path, depth, log, moved=(), libc_pointers=False):
     """Load the ELF file at path and settle its graph (the CFG, built again
     until every indirect jump is checked, and the propagation on it):
     what deobfuscate_so and check_branch (query.py) both start from.
     moved: functions already known to move their return (Graph.
-    move_returns). Returns a namespace of the project, the architecture,
-    the graph, the path prover, the last propagation and the branches and
-    selects."""
+    move_returns). libc_pointers: make the assumption LIBC (libc.py).
+    Returns a namespace of the project, the architecture, the graph, the
+    path prover, the last propagation, the standard functions under LIBC
+    ({PLT stub: name}, empty without it) and the branches and selects."""
     _import_angr()
     import angr
 
     from .arch import arch_of
+    from .libc import plt_names
     from .paths import PathProver
 
     try:
@@ -560,7 +576,8 @@ def _prepare(path, depth, log, moved=()):
         graph = Graph(cfg, arch, moved)
         paths = PathProver(proj, graph, depth)
         paths.memory = graph.memory
-        props = _settle(proj, graph, paths, builds >= BUILDS, log)
+        libc = plt_names(cfg.kb.functions) if libc_pointers else {}
+        props = _settle(proj, graph, paths, builds >= BUILDS, log, libc)
         psteps += sum(p.steps for p in props)
         for p in props:
             perrors += p.errors
@@ -572,7 +589,8 @@ def _prepare(path, depth, log, moved=()):
         moved = graph.moved_returns
     return types.SimpleNamespace(
         proj=proj, arch=arch, obj=obj, cfg=cfg, graph=graph, paths=paths,
-        prop=props[-1], builds=builds, psteps=psteps, perrors=perrors,
+        prop=props[-1], libc=libc, builds=builds, psteps=psteps,
+        perrors=perrors,
         pathsteps=pathsteps, patherrors=patherrors,
         branches=_branches(cfg, obj, arch, graph),
         selects=_selects(cfg, obj, arch, graph))
@@ -587,7 +605,7 @@ class _Moved(Exception):
         self.moved = moved
 
 
-def _analyse(path, depth, log, thread=True):
+def _analyse(path, depth, log, thread=True, libc_pointers=False):
     """_prepare, then the rounds that prove branches and selects constant:
     what deobfuscate_so patches. Returns the namespace of _prepare with
     patches (instruction address -> patch), rnd (the rounds run), and the
@@ -598,20 +616,21 @@ def _analyse(path, depth, log, thread=True):
     moved = set()
     while True:
         try:
-            return _analyse_once(path, depth, log, moved, thread)
+            return _analyse_once(path, depth, log, moved, thread,
+                                 libc_pointers)
         except _Moved as e:
             moved = e.moved
             log(f"{len(moved)} functions change their return address; "
                 "starting again")
 
 
-def _analyse_once(path, depth, log, moved, thread=True):
+def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False):
     from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
     from .propagate import Propagator
 
-    front = _prepare(path, depth, log, moved)
+    front = _prepare(path, depth, log, moved, libc_pointers)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths, prop = front.graph, front.paths, front.prop
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -646,7 +665,7 @@ def _analyse_once(path, depth, log, moved, thread=True):
     while True:
         rnd += 1
         if rnd > 1:
-            prop = Propagator(proj, graph)
+            prop = Propagator(proj, graph, front.libc)
             prop.solve()
             if prop.moved_returns - graph.moved_returns:
                 raise _Moved(graph.moved_returns | prop.moved_returns)
@@ -707,16 +726,18 @@ def _analyse_once(path, depth, log, moved, thread=True):
     return front
 
 
-def deobfuscate_so(path, output, depth=3, log=None, thread=True):
+def deobfuscate_so(path, output, depth=3, log=None, thread=True,
+                   libc_pointers=False):
     """Patch the constant branches and selects of the ARM64 or x86-64 ELF
     file at path into output, and, if thread, retarget the jumps whose
-    target only leads to one place (deflat.py). Returns the report (a
-    dict)."""
+    target only leads to one place (deflat.py). libc_pointers: also make
+    the assumption LIBC (libc.py), which the report then lists. Returns
+    the report (a dict)."""
     from .common import BOTH
 
     log = log or (lambda *_: None)
     t0 = time.time()
-    front = _analyse(path, depth, log, thread)
+    front = _analyse(path, depth, log, thread, libc_pointers)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths = front.graph, front.paths
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -839,5 +860,6 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True):
                    "propagation": dict(perrors),
                    "threading": dict(getattr(front.threader, "errors", {}))},
         "seconds": round(time.time() - t0, 1),
-        "assumptions": assumptions(type(arch)),
+        "assumptions": (assumptions(type(arch))
+                        + ([LIBC] if libc_pointers else [])),
     }

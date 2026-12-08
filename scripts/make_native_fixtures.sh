@@ -13,10 +13,13 @@
 #   cases/libselect.so        the conditional select cases in cases/select.S
 #   cases/libdeflat.so        the cases of jumps into a dispatcher in
 #                            cases/deflat.S
+#   cases/libassume.so        the cases of the assumption on standard C
+#                            functions (libc_pointers) in cases/assume.S
 #   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the assembly cases
 #                            in cases/fold_x86_64.S, stack_x86_64.S,
 #                            paths_x86_64.S, jumps_x86_64.S,
-#                            select_x86_64.S and deflat_x86_64.S)
+#                            select_x86_64.S, deflat_x86_64.S and
+#                            assume_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
@@ -125,5 +128,8 @@ done
 "${CC[@]}" -nostdlib "$OUT/cases/deflat.S" -o "$OUT/cases/libdeflat.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/deflat_x86_64.S" \
     -o "$OUT/cases/x86_64/libdeflat.so"
+"${CC[@]}" -nostdlib "$OUT/cases/assume.S" -o "$OUT/cases/libassume.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/assume_x86_64.S" \
+    -o "$OUT/cases/x86_64/libassume.so"
 ls -l "$OUT"/cjson/*.so "$OUT"/cjson/x86_64/*.so "$OUT"/cases/*.so \
     "$OUT"/cases/x86_64/*.so

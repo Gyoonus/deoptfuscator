@@ -120,7 +120,14 @@ def build(workspace=None):
                 "input)"))] = None,
             depth: Annotated[int, Field(description=(
                 "How many blocks back the path prover looks (default 3; "
-                "more is slower)"), ge=0, le=8)] = 3) -> str:
+                "more is slower)"), ge=0, le=8)] = 3,
+            assume_libc_pointers: Annotated[bool, Field(description=(
+                "Also assume that a standard C function called through the "
+                "PLT (but strtok, qsort, bsearch, atexit, strto*) keeps no "
+                "pointer it is given after it returns, so a buffer of the "
+                "frame passed to memset, scanf or strlen does not end what "
+                "is known about the frame. Off by default; the report "
+                "lists it"))] = False) -> str:
         """Remove bogus control flow (opaque predicates such as O-LLVM's
         `y < 10 || x * (x - 1) % 2 == 0`) from native code, statically.
         Each conditional branch that symbolic execution proves goes one
@@ -135,7 +142,8 @@ def build(workspace=None):
         report of every branch. A research prototype; needs the [native]
         extra (angr). Takes minutes for a library of a few thousand
         branches."""
-        return _call(ws.deobfuscate_so, path, output, depth)
+        return _call(ws.deobfuscate_so, path, output, depth,
+                     assume_libc_pointers)
 
     @tool(READ)
     def check_branch(

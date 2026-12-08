@@ -27,12 +27,15 @@ Android apps and read their code. Nothing is installed or run.
       As the agent's tool: writes APK_deobfuscated.apk (unsigned) and a
       report next to APK, and prints a summary.
   deoptfuscator deobfuscate-so LIB.so [-o OUT] [--depth N]
+                                [--assume-libc-pointers]
       Native code (ARM64 or x86-64 ELF, research prototype; needs
       deoptfuscator[native]):
       patches the conditional branches it proves constant (O-LLVM-style
       bogus control flow) into LIB_deobfuscated.so, with a report, and
       sends jumps into a flattening dispatcher to the block it picks,
-      where that is the same for every input.
+      where that is the same for every input. --assume-libc-pointers also
+      assumes that the standard C functions keep no pointer to the
+      caller's frame (listed in the report's assumptions).
   deoptfuscator check-branch LIB.so ADDRESS [--assume FACT]... [--claim C]
       Is the branch or select at ADDRESS constant: proven, assumed (if the
       facts hold at the start of its block: "x8 = 5", "w9 in 1, 2, 3"),
@@ -82,6 +85,10 @@ def main(argv=None):
     s.add_argument("-o", "--output")
     s.add_argument("--depth", type=int, default=3,
                    help="blocks the path prover goes back (default 3)")
+    s.add_argument("--assume-libc-pointers", action="store_true",
+                   help="assume that a standard C function keeps no pointer "
+                   "it is given after it returns (not strtok, qsort, "
+                   "bsearch, atexit, strto*); the report lists it")
     s = sub.add_parser("check-branch")
     s.add_argument("lib")
     s.add_argument("address", help="of the branch or select instruction")
@@ -144,8 +151,8 @@ def main(argv=None):
     calls = {
         "deobfuscate": lambda: ws.deobfuscate(args.apk, args.output,
                                               args.config),
-        "deobfuscate-so": lambda: ws.deobfuscate_so(args.lib, args.output,
-                                                    args.depth),
+        "deobfuscate-so": lambda: ws.deobfuscate_so(
+            args.lib, args.output, args.depth, args.assume_libc_pointers),
         "check-branch": lambda: ws.check_branch(args.lib, args.address,
                                                 args.assume, args.claim,
                                                 args.depth),

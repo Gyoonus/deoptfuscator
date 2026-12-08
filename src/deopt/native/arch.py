@@ -44,6 +44,7 @@ class Arch:
     ret_reads = frozenset()      # what a caller may read after a return
     by_definition = frozenset()  # call_reads a function's definition decides
     args = ()                    # integer argument registers, in order
+    result = None                # register of an integer or pointer result
     # Read by any call with a prototype: the vector argument registers, the
     # stack pointer and the like; and by a variadic call besides its
     # arguments.
@@ -161,6 +162,7 @@ class Arm64(Arch):
     # returns one reads it.
     by_definition = frozenset({"x8"})
     args = tuple(f"x{i}" for i in range(8))
+    result = "x0"
     prototype_base = frozenset({"x18", "sp"} | {f"v{i}" for i in range(8)})
     # No memory access, no system registers, cannot trap.
     pure = frozenset({
@@ -337,6 +339,7 @@ class Amd64(Arch):
     # al is read only by a variadic function.
     by_definition = frozenset({"al"})
     args = ("rdi", "rsi", "rdx", "rcx", "r8", "r9")
+    result = "rax"
     prototype_base = frozenset({"rsp", "d", "fs"}
                                | {f"zmm{i}" for i in range(8)})
     variadic_reads = frozenset({"al"})

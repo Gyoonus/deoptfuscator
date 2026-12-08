@@ -373,6 +373,21 @@ case: it stops 245 of the 249 jumps of RoarCTF `polyre` and WaniCTF
 `home`). A state computed from input, rather than selected
 from constants, is a real decision and stays.
 
+`--assume-libc-pointers` (the MCP tool's `assume_libc_pointers`) adds an
+assumption that is off by default and listed in the report when made: a
+standard C function called through the PLT (but `strtok`, `qsort`,
+`bsearch`, `atexit` and the `strto*` functions) reads and writes the
+caller's frame only through the pointers passed to it, and keeps none of
+them. A buffer passed to `memset`, `strlen` or `scanf` then no longer
+lets the frame escape; a slot that holds an address in the frame keeps
+that it may, the result of a function that returns a pointer it was
+given (`memcpy`, `strchr`, `fgets`) may be one, and a function that
+copies memory (`memcpy`, `sprintf`, `sscanf`) lets the frame escape if a
+slot holds an address in it. With it, 8 jumps of WaniCTF `home` and 6
+more of Vanguard-ezre are threaded; `polyre` gains none, as its frame
+then escapes at a store through a pointer to a local array at a computed
+index, which may overwrite the slot that holds that pointer.
+
 The report (`lib_deobfuscated.report.json`) lists every branch: how each
 patched branch was proven, and why each kept branch was kept; and each
 threaded jump or select (`threaded`).

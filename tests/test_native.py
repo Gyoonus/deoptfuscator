@@ -21,7 +21,10 @@ subdirectories).
   a keep_* one is threaded. The
   select cases (select.S, select_x86_64.S) have conditional selects
   (csel, cmov): those with a constant condition become the instruction
-  they always are, which is checked against the select with VEX.
+  they always are, which is checked against the select with VEX. The
+  assumption cases (assume.S, assume_x86_64.S) run with and without the
+  assumption on standard C functions (libc_pointers): their opaque_*
+  branch and jump change only with it, and no keep_* one with it.
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
@@ -306,10 +309,10 @@ class NativeTestCase(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    def run_on(self, *parts):
+    def run_on(self, *parts, libc_pointers=False):
         src = os.path.join(FIXTURES, *parts)
         out = os.path.join(self.tmp, os.path.basename(src))
-        report = deobfuscate_so(src, out)
+        report = deobfuscate_so(src, out, libc_pointers=libc_pointers)
         check_errors(self, report)
         # Every conditional select is patched or listed as kept.
         self.assertEqual(
@@ -323,8 +326,9 @@ class NativeTestCase(unittest.TestCase):
 
 
 class CasesTest(NativeTestCase):
-    def check(self, arch, lib):
-        src, out, report = self.run_on("cases", ARCHS[arch], lib)
+    def check(self, arch, lib, libc_pointers=False):
+        src, out, report = self.run_on("cases", ARCHS[arch], lib,
+                                       libc_pointers=libc_pointers)
         self.assertEqual(report["arch"], arch)
         proj = __import__("angr").Project(
             src, auto_load_libs=False, main_opts={"base_addr": 0})
@@ -500,6 +504,26 @@ class CasesTest(NativeTestCase):
                         if "else" in p:
                             where += [first(proj, p["else"])]
                     self.assertEqual(where, TARGETS[arch][func], func)
+
+    def test_libc_assumption(self):
+        from deopt.native.bcf import LIBC
+
+        for arch in ARCHS:
+            for assume in (False, True):
+                with self.subTest(arch=arch, libc_pointers=assume):
+                    patched, report = self.check(arch, "libassume.so",
+                                                 assume)
+                    self.assertEqual(LIBC in report["assumptions"], assume)
+                    threaded = [p["function"] for p in report["threaded"]]
+                    if not assume:  # the frame escapes at the calls
+                        self.assertEqual((patched, threaded), ({}, []))
+                        continue
+                    self.assertEqual(set(patched), {"opaque_libc_passed"})
+                    self.assertEqual(
+                        [(p["verdict"], p["by"])
+                         for p in patched["opaque_libc_passed"]],
+                        [("not-taken", "propagation")])
+                    self.assertEqual(threaded, ["opaque_libc_deflat"])
 
     def test_constant_selects(self):
         for arch in ARCHS:
