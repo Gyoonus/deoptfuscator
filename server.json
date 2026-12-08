@@ -7,12 +7,12 @@
     "url": "https://github.com/Gyoonus/deoptfuscator",
     "source": "github"
   },
-  "version": "2.2.0",
+  "version": "2.3.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "deoptfuscator",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
