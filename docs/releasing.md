@@ -246,7 +246,70 @@ attached to the older releases:
   1.5.6 above (15,433 → 6,481 lines of Java, `JADX WARN` 370 → 36,
   "Code decompiled incorrectly" 8 → 1, errors 14 → 0).
 
-- TODO: the list pull request. The location id resolves now (above).
-- TODO: not tested on macOS or Windows. On Windows the plugin looks for
-  `deoptfuscator.exe`, `.cmd` or `.bat`, but there is no `redex-all` build
-  for Windows.
+- TODO: the list pull request,
+  [jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28)
+  (opened on 2026-12-08), is not merged yet.
+- TODO: not tested on macOS. Windows: see 6.
+
+## 6. Windows zip
+
+`windows.yml` builds `redex-all.exe` on GitHub's `windows-latest` runner
+with MSYS2's MinGW-w64 toolchain (MINGW64), the way Redex's own CI builds
+it on Windows; Redex calls this build experimental. Redex links it
+statically there, so `bin/redex-all.exe` (about 32 MB) is the zip's only
+binary, next to the driver, the configs and keep rules, the debug
+keystore and `INSTALL.txt`, as in the other tarballs.
+`scripts/package_release.sh` checks with `ldd` that the binary needs
+nothing outside Windows' own system folder, and would bundle a MinGW DLL
+if it did.
+
+The release workflow runs `windows.yml` for each tag and attaches
+`deoptfuscator-<tag>-windows-x86_64.zip` (tags after v2.2: earlier tags do
+not build on Windows). A failure there leaves the other assets published;
+re-run the run's failed jobs to attach the zip.
+
+Measured on 2026-12-08, in runs of `windows.yml`:
+
+- The first build took 33 minutes with 4 jobs. The build directory is
+  cached, even when the build fails, and later runs with the pass unchanged
+  took under 30 seconds.
+- `ldd redex-all.exe`: only `ntdll`, `KERNEL32`, `KERNELBASE`, `msvcrt`,
+  `WS2_32`, `ucrtbase` and `RPCRT4`, all from `C:\Windows\System32`.
+- Golden test, from Windows' own Python 3.12 outside MSYS2, with the
+  packaged `redex-all.exe` and the runner's Android build-tools
+  (`zipalign.exe`, `apksigner.bat`, `dexdump.exe`): all 8 tests pass. On
+  2buntu, with both configs: 585 opaque predicates resolved, 146 counter
+  fields removed, 1 kept, outputs signed.
+- jadx plugin (`tests/jadx_e2e.py`): jadx-cli 1.5.7, the jar built from the
+  tree, the `deoptfuscator.exe` that `pip install .` put on `PATH`, and
+  `REDEX` set to the packaged binary. On 2buntu with `--no-res`, the same
+  as on Linux: 15,433 → 6,481 lines of Java (stack-trace lines 3,091 → 0),
+  `JADX WARN` 370 → 36, "Code decompiled incorrectly" 8 → 1, jadx's exit
+  status 3 → 0; the plugin reported 146 counter fields removed, 585
+  predicates resolved, 1 kept. jadx also logged that it left out 14 zip
+  entries of the APK whose obfuscated names hold characters Windows does
+  not allow in file names (a tab, a newline); they are resources, which
+  `--no-res` does not decode.
+- Agent tools, with the same installed package: `tests/test_agent.py`
+  passes (22 tests; the macOS quarantine test is skipped, as its stand-in
+  for `redex-all` is a shell script), the MCP server over stdio and
+  `deobfuscate` with the packaged binary included. `tests/smoke_package.py`
+  passes with the `deoptfuscator.exe` in Python's `Scripts` folder: the
+  CLI, `deoptfuscator mcp` started as an agent's client starts it, and
+  `deobfuscate` (146 counter fields removed).
+
+These runs found bugs that only Windows shows, all fixed before the first
+zip: the plugin did not extend the command's `PATH` (Windows names the
+variable `Path`, and `ProcessBuilder.environment()` is case-sensitive);
+the driver crashed writing `--json` output that names obfuscated classes
+to a pipe, which Windows writes in its ANSI code page; and two error
+messages lost their path (Windows' message for a program that cannot be
+started does not name it, and Python's quoted form of an `OSError`
+doubles a Windows path's backslashes).
+
+- TODO: not tested on a Windows PC (only on the runner image), in jadx-gui
+  on Windows, on Windows on ARM, or from a checkout with CRLF line endings
+  (the workflow turns `core.autocrlf` off).
+- TODO: the jadx plugin's unit tests do not run on Windows: their stand-in
+  for the command is a shell script. `tests/jadx_e2e.py` covers the plugin
+  there instead.

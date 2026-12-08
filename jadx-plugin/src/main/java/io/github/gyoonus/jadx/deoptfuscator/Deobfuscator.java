@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -12,6 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -205,11 +207,12 @@ final class Deobfuscator {
 		for (Path dir : extraDirs()) {
 			path.add(dir.toString());
 		}
-		String current = env.get("PATH");
+		String key = pathKey(env);
+		String current = env.get(key);
 		if (current != null) {
 			path.addAll(Arrays.asList(current.split(File.pathSeparator)));
 		}
-		env.put("PATH", String.join(File.pathSeparator, path));
+		env.put(key, String.join(File.pathSeparator, path));
 		Process process = pb.start();
 		if (!process.waitFor(timeout, TimeUnit.SECONDS)) {
 			process.destroyForcibly();
@@ -261,15 +264,69 @@ final class Deobfuscator {
 		return null;
 	}
 
+	/**
+	 * The name of the PATH variable in {@code env}: Windows calls it Path, and
+	 * ProcessBuilder's environment is case-sensitive there too.
+	 */
+	static String pathKey(Map<String, String> env) {
+		for (String key : env.keySet()) {
+			if (key.equalsIgnoreCase("PATH")) {
+				return key;
+			}
+		}
+		return "PATH";
+	}
+
 	private static List<Path> extraDirs() {
 		String home = System.getProperty("user.home", "");
 		List<Path> dirs = new ArrayList<>();
-		dirs.add(Paths.get("/opt/homebrew/bin"));
-		dirs.add(Paths.get("/usr/local/bin"));
+		if (isWindows()) {
+			// pip's Scripts folders, which python.org's installer leaves off PATH
+			// by default: pip install --user, then a per-user Python's own.
+			String appData = System.getenv("APPDATA");
+			if (appData != null && !appData.isEmpty()) {
+				dirs.addAll(pythonScriptDirs(Paths.get(appData, "Python")));
+			}
+			String localAppData = System.getenv("LOCALAPPDATA");
+			if (localAppData != null && !localAppData.isEmpty()) {
+				dirs.addAll(pythonScriptDirs(Paths.get(localAppData, "Programs", "Python")));
+			}
+		} else {
+			dirs.add(Paths.get("/opt/homebrew/bin"));
+			dirs.add(Paths.get("/usr/local/bin"));
+		}
 		if (!home.isEmpty()) {
+			// uv tool install and pipx, on every system.
 			dirs.add(Paths.get(home, ".local", "bin"));
 		}
 		return dirs;
+	}
+
+	/** The Scripts folder of each Python3... folder in {@code base}, newest Python first. */
+	static List<Path> pythonScriptDirs(Path base) {
+		List<Path> dirs = new ArrayList<>();
+		if (!Files.isDirectory(base)) {
+			return dirs;
+		}
+		try (DirectoryStream<Path> stream = Files.newDirectoryStream(base, "Python3*")) {
+			for (Path dir : stream) {
+				Path scripts = dir.resolve("Scripts");
+				if (Files.isDirectory(scripts)) {
+					dirs.add(scripts);
+				}
+			}
+		} catch (IOException e) {
+			return dirs;
+		}
+		dirs.sort(Comparator.comparingInt((Path p) -> pythonVersion(p.getParent().getFileName().toString()))
+				.reversed());
+		return dirs;
+	}
+
+	/** 312 for Python312 or Python312-32; -1 if the name has no number. */
+	private static int pythonVersion(String name) {
+		String digits = name.substring("Python".length()).replaceAll("[^0-9].*$", "");
+		return digits.isEmpty() ? -1 : Integer.parseInt(digits);
 	}
 
 	private static boolean isWindows() {

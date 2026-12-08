@@ -30,8 +30,8 @@ ART libraries, Git LFS).
 | `jadx-plugin/` | jadx plugin (Java 11, Gradle): runs the `deoptfuscator` command on each APK before jadx loads it; its jar is attached to releases (`release.yml`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `logo.png` (400 × 400 logo, for directories that list the MCP server), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
-| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output) |
-| `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), fixtures |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball; the Windows zip in MSYS2), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output) |
+| `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), `jadx_e2e.py` (the jadx plugin in a real jadx-cli), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
 
 ## Scope of work
@@ -100,6 +100,11 @@ export REDEX=$PWD/build/redex-build/redex-all
 
 Docker builds the same thing: `docker build -t deoptfuscator .`
 
+On Windows, the script runs in an MSYS2 MINGW64 shell (Redex calls this
+build experimental, and links `redex-all.exe` statically). The `windows`
+workflow builds, packages and tests it there; nobody has built it on a
+Windows PC yet.
+
 ## Test
 
 ```sh
@@ -130,7 +135,11 @@ python3 tests/test_golden.py
 - jadx plugin: `gradle -p jadx-plugin build` (Gradle 8, JDK 11 or later; no
   wrapper is committed). Its tests use a stand-in for the `deoptfuscator`
   command, so they need neither `redex-all` nor Python. The jar's version is
-  `__version__` from `src/deopt/__init__.py`.
+  `__version__` from `src/deopt/__init__.py`. They do not run on Windows,
+  where the `windows` workflow runs `tests/jadx_e2e.py` instead: jadx-cli
+  with the plugin, the real `deoptfuscator` command and `redex-all`
+  (`python3 tests/jadx_e2e.py --jadx JADX/bin/jadx --plugin-jar JAR` runs
+  it anywhere).
 
 When changing the pass, also check its report (`--report FILE`, or
 `--keep-workdir` and then `out/meta/deoptfuscator-report.json`): every

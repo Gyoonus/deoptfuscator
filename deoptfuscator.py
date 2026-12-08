@@ -37,9 +37,19 @@ class Error(Exception):
     pass
 
 
+def error_text(e):
+    """An error's message, with an OSError as "path: reason": str() quotes
+    the path with repr(), which doubles every backslash of a Windows path."""
+    if isinstance(e, OSError) and e.filename and e.strerror:
+        return f"{e.filename}: {e.strerror}"
+    return str(e)
+
+
 def find_tool(name, override=None):
-    # The release tarball ships redex-all in bin/ next to this script.
-    bundled = os.path.join(ROOT, "bin", name)
+    # The release tarball ships redex-all in bin/ next to this script (the
+    # Windows zip ships bin/redex-all.exe).
+    bundled = os.path.join(ROOT, "bin", name + (".exe" if os.name == "nt"
+                                                else ""))
     path = override or shutil.which(name) or (
         bundled if os.access(bundled, os.X_OK) else None)
     if not path:
@@ -88,12 +98,19 @@ def run(cmd, verbose):
     # check=False: the exit code is reported below.
     if verbose:
         print("$ " + " ".join(cmd), file=sys.stderr, flush=True)
-        # The tool's output goes to stderr too, so that stdout only carries
-        # the result (with --json, one JSON object).
-        proc = subprocess.run(cmd, stdout=sys.stderr.fileno(), check=False)
-    else:
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              check=False)
+    try:
+        if verbose:
+            # The tool's output goes to stderr too, so that stdout only
+            # carries the result (with --json, one JSON object).
+            proc = subprocess.run(cmd, stdout=sys.stderr.fileno(),
+                                  check=False)
+        else:
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  check=False)
+    except OSError as e:
+        # Windows' message ("The system cannot find the file specified")
+        # does not name the program.
+        raise Error(f"cannot run {cmd[0]}: {e.strerror or e}") from None
     if proc.returncode != 0:
         detail = "" if verbose else "\n" + (proc.stderr or proc.stdout)[-4000:]
         raise Error(f"{os.path.basename(cmd[0])} failed "
@@ -163,7 +180,7 @@ def load_report(outdir):
     path = os.path.join(outdir, "meta", "deoptfuscator-report.json")
     if not os.path.exists(path):
         return None
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -259,6 +276,21 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
     return result
 
 
+def utf8_output():
+    """Write stdout and stderr as UTF-8.
+
+    Obfuscated names are often outside the locale's encoding, and Windows
+    writes pipes and files in its ANSI code page (cp1252, for one), where
+    printing them raises UnicodeEncodeError: the jadx plugin, which reads
+    --json output from a pipe, got nothing.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        encoding = (getattr(stream, "encoding", None) or "").lower()
+        if reconfigure and encoding.replace("-", "") != "utf8":
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Undo counter-based control-flow obfuscation in an APK.")
@@ -291,6 +323,7 @@ def main(argv=None):
                              "(progress goes to stderr)")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
+    utf8_output()
 
     def log(*a):
         print(*a, file=sys.stderr if args.json else sys.stdout)
@@ -304,9 +337,9 @@ def main(argv=None):
         if args.report:
             write_report(result["report"], args.report)
     except (Error, OSError, zipfile.BadZipFile) as e:
-        print(f"error: {e}", file=sys.stderr)
+        print(f"error: {error_text(e)}", file=sys.stderr)
         if args.json:
-            print(json.dumps({"error": str(e)}, ensure_ascii=False))
+            print(json.dumps({"error": error_text(e)}, ensure_ascii=False))
         return 1
 
     if args.json:

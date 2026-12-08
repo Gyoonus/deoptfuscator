@@ -5,6 +5,28 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Windows (x86-64): releases attach `deoptfuscator-<tag>-windows-x86_64.zip`
+  with `redex-all.exe`, built with MSYS2's MinGW-w64 toolchain (a build
+  Redex calls experimental) and statically linked. The `windows` workflow
+  builds it and runs the golden test with the packaged binary outside
+  MSYS2, the jadx plugin in jadx-cli 1.5.7 (`tests/jadx_e2e.py`), and the
+  agent tools' tests with the package installed by pip.
+- jadx plugin: on Windows it also looks for `deoptfuscator.exe` in pip's
+  `Scripts` folders, which python.org's installer leaves off `PATH`.
+
+### Fixed
+- `--json` output on Windows: the driver and the CLI write UTF-8 whatever
+  the locale. Windows writes pipes in its ANSI code page, where printing an
+  obfuscated name such as U+02BC raised `UnicodeEncodeError`, so the jadx
+  plugin got no result. The driver also reads its report as UTF-8.
+- jadx plugin on Windows: the command's `PATH` was not extended, because
+  Windows names the variable `Path`.
+- Error messages on Windows name the path: a `redex-all` that cannot be
+  started is reported as `cannot run PATH: reason` (Windows' own message
+  does not name it), and a missing file as `path: reason` instead of
+  Python's quoted form, which doubles a Windows path's backslashes.
+
 ## [v2.2] - 2026-12-08
 
 ### Added

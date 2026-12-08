@@ -36,6 +36,9 @@ OBFUSCAPK_FIXTURES = sorted(
     glob.glob(os.path.join(HERE, "fixtures", "obfuscapk", "*", "expected.json")))
 OBFUSCATED = os.path.join(FIXTURES, "obfuscated.apk")
 V1_OUTPUT = os.path.join(FIXTURES, "v1-deobfuscated.apk")
+# On Windows, apksigner is apksigner.bat, which only a PATH search with
+# PATHEXT finds.
+APKSIGNER = shutil.which("apksigner") or "apksigner"
 
 
 class GoldenTest(unittest.TestCase):
@@ -74,7 +77,7 @@ class GoldenTest(unittest.TestCase):
     def test_outputs_are_signed(self):
         for config in ("default", "aggressive"):
             apk = os.path.join(self.tmpdir, f"v2-{config}.apk")
-            subprocess.run(["apksigner", "verify", apk], check=True)
+            subprocess.run([APKSIGNER, "verify", apk], check=True)
 
     def test_not_worse_than_v1(self):
         v1 = self.metrics["v1"]
@@ -137,7 +140,7 @@ class ObfuscapkFixturesTest(unittest.TestCase):
             for kind in ("original", "obfuscated"):
                 apk = os.path.join(self.tmpdir, f"{name}-v2-{kind}.apk")
                 with self.subTest(app=name, apk=kind):
-                    subprocess.run(["apksigner", "verify", apk], check=True)
+                    subprocess.run([APKSIGNER, "verify", apk], check=True)
 
     def test_not_worse_than_recorded(self):
         for name, (expected, measured) in self.results.items():
