@@ -27,7 +27,14 @@ preserves. Indirect jumps count as reading every register.
 Loads are allowed in the skipped instructions only when they cannot fault:
 from a constant address inside the library's segments, or from the object
 a GOT slot points to (the address in the slot, within the size of the
-symbol it is relocated to).
+symbol it is relocated to). In a file that may be loaded anywhere (a
+shared library, a PIE) and is analysed at address 0, a constant counts as
+an address in the file only if the code made it from its own address
+(adrp, adr, lea rip, a literal or rip-relative load, plus an immediate):
+an immediate (`mov r64, imm`, a `[disp32]` operand) is where it is
+wherever the file is, which is not in it. The values a skipped side starts
+with then come from entries(), which follows only those, and not from the
+propagation prover, whose constants do not say how they were made.
 """
 
 import collections
@@ -70,6 +77,8 @@ class Liveness:
         self.segments = [(seg.vaddr, seg.vaddr + seg.memsize)
                          for seg in obj.segments]
         self.got = got_slots(obj)
+        # Loaded anywhere: an absolute constant is not an address in it.
+        self.pic = bool(getattr(obj, "pic", True))
 
     def bytes_at(self, a):
         """The bytes of the instruction at a (and maybe more), with
@@ -251,25 +260,28 @@ class Liveness:
             reads = reads - by_def
         return bool(pending & reads)
 
-    def dead_path(self, start, join, entry=None, loads=None, limit=16):
+    def dead_path(self, start, join, entry=None, loads=None, limit=16,
+                  known=None):
         """If the instructions from start reach join through nops,
         unconditional jumps and instructions that only write registers
         (Arch.pure, and loads that cannot fault), the units they change
         (see effects()); else None. entry: the propagation prover's register values
-        at start; loads: its {load symbol: (constant address, size)}."""
-        vals = {}  # register -> ("const", c) or ("object", size)
-        for name, v in (entry or {}).items():
+        at start; loads: its {load symbol: (constant address, size)};
+        known: instead of both, the values at start that entries() gives
+        (for a file loaded anywhere)."""
+        # register -> ("const", c), ("abs", c) or ("object", size)
+        vals = dict(known or {})
+        for name, v in ({} if known is not None else entry or {}).items():
             r = self.arch.canon.get(name)
             if r not in self.arch.gpr:
                 continue
             if not v.symbolic:
-                vals[r] = ("const", v.concrete_value)
+                vals[r] = ("abs", v.concrete_value)
             elif v.op == "BVS" and loads and v.args[0] in loads:
                 addr, n = loads[v.args[0]]
-                if n == 8 and addr in self.got:
+                if n == 8 and addr in self.got and not self.pic:
                     vals[r] = ("object", self.got[addr])
-        step = (self._step_arm64 if self.arch.angr_name == "AARCH64"
-                else self._step_amd64)
+        step = self._step
         a, writes = start, set()
         for _ in range(limit):
             if a == join:
@@ -304,13 +316,75 @@ class Liveness:
             a += i.size
         return None
 
+    @property
+    def _step(self):
+        return (self._step_arm64 if self.arch.angr_name == "AARCH64"
+                else self._step_amd64)
+
+    def entries(self, graph):
+        """{block address: {register: ("const", address) or ("object",
+        size)}}: the values a skipped side may build on at the start of a
+        block, from a forward pass over graph with the steps of dead_path:
+        addresses the code made from its own address, and pointers loaded
+        from a GOT slot. A register is kept where every way in agrees; a
+        call keeps the callee-saved ones; a root has none. Each holds on
+        every way into its block, wherever the file is loaded."""
+        g, step = graph, self._step
+        model = g.cfg.model.graph
+        out, entry, work = {}, {}, []
+        for n in model.nodes:
+            if n.addr in g.live and n.block and n.addr in g.roots:
+                entry[n.addr] = {}
+                work.append(n)
+        seen = {n.addr for n in work}
+        while work:
+            n = work.pop()
+            seen.discard(n.addr)
+            vals = dict(entry[n.addr])
+            for a in n.instruction_addrs:
+                i = self.insn(a)
+                eff = None if i is None else self.effects(a, self.bytes_at(a))
+                if eff is None:
+                    vals = {}
+                    continue
+                v = step(i, eff, vals)
+                for r in self.names(eff.changes):
+                    vals.pop(r, None)
+                if v:
+                    vals[v[0]] = v[1]
+            for m, kind in g.cfg.model.get_successors_and_jumpkinds(
+                    n, excluding_fakeret=False):
+                if (m.addr not in g.live or m.addr in g.roots
+                        or (n.addr, m.addr) in g.dead or not m.block):
+                    continue
+                if kind == "Ijk_Boring":
+                    inc = vals
+                elif kind == "Ijk_FakeRet":
+                    inc = {r: v for r, v in vals.items()
+                           if r in self.arch.callee_saved}
+                else:
+                    continue
+                cur = entry.get(m.addr)
+                new = (dict(inc) if cur is None else
+                       {r: v for r, v in cur.items() if inc.get(r) == v})
+                if new != cur:
+                    entry[m.addr] = new
+                    if m.addr not in seen:
+                        work.append(m)
+                        seen.add(m.addr)
+        for a, vals in entry.items():
+            out[a] = {r: v for r, v in vals.items() if v[0] != "abs"}
+        return out
+
     def _check(self, base, disp, size, dest):
         """False if a load of size bytes at base + disp may fault; else
         (dest, value) if it reads a GOT slot into the 64-bit register dest,
-        else None. base: ("const", address) or ("object", size)."""
-        if base is None:
+        else None. base: ("const", address), ("abs", address), an
+        immediate, which is in the file only if the file is not loaded
+        anywhere, or ("object", size)."""
+        if base is None or (base[0] == "abs" and self.pic):
             return False
-        if base[0] == "const":
+        if base[0] in ("const", "abs"):
             lo = base[1] + disp
             if not any(s <= lo and lo + size <= e for s, e in self.segments):
                 return False
@@ -346,9 +420,9 @@ class Liveness:
         if (m == "add" and len(ops) == 3 and ops[2].type == ARM64_OP_IMM
                 and ops[2].shift.value == 0):
             base = vals.get(reg(i.reg_name(ops[1].reg)))
-            if base and base[0] == "const":
+            if base and base[0] in ("const", "abs"):
                 return (reg(i.reg_name(ops[0].reg)),
-                        ("const", base[1] + ops[2].imm))
+                        (base[0], base[1] + ops[2].imm))
         if m == "mov" and len(ops) == 2 and ops[1].type == ARM64_OP_REG:
             d = reg(i.reg_name(ops[0].reg))
             src = reg(i.reg_name(ops[1].reg))
@@ -409,7 +483,7 @@ class Liveness:
                     and ops[0].type == X86_OP_REG and ops[0].size == 8
                     and ops[1].type == X86_OP_IMM):
                 return (reg(i.reg_name(ops[0].reg)),
-                        ("const", ops[1].imm & (2**64 - 1)))
+                        ("abs", ops[1].imm & (2**64 - 1)))
             return None
         if eff.mem != "load" or len(mems) != 1:
             return False
@@ -421,7 +495,7 @@ class Liveness:
         if base_name == "rip":
             base = ("const", i.address + i.size)
         elif base_name is None:
-            base = ("const", 0)
+            base = ("abs", 0)
         else:
             base = vals.get(reg(base_name))
         dest = None

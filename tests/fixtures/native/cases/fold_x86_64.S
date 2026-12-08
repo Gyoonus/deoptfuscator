@@ -159,6 +159,12 @@ hfunc helper_writes_rsi
         ret
 endfunc helper_writes_rsi
 
+hfunc helper_writes_r10
+        mov     r10d, 1
+        lea     eax, [rdi + r10]
+        ret
+endfunc helper_writes_r10
+
 hfunc helper_reads_r11
         lea     eax, [r11 + 1]
         ret
@@ -340,6 +346,53 @@ func keep_got_load_on_one_way
 1:      mov     eax, 1
         ret
 endfunc keep_got_load_on_one_way
+
+// r10 holds 16 on the way in, an immediate: the library is analysed at
+// address 0, where 16 is in its first segment, but it runs elsewhere, and
+// a load from address 16 faults.
+func keep_load_absolute
+        mov     r10d, 16
+        cmp     edi, 10
+        jl      1f
+        mov     r11d, dword ptr [r10]
+1:      mov     eax, 1
+        ret
+endfunc keep_load_absolute
+
+// The same with the immediate on the side.
+func keep_load_absolute_side
+        cmp     edi, 10
+        jl      1f
+        mov     r10, 16
+        mov     r11d, dword ptr [r10]
+1:      mov     eax, 1
+        ret
+endfunc keep_load_absolute_side
+
+// The same with the immediate as the address of the load ([disp32], no
+// base register).
+func keep_load_absolute_disp
+        cmp     edi, 10
+        jl      1f
+        mov     r11d, dword ptr [16]
+1:      mov     eax, 1
+        ret
+endfunc keep_load_absolute_disp
+
+// r10 holds the address of gvar before the call, but the callee writes
+// r10 (a register a callee need not keep), so the load after the call
+// may fault.
+func keep_got_load_across_call
+        push    rbx
+        mov     r10, qword ptr [rip + gvar@GOTPCREL]
+        call    helper_writes_r10
+        cmp     eax, 10
+        jl      1f
+        mov     r11d, dword ptr [r10]
+1:      mov     eax, 1
+        pop     rbx
+        ret
+endfunc keep_got_load_across_call
 
 // A store is not only a register write (rcx is, and it is dead). On x86
 // the store is a mov, like a register write; it goes to an object that a

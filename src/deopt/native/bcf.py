@@ -437,6 +437,9 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
     total = 0
     while True:
         n = 0
+        # In a file loaded anywhere, the propagation's constants may be
+        # immediates, which are not addresses in it (liveness.py).
+        known = lv.entries(graph) if lv.pic else None
         for node, last in branches:
             if (last.address in patches or node.addr not in graph.live
                     or graph.returned_into(node)):
@@ -454,8 +457,9 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
                 join = canon(direct)
                 if join is None:
                     continue
-                written = lv.dead_path(other, join, prop.entry.get(other),
-                                       prop.load_address)
+                written = lv.dead_path(
+                    other, join, prop.entry.get(other), prop.load_address,
+                    known=None if known is None else known.get(other, {}))
                 if not written or lv.live(join, written):
                     continue
                 code = (arch.taken(last, target) if skip

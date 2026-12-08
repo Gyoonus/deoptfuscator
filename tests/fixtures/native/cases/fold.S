@@ -350,6 +350,34 @@ func keep_jump_to_code_after_return
         b       .Lfpart1
 endfunc keep_jump_to_code_after_return
 
+// x10 holds 16 on the way in, an immediate: the library is analysed at
+// address 0, where 16 is in its first segment, but it runs elsewhere, and
+// a load from address 16 faults.
+func keep_load_absolute
+        mov     x10, #16
+        cmp     w0, #10
+        b.lt    1f
+        ldr     w9, [x10]
+1:      mov     w0, #1
+        ret
+endfunc keep_load_absolute
+
+// x8 holds the address of gvar before the call, but the callee writes
+// x8 (a register a callee need not keep), so the load after the call may
+// fault.
+func keep_got_load_across_call
+        stp     x29, x30, [sp, #-16]!
+        adrp    x8, :got:gvar
+        ldr     x8, [x8, :got_lo12:gvar]
+        bl      helper_writes_x8
+        cmp     w0, #10
+        b.lt    1f
+        ldr     w9, [x8]
+1:      mov     w0, #1
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_got_load_across_call
+
 // A store is not only a register write (x9 is, and it is dead).
 func keep_store
         cmp     w0, #10

@@ -270,7 +270,16 @@ which would make live registers look dead. Calls and returns follow
 AAPCS64, and calls to the library's own functions are followed to see
 what they read. A load may be skipped only if it cannot fault: from a
 constant address inside the library, or from the object a GOT slot points
-to. `tests/fixtures/native/cases/fold.S` (and `fold_x86_64.S` since the
+to. A shared library or a PIE is analysed at address 0 and runs
+elsewhere: there an address counts only if the code made it from its own
+(`adrp`, `adr`, `lea rip`, a literal or rip-relative load), not from an
+immediate (`mov r64, imm`, a `[disp32]` operand), and the values a
+skipped side starts with come from a pass over the function that follows
+only those (`Liveness.entries`), not from the propagation prover, whose
+constants do not say how they were made. Before, an immediate such as 16
+passed for an address in the file (`keep_load_absolute` in both files,
+and `keep_load_absolute_side` and `keep_load_absolute_disp` in
+`fold_x86_64.S`). `tests/fixtures/native/cases/fold.S` (and `fold_x86_64.S` since the
 x86-64 port) has a `keep_*` case for each of these rules; each one fails
 if its rule is removed from the code, which [mutate.py](mutate.py)
 checks by removing the rules one at a time.

@@ -24,7 +24,11 @@ set, or on any case, and their mutations are expected to patch nothing:
   reads al; the flags are one unit (trap-allowed, partial-as-write,
   partial-side-ignored, partial-keeps-value, narrow-one-byte,
   narrow-high, proto-no-al, cond-reads-zf, carry-passes-any,
-  inc-writes-cf, thunk-other-ignored, call-reads-ah).
+  inc-writes-cf, thunk-other-ignored, call-reads-ah); the fold follows
+  no immediate on ARM64 (`mov x10, #16` gives no value), so in a file
+  loaded anywhere only the values at a side's start can be one
+  (fold-abs-pic, fold-abs-imm, fold-abs-disp: fold_x86_64.S has the
+  cases).
 - Both: no instruction the fold allows on a skipped side writes a vector
   register (proto-no-vector); keep_libc_vector_argument in fold.S is
   there for when one does.
@@ -118,9 +122,42 @@ MUTATIONS = {
                        "                        self.arch.ret_reads):"),
                       "if False:")],
     "any-load": [("liveness",
-                  ("        if base is None:\n            return False\n"
-                   "        if base[0] == \"const\":"),
-                  "        return None\n        if base[0] == \"const\":")],
+                  ("        if base is None or (base[0] == \"abs\" and "
+                   "self.pic):\n            return False\n"),
+                  "        return None\n")],
+    # In a file loaded anywhere (analysed at address 0): an immediate
+    # taken for an address in the file, from a `mov r64, imm` or a
+    # `[disp32]` on the side, or from the propagation's constants at the
+    # side's start; the values at a block's start kept where the ways in
+    # disagree, or across a call in a register the callee may write.
+    "fold-abs-pic": [("liveness",
+                      ("        if base is None or (base[0] == \"abs\" and "
+                       "self.pic):\n"),
+                      "        if base is None:\n")],
+    "fold-abs-imm": [("liveness",
+                      "                        (\"abs\", ops[1].imm & (2**64 - 1)))\n",
+                      ("                        (\"const\", ops[1].imm & "
+                       "(2**64 - 1)))\n"))],
+    "fold-abs-disp": [("liveness", "            base = (\"abs\", 0)\n",
+                       "            base = (\"const\", 0)\n")],
+    "fold-abs-entry": [("bcf",
+                        ("        known = lv.entries(graph) if lv.pic else "
+                         "None\n"),
+                        "        known = None\n"),
+                       ("liveness",
+                        "                vals[r] = (\"abs\", v.concrete_value)\n",
+                        ("                vals[r] = (\"const\", "
+                         "v.concrete_value)\n"))],
+    "fold-entries-join": [("liveness",
+                           ("                       {r: v for r, v in "
+                            "cur.items() if inc.get(r) == v})\n"),
+                           "                       {**inc, **cur})\n")],
+    "fold-entries-call": [("liveness",
+                           ("                    inc = {r: v for r, v in "
+                            "vals.items()\n"
+                            "                           if r in "
+                            "self.arch.callee_saved}\n"),
+                           "                    inc = dict(vals)\n")],
     "kill-at-call": [("liveness",
                       ("            # After a call every pending register "
                        "may still hold its value.\n"),

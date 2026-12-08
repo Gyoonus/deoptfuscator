@@ -141,6 +141,23 @@ All notable changes to this project are documented here. The format follows
   jump sets ecx, which a variadic call (`printf`, `scanf`) on a later
   path may read, so it has to stay, and the tool does not yet keep an
   instruction of the tail it replaces in front of the branch (TODO).
+- The fold no longer takes an immediate for an address in the file. A
+  shared library or a PIE is analysed at address 0 but runs elsewhere, so
+  a load from 16 (`mov r10d, 16`, or `[16]`) faults where the analysis
+  saw the file's first segment; deobfuscate-so folded the branch around
+  such a load as if it could not fault, so the patched code skipped a
+  fault the original has on that path. In such a file, an address
+  now counts only if the code made it from its own (`adrp`, `lea rip`),
+  and the values a skipped side starts with come from a pass over the
+  function that follows only those (`Liveness.entries()`), not from the
+  propagation prover. `cases/fold.S` and `cases/fold_x86_64.S` have the
+  cases (`keep_load_absolute*`, `keep_got_load_across_call`), and
+  `mutate.py` a mutation for each rule. On the cJSON fixtures the fold
+  patches fewer branches, with as many or fewer left: on ARM64, 1,289
+  patched instead of 1,312 (258 dead computations instead of 281), and
+  the same 7,916 instructions and 557 conditional branches left; on
+  x86-64, 1,158 instead of 1,170 (489 instead of 501), and 8,100
+  instructions and 651 branches left instead of 8,106 and 652.
 - experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in

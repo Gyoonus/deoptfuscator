@@ -327,7 +327,10 @@ predicate once the other half is patched:
   call to a standard C function reads only the arguments of its
   prototype. A load may be skipped only if it cannot fault: from a
   constant address in the library, or from the object a GOT slot points
-  to.
+  to. A shared library or a PIE is analysed at address 0 and runs
+  elsewhere, so there an address counts only if the code made it from its
+  own (`adrp`, `lea rip`), not from an immediate (`mov r64, imm`, a
+  `[disp32]` operand).
 
 ### Flattened code
 

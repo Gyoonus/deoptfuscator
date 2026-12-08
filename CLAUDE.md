@@ -181,6 +181,10 @@ and kept candidates must have a reason.
   Do not use capstone's `regs_access()` for liveness: 5.0.7 reports
   `cmp w8, #10` as writing w8 and reading nothing (use
   `Liveness.effects()`, from VEX).
+  A shared library or PIE is analysed at address 0: a load on a folded
+  side is from the file only at an address the code made from its own
+  (`adrp`, `lea rip`), never from an immediate or the propagation's
+  constants (`Liveness.entries()`).
   Each rule of a fold needs a `keep_*` case in `cases/fold.S` (ARM64) or
   `cases/fold_x86_64.S` that fails when the rule is removed, and a mutation
   in `experiments/native_bcf/mutate.py` that shows it. The same holds for
