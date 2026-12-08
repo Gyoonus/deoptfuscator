@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Project page: shows the jadx plugin. The hero names it, the results
+  have the README's jadx table for the 2buntu fixture, the install
+  section starts with it (from jadx's plugin list, or `jadx plugins
+  --install`), and the footer links jadx's plugin list.
+
 ## [v2.3] - 2026-12-08
 
 ### Added

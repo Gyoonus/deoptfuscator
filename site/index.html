@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deoptfuscator: sound deobfuscation for AI agents</title>
-<meta name="description" content="Sound deobfuscation for AI agents. Deoptfuscator removes counter-based opaque predicates from Android apps, after proving each removal safe, and a research prototype does the same for ARM64 and x86-64 native libraries. A Redex pass, a command-line tool and an MCP server for coding agents.">
+<meta name="description" content="Sound deobfuscation for AI agents. Deoptfuscator removes counter-based opaque predicates from Android apps, after proving each removal safe, and a research prototype does the same for ARM64 and x86-64 native libraries. A Redex pass, a command-line tool, a jadx plugin and an MCP server for coding agents.">
 <meta property="og:title" content="Deoptfuscator: sound deobfuscation for AI agents">
 <meta property="og:description" content="Sound deobfuscation for AI agents: undo counter-based control-flow obfuscation in Android apps, with a proof for every field it rewrites. Native libraries are next.">
 <meta property="og:type" content="website">
@@ -181,7 +181,6 @@ td.zero .b{background:transparent;border:1px dashed var(--sky);height:5px;width:
 
 .install{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,4vw,56px)}
 .install h3{margin-bottom:6px}
-.install>.span{grid-column:1/-1}
 .install p{color:var(--soft);font-size:15.5px;margin-bottom:10px}
 
 .pubs{display:grid;gap:0}
@@ -261,7 +260,7 @@ footer{border-top:1px solid var(--line)}
     <div class="text">
       <h1>Deoptfuscator</h1>
       <p class="lede">Removes counter-based opaque predicates from Android apps, and proves that each removal keeps the app's behaviour.</p>
-      <p class="soft">A <a href="https://github.com/facebook/redex">Redex</a> pass, a command-line tool and an MCP server for coding agents. Everything is static: no APK is installed or run. Native libraries are next: a <a href="#research">research prototype</a> removes bogus control flow from ARM64 and x86-64 code.</p>
+      <p class="soft">A <a href="https://github.com/facebook/redex">Redex</a> pass, a command-line tool, a <a href="#jadx">jadx plugin</a> and an MCP server for coding agents. Everything is static: no APK is installed or run. Native libraries are next: a <a href="#research">research prototype</a> removes bogus control flow from ARM64 and x86-64 code.</p>
       <div class="cta">
         <a class="btn primary" href="#install">Install</a>
         <a class="btn" href="#agents">Use with agents</a>
@@ -415,6 +414,26 @@ footer{border-top:1px solid var(--line)}
         </div>
         <p class="tcap">These predicates (<code>ArithmeticBranch</code>, <code>Goto</code>, <code>Reorder</code>) are not counter-based, so the pass rewrites nothing. The rest of the default pipeline removes all 198 inserted branches. v2 on the original app gives 388 branches too.</p>
       </div>
+      <div>
+        <h3>The 2buntu app in jadx</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th scope="col"></th><th scope="col">Without the plugin</th><th scope="col">With the plugin</th></tr></thead>
+            <tbody>
+              <tr><td>Lines of Java</td><td>15,433<span class="b" style="width:100%"></span></td><td class="win">6,481<span class="b" style="width:42%"></span></td></tr>
+              <tr><td><code>JADX WARN</code> comments</td><td>370<span class="b" style="width:100%"></span></td><td class="win">36<span class="b" style="width:9.7%"></span></td></tr>
+              <tr><td>Methods marked <q>Code decompiled incorrectly</q></td><td>8<span class="b" style="width:100%"></span></td><td class="win">1<span class="b" style="width:12.5%"></span></td></tr>
+              <tr><td>Errors jadx reports at the end</td><td>14<span class="b" style="width:100%"></span></td><td class="win zero">0<span class="b"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tcap">Decompiled with jadx 1.5.6 (<code>jadx --no-res</code>). The lines of Java leave out the stack traces jadx writes into the error comments of methods it fails on. Without the plugin, a <code>StackOverflowError</code> in jadx's region maker adds 2,000 to 3,100 more, depending on the run; with the plugin there are none.</p>
+      </div>
+      <div>
+        <h3>Deobfuscated as jadx opens the APK</h3>
+        <p class="soft">The <a href="#jadx">jadx plugin</a> runs Deoptfuscator on each APK that jadx opens, before jadx decompiles it, so jadx shows the deobfuscated code. It is in jadx's own plugin list.</p>
+        <p class="soft">jadx loads the deobfuscated copy only when the pass removed at least one counter field, so an app without this obfuscation opens unchanged. The copy is cached, so an APK is deobfuscated once per Deoptfuscator version. If the command is missing or fails, jadx opens the original APK and its log says why.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -462,6 +481,11 @@ footer{border-top:1px solid var(--line)}
       <p>The Docker image has every tool. The agent tools need Python 3.10 or later; their <code>deobfuscate</code> also needs <code>redex-all</code> from the release tarball or a source build.</p>
     </div>
     <div class="install">
+      <div id="jadx">
+        <h3>jadx</h3>
+        <p>jadx 1.5.1 or later. In jadx-gui, open Plugins &gt; Manage plugins, select Deoptfuscator under Available and press Install, or run the command below. The plugin runs the <code>deoptfuscator</code> command: install it with Homebrew or PyPI, with <code>redex-all</code> on <code>PATH</code>.</p>
+        <div class="copy"><pre id="i6">jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"</pre><button type="button" class="cp" data-copy="i6">Copy</button></div>
+      </div>
       <div>
         <h3>Docker (linux/amd64)</h3>
         <p>Writes <code>app_deobfuscated.apk</code>, zipaligned and signed with a debug key.</p>
@@ -485,7 +509,7 @@ deoptfuscator app.apk --no-sign</pre><button type="button" class="cp" data-copy=
 deoptfuscator overview app.apk
 deoptfuscator deobfuscate app.apk --json</pre><button type="button" class="cp" data-copy="i3">Copy</button></div>
       </div>
-      <div class="span">
+      <div>
         <h3>Release tarball or source</h3>
         <p><a href="https://github.com/Gyoonus/deoptfuscator/releases/latest">Linux x86_64, macOS (Apple silicon) and Windows x86-64</a> builds of <code>redex-all</code> (Windows from v2.3 on), or build Redex with the pass at the pinned commit. The first build takes about an hour on 4 cores.</p>
         <div class="copy"><pre id="i4">scripts/build_redex.sh
@@ -661,7 +685,7 @@ python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy
         <p class="small" style="max-width:36ch">Static deobfuscation of Android apps: bytecode, and native libraries in research. Contact: gyoonus at gmail dot com (Gyoosik Kim).</p>
       </div>
       <div><h3>Project</h3><ul><li><a href="https://github.com/Gyoonus/deoptfuscator">GitHub</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/releases/latest">Releases</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
-      <div><h3>Packages</h3><ul><li><a href="https://pypi.org/project/deoptfuscator/">PyPI</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/pkgs/container/deoptfuscator">Docker image</a></li><li><a href="https://registry.modelcontextprotocol.io/v0/servers?search=deoptfuscator">MCP Registry</a></li><li><a href="https://glama.ai/mcp/servers/Gyoonus/deoptfuscator">Glama</a></li></ul></div>
+      <div><h3>Packages</h3><ul><li><a href="https://pypi.org/project/deoptfuscator/">PyPI</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/pkgs/container/deoptfuscator">Docker image</a></li><li><a href="https://registry.modelcontextprotocol.io/v0/servers?search=deoptfuscator">MCP Registry</a></li><li><a href="https://glama.ai/mcp/servers/Gyoonus/deoptfuscator">Glama</a></li><li><a href="https://github.com/jadx-decompiler/jadx-plugins-list">jadx plugins</a></li></ul></div>
       <div><h3>Read</h3><ul><li><a href="https://ieeexplore.ieee.org/document/9791370">Paper</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/docs/roadmap.md">Roadmap</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/LICENSE">MIT License</a></li></ul></div>
     </div>
     <p class="ack">This research was supported by the Basic Science Research Program through the National Research Foundation of Korea (NRF), funded by the Ministry of Science and ICT (no. 2018R1A2B2004830). The control-flow graphs above are drawn from the test app by <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_cfg.py">scripts/make_cfg.py</a>, and from the cJSON library by <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_cfg_native.py">scripts/make_cfg_native.py</a>.</p>
