@@ -131,10 +131,15 @@ the plugin's own source in [jadx-plugin/](jadx-plugin/):
 
 | | Without the plugin | With the plugin |
 |---|---:|---:|
-| Lines of Java | 18,524 | 6,481 |
+| Lines of Java | 15,433 | 6,481 |
 | `JADX WARN` comments | 370 | 36 |
 | Methods marked "Code decompiled incorrectly" | 8 | 1 |
 | Errors jadx reports at the end | 14 | 0 |
+
+The lines of Java leave out the stack traces jadx writes into the error
+comments of methods it fails on. Without the plugin, a `StackOverflowError`
+in jadx's region maker adds 2,000 to 3,100 more, depending on the run; with
+the plugin there are none.
 
 ## Use with agents (MCP)
 

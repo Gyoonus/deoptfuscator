@@ -35,8 +35,9 @@ All notable changes to this project are documented here. The format follows
   pass removed at least one counter field. Install it with
   `jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"`
   (jadx 1.5.1 or later); releases attach its jar. On the 2buntu fixture,
-  jadx 1.5.6's output goes from 18,524 to 6,481 lines and from 14 errors
-  to none.
+  jadx 1.5.6's output goes from 15,433 to 6,481 lines of code and from 14
+  errors to none. (First published as 18,524 lines, a count that included
+  the stack traces jadx writes for the methods it fails on.)
 - Homebrew tap, [Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap):
   `brew install gyoonus/tap/deoptfuscator` installs the macOS tarball,
   with `redex-all` on `PATH` and a `deoptfuscator` command that runs the

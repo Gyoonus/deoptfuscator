@@ -130,9 +130,10 @@ macOS tarball) and push to the tap's `main`.
 Installed on a Mac (macOS 15, Apple silicon) on 2026-12-07: `redex-all`
 was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
 `deoptfuscator` on the 2buntu fixture removed 146 counter fields (585
-predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0); the
-formula has pointed at v2.1.1 since the same day, not yet installed on a
-Mac.
+predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0). The
+formula pointed at v2.1.1 the same day and at v2.2 (PyPI 2.2.0) on
+2026-12-08, its checksum matching the release asset's digest; neither has
+been installed on a Mac yet.
 
 - TODO: `brew audit` and `brew style` have not been run on the formula
   (only its Ruby syntax was checked), and neither has `brew test`.
@@ -173,13 +174,29 @@ The plugin's server was missing in two situations:
 ## 5. jadx plugin
 
 jadx installs external plugins from GitHub releases: the location id
-`github:Gyoonus:deoptfuscator:jadx-deoptfuscator` means the asset of the
-**latest** release of this repository whose name starts with
-`jadx-deoptfuscator` and ends with `.jar` (jadx's `GithubReleaseResolver`).
-jadx reads the version from the jar's name, so the release's title does not
-matter. `release.yml` builds the jar from the tag and attaches it, from
-v2.2 on. A release without it would break installs and updates until the
-next one.
+`github:Gyoonus:deoptfuscator:jadx-deoptfuscator` means the asset of a
+release of this repository whose name starts with `jadx-deoptfuscator` and
+ends with `.jar` (jadx's `GithubReleaseResolver`). jadx 1.5.6 and 1.5.7
+read the version from the jar's name; 1.5.1 shows the release's title
+instead. Installs work either way.
+
+- jadx 1.5.1 to 1.5.3 install from the latest release only.
+- From 1.5.4 on, jadx reads the **ten latest** releases and installs the
+  newest one that is compatible with it. If any of the ten has no such
+  asset, the install fails ("Release artifact with prefix
+  'jadx-deoptfuscator' not found"). jadx-gui's Install button takes the
+  same path. This was checked in the sources of 1.5.4 to 1.5.7 and of
+  `master` on 2026-12-08.
+- Updates read the latest release only.
+
+`release.yml` builds the jar from the tag and attaches it, from v2.2 on.
+v2.2 was published with the jar, but jadx 1.5.6 could not install the
+plugin, because v2.1.1, v2.1, v2 and v1 had no jar. On 2026-12-08, v2.2's
+jar was attached to those four releases too, and each one's notes say so.
+jadx installs v2.2's own jar, the newest. A release without the jar would
+break installs with jadx 1.5.4 or later until ten newer releases carry it,
+and updates until the next release. If the `jadx-plugin` job fails,
+re-run it before anything else.
 
 Its source stays here, in `jadx-plugin/`. jadx itself takes no external
 plugins; its "Available" list (the marketplace) is
@@ -195,10 +212,14 @@ Tested on 2026-12-07 with the jar built from this tree, the real
 
 - jadx-cli 1.5.6 and 1.5.1, on the 2buntu fixture: the plugin removed 146
   counter fields (585 predicates, 1 kept), as in CI, and jadx loaded the
-  copy. With 1.5.6 and `--no-res`, the output went from 18,524 to 6,481
+  copy. With 1.5.6 and `--no-res`, the output went from 15,433 to 6,481
   lines of Java, `JADX WARN` comments from 370 to 36, methods marked "Code
   decompiled incorrectly" from 8 to 1, and the errors jadx reports from 14
-  to 0.
+  to 0. The lines leave out the stack traces jadx writes into the error
+  comments of methods it fails on: without the plugin, a
+  `StackOverflowError` in jadx's region maker added 3,091 lines in this
+  run and 2,068 in a later one (1.5.7). The README and the v2.2 notes
+  first gave 18,524 lines, with them.
 - jadx-gui 1.5.6 (under Xvfb): the class tree shows the APK under its own
   name, and the 2buntu SQLiteOpenHelper's `onCreate` reads as one `execSQL`
   call instead of being wrapped in counter updates and a bogus `switch`.
@@ -208,7 +229,26 @@ Tested on 2026-12-07 with the jar built from this tree, the real
 - Without the command on `PATH`: jadx opened the original and logged how to
   install it.
 
-- TODO: the list pull request (after the first release with the jar).
+Installed from the releases on 2026-12-08, on Linux, after the jar was
+attached to the older releases:
+
+- `jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"`
+  installed the plugin with jadx 1.5.1, 1.5.6 and 1.5.7, each time the
+  same file as v2.2's asset (same SHA-256). jadx 1.5.6 and 1.5.7 list it
+  as version 2.2.0; jadx 1.5.1 as "Deoptfuscator v2.2", the release's
+  title. `jadx plugins --update` with 1.5.7 found no update.
+- The list's builder resolves an entry with `resolveMetadata`. Called from
+  jadx 1.5.7's library, it gave plugin id `deoptfuscator` (the file name
+  the list requires), version 2.2.0.
+- With jadx 1.5.7, PyPI's `deoptfuscator` 2.2.0 and `redex-all` from the
+  v2.2 Linux tarball, on the 2buntu fixture with `--no-res`: 146 counter
+  fields removed (585 predicates, 1 kept), and the same output as with
+  1.5.6 above (15,433 → 6,481 lines of Java, `JADX WARN` 370 → 36,
+  "Code decompiled incorrectly" 8 → 1, errors 14 → 0).
+
+- TODO: the list pull request,
+  [jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28)
+  (opened on 2026-12-08), is not merged yet.
 - TODO: not tested on macOS. Windows: see 6.
 
 ## 6. Windows zip
