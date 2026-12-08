@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v2.2] - 2026-12-08
+
 ### Added
 - jadx plugin (`jadx-plugin/`): jadx runs the `deoptfuscator` command on
   each APK it opens and loads the deobfuscated copy in its place, when the
@@ -186,7 +188,8 @@ Control-flow Obfuscation Using Android Runtime (ART)", IEEE Access 10 (2022),
 and shown at BlackHat Arsenal USA 2020. Kept at tag `v1`; its Git LFS
 objects are no longer downloadable.
 
-[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.2...HEAD
+[v2.2]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1.1...v2.2
 [v2.1.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1...v2.1.1
 [v2.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2...v2.1
 [v2]: https://github.com/Gyoonus/deoptfuscator/compare/v1...v2
