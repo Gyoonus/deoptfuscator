@@ -9,8 +9,8 @@
 //
 // Every dispatcher here tests a state that differs between the ways into
 // it, so none of its branches is constant: only the jumps into it can
-// change. Each opaque_* function has the jumps the comments mark as
-// threaded, and only those. No jump of a keep_* function may be threaded
+// change (but in opaque_flat_entry, once they are). Each opaque_*
+// function has the jumps the comments mark as threaded, and only those. No jump of a keep_* function may be threaded
 // (tests/test_native.py); each one fails without one rule of deflat.py
 // (experiments/native_bcf/mutate.py).
 
@@ -50,6 +50,30 @@ func opaque_flat
         jmp     9f                  // threaded to the ret
         dispatch
 endfunc opaque_flat
+
+// The function's entry falls into the dispatcher, with no jump to
+// thread, as code built at -O0 does. The first pass threads the jumps of
+// the cases; the dispatcher is then entered only from the entry, with
+// state 2, and the second pass proves its branches (je 7f never taken,
+// je 8f always) and threads the jump between them, through a branch
+// proven constant (bcf.deobfuscate_so's passes).
+func opaque_flat_entry
+        mov     ecx, 2
+1:      cmp     ecx, 1
+        je      7f
+        jmp     4f                  // threaded to 8f (second pass)
+4:      cmp     ecx, 2
+        je      8f
+        jmp     3f
+7:      mov     dword ptr [rsi], edi
+        mov     ecx, 3
+        jmp     1b                  // threaded to 3f
+8:      mov     dword ptr [rsi + 4], edi
+        mov     ecx, 1
+        jmp     1b                  // threaded to 7f
+3:      xor     eax, eax
+        ret
+endfunc opaque_flat_entry
 
 // The state in a stack slot, which the dispatcher loads.
 func opaque_flat_slot
@@ -463,6 +487,44 @@ func opaque_flat_red_zone
         ret
 endfunc opaque_flat_red_zone
 
+// The same, where each case puts the next state in eax and jumps to a
+// block that stores it, so that the walk stores the state too; case 2
+// divides by 2 before it stores the state itself. The division has an
+// exit in VEX (a divisor of 0 traps), which no execution takes: the store
+// after it is made on every way through the case, and the state's bytes
+// are dead there.
+func opaque_flat_o0_div
+        push    rbp
+        mov     rbp, rsp
+        sub     rsp, 16
+        mov     eax, 1
+        jmp     5f                  // threaded to 7f
+7:      mov     dword ptr [rsi], edi
+        mov     eax, 2
+        jmp     5f                  // threaded to 8f
+8:      mov     eax, edi
+        mov     ecx, 2
+        cdq
+        idiv    ecx
+        mov     dword ptr [rsi + 4], eax
+        mov     dword ptr [rbp - 4], 3
+        jmp     1f                  // threaded to 3f
+5:      mov     dword ptr [rbp - 4], eax
+1:      mov     eax, dword ptr [rbp - 4]
+        mov     dword ptr [rbp - 8], eax
+        sub     eax, 1
+        mov     dword ptr [rbp - 12], eax
+        je      7b
+        mov     eax, dword ptr [rbp - 8]
+        sub     eax, 2
+        mov     dword ptr [rbp - 16], eax
+        je      8b
+3:      xor     eax, eax
+        add     rsp, 16
+        pop     rbp
+        ret
+endfunc opaque_flat_o0_div
+
 // The keep_thread_slot_* functions: state 1 jumps to the dispatcher,
 // state 2 falls into it, so the dispatcher's branch is not constant and
 // only the jump of state 1 can be threaded, to 7f. The dispatcher stores
@@ -499,6 +561,22 @@ func keep_thread_slot_read
         leave
         ret
 endfunc keep_thread_slot_read
+
+// Case 1 stores the slot, then reads it, but divides by esi first: a
+// division that traps when esi is 0 leaves the store after it undone, so
+// the store does not count (an exit before the last instruction of a
+// block that some execution may take; ARM64's division does not trap).
+func keep_thread_slot_trap
+        enter_o0
+        dispatch_o0
+7:      xor     edx, edx
+        mov     eax, edi
+        div     esi
+        mov     dword ptr [rbp - 12], eax
+        mov     eax, dword ptr [rbp - 12]
+        leave
+        ret
+endfunc keep_thread_slot_trap
 
 // Case 1 stores one byte of [rbp - 12], then reads all four.
 func keep_thread_slot_partial

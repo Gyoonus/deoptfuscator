@@ -27,7 +27,8 @@ reaches the jump:
 The jump then goes where the execution went, minus code that has no
 effect. Each jump is threaded as far as it can go: to the last block of
 the walk where the changes are dead, once a conditional branch has been
-decided on the way (a jump to a jump is left as it is).
+decided on the way, or one proven constant before (a jump to a jump is
+left as it is).
 
 A select that is not constant, in a block that ends with code the walk
 can run, is threaded the same way twice: once with its condition true,
@@ -64,7 +65,11 @@ arguments, in the caller's frame) unless the callee is a standard C
 function whose arguments all fit in registers (libc.py), by a jump to a
 function's start while the frame is still there, and by code the graph
 does not know (a block an unknown jump may reach, a call to a function
-that moves its return).
+that moves its return). A store counts as made on every way through its
+block only if no instruction before it may leave the block: one with an
+exit in VEX (a division traps when its divisor is 0) is let pass only
+when, from the propagation's values at the block, no execution takes
+the exit (a division by 2).
 
 Nothing else changes: the dispatcher stays, for the jumps not threaded.
 TODO: a shared tail whose block has no instruction to give up for the
@@ -363,14 +368,19 @@ class Threader:
         Frames.start(st, prop.slots[node.addr], prop.escaped[node.addr])
         succs = self._run(st, node.addr, node.size, before=True)
         # An exit before the last instruction (a trap) leaves the stores
-        # after it undone on that way: none counts.
+        # after it undone on that way: none counts, unless no execution
+        # takes it (a division by a constant that is not 0).
         addrs = [i.address for i in self.proj.arch.capstone.disasm(
             self.code(node.addr, node.size, True), node.addr)]
+        exits = False
         for a in addrs[:-1]:
             eff = self.lv.effects(a, self.code(a, self.arch.max_insn, True))
-            if eff is None or eff.exits:
-                acc = [x for x in acc if x[0] == "load"]
+            if eff is None:
+                exits = True
                 break
+            exits = exits or eff.exits
+        if exits and self._may_exit(node, addrs):
+            acc = [x for x in acc if x[0] == "load"]
         calls, jumps, passed = [], {}, False
         for s in succs.all_successors:
             if s.history.jump_guard.is_false() or s.history.jumpkind in FAULTS:
@@ -388,6 +398,33 @@ class Threader:
             elif s.history.jumpkind == "Ijk_Boring" and pc is not None:
                 jumps[pc] = frames._locate(s.regs.sp)
         return escaped[0], unknown[0], acc, calls, jumps, passed
+
+    def _may_exit(self, node, addrs):
+        """Whether an execution of node (addrs: its instructions) may leave
+        it before its last instruction, from the propagation's values at
+        its entry: angr turns a trap's exit into a condition on the way
+        on (a divisor not 0), which must then always hold."""
+        if len(addrs) < 2:
+            return False
+        prop = self.prop
+        st = blank_state(self.proj, node.addr, prop.entry[node.addr],
+                         prop._loads(), self.frames.store,
+                         self.frames.below_sp)
+        Frames.start(st, prop.slots[node.addr], prop.escaped[node.addr])
+        try:
+            succs = self._run(st, node.addr, addrs[-1] - node.addr,
+                              len(addrs) - 1, before=True)
+        except _Stop:
+            return True
+        out = [s for s in succs.all_successors
+               if not s.history.jump_guard.is_false()]
+        if (len(out) != 1 or out[0].history.jumpkind != "Ijk_Boring"
+                or out[0].regs.pc.symbolic
+                or out[0].regs.pc.concrete_value != addrs[-1]):
+            return True
+        guard = out[0].history.jump_guard
+        return not guard.is_true() and st.solver.satisfiable(
+            extra_constraints=[claripy.Not(guard)])
 
     def _no_stack_arguments(self, target):
         """Whether a call to target reads nothing of its caller's frame
@@ -526,7 +563,10 @@ class Threader:
             if not g.is_true():
                 guards.append(g)
             changed |= changes
-            decided += self.arch.is_cond(self.lv.insn(insns[-1]))
+            # A branch proven constant (a jump or nops now) was decided.
+            decided += (self.arch.is_cond(self.lv.insn(insns[-1]))
+                        or any(self.patches.get(a, {}).get("kind")
+                               == "branch" for a in insns))
             pos = nxt.regs.pc.concrete_value
             st = nxt
         return best

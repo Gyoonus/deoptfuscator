@@ -132,11 +132,15 @@ SELECTS = {
 }
 # Jumps threaded past a dispatcher (deflat.S, deflat_x86_64.S): three in
 # each opaque_* function (in opaque_flat_cond, a select and the jump
-# after it are one), none in a keep_thread_* one. opaque_flat_red_zone
-# stores into the red zone, which ARM64 does not have.
-_DEFLAT = {"opaque_flat", "opaque_flat_slot", "opaque_flat_select",
-           "opaque_flat_cond", "opaque_flat_tail", "opaque_flat_o0"}
-DEFLAT = {"AArch64": _DEFLAT, "x86-64": _DEFLAT | {"opaque_flat_red_zone"}}
+# after it are one; in opaque_flat_entry, one in the second pass), none
+# in a keep_thread_* one. opaque_flat_red_zone stores into the red zone,
+# which ARM64 does not have; opaque_flat_o0_div divides, which does not
+# trap on ARM64.
+_DEFLAT = {"opaque_flat", "opaque_flat_entry", "opaque_flat_slot",
+           "opaque_flat_select", "opaque_flat_cond", "opaque_flat_tail",
+           "opaque_flat_o0"}
+DEFLAT = {"AArch64": _DEFLAT,
+          "x86-64": _DEFLAT | {"opaque_flat_red_zone", "opaque_flat_o0_div"}}
 # Jumps of other keep_* functions that are threaded, checked by hand:
 # their branch depends on the way in, but not on the way of the jump. In
 # keep_stack_two_ways the jump comes from the way that stores 3, and goes
@@ -161,16 +165,34 @@ _ARM = ["str w0, [x1]", "str w0, [x1, #4]", "ret"]
 _X86 = ["mov dword ptr [rsi], edi", "mov dword ptr [rsi + 4], edi", "ret"]
 TARGETS = {
     "AArch64": {"opaque_flat": _ARM, "opaque_flat_select": _ARM,
+                "opaque_flat_entry": [_ARM[1], _ARM[2], _ARM[0]],
                 "opaque_flat_slot": [*_ARM[:2], "add sp, sp, #0x10"],
                 "opaque_flat_cond": [*_ARM, "ret"],
                 "opaque_flat_tail": [*_ARM[:2], "ret", "ret", _ARM[0]],
                 "opaque_flat_o0": [*_ARM[:2], "mov w0, wzr"]},
     "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
+               "opaque_flat_entry": [_X86[1], "xor eax, eax", _X86[0]],
+               "opaque_flat_o0_div": [_X86[0], "mov eax, edi",
+                                      "xor eax, eax"],
                "opaque_flat_slot": [*_X86[:2], "add rsp, 0x18"],
                "opaque_flat_cond": [*_X86, "ret"],
                "opaque_flat_tail": [*_X86[:2], "ret", "ret", _X86[0]],
                "opaque_flat_o0": [*_X86[:2], "xor eax, eax"],
                "opaque_flat_red_zone": [*_X86[:2], "xor eax, eax"]},
+}
+# Branches of keep_* functions that a later pass proves (checked by hand):
+# a jump of the first pass goes past them, from the way where the compare
+# is decided, so the code that still reaches them comes only from the
+# other way, where it is decided too. keep_stack_two_ways' compare of 3
+# is then reached only where the slot holds 4; on x86-64,
+# keep_stack_one_way_address's, only where the pointer in the slot is the
+# argument or what the call left there, not the frame's address, so the
+# store through it leaves 3 in the slot. The behaviour is the original's:
+# the first branch of the function decides what the compare did.
+LATER_BRANCHES = {
+    "AArch64": {"keep_stack_two_ways": ["b #0x11028"]},
+    "x86-64": {"keep_stack_one_way_address": ["nop"],
+               "keep_stack_two_ways": ["jmp 0x1fbb"]},
 }
 # Selects of keep_* functions that are constant (checked by hand): the
 # halves macro of the path cases selects on x * ~x & 1, which is 0.
@@ -208,6 +230,38 @@ def becomes(arch, patch):
     text = disassemble(arch, int(patch["addr"], 16),
                        bytes.fromhex(patch["bytes"]))[0]
     return "nop" if text.partition(" ")[0] == "nop" else text
+
+
+def reachable_branches(path, name):
+    """The conditional branches that the function name of the ELF file at
+    path can reach from its entry, following direct jumps and branches
+    (and stepping over calls), as text. Fails at an indirect jump."""
+    import capstone
+    proj = __import__("angr").Project(path, auto_load_libs=False,
+                                      main_opts={"base_addr": 0})
+    x86 = proj.arch.name == "AMD64"
+    md = (capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64) if x86
+          else capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM))
+    md.detail = True
+    seen, todo, branches = set(), [
+        proj.loader.main_object.get_symbol(name).rebased_addr], []
+    while todo:
+        addr = todo.pop()
+        while addr not in seen:
+            seen.add(addr)
+            insn = next(md.disasm(proj.loader.memory.load(addr, 16), addr))
+            text = f"{insn.address:#x} {insn.mnemonic} {insn.op_str}"
+            if insn.group(capstone.CS_GRP_RET):
+                break
+            if insn.group(capstone.CS_GRP_JUMP):
+                target = insn.operands[-1]
+                assert target.type == capstone.CS_OP_IMM, text
+                todo.append(target.imm)
+                if insn.mnemonic in ("jmp", "b"):
+                    break
+                branches.append(text)
+            addr += insn.size
+    return sorted(branches)
 
 
 def patch_kind(arch, addr, code):
@@ -347,20 +401,33 @@ class CasesTest(NativeTestCase):
             func = function(int(p["addr"], 16))
             self.assertEqual(p["function"], func, p)
             patched.setdefault(func, []).append(p)
-        constant = CONSTANT_SELECTS[arch]
-        for func, ps in patched.items():
-            if not (func or "").startswith("keep_"):
-                continue
-            self.assertEqual({p["kind"] for p in ps}, {"select"},
-                             f"{lib}: data-dependent branch patched in "
-                             f"{func}: {ps}")
-            self.assertEqual([becomes(arch, p) for p in ps],
-                             constant.get(func), f"{lib}: {func}: {ps}")
         threaded = {}
         for p in report["threaded"]:
             func = function(int(p["addr"], 16))
             self.assertEqual(p["function"], func, p)
             threaded.setdefault(func, []).append(p)
+        constant = CONSTANT_SELECTS[arch]
+        for func, ps in patched.items():
+            if not (func or "").startswith("keep_"):
+                continue
+            first = [p for p in ps if p["pass"] == 1]
+            later = [p for p in ps if p["pass"] > 1]
+            if first:
+                self.assertEqual({p["kind"] for p in first}, {"select"},
+                                 f"{lib}: data-dependent branch patched "
+                                 f"in {func}: {first}")
+            self.assertEqual([becomes(arch, p) for p in first] or None,
+                             constant.get(func), f"{lib}: {func}: {ps}")
+            self.assertEqual([becomes(arch, p) for p in later] or None,
+                             LATER_BRANCHES[arch].get(func),
+                             f"{lib}: {func}: {ps}")
+            for p in later:
+                a = int(p["addr"], 16)
+                self.assertTrue(any(
+                    t["pass"] < p["pass"]
+                    and int(t["from"], 16) <= a < int(t["to"], 16)
+                    for t in threaded.get(func, [])),
+                    f"{lib}: {func}: no earlier jump past {p}")
         for func, ps in threaded.items():
             if (func or "").startswith("keep_"):
                 self.assertEqual(len(ps), THREADS[arch].get(func, 0),
@@ -375,6 +442,15 @@ class CasesTest(NativeTestCase):
             off = obj.addr_to_offset(addr)
             ranges |= set(range(off, off + len(code)))
             insns = disassemble(arch, addr, code)
+            then = {int(q["addr"], 16): q for q in p.get("then", [])}
+            for q in then.values():  # patched by a later pass
+                self.assertEqual(q["kind"], "branch", p)
+            if addr in then:  # the branch put in place of a select
+                want = (p["to"] if then[addr]["verdict"] == "taken"
+                        else p["else"])
+                jump = [i for i in insns if i.partition(" ")[0] != "nop"]
+                self.assertEqual(jump[0].split()[-1].lstrip("#"), want, p)
+                continue
             self.assertEqual(insns[0].split()[-1].lstrip("#"), p["to"], p)
             if "else" in p:  # a select: a branch on its condition, a jump
                 self.assertEqual(insns[1].split()[-1].lstrip("#"),
@@ -425,7 +501,8 @@ class CasesTest(NativeTestCase):
         for arch in ARCHS:
             with self.subTest(arch=arch):
                 patched, _ = self.check(arch, "libstack.so")
-                self.assertEqual(set(patched), STACK[arch])
+                self.assertEqual(set(patched) - set(LATER_BRANCHES[arch]),
+                                 STACK[arch])
                 for func in STACK[arch]:
                     self.assertEqual(
                         [(p["verdict"], p["by"]) for p in patched[func]],
@@ -504,6 +581,22 @@ class CasesTest(NativeTestCase):
                         if "else" in p:
                             where += [first(proj, p["else"])]
                     self.assertEqual(where, TARGETS[arch][func], func)
+
+    def test_flattened_function(self):
+        """cases/flat.c's function, flattened at -O0: from its entry, the
+        only conditional branches left are the source's two (the loop's
+        and the if's), none of the dispatcher's."""
+        for arch, sub in ARCHS.items():
+            with self.subTest(arch=arch):
+                self.check(arch, "libflat.O0.so")
+                before = reachable_branches(
+                    os.path.join(FIXTURES, "cases", sub, "libflat.O0.so"),
+                    "collatz_steps")
+                after = reachable_branches(
+                    os.path.join(self.tmp, "libflat.O0.so"),
+                    "collatz_steps")
+                self.assertGreater(len(before), 2, before)
+                self.assertEqual(len(after), 2, after)
 
     def test_libc_assumption(self):
         from deopt.native.bcf import LIBC

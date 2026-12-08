@@ -6,8 +6,8 @@
 //
 // Every dispatcher here tests a state in w9 that differs between the ways
 // into it, so none of its branches is constant: only the jumps into it
-// can change. Each opaque_* function has the jumps the comments mark as
-// threaded, and only those. No jump of a keep_* function may be threaded
+// can change (but in opaque_flat_entry, once they are). Each opaque_*
+// function has the jumps the comments mark as threaded, and only those. No jump of a keep_* function may be threaded
 // (tests/test_native.py); each one fails without one rule of deflat.py
 // (experiments/native_bcf/mutate.py).
 //
@@ -49,6 +49,29 @@ func opaque_flat
         b       9f                  // threaded to the ret
         dispatch
 endfunc opaque_flat
+
+// The function's entry falls into the dispatcher, with no jump to
+// thread, as code built at -O0 does. The first pass threads the jumps of
+// the cases; the dispatcher is then entered only from the entry, with
+// state 2, and the second pass proves its branches (b.eq 7f never taken,
+// b.eq 8f always) and threads the jump between them, through a branch
+// proven constant (bcf.deobfuscate_so's passes).
+func opaque_flat_entry
+        mov     w9, #2
+1:      cmp     w9, #1
+        b.eq    7f
+        b       4f                  // threaded to 8f (second pass)
+4:      cmp     w9, #2
+        b.eq    8f
+        b       3f
+7:      str     w0, [x1]
+        mov     w9, #3
+        b       1b                  // threaded to the ret
+8:      str     w0, [x1, #4]
+        mov     w9, #1
+        b       1b                  // threaded to 7f
+3:      ret
+endfunc opaque_flat_entry
 
 // The state in a stack slot, which the dispatcher loads.
 func opaque_flat_slot

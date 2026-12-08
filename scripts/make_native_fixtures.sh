@@ -15,6 +15,7 @@
 #                            cases/deflat.S
 #   cases/libassume.so        the cases of the assumption on standard C
 #                            functions (libc_pointers) in cases/assume.S
+#   cases/libflat.O0.so       cases/flat.c, flattened at -O0
 #   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the assembly cases
 #                            in cases/fold_x86_64.S, stack_x86_64.S,
 #                            paths_x86_64.S, jumps_x86_64.S,
@@ -29,7 +30,9 @@
 # libgcc-13-dev-arm64-cross) and x86-64 glibc headers (libc6-dev on an
 # x86-64 host, else libc6-dev-amd64-cross). The plugin seeds its random numbers from
 # /dev/urandom; two builds on Ubuntu 24.04 with clang 18.1.3 still gave
-# byte-identical libraries (with bcf_prob 100 every block is chosen).
+# byte-identical libraries (with bcf_prob 100 every block is chosen). The
+# flattening draws its states from them, so libflat.O0.so differs at each
+# build.
 # Nothing is executed: the libraries are only compiled.
 set -euo pipefail
 
@@ -109,6 +112,19 @@ for opt in O0 O2; do
     "${CC64[@]}" "-$opt" "$OUT/cases/cases.c" \
         -o "$OUT/cases/x86_64/libcases.$opt.so"
 done
+# One function, flattened (the plugin reads its own policy.json).
+FLAT=$BUILD/work-flat
+mkdir -p "$FLAT"
+cat > "$FLAT/policy.json" <<'EOF'
+{
+  "policy_map": {"fla": {"enable_fla": true}},
+  "policies": [{"module": "/.*", "func": ".*", "policy": "fla"}]
+}
+EOF
+(cd "$FLAT" && "${CC[@]}" -O0 -fpass-plugin="$PLUGIN" "$OUT/cases/flat.c" \
+    -o "$OUT/cases/libflat.O0.so")
+(cd "$FLAT" && "${CC64[@]}" -O0 -fpass-plugin="$PLUGIN" "$OUT/cases/flat.c" \
+    -o "$OUT/cases/x86_64/libflat.O0.so")
 # Assembly: the instructions the cases are about stay where they are.
 "${CC[@]}" -nostdlib "$OUT/cases/fold.S" -o "$OUT/cases/libfold.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/fold_x86_64.S" \

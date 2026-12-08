@@ -26,14 +26,14 @@ expected to patch nothing:
 
 - ARM64: division does not trap; no instruction writes part of a general
   register, so which bytes a read keeps does not matter either; no call
-  reads al; the flags are one unit (trap-allowed, partial-as-write,
-  partial-side-ignored, partial-keeps-value, narrow-one-byte,
-  narrow-high, proto-no-al, cond-reads-zf, carry-passes-any,
-  inc-writes-cf, thunk-other-ignored, call-reads-ah); the fold follows
-  no immediate on ARM64 (`mov x10, #16` gives no value), so in a file
-  loaded anywhere only the values at a side's start can be one
-  (fold-abs-pic, fold-abs-imm, fold-abs-disp: fold_x86_64.S has the
-  cases).
+  reads al; the flags are one unit (trap-allowed, thread-slot-trap,
+  partial-as-write, partial-side-ignored, partial-keeps-value,
+  narrow-one-byte, narrow-high, proto-no-al, cond-reads-zf,
+  carry-passes-any, inc-writes-cf, thunk-other-ignored, call-reads-ah);
+  the fold follows no immediate on ARM64 (`mov x10, #16` gives no
+  value), so in a file loaded anywhere only the values at a side's start
+  can be one (fold-abs-pic, fold-abs-imm, fold-abs-disp: fold_x86_64.S
+  has the cases).
 - Both: no instruction the fold allows on a skipped side writes a vector
   register (proto-no-vector); keep_libc_vector_argument in fold.S is
   there for when one does.
@@ -78,10 +78,9 @@ expected to patch nothing:
   function, so it never meets a second frame (the single base, the
   "other frame" reason); it reaches no code the graph does not know
   ("unknown code"), as a function that has some has no jump to thread
-  (_candidate); no case stores under a condition or has an exit before
-  the last instruction of a block, which a store must come before to
-  count as a kill; the bound on the search (LIMIT) only makes it give
-  up. None of these has a mutation. The code after a system call starts
+  (_candidate); no case stores under a condition, which a store must not
+  be to count as a kill; the bound on the search (LIMIT) only makes it
+  give up. None of these has a mutation. The code after a system call starts
   with the frame escaped (propagate.py takes the call as one it knows
   nothing of), so keep_thread_slot_syscall stays without the rule for
   edges other than jumps, calls and returns (thread-slot-edges), and is
@@ -722,6 +721,11 @@ MUTATIONS = {
                            ("                elif kind not in (\"Ijk_Call\", "
                             "\"Ijk_Ret\"):\n"),
                            "                elif False:\n")],
+    # A store after an instruction that may trap (keep_thread_slot_trap),
+    # counted as made.
+    "thread-slot-trap": [("deflat",
+                          "        if exits and self._may_exit(node, addrs):\n",
+                          "        if False:\n")],
     # The assumption on standard C functions (libassume.so): a function
     # that copies memory, given an address in the frame while a slot holds
     # one; a slot that holds one, dropped, kept with its value, or every
@@ -773,6 +777,10 @@ MUTATIONS = {
 }
 
 
+# keep_* functions with a branch that a pass after the first proves.
+LATER = {"keep_stack_two_ways", "keep_stack_one_way_address"}
+
+
 def run_one(name, lib, out):
     sys.path.insert(0, os.path.join(ROOT, "src"))
     from deopt.native import (
@@ -818,8 +826,13 @@ def run_one(name, lib, out):
             setattr(cls, m[2], getattr(cls, m[2]) | m[3])
     r = bcf.deobfuscate_so(lib, out,
                            libc_pointers=os.path.basename(lib) == ASSUME)
+    # A branch of a keep_* function patched (but those a later pass
+    # proves past a jump of the first, checked by hand in
+    # tests/test_native.py, LATER_BRANCHES).
     keep = sorted({p["function"] for p in r["patched"]
-                   if (p["function"] or "").startswith("keep_")})
+                   if (p["function"] or "").startswith("keep_")
+                   and not (p["function"] in LATER and p["pass"] > 1
+                            and p["kind"] == "branch")})
     # A jump of a keep_* function threaded (but those checked by hand in
     # tests/test_native.py, THREADS).
     keep += sorted({p["function"] + " (thread)" for p in r["threaded"]

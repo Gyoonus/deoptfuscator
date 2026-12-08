@@ -10,6 +10,8 @@
 #   libcjson.VARIANT.so           cJSON as tests/fixtures/native/cjson/ with
 #                                 bogus control flow combined with another
 #                                 pass (see VARIANTS below)
+#   libflat.O2.so                 tests/fixtures/native/cases/flat.c,
+#                                 x86-64, flattened by O-LLVM at -O2
 #
 #   experiments/native_bcf/build_more.sh --fetch   # download sources (network)
 #   experiments/native_bcf/build_more.sh           # build (offline)
@@ -135,4 +137,13 @@ for v in "${VARIANTS[@]}"; do
     (cd "$work" && "${CC[@]}" -shared -fuse-ld=lld -fpass-plugin="$p" \
         cJSON.c -o "$OUT/libcjson.$name.so" 2> build.log)
 done
+
+# The flattened fixture's function at -O2 (README, "One small function").
+work=$BUILD/more-flat
+mkdir -p "$work"
+policy "$work" '{"enable_fla": true}'
+(cd "$work" && clang-18 --target=x86_64-linux-gnu -fPIC -O2 -g0 -shared \
+    -fuse-ld=lld -fpass-plugin="$OLLVM" \
+    "$ROOT/tests/fixtures/native/cases/flat.c" -o "$OUT/libflat.O2.so" \
+    2> build.log)
 ls -l "$OUT"/*.so

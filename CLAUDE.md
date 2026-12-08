@@ -134,7 +134,9 @@ python3 tests/test_golden.py
 - Native: `python3 tests/test_native.py` (needs angr: `pip install -e
   '.[native]'`). It runs on the ARM64 fixtures and on the x86-64 ones (in
   `x86_64/` subdirectories). The soundness cases in
-  `tests/fixtures/native/cases/` must never have a `keep_*` branch patched.
+  `tests/fixtures/native/cases/` must never have a `keep_*` branch patched
+  (but by a later pass, past a jump an earlier one threaded, where the
+  test lists it in `LATER_BRANCHES`, checked by hand).
   The cJSON fixtures take about 50 minutes; `DEOPT_NATIVE_QUICK=1` skips
   them. Regenerate the fixtures with `scripts/make_native_fixtures.sh`
   (`--fetch` first).
@@ -208,9 +210,14 @@ and kept candidates must have a reason.
   stores it again before it may be read, or returns: escaped frames, loads
   at unknown offsets, calls (but to a standard C function whose arguments
   fit in registers), tail calls before the frame is freed and unknown code
-  read it. A branch put in place of a select tests the select's
-  condition, checked with the solver where it is not the select's own
-  place (a tail several blocks share). Liveness follows
+  read it; a store counts only if nothing before it in its block may
+  leave the block (a division traps), unless the solver shows no
+  execution does (a division by 2). A branch put in place of a select
+  tests the select's condition, checked with the solver where it is not
+  the select's own place (a tail several blocks share). A pass that
+  threads a jump is followed by another on its output (`PASSES` in
+  `bcf.py`): a dispatcher only the entry still falls into then has one
+  state, and its branches are proven. Liveness follows
   registers byte by byte (VEX offsets) and the x86-64 flags one by one: a
   partial register write
   (`mov cl, 1`) writes only its bytes, and VEX reads a whole register and

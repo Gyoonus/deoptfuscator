@@ -836,6 +836,68 @@ order for every build, and the rest would have to be measured again
 (TODO: run it on every build above, adopt it if no patch is lost, and
 run the tests and the mutations with it).
 
+## One small function
+
+[flat.c](../../tests/fixtures/native/cases/flat.c) is one function, the
+steps of the Collatz sequence: a `while (n != 1)` loop with an `if (n %
+2 == 0)` in it. `scripts/make_native_fixtures.sh` builds it at `-O0`
+with O-LLVM's flattening only, for both instruction sets
+(`tests/fixtures/native/cases/libflat.O0.so` and
+`cases/x86_64/libflat.O0.so`). The flattening puts each block of the
+function behind a dispatcher that compares a state in the frame with 6
+random constants (`mov dword ptr [rbp - 0xc], 0x305654b1` and the like);
+the plugin draws them at each build, so the fixtures are kept as built.
+After `deobfuscate-so` (each in under 6 s):
+
+| | Blocks from the entry, before | After | Dispatcher's blocks no longer reached | Conditional branches reachable, after | Passes | Patched | Threaded |
+|---|---:|---:|---:|---:|---:|---|---|
+| ARM64 | 21 | 9 | 14 | 2 | 1 | none in the function | 4 jumps, 2 selects |
+| x86-64 | 21 | 9 | 14 | 2 | 2 | 6 branches (pass 2) | 3 jumps and 2 selects (pass 1), 1 jump (pass 2) |
+
+The two branches left are the source's: the selects of the next state
+(`cmovne`/`cmove`, `csel`) on `n != 1` and on `n % 2 == 0` become
+branches to the cases they pick, and every case's jump into the
+dispatcher goes to the case its state selects. The ARM64 entry jumps into
+the dispatcher with its state, and that jump is threaded in the first
+pass. The x86-64 entry falls into the dispatcher; once the first pass
+has threaded the jumps of the cases, the entry is the only way left into
+it, so the second pass proves its 6 compares (5 not taken, 1 taken) and
+threads the jump that follows. `tests/test_native.py`
+(`test_flattened_function`) checks that two branches are left on each
+instruction set. [cfgdraw.py](cfgdraw.py) draws the graph before and
+after (grey: no longer reached; green: the jumps threaded):
+[x86-64](pictures/flat_x86_64.svg), [ARM64](pictures/flat_arm64.svg).
+What stays in the cases is the state's stores (`mov dword ptr [rbp -
+0xc], 0x44702826`), which nothing reads any more; the tool does not
+remove instructions.
+
+Two changes came from this function. On x86-64, the case for an even
+`n` divides by 2 with `idiv`, which traps when its divisor is 0, so a
+store after it did not count as made on every way and the jump that
+skips the dispatcher's store was not threaded; the solver now shows that
+the divisor is 2 (`opaque_flat_o0_div`, and `keep_thread_slot_trap`,
+where it is an argument). And the passes: without the second, the
+x86-64 dispatcher stayed on the way from the entry
+(`opaque_flat_entry`, on both instruction sets).
+
+At `-O2` (`build_more.sh`, `libflat.O2.so`, x86-64) 1 jump is threaded:
+the one after `steps++`, to the case that moves the next state from
+`r9d`. The compiler hoists the two `cmove`s that pick the next state to
+the loop's head (`0x15ff`, `0x160c`), before the dispatcher, whose
+compares overwrite their flags, and the cases do `mov esi, r8d` (or
+`r9d`) and jump into the dispatcher; the threading can turn a select
+into a branch only where its flags are still there (TODO: test the
+select's operands again, where the registers it reads are unchanged).
+
+The second pass also changes Vanguard-ezre (CTF challenges above): 17
+jumps threaded instead of 10 (23 instead of 16 with
+`--assume-libc-pointers`), and 12 branches patched instead of 4, the 8
+new ones and the 7 new jumps all in the function at `0x401980`. From that
+function's entry, the dispatcher's 8 compares were reachable before and
+none is now; 3 conditional branches are, which the first pass made of
+the function's 3 selects (not read by hand). The other six binaries of
+that section get the same patches and threads as before.
+
 ## Mutation tests
 
 [mutate.py](mutate.py) removes one rule of the code at a time, in memory
@@ -923,6 +985,14 @@ on all eight:
   unmutated run patches only `opaque_libc_passed` and threads only
   `opaque_libc_deflat`. Without the assumption it patches and threads
   nothing in that file.
+- The store after a division that cannot trap, with the passes ("One
+  small function"): `thread-slot-trap` gets `keep_thread_slot_trap`
+  patched and its jump threaded on x86-64, and has no effect on ARM64
+  (no division traps there) or on either `libstack.so`. `stack-made-here`,
+  run again on the same four files, still has none. The other mutations
+  were not run again with the passes (TODO). `mutate.py` leaves out the
+  branches of `LATER_BRANCHES` (`tests/test_native.py`), which a later
+  pass proves in every run.
 
 ## Reproduce
 

@@ -207,6 +207,39 @@ All notable changes to this project are documented here. The format follows
   pointer to a local array, at calls to POSIX functions such as `ptrace`,
   or at calls to their own functions), and the cJSON fixtures do not
   change.
+- deobfuscate-so runs again on its own output while a pass threads a
+  jump (3 passes at most, `PASSES` in `bcf.py`), as a compiler runs its
+  passes again. Each pass keeps the behaviour of the file it reads. Once
+  the first pass has threaded the jumps of the cases, a dispatcher that
+  only the function's entry still falls into (code built at `-O0`) is
+  entered with one state: the second pass proves its compares like any
+  other branch and threads the jump past them. A branch proven constant
+  on the way now counts as decided for the threading. A store after an
+  instruction that may trap (a division) counts as made, for the
+  liveness of frame bytes, only when the solver shows that no execution
+  traps (a division by 2). The report gives `passes`, and the pass of
+  each patch and thread; a patch of a later pass inside the bytes an
+  earlier one threaded (a branch put in place of a select) goes into
+  that thread's record (`then`). `tests/fixtures/native/cases/flat.c` is
+  one small function (the steps of the Collatz sequence: a loop and an
+  `if`), flattened by O-LLVM at `-O0` (`libflat.O0.so`, both instruction
+  sets): from its entry, 21 blocks before and 9 after, 14 of the
+  dispatcher's no longer reached, and the only conditional branches left
+  are the source's two (`test_flattened_function`; ARM64 in one pass,
+  x86-64 in two). New cases `opaque_flat_entry`, `opaque_flat_o0_div` and
+  `keep_thread_slot_trap`, and the mutation `thread-slot-trap`. In
+  `keep_stack_two_ways` (both instruction sets) and
+  `keep_stack_one_way_address` (x86-64), the second pass proves the
+  compare that a jump of the first goes past from the other way (checked
+  by hand: `LATER_BRANCHES` in `tests/test_native.py`). On the CTF
+  challenges, Vanguard-ezre gets 17 jumps threaded instead of 10 (23
+  instead of 16 with `--assume-libc-pointers`) and 8 more branches
+  patched, all in the function at `0x401980`, from whose entry none of
+  the dispatcher's 8 compares is reached any more; the other six
+  binaries do not change. At `-O2` (`build_more.sh`, `libflat.O2.so`) 1
+  jump is threaded: the `cmove`s that pick the next state are hoisted to
+  the loop's head, before the dispatcher, whose compares overwrite their
+  flags (TODO).
 - experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in

@@ -15,6 +15,13 @@ that computes the predicates stays in place, its result unused. Nothing is
 executed: the proofs are symbolic, see common.py, paths.py and
 propagate.py.
 
+Jumps into a flattening dispatcher are then threaded (deflat.py). A pass
+that threads one is followed by another on its output (PASSES in all at
+most), as a compiler runs its passes again: a dispatcher that only the
+function's entry still falls into, as at -O0, is then entered with one
+state, its branches are proven like any other and the jumps between them
+threaded. Each pass keeps the behaviour of the file it reads.
+
 The proofs rest on these assumptions, also listed in every report (the
 calling convention, the PLT rule and the lifter for the file's instruction
 set, see arch.py):
@@ -495,6 +502,7 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
 # target of an indirect jump; after that, a jump that still goes
 # elsewhere is given up.
 BUILDS = 4
+PASSES = 3  # passes of deobfuscate_so, while each threads a jump
 
 
 def _cfg(proj, arch, known):
@@ -727,15 +735,97 @@ def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False):
 
 
 def deobfuscate_so(path, output, depth=3, log=None, thread=True,
-                   libc_pointers=False):
+                   libc_pointers=False, passes=PASSES):
     """Patch the constant branches and selects of the ARM64 or x86-64 ELF
     file at path into output, and, if thread, retarget the jumps whose
     target only leads to one place (deflat.py). libc_pointers: also make
     the assumption LIBC (libc.py), which the report then lists. Returns
-    the report (a dict)."""
+    the report (a dict).
+
+    A pass that threads a jump is followed by another on its output, up
+    to passes in all: a dispatcher that only the function's entry still
+    falls into is then entered with one state, and its branches are
+    proven like any other. Each pass keeps the behaviour of the file it
+    reads, so the last keeps that of the first."""
+    log = log or (lambda *_: None)
+    t0 = time.time()
+    report = _one_pass(path, output, depth, log, thread, libc_pointers)
+    for p in [*report["patched"], *report["threaded"]]:
+        p["pass"] = 1
+    n = 1
+    while thread and report["threaded"] and n < passes:
+        n += 1
+        log(f"pass {n}: the output again")
+        tmp = output + ".pass"
+        nxt = _one_pass(output, tmp, depth, log, thread, libc_pointers)
+        if not nxt["patched"] and not nxt["threaded"]:
+            os.remove(tmp)
+            n -= 1
+            break
+        os.replace(tmp, output)
+        # A patch or a jump of this pass inside the bytes an earlier pass
+        # threaded (a branch put in place of a select, proven constant now)
+        # goes into that record: patched lists the input's instructions.
+        spans = [(int(t["addr"], 16), t) for t in report["threaded"]]
+        later = set()
+        for key in ("patched", "threaded"):
+            records = {p["addr"]: p for p in report[key]}
+            for p in nxt[key]:
+                p["pass"] = n
+                a = int(p["addr"], 16)
+                t = next((t for b, t in spans
+                          if b <= a < b + len(t["bytes"]) // 2
+                          and (a, key) != (b, "threaded")), None)
+                if t is None:
+                    records[p["addr"]] = p
+                    if key == "patched":
+                        later.add(p["addr"])
+                    continue
+                code = bytearray.fromhex(t["bytes"])
+                new = bytes.fromhex(p["bytes"])
+                off = a - int(t["addr"], 16)
+                code[off:off + len(new)] = new
+                t["bytes"] = code.hex()
+                if "word" in t:
+                    t["word"] = f"{int.from_bytes(code, 'little'):#010x}"
+                t.setdefault("then", []).append(
+                    {k: p[k] for k in ("pass", "addr", "insn", "kind",
+                                       "verdict", "to", "by") if k in p})
+            report[key] = sorted(records.values(),
+                                 key=lambda p: int(p["addr"], 16))
+        # What was kept: the branches and selects of the input, but those
+        # patched since, with the reason of the last pass that saw them
+        # (one threaded since is not seen again, and a select that was
+        # stays kept: its branch went into the thread's record).
+        for key in ("kept", "kept_selects"):
+            now = {k["addr"]: k for k in nxt[key]}
+            report[key] = [now.get(k["addr"], k) for k in report[key]
+                           if k["addr"] not in later]
+        report["kept_reasons"] = dict(collections.Counter(
+            k["reason"] for k in report["kept"]))
+        for key in ("steps", "errors"):
+            for k, v in nxt[key].items():
+                report[key][k] = (report[key][k] + v if key == "steps"
+                                  else dict(collections.Counter(
+                                      report[key][k]) + collections.Counter(v)))
+        report["rounds"] += nxt["rounds"]
+        report["cfg_builds"] += nxt["cfg_builds"]
+        if not nxt["threaded"]:
+            break
+    report["output"] = os.path.abspath(output)
+    report["patched_by"] = dict(collections.Counter(
+        p["by"] for p in report["patched"]))
+    report["patched_kinds"] = dict(collections.Counter(
+        p["kind"] for p in report["patched"]))
+    report["passes"] = n
+    report["seconds"] = round(time.time() - t0, 1)
+    return report
+
+
+def _one_pass(path, output, depth, log, thread, libc_pointers):
+    """One pass of deobfuscate_so."""
     from .common import BOTH
 
-    log = log or (lambda *_: None)
     t0 = time.time()
     front = _analyse(path, depth, log, thread, libc_pointers)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
