@@ -136,8 +136,16 @@ was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
 predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0). The
 formula pointed at v2.1.1 the same day, and at v2.2 (PyPI 2.2.0) and
 v2.3 (PyPI 2.3.0) on 2026-12-08, each time with the checksum matching the
-release asset's digest; none of those three has been installed on a Mac
-yet.
+release asset's digest.
+
+v2.3 installed on a Mac mini (Apple silicon, Homebrew 7.0.19) on
+2026-12-08: `brew install gyoonus/tap/deoptfuscator` put 2.3.0 in the
+Cellar and `redex-all` in `/opt/homebrew/bin`; `deoptfuscator --version`
+printed 2.3.0, after uvx fetched PyPI's 2.3.0 on first use; and
+`deoptfuscator deobfuscate --json` on the 2buntu fixture removed 146
+counter fields (585 predicates resolved, 1 kept), as in CI, in about 3
+seconds. Homebrew warned that the Mac's Command Line Tools were outdated,
+which did not affect the install.
 
 - TODO: `brew audit` and `brew style` have not been run on the formula
   (only its Ruby syntax was checked), and neither has `brew test`.
