@@ -470,7 +470,41 @@ values the blocks assign): the propagation prover already carries the
 state a block sets to the block's jump into the dispatcher, so the tool
 now runs the dispatcher from there and threads the jump where every
 branch on the way is decided (`deflat.py`; README, "Flattened code").
-TODO: measure it on these files.
+At `a7e38c7` it threaded no jump of these four files: their dispatchers
+store the state, and its difference with the case's constant, into the
+frame before each compare (`mov dword ptr [rbp - 0x28], eax` and
+`mov dword ptr [rbp - 0x2c], ecx` before a `je`), and a walk stopped at
+a store. The version that skips such stores where their bytes are dead
+at the target (`df60836`, CHANGELOG) threads 10 in Vanguard-ezre (7
+jumps and 3 selects, in the functions at `0x401980` and `0x401d10`; the
+first calls nothing and keeps its locals below the stack pointer, in the
+red zone), 2 in Reverse-ezre (`0x14d5`,
+`0x34a8`), 1 in `hardCpp` (`0x401460`, in a lambda of `main`) and none
+in `polyre`. One of them was read by hand (`0x401e04` in Vanguard-ezre,
+to `0x401e09`). Of each file's direct jumps that the threading looks at,
+by a script that is not in the repository (`why.py`):
+
+| Binary | Jumps | Threaded | Frame escaped at the jump | No place found | Other |
+|---|---:|---:|---:|---:|---|
+| Reverse-ezre `chall` | 385 | 2 | 339 | 44 | |
+| Vanguard-ezre `ezre` | 216 | 7 | 170 | 36 | 3 (a call or return on the way) |
+| `hardCpp` | 79 | 1 | 53 | 25 | |
+| `polyre` | 201 | 0 | 199 | 2 | |
+| WaniCTF `home` (below) | 48 | 0 | 46 | 2 | |
+
+"Frame escaped": an address in the frame was passed to a call or stored
+outside the frame on some way to the jump, so any code may write the
+frame, and nothing in it is known. At `-O0` a local buffer is enough:
+`polyre`'s `main` passes one to `memset` and to `scanf` (198 jumps),
+WaniCTF's `constructFlag` an array to `memcpy` before its dispatcher (42)
+and its `main` a buffer to `getcwd` (4). The dispatcher's loop then
+carries the escape to every case. "No place found": the walk reached no
+block where what it changed is dead, after a branch it decided (not
+looked at one by one). A callee that writes only the objects its
+arguments point to (C11 bounds what `memcpy` and `memset` write;
+`scanf`'s `%s` writes as many bytes as the input has) would keep the
+rest of the frame known; that is an assumption, and it is not made
+(TODO: measure what it would thread).
 
 Two changes to the tool came from these binaries, each with its soundness
 cases (`cases/stack.S`, `cases/stack_x86_64.S`) and mutations:
@@ -509,11 +543,106 @@ HarmonyOS challenges, which is the ArkTS runtime, not the challenge's
 code. The two 2019 binaries are from public repositories of
 challenges whose notes say that they use O-LLVM.
 
-DEF CON: no challenge was found. The scan above is of Chinese-language
-events' archives, which are the ones on CTF-Archives; DEF CON's quals
-and finals files are on other hosts that this session could not reach.
-TODO: look at DEF CON quals and finals 2019 to 2024 where a host is
-reachable.
+DEF CON: the scan above found no challenge; CTF-Archives keeps the files
+of Chinese-language events. The second scan below covers the DEF CON
+challenges that sajjadium/ctf-archives files under a category (2020 and
+later), and two whose names suggest obfuscation; none is built with an
+O-LLVM-family compiler. TODO: DEF CON 2018 and 2019 Quals, whose files
+that archive does not put under a category, and the files on DEF CON's
+own hosts.
+
+### A second scan: sajjadium/ctf-archives
+
+[sajjadium/ctf-archives](https://github.com/sajjadium/ctf-archives) at
+`6267f61` keeps the files of 503 events. Its tree was filtered to the
+files under a category named `rev`, `reverse`, `reversing`, `re`, `misc`,
+`mobile` or `android` (865 event years) that have no extension or that of
+an executable, a library or an archive: 7,402 files, 14.8 GB. The 6,761 of
+them up to 5 MB (2.1 GB) were downloaded at that commit and unpacked (zip,
+apk, jar, tar, xz; 3 deep). In every x86-64 and AArch64 ELF file, a script
+that is not in the repository looked for the identification strings
+above, and for the shape of O-LLVM's predicate: windows of 20
+instructions that hold a compare with 9 or 10, a multiply, and an `and`
+or `test` with 1. Seven challenges whose names suggest obfuscation were
+fetched whole, whatever their size.
+
+The hits, and what they are (paths under `ctfs/` at that commit):
+
+| Challenge | File | SHA-256 | What it is |
+|---|---|---|---|
+| WaniCTF 2024 `home` | `WaniCTF/2024/rev/home/rev-home.zip`: `rev-home/chal_home` | `ef6a6235…8db617c9` | x86-64; `Obfuscator-LLVM clang version 4.0.1`; flattening and bogus control flow (the file names the globals `x` and `y`) |
+| L3HCTF 2025 `obfuscate` | `L3HCTF/2025/rev/obfuscate/_media_file_task_5e8f84b5-b557-4954-9a28-8cf07739d9d9.zip`: `main` | `a336f0f2…1275a3ce` | x86-64, stripped; clang with no identification string; 31 windows of the shape; bogus control flow, and calls that hide code (below) |
+| THEMCTF 2026 `Petty` | `THEMCTF/2026/rev/Petty/petty_pty` | `cdca4c7c…be4c7423` | x86-64, stripped, no `.comment`; 302 windows of the shape |
+| CPCTF 2025 `Fortune_Teller` | `CPCTF/2025/rev/Fortune_Teller/rev-fortune_teller.zip`: `files/chall` | `f70831f1…e4ca5d9d` | x86-64; `Obfuscator-LLVM clang version 4.0.1`; flattening, no predicate |
+| AAA 2023 `bad_flash` | `AzureAssassinAlliance/2023/rev/bad_flash/flashSrv.elf` | `61776cc1…17922743` | AArch64; clang 12.0.1 with header paths under `Pluto-Obfuscator-main`; flattening, no window of the shape |
+| RCTF 2022 `CheckYourKey` | `RCTF/2022/rev/CheckYourKey/CheckYourKey.apk`: `lib/arm64-v8a/libCheckYourKey.so` | `28899e0a…03481560` | AArch64; `Obfuscator-LLVM clang version 8.0.0`; encrypted strings (`datadiv_decode…`), no window of the shape |
+
+The other hits: `ollvm` in the path of the compiler that built a Mono
+runtime library of a Unity game (pingCTF 2023 `ping_arcade`), which is
+not the challenge's code; and 31 files with 1 to 10 windows of the shape
+and no identification string, in code from rustc, GCC and TinyGo among
+others, not looked at further. The challenges fetched by name are not
+built by an O-LLVM-family compiler: DEF CON 2024 Quals `hikarrro`
+(`thinkingharder`, `2750bd7f…9e199fc0`: GCC 11.4 and clang 9.0.1 in
+`.comment`, 1,292 instructions and 1.5 MB of `.data`, no window of the
+shape), DEF CON 2026 Quals `mapllvm` (a pwn challenge about LLVM: an
+object built by GCC), corCTF 2021 `generic-obfuscator` (GCC), HICyberCon
+2026 `Obfuscated_Flow` (GCC 16.2); PwnMe 2025 `Flattened_Vyper` and ASIS
+2024 `Shellerev` have no ELF file. Hack.lu 2021 `ollvm`
+(`Hack.lu/2021/rev/ollvm/ollvm`, `7225d6d2…65929843`, 125,389
+instructions) has neither the strings nor a window of the shape.
+
+Results with the check of returns described below (`bd79104`):
+
+| Binary | Conditional branches | Conditional selects | Patched | Seconds |
+|---|---:|---:|---|---:|
+| WaniCTF `home` | 34 | 9 | 3 branches, 6 selects | 14 |
+| L3HCTF `obfuscate` | 71 | 0 | 32 branches | 60 |
+| CPCTF `Fortune_Teller` | 40 | 2 | 12 branches | 14 |
+| THEMCTF `Petty` | | | not finished (below) | |
+| AAA `bad_flash` | | | not finished (below) | |
+| RCTF `CheckYourKey` | 3,483 | 440 | 41 branches | 2,062 |
+
+- WaniCTF `home`: the 6 predicates (one per read of `x` and of `y`) end
+  in a `cmovne` that picks the next state, and all 6 are patched. The 3
+  selects kept are the loop conditions (`i < 44`, `j < 44`), one of
+  them read from a byte the block before stored. The 3 branches patched
+  are in `deregister_tm_clones`, `register_tm_clones` and
+  `__libc_csu_init`.
+- L3HCTF `obfuscate`: 31 predicates by the compare of a global with 10
+  (`y < 10 || x * (x + 1) % 2 == 0`, the `x + 1` sometimes written
+  `x - c + 1 + c`). 30 of them end in a branch that is patched (26 in the
+  function at `0x1250`, 4 in the one at `0x1e80`); the other 2 branches
+  patched are in the toolchain's code. The 31st is in code that the
+  challenge hides from a disassembler: 64 small functions add a constant
+  to their return address (`add qword ptr [rsp], 0x1e` and the like,
+  among junk instructions), so the bytes after a call to one are never
+  run, and the code runs from an address inside what a disassembler
+  decodes there. The tool assumed that a call returns to the instruction
+  after it, and patched a branch decoded from such bytes (`0x3d00`); it
+  was harmless there, as nothing runs it, but outside the assumptions. It
+  now checks the return address (see the CHANGELOG): the 64 functions
+  are listed in the report (`moved_returns`), the 15 branches in the code
+  of their callers are kept for that reason, and nothing is patched in
+  the bytes after such a call.
+- CPCTF `Fortune_Teller` is flattened only, at `-O2`: the 7 branches
+  patched in `main` compare the state, just set to a constant, with the
+  first bound of the dispatcher's search (`mov eax, 0xb377023f; cmp eax,
+  0xd1756cc3; jg`). They are constant, and patching them skips one
+  comparison of the dispatcher. The other 5 are in the toolchain's code.
+  The threading that came after (`13146c5`) sends 8 of the 11 jumps into
+  the dispatcher straight to their case (CHANGELOG).
+- THEMCTF `Petty` and AAA `bad_flash`: no result yet. In the run at
+  `a7e38c7`, angr was still building the graph of each file after more
+  than 45 minutes of processor time when this was written; a run at
+  `bd79104` had been stopped at the same step (TODO: let it finish, and
+  find where the time goes).
+- RCTF `CheckYourKey`: its obfuscation is the encryption of strings,
+  which the tool does not undo; the 41 branches patched have not been
+  read (TODO).
+
+The four binaries of the first scan get as many patches of each kind
+with this change as in the table of the first scan.
 
 ## Other libraries
 
@@ -623,7 +752,15 @@ are `cset`s of `y < 10` (not constant) and 110 are `csel`s, not looked at
 one by one (TODO). This is the same result as on the CTF binaries above:
 what is removed is the bogus half of every predicate, and the dispatcher
 stays. The threading of jumps past the dispatcher (`deflat.py`) came
-after this measurement (TODO: measure it on `bcf-fla`).
+after this measurement. With it (`13146c5`; the run was of a copy whose
+`deflat.py` differs from that commit's in how its code is split into
+functions, not in what it threads), on the same file: 3,508 jumps
+threaded, and 643 of the 1,247 selects that are not constant made a
+branch to where each of their sides goes; 2 branches and 2,330 selects
+patched, as many as above; the conditional branches reachable from the
+function symbols go from 6,532 to 4,175, and the instructions from 82,089
+to 65,438, in 4,800 s. What is left of the dispatcher serves the jumps
+that are not threaded.
 
 **Substitution.** `bcf-sub` was the build that needed the path prover to
 start from the propagation prover's values (a predicate whose two halves
@@ -710,6 +847,31 @@ That is a statement about the cases, not about the rules: for these 18 and
 mutations had gone stale when `6d9b972` changed the code they replace
 (`stack-fphi-slots`, `stack-unknown-edge`: the run stopped with "the code
 to mutate is not there"); `796839e` updates them, and both were run again.
+
+The mutations added since were run on the case files they are about, not
+on all eight:
+
+- The fold in a file loaded anywhere (`8e92fd1`), on both `libfold.so`:
+  each of `fold-abs-entry`, `fold-entries-join` and `fold-entries-call`
+  gets its `keep_*` case patched on both instruction sets, and
+  `fold-abs-pic`, `fold-abs-imm` and `fold-abs-disp` on x86-64 (ARM64
+  has no such immediate for the fold to follow).
+- The threading past stores into the frame (`df60836`), on both
+  `libdeflat.so`: each `thread-store-*` and `thread-slot-*` mutation
+  gets a `keep_thread_*` jump threaded on both instruction sets, but
+  `thread-slot-edges` (after a system call the propagation prover has
+  the frame as escaped, so the edge is never what keeps a byte live;
+  `keep_thread_slot_syscall` is threaded without `slots_dead` as a
+  whole); the other `thread-*` mutations, run again on x86-64, each
+  still get theirs. `red-zone` gets two `keep_thread_*` jumps threaded
+  and five `keep_stack_*` branches patched; `red-zone-edge` gets
+  `keep_stack_red_zone_edge` patched. On ARM64 neither has an effect.
+- The x86-64 stack cases that had to have a slot below the stack pointer
+  now put it past the red zone; the 33 `stack-*` mutations were run
+  again on that file: 26 get a `keep_stack_*` branch patched, the 3 rules
+  of precision above lose their `opaque_*` patches, and the 4 that need a
+  block entered from an unknown state or from another frame have no
+  effect, as before.
 
 ## Reproduce
 
