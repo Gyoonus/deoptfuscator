@@ -169,3 +169,46 @@ The plugin's server was missing in two situations:
 - While the server added by hand was there, `/mcp` listed only that one,
   not the plugin's. Removing it brought the plugin's server back. The
   README already says to use one or the other.
+
+## 5. jadx plugin
+
+jadx installs external plugins from GitHub releases: the location id
+`github:Gyoonus:deoptfuscator:jadx-deoptfuscator` means the asset of the
+**latest** release of this repository whose name starts with
+`jadx-deoptfuscator` and ends with `.jar` (jadx's `GithubReleaseResolver`).
+jadx reads the version from the jar's name, so the release's title does not
+matter. `release.yml` builds the jar from the tag and attaches it, from
+v2.2 on. A release without it would break installs and updates until the
+next one.
+
+Its source stays here, in `jadx-plugin/`. jadx itself takes no external
+plugins; its "Available" list (the marketplace) is
+[jadx-decompiler/jadx-plugins-list](https://github.com/jadx-decompiler/jadx-plugins-list),
+where a plugin is added by a pull request with one file,
+`list/<category>/<plugin id>.json`, holding the location id. The file name
+must be the plugin's id (`deoptfuscator`), and the list's builder resolves
+the location id, so the pull request can only pass once a release carries
+the jar.
+
+Tested on 2026-12-07 with the jar built from this tree, the real
+`deoptfuscator` 2.1.1 and `redex-all`, on Linux:
+
+- jadx-cli 1.5.6 and 1.5.1, on the 2buntu fixture: the plugin removed 146
+  counter fields (585 predicates, 1 kept), as in CI, and jadx loaded the
+  copy. With 1.5.6 and `--no-res`, the output went from 18,524 to 6,481
+  lines of Java, `JADX WARN` comments from 370 to 36, methods marked "Code
+  decompiled incorrectly" from 8 to 1, and the errors jadx reports from 14
+  to 0.
+- jadx-gui 1.5.6 (under Xvfb): the class tree shows the APK under its own
+  name, and the 2buntu SQLiteOpenHelper's `onCreate` reads as one `execSQL`
+  call instead of being wrapped in counter updates and a bogus `switch`.
+- An APK that v2 had already deobfuscated: no counter field removed, so
+  jadx opened it unchanged; the second time, from the cache, without
+  running the command.
+- Without the command on `PATH`: jadx opened the original and logged how to
+  install it.
+
+- TODO: the list pull request (after the first release with the jar).
+- TODO: not tested on macOS or Windows. On Windows the plugin looks for
+  `deoptfuscator.exe`, `.cmd` or `.bat`, but there is no `redex-all` build
+  for Windows.

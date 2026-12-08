@@ -89,6 +89,48 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
 > that the paper describes is kept at tag
 > [`v1`](https://github.com/Gyoonus/deoptfuscator/tree/v1).
 
+## Use in jadx
+
+A [jadx](https://github.com/skylot/jadx) plugin runs Deoptfuscator on each
+APK that jadx opens, before jadx decompiles it, so jadx shows the
+deobfuscated code. Install it in jadx 1.5.1 or later:
+
+```sh
+jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"
+```
+
+jadx installs the plugin's jar from the latest release; releases carry it
+from v2.2 on. The plugin runs the `deoptfuscator` command, so install that
+too: `brew install gyoonus/tap/deoptfuscator` on a Mac, or
+`pip install deoptfuscator` with `redex-all` from the
+[release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
+on `PATH`. The plugin looks for the command on `PATH`, in
+`/opt/homebrew/bin`, `/usr/local/bin` and `~/.local/bin` (jadx-gui started
+from the macOS Finder gets a short `PATH`), or where the option
+`deoptfuscator.path` says.
+
+- jadx loads the deobfuscated copy in place of the APK only when the
+  DeoptfuscatorPass removed at least one counter field. An app without this
+  obfuscation opens unchanged.
+- The copy keeps the APK's file name and is not signed. It is kept, with
+  the pass's counts, in jadx's cache directory (`plugins-data/deoptfuscator`),
+  so the same APK is deobfuscated once per Deoptfuscator version.
+- When the command is missing or fails, jadx opens the original APK and its
+  log says why.
+- Options (`-P<name>=<value>` with jadx-cli): `deoptfuscator.enable`
+  (default `yes`), `deoptfuscator.path`, `deoptfuscator.timeout` (seconds,
+  default 600).
+
+On the 2buntu fixture, decompiled with jadx 1.5.6 (`jadx --no-res`), with
+the plugin's own source in [jadx-plugin/](jadx-plugin/):
+
+| | Without the plugin | With the plugin |
+|---|---:|---:|
+| Lines of Java | 18,524 | 6,481 |
+| `JADX WARN` comments | 370 | 36 |
+| Methods marked "Code decompiled incorrectly" | 8 | 1 |
+| Errors jadx reports at the end | 14 | 0 |
+
 ## Use with agents (MCP)
 
 `deoptfuscator mcp` serves Deoptfuscator to coding agents as an MCP server

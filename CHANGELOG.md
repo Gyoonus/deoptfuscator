@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- jadx plugin (`jadx-plugin/`): jadx runs the `deoptfuscator` command on
+  each APK it opens and loads the deobfuscated copy in its place, when the
+  pass removed at least one counter field. Install it with
+  `jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"`
+  (jadx 1.5.1 or later); releases attach its jar. On the 2buntu fixture,
+  jadx 1.5.6's output goes from 18,524 to 6,481 lines and from 14 errors
+  to none.
 - Homebrew tap, [Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap):
   `brew install gyoonus/tap/deoptfuscator` installs the macOS tarball,
   with `redex-all` on `PATH` and a `deoptfuscator` command that runs the

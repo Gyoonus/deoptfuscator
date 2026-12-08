@@ -2,7 +2,7 @@ name: release
 
 # Publishes a release for a tag such as v2 or v2.1: the Docker image to GHCR
 # (ghcr.io/<owner>/<repo>:<tag> and :latest), and a Linux x86_64 and a macOS
-# (Apple silicon) tarball on the GitHub Release. Runs when such a tag is
+# (Apple silicon) tarball and the jadx plugin's jar on the GitHub Release. Runs when such a tag is
 # pushed, or by hand for an
 # existing tag (Actions > release > Run workflow), e.g. when the release was
 # created on the web while Actions could not run. The workflow file comes from
@@ -122,3 +122,34 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: gh release upload "$TAG" dist/*.tar.gz --clobber
+
+  # The jadx plugin's jar (tags from v2.2 on). jadx installs a plugin from the
+  # latest release of github:Gyoonus:deoptfuscator:jadx-deoptfuscator, so
+  # every release needs it.
+  jadx-plugin:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Build and test
+        run: gradle -p jadx-plugin build
+
+      - name: Attach the jar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" jadx-plugin/build/libs/jadx-deoptfuscator-*.jar --clobber
