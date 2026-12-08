@@ -371,12 +371,18 @@ report states the one thing this needs: a frame does not wrap around the
 address space.
 
 Cases (both architectures, `cases/stack.S`, `cases/stack_x86_64.S`):
-`opaque_stack_alloca_loop` and five `keep_stack_sp_*` cases for the stack pointer (`two_ways`, `offset`, `store`, `late_way`, `rises`),
+`opaque_stack_alloca_loop` and five `keep_stack_sp_*` cases for the stack
+pointer (`two_ways`, `offset`, `store`, `late_way`, `rises`),
 `opaque_stack_ptr_slot_loop`, `_load` and `_plain_way`, and
-`keep_stack_ptr_slot_high`, `_load` and `_rises` for slot pointers;
+`keep_stack_ptr_slot_high`, `_load` and `_rises` for slot pointers.
 `mutate.py` removes each rule (12 mutations: `stack-bound-*`,
 `stack-slotphi-*` and `stack-load-*`) and each is caught on both
-instruction sets.
+instruction sets: nine by a `keep_*` branch or select that gets patched
+without the rule, and three by a lost `opaque_*` patch, as they are rules
+of precision (without the bound of a merged slot, `stack-slotphi-no-bound`
+loses `opaque_stack_ptr_slot_loop` and `_plain_way`; without its plain
+way, `stack-slotphi-plain-way` loses `_plain_way`; without the bound of a
+load, `stack-load-no-bound` loses `opaque_stack_ptr_slot_load`).
 
 ## CTF challenges
 
@@ -489,6 +495,56 @@ and finals files are on other hosts that this session could not reach.
 TODO: look at DEF CON quals and finals 2019 to 2024 where a host is
 reachable.
 
+## Mutation tests
+
+[mutate.py](mutate.py) removes one rule of the code at a time, in memory
+(by replacing the text of a module), and runs `deobfuscate-so` on the
+four case libraries of both instruction sets (`libfold.so`, `libstack.so`,
+`libjumps.so`, `libselect.so`: eight files). A rule is covered when a
+`keep_*` branch or select gets patched without it. 72 mutations and an
+unmutated control make 73 runs of each of the eight files, 584 runs, two
+at a time in 45 minutes at `44ca3d3` (the prover's decisions are those of
+`6d9b972`; the commits after it only add fields to the report), while
+two other runs of the prover shared the machine's four cores. The control
+patched no `keep_*` function, and its `fold_*` and `opaque_*` patches
+(6, 8, 3 and 22 on ARM64; 11, 8, 4 and 29 on x86-64, in the order above)
+are the baseline of the others.
+
+| | ARM64 | x86-64 |
+|---|---|---|
+| a `keep_*` branch or select is patched without the rule | 51 | 61 |
+| `opaque_*` patches are lost, no `keep_*` patched (rules of precision) | 3 | 3 |
+| no effect | 18 | 8 |
+
+The three rules of precision are the bound of a merged slot
+(`stack-slotphi-no-bound`), a way into the slot that is no address in the
+frame (`stack-slotphi-plain-way`) and the bound of a load through such an
+address (`stack-load-no-bound`): each loses its own `opaque_stack_ptr_slot_*`
+case (2, 1 and 1 patches of the 8 of `libstack.so`) on both instruction
+sets, and none makes the prover patch more.
+
+The mutations with no effect are the ones the header of `mutate.py`
+expects to have none, and they are the same ones in this run:
+
+- ARM64 (18): 12 about what only x86-64 has (a division that traps,
+  writes of part of a register, the flags as separate bits, `al` read by
+  a call: `trap-allowed`, `partial-*`, `narrow-*`, `proto-no-al`,
+  `cond-reads-zf`, `carry-passes-any`, `inc-writes-cf`,
+  `thunk-other-ignored`, `call-reads-ah`); `jump-trust-angr`, as angr
+  resolves none of the jumps of the cases; and five that have no effect on
+  either instruction set: `proto-no-vector` and the four stack rules that
+  need a block entered from an unknown state or from another frame
+  (`stack-other-roots`, `stack-unknown-edge`, `stack-made-here`,
+  `stack-bound-other-frame`).
+- x86-64 (8): those five, and three about what angr does not decode there
+  (`tail-at-angr-function`, `jump-last-build-drops`, `jump-one-pass`).
+
+That is a statement about the cases, not about the rules: for these 18 and
+8 mutations no case of the repository fails if the rule goes. Two of the
+mutations had gone stale when `6d9b972` changed the code they replace
+(`stack-fphi-slots`, `stack-unknown-edge`: the run stopped with "the code
+to mutate is not there"); `796839e` updates them, and both were run again.
+
 ## Reproduce
 
 ```sh
@@ -500,11 +556,11 @@ python3 experiments/native_bcf/evaluate.py \
 ```
 
 For x86-64, use `tests/fixtures/native/cjson/x86_64/libcjson.bcf.so`.
-The mutation tests of the rules of the fold and of the stack slots
-(`mutate.py`) run on the `libfold.so` and `libstack.so` fixtures of both
-instruction sets in about 25 minutes (`f112565`, measured while other
-runs shared the machine's four cores; 52 minutes for `fdf122b` while
-three cJSON runs shared them).
+The mutation tests (`mutate.py`, see above) run on the four case
+libraries of both instruction sets. With no argument they run one after
+the other; the full run above took 45 minutes with two at a time. One
+mutation on one library can be run alone:
+`mutate.py --one NAME LIB OUT.so`.
 
 The Pluto and Hikari builds are not fixtures yet. Build the plugins from
 the same checkout as `scripts/make_native_fixtures.sh` does, add
