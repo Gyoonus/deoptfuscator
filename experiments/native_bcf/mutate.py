@@ -359,8 +359,8 @@ MUTATIONS = {
                          "        prefix = \"phi_\"")],
     "stack-fphi-slots": [("stack",
                           ("                    \"fphi_\" if derived else "
-                           "\"phi_\", k, a.size())"),
-                          "                    \"phi_\", k, a.size())")],
+                           "\"phi_\", k, a.size(), a, b)"),
+                          "                    \"phi_\", k, a.size(), a, b)")],
     "stack-merge-one-way": [("stack",
                              ("            elif derived:\n"
                               "                # Recorded on one way only"),
@@ -384,8 +384,8 @@ MUTATIONS = {
          "                self.escaped[n.addr] = False\n"
          "                if True:")],
     "stack-unknown-edge": [("propagate",
-                            "out.get(m.addr, (top, {}, True))",
-                            "out.get(m.addr, (top, {}, False))")],
+                            "or (top, {}, True))",
+                            "or (top, {}, False))")],
     "stack-made-here": [("propagate",
                          "if v.depth > MAX_DEPTH or made_here(v) else v)",
                          "if v.depth > MAX_DEPTH else v)")],
