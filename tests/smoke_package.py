@@ -30,7 +30,8 @@ def command():
 
 
 def run(cmd, *args):
-    out = subprocess.run([cmd, *args], capture_output=True, text=True,
+    # The command writes UTF-8 (obfuscated names), whatever the locale.
+    out = subprocess.run([cmd, *args], capture_output=True, encoding="utf-8",
                          check=False)
     if out.returncode:
         sys.exit(f"deoptfuscator {' '.join(args)} failed "

@@ -278,6 +278,8 @@ class ToolsTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 1, proc.stderr)
             self.assertIn(name, json.loads(proc.stdout.decode("utf-8"))["error"])
 
+    @unittest.skipIf(os.name == "nt", "a shell script stands in for "
+                     "redex-all")
     def test_macos_quarantine_hint(self):
         # A release tarball downloaded with a browser: macOS kills redex-all.
         from unittest import mock

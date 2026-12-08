@@ -6,7 +6,8 @@ name: windows
 # scripts/package_release.sh then packages the Windows zip. The golden test
 # runs the packaged binary from Windows' own Python, outside MSYS2, and
 # tests/jadx_e2e.py runs the jadx plugin built from this tree in jadx-cli,
-# with the deoptfuscator package installed from this tree.
+# with the deoptfuscator package installed from this tree, whose agent tools
+# (the CLI and the MCP server) are then tested too.
 on:
   push:
     paths:
@@ -18,6 +19,8 @@ on:
       - tests/test_golden.py
       - tests/dexmetrics.py
       - tests/jadx_e2e.py
+      - tests/test_agent.py
+      - tests/smoke_package.py
       - jadx-plugin/**
       - src/**
   pull_request:
@@ -30,6 +33,8 @@ on:
       - tests/test_golden.py
       - tests/dexmetrics.py
       - tests/jadx_e2e.py
+      - tests/test_agent.py
+      - tests/smoke_package.py
       - jadx-plugin/**
       - src/**
   workflow_dispatch:
@@ -175,6 +180,18 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP/jadx.zip" -DestinationPath "$env:RUNNER_TEMP/jadx"
           $jar = (Get-ChildItem jadx-plugin/build/libs/jadx-deoptfuscator-*.jar | Select-Object -First 1).FullName
           python tests/jadx_e2e.py --jadx "$env:RUNNER_TEMP/jadx/bin/jadx.bat" --plugin-jar $jar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The agent tools of the package installed above: their tests (the MCP
+      # server over stdio, and deobfuscate with the packaged redex-all.exe),
+      # then the installed deoptfuscator.exe, started as an agent's client
+      # starts it.
+      - name: Agent tools
+        shell: pwsh
+        run: |
+          python tests/test_agent.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/smoke_package.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v4
