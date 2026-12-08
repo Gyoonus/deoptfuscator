@@ -346,16 +346,21 @@ jump goes there directly. A select of the next state at the end of a
 block (`csel`, `cmovcc`) is threaded for each value of its condition: the
 select and the instructions after it in its block become a conditional
 branch on the select's condition and a jump (`b.cond` and `b`, `jcc` and
-`jmp`), padded with nops. The dispatcher's code stays in place; a
-disassembler then shows each block going to the next one.
+`jmp`), padded with nops. Where the compiler has merged the selects of
+blocks that end alike into one tail, the jump of each block into it and
+the instructions before the jump become such a branch and jump, if their
+writes are dead too and the solver shows that the branch, which tests the
+flags where it is put, goes the way the select would. The dispatcher's
+code stays in place; a disassembler then shows each block going to the
+next one.
 
 Not threaded (TODO): a state kept in a stack slot where the dispatcher
-also stores (as compilers do at `-O0`); a select in a tail that several
-blocks share, which the compiler makes when blocks end alike (the state is
-known there only for each block that jumps in); loads from a constant
-address (the file is analysed at base 0, not where it runs). A state
-computed from input, rather than selected from constants, is a real
-decision and stays.
+also stores (as compilers do at `-O0`); a shared tail whose block has no
+instruction to give up for the branch and the jump (on x86-64 they take
+up to 11 bytes), as the tool does not keep an instruction of the tail it
+replaces whose result is still needed; loads from a constant address (the file is analysed at
+base 0, not where it runs). A state computed from input, rather than
+selected from constants, is a real decision and stays.
 
 The report (`lib_deobfuscated.report.json`) lists every branch: how each
 patched branch was proven, and why each kept branch was kept; and each

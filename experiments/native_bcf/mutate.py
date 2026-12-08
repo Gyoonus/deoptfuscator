@@ -62,12 +62,16 @@ set, or on any case, and their mutations are expected to patch nothing:
   and are given up (jump-one-pass); it does not decode the code after a
   return that nothing leads to, so it makes no function of it
   (tail-at-angr-function).
-- ARM64, threading: the store of keep_thread_store is not an instruction
-  the walk allows, so the rule against stores is not reached
-  (thread-store; on x86-64 the store is a `mov`, which it allows).
+- ARM64, threading: `str` is not an instruction the walk allows, so the
+  rule against stores is never reached (thread-store), and without the
+  rule of allowed instructions (thread-impure) the rule against stores
+  still keeps keep_thread_store and keep_thread_tail_store. On x86-64
+  their stores are `mov`s, which the walk allows, and thread-store
+  threads both.
 - Both, threading: a select's rewrite never lands on the bytes it
-  replaces in the cases (the `avoid` range of Threader.thread_select has
-  no mutation: the rewrite would move instruction boundaries on x86-64).
+  replaces in the cases (the `avoid` ranges of Threader.thread_select and
+  Threader._tail_at have no mutation: the rewrite would move instruction
+  boundaries on x86-64).
 
 Usage: mutate.py [LIB.so ...]   (default: the libfold.so, libstack.so,
 libjumps.so, libselect.so and libdeflat.so fixtures)
@@ -579,6 +583,23 @@ MUTATIONS = {
                              "[*guards, c], eff.changes,\n"),
                             ("            found.append(self._walk(st, after, "
                              "[*guards, c], frozenset(),\n"))],
+    # A select in a shared tail: the branch put before it not checked to
+    # test the select's condition (the flags may change between), what
+    # the replaced tail writes not counted, a load in it that may fault
+    # skipped.
+    "thread-tail-flags": [("deflat",
+                           ("        if (len(taken) != 1 or solver.satisfiable("
+                            "\n                extra_constraints=[taken[0] != "
+                            "cond[0]])):\n"),
+                           "        if len(taken) != 1:\n")],
+    "thread-tail-live": [("deflat",
+                          "        changed = changes | eff.changes\n",
+                          "        changed = eff.changes\n")],
+    "thread-tail-load": [("deflat",
+                          ("        if at.globals.get(\"unsafe\") or "
+                           "at.regs.pc.concrete_value != target:\n"),
+                          ("        if at.regs.pc.concrete_value != target:"
+                           "\n"))],
     "thread-unprovable": [("deflat",
                            ("                    or node.addr not in g.live "
                             "or g.unprovable(node)\n"),

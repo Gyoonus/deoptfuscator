@@ -124,14 +124,23 @@ All notable changes to this project are documented here. The format follows
   only registers and flags that are dead where it arrives, the jump goes
   there. A select of the next state at the end of a block becomes a
   conditional branch and a jump to the two places it leads to. The
-  report lists them (`threaded`). Static only; nothing is threaded
-  where the state is computed from input. `cases/deflat.S` and
-  `cases/deflat_x86_64.S` have flattened functions (state in a register,
-  in a stack slot, selected by a predicate or by a real comparison) and a
-  `keep_*` case for each rule, and `mutate.py` a mutation for each. On a
-  2025 CTF challenge (CPCTF `Fortune_Teller`, x86-64), 8 jumps into the
-  dispatcher are threaded; its select is in a tail two blocks share, which
-  is not handled yet.
+  report lists them (`threaded`). Where the compiler has merged the
+  selects of several blocks into one tail, the jump of each block into
+  it, with the instructions before it that the room needs, becomes such
+  a branch and jump; the solver checks that the branch, which tests the
+  flags where it is put, goes the way the select would. Static only;
+  nothing is threaded where the state is computed from input.
+  `cases/deflat.S` and `cases/deflat_x86_64.S` have flattened functions
+  (state in a register, in a stack slot, selected by a predicate, by a
+  real comparison, in a shared tail) and a `keep_*` case for each rule,
+  and `mutate.py` a mutation for each. On a 2025 CTF challenge (CPCTF
+  `Fortune_Teller`, x86-64), 8 of the 11 jumps into the dispatcher that
+  can run are threaded. Of the other 3, one's state is computed from
+  input, and two end tails that two blocks share each. The jumps of those
+  blocks into the tails are not threaded: the instruction before each
+  jump sets ecx, which a variadic call (`printf`, `scanf`) on a later
+  path may read, so it has to stay, and the tool does not yet keep an
+  instruction of the tail it replaces in front of the branch (TODO).
 - experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in

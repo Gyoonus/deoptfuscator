@@ -110,6 +110,123 @@ func opaque_flat_cond
         dispatch
 endfunc opaque_flat_cond
 
+// A select in a tail two cases share (compilers merge blocks that end
+// alike): its block is entered with two states. Each case's jump and the
+// instruction before it become a conditional branch on the select's
+// condition (the flags of the case's cmp, which nothing changes on the
+// way) and a jump.
+func opaque_flat_tail
+        mov     ecx, 1
+        jmp     9f                  // threaded to 7f
+7:      mov     dword ptr [rsi], edi
+        mov     ecx, 3
+        cmp     edi, 5
+        mov     r8d, 2
+        jmp     6f                  // with the mov: jl 8f, jmp to the ret
+8:      mov     dword ptr [rsi + 4], edi
+        mov     ecx, 1
+        cmp     edi, 9
+        mov     r8d, 3
+        jmp     6f                  // with the mov: jl to the ret, jmp 7b
+6:      cmovl   ecx, r8d
+        jmp     9f
+        dispatch
+endfunc opaque_flat_tail
+
+// The tail select reads the flags of the second cmp, not those of the
+// first: a branch before the second cmp would test the wrong ones. (In
+// the second way in, the cmp is right before the jump, so the flags
+// before it are unknown: no tail of either block can be replaced, in
+// this function and in the three after it. The state is 1 or 3 on one
+// way, 2 or 3 on the other, so no branch of the dispatcher is constant.)
+func keep_thread_tail_flags
+        test    edx, edx
+        je      1f
+        mov     ecx, 3
+        mov     r8d, 1
+        cmp     edi, 5
+        cmp     edi, 7
+        jmp     6f
+1:      mov     ecx, 3
+        mov     r8d, 2
+        cmp     edi, 3
+        jmp     6f
+7:      mov     dword ptr [rsi], edi
+        ret
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+6:      cmovl   ecx, r8d
+        jmp     9f
+        dispatch
+endfunc keep_thread_tail_flags
+
+// The tail to replace writes r9d, which case 1 reads.
+func keep_thread_tail_live
+        test    edx, edx
+        je      1f
+        mov     ecx, 3
+        mov     r8d, 1
+        cmp     edi, 5
+        mov     r9d, 7
+        jmp     6f
+1:      mov     ecx, 3
+        mov     r8d, 2
+        mov     r9d, 8
+        cmp     edi, 3
+        jmp     6f
+7:      mov     dword ptr [rsi], r9d
+        ret
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+6:      cmovl   ecx, r8d
+        jmp     9f
+        dispatch
+endfunc keep_thread_tail_live
+
+// The tail to replace stores.
+func keep_thread_tail_store
+        test    edx, edx
+        je      1f
+        mov     ecx, 3
+        mov     r8d, 1
+        cmp     edi, 5
+        mov     dword ptr [rsi + 8], edi
+        jmp     6f
+1:      mov     ecx, 3
+        mov     r8d, 2
+        cmp     edi, 3
+        jmp     6f
+7:      mov     dword ptr [rsi], edi
+        ret
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+6:      cmovl   ecx, r8d
+        jmp     9f
+        dispatch
+endfunc keep_thread_tail_store
+
+// The tail to replace loads from an argument (it may fault).
+func keep_thread_tail_load
+        test    edx, edx
+        je      1f
+        mov     ecx, 3
+        mov     r8d, 1
+        cmp     edi, 5
+        mov     r9d, dword ptr [rsi + 8]
+        jmp     6f
+1:      mov     ecx, 3
+        mov     r8d, 2
+        cmp     edi, 3
+        jmp     6f
+7:      mov     dword ptr [rsi], edi
+        ret
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+6:      cmovl   ecx, r8d
+        jmp     9f
+        dispatch
+endfunc keep_thread_tail_load
+
 // As opaque_flat_cond, but the case the select leads to reads the state
 // it chose: the select stays.
 func keep_thread_select_live

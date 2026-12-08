@@ -36,11 +36,22 @@ threaded first: their block's jump is then part of them. Neither may go
 into the bytes it rewrites (on x86-64 an instruction there may start
 elsewhere afterwards).
 
+Compilers merge blocks that end alike, so a select of the next state may
+start a tail that several blocks jump to: its block is entered with a
+state for each of them, and nothing in it is decided. The jump of each
+of those blocks is then threaded through the select (thread_tail): the
+jump and the instructions before it, as few as the room needs, become a
+conditional branch and a jump as above. Those instructions run in the
+walk like the code after the select: they must be pure and their
+changes dead at both places. The branch tests the flags where it is put,
+not where the select is, so the solver checks that it goes to the first
+place exactly when the select would have moved its first operand.
+
 Nothing else changes: the dispatcher stays, for the jumps not threaded.
 TODO: the dispatcher of -O0 code stores the state it compares into the
-frame (threading it needs the liveness of stack slots), and a select of
-the state that is not in the block of the jump to the dispatcher is not
-followed.
+frame (threading it needs the liveness of stack slots); a shared tail
+whose block has no instruction to give up for the room (on x86-64 a jcc
+and a jmp to far places take 11 bytes) is not threaded.
 
 The walk runs on the code as patched so far (the proven branches and
 selects, and what was threaded before): each patch keeps the behaviour
@@ -57,6 +68,7 @@ from .common import blank_state, select_condition
 from .stack import Frames
 
 STEPS = 64  # blocks walked from the target of a jump
+TRIES = 3  # tails of a block tried for a branch on a shared select
 # Exits that end an execution with a signal: an alignment check (movaps)
 # or a division by zero in the block of the jump. The executions that
 # take them do not reach the jump.
@@ -138,11 +150,11 @@ class Threader:
             return self.frames.load(s, n, address, symbol)
         return load
 
-    def _run(self, st, addr, size=None, num=None):
-        """The successors of st at addr over the patched bytes (one VEX
-        block, or num instructions in size bytes)."""
+    def _run(self, st, addr, size=None, num=None, data=None):
+        """The successors of st at addr over the patched bytes, or over
+        data (one VEX block, or num instructions in size bytes)."""
         self.steps += 1
-        data = self.code(addr, size or 400)
+        data = data or self.code(addr, size or 400)
         if not data:
             raise _Stop("no code")
         kw = {"num_inst": num} if num else {}
@@ -192,11 +204,17 @@ class Threader:
     def _block(self, addr):
         """The instructions of the VEX block at addr (patched), with the
         units each changes; _Stop if one is not allowed in the walk."""
-        lv, arch = self.lv, self.arch
         irsb = self.proj.factory.block(addr, byte_string=self.code(addr, 400))
-        insns, changes = irsb.instruction_addrs, set()
+        insns = irsb.instruction_addrs
         if not insns:
             raise _Stop("no instruction")
+        return insns, self._pure(insns)
+
+    def _pure(self, insns):
+        """The units the instructions at insns (addresses, patched code)
+        change; _Stop if one is not allowed in the walk."""
+        lv, arch = self.lv, self.arch
+        changes = set()
         for a in insns:
             i = lv.insn(a)
             eff = lv.effects(a, lv.bytes_at(a))
@@ -209,7 +227,7 @@ class Threader:
             if eff.mem == "store":
                 raise _Stop("store")
             changes |= eff.changes
-        return insns, frozenset(changes)
+        return frozenset(changes)
 
     @staticmethod
     def _decided(succs, guards):
@@ -384,6 +402,95 @@ class Threader:
         (to, k1), (other, k2) = found
         return to, other, max(k1, k2)
 
+    def shared_tails(self, nodes, taken):
+        """(node, the jump at its end, its target, the select there, as
+        an instruction and an arch.Select) for each direct jump of a live
+        node, not in taken, whose target starts with a select: a tail
+        that several blocks share, as compilers make of blocks that end
+        alike."""
+        for node, insn, target, _ in self.jumps(nodes):
+            if insn.address in taken:
+                continue
+            first = next(self.proj.arch.capstone.disasm(
+                self.code(target, 16), target, 1), None)
+            sel = None if first is None else self.arch.select(first)
+            if sel is not None:
+                yield node, insn, target, first, sel
+
+    def thread_tail(self, node, jump, target, insn, sel):
+        """Where execution goes from the end of node, through the select
+        sel at target, when its condition holds and when it fails, as for
+        thread_select; and from where in node a conditional branch on the
+        select's condition and a jump can replace the rest of node: (the
+        address, its bytes, the place where the select's condition holds,
+        the other, blocks walked) or None. The rest of node is the
+        shortest tail of it that the two fit in (TRIES tails at most), and
+        runs in the walk like the code after the select (its changes
+        count, it must be pure); the branch's condition, on the flags
+        there, must be the select's for every execution (an instruction
+        between may set the flags)."""
+        end = jump.address + jump.size
+        addrs = [i.address for i in self._patched_insns(node)]
+        tails = [a for a in reversed(addrs)
+                 if end - a >= self.arch.BRANCH_ON_ROOM][:TRIES]
+        for p in tails:
+            found = self._tail_at(node, p, end, target, insn, sel)
+            if found is not None:
+                return found
+        return None
+
+    def _tail_at(self, node, p, end, target, insn, sel):
+        """thread_tail with the rest of node from p on."""
+        changes = self._pure([i.address for i in self._patched_insns(node)
+                              if i.address >= p])
+        st, guard = self._at(node, p)
+        guards = [] if guard.is_true() else [guard]
+        start = self._restart(st, p)
+        at = self._decided(self._run(start.copy(), p, end - p), guards)
+        if at.globals.get("unsafe") or at.regs.pc.concrete_value != target:
+            return None
+        if not at.history.jump_guard.is_true():
+            guards.append(at.history.jump_guard)
+        # The condition, from a copy whose operands are constants; the
+        # walks go on from the select run on the real values.
+        cond = select_condition(self.proj, at, sel)
+        eff = self.lv.effects(sel.address, self.lv.bytes_at(sel.address))
+        after = sel.address + sel.size
+        succs = self._run(at, sel.address, sel.size, 1).all_successors
+        if (cond is None or eff is None or len(succs) != 1
+                or succs[0].history.jumpkind != "Ijk_Boring"
+                or succs[0].regs.pc.symbolic
+                or succs[0].regs.pc.concrete_value != after):
+            return None
+        changed = changes | eff.changes
+        found = []
+        for c in (cond[0], claripy.Not(cond[0])):
+            st = self._restart(succs[0], after)
+            found.append(self._walk(st, after, [*guards, c], changed,
+                                    range(p, end)))
+            if found[-1] is None:
+                return None
+        (to, k1), (other, k2) = found
+        try:
+            code = self.arch.branch_on(
+                types.SimpleNamespace(address=p, bytes=insn.bytes), to, other,
+                end - p)
+        except ValueError:
+            return None
+        # The branch, run where it is put, goes to `to` exactly when the
+        # select would have moved its first operand.
+        succs = self._run(start, p, len(code), 1, data=code)
+        taken = [s.history.jump_guard for s in succs.all_successors
+                 if s.history.jumpkind == "Ijk_Boring"
+                 and not s.regs.pc.symbolic
+                 and s.regs.pc.concrete_value == to]
+        solver = claripy.Solver()
+        solver.add(guards)
+        if (len(taken) != 1 or solver.satisfiable(
+                extra_constraints=[taken[0] != cond[0]])):
+            return None
+        return p, code, to, other, max(k1, k2)
+
     def run(self, nodes, function_name):
         """Thread every select it can, then every jump it can (but those
         in the bytes of a threaded select); returns the records, by
@@ -408,6 +515,23 @@ class Threader:
                 "function": function_name(node),
                 "addr": f"{insn.address:#x}", "insn_addr": insn.address,
                 "insn": f"{insn.mnemonic} {insn.op_str}".strip(),
+                "to": f"{to:#x}", "else": f"{other:#x}",
+                "blocks_skipped": blocks, "bytes": code}
+        for node, jump, target, insn, sel in self.shared_tails(nodes, rewritten):
+            try:
+                found = self.thread_tail(node, jump, target, insn, sel)
+            except _Stop:
+                continue
+            if found is None:
+                continue
+            p, code, to, other, blocks = found
+            self._record(p, code)
+            rewritten |= set(range(p, jump.address + jump.size))
+            out[p] = {
+                "function": function_name(node),
+                "addr": f"{p:#x}", "insn_addr": p,
+                "insn": f"{jump.mnemonic} {jump.op_str}".strip(),
+                "select": f"{sel.address:#x}",
                 "to": f"{to:#x}", "else": f"{other:#x}",
                 "blocks_skipped": blocks, "bytes": code}
         for node, insn, target, size in self.jumps(nodes):

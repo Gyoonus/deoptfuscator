@@ -112,6 +112,119 @@ func opaque_flat_cond
         dispatch
 endfunc opaque_flat_cond
 
+// A select in a tail two cases share (compilers merge blocks that end
+// alike): its block is entered with two states. Each case's jump and the
+// instruction before it become a conditional branch on the select's
+// condition (the flags of the case's cmp, which nothing changes on the
+// way) and a jump.
+func opaque_flat_tail
+        mov     w9, #1
+        b       9f                  // threaded to 7f
+7:      str     w0, [x1]
+        cmp     w0, #5
+        mov     w10, #2
+        mov     w11, #3
+        b       6f                  // with the mov: b.lt 8f, b to the ret
+8:      str     w0, [x1, #4]
+        cmp     w0, #9
+        mov     w10, #3
+        mov     w11, #1
+        b       6f                  // with the mov: b.lt to the ret, b 7b
+6:      csel    w9, w10, w11, lt
+        b       9f
+        dispatch
+endfunc opaque_flat_tail
+
+// The tail select reads the flags of the second cmp, not those of the
+// first: a branch before the second cmp would test the wrong ones. (In
+// the second way in, the cmp is right before the jump, so the flags
+// before it are unknown: no tail of either block can be replaced, in
+// this function and in the three after it. The state is 1 or 3 on one
+// way, 2 or 3 on the other, so no branch of the dispatcher is constant.)
+func keep_thread_tail_flags
+        cbz     w2, 1f
+        mov     w10, #1
+        mov     w11, #3
+        cmp     w0, #5
+        cmp     w0, #7
+        b       6f
+1:      mov     w10, #2
+        mov     w11, #3
+        cmp     w0, #3
+        b       6f
+7:      str     w0, [x1]
+        ret
+8:      str     w0, [x1, #4]
+        ret
+6:      csel    w9, w10, w11, lt
+        b       9f
+        dispatch
+endfunc keep_thread_tail_flags
+
+// The tail to replace writes w12, which case 1 reads.
+func keep_thread_tail_live
+        cbz     w2, 1f
+        mov     w10, #1
+        mov     w11, #3
+        cmp     w0, #5
+        mov     w12, #7
+        b       6f
+1:      mov     w10, #2
+        mov     w11, #3
+        mov     w12, #8
+        cmp     w0, #3
+        b       6f
+7:      str     w12, [x1]
+        ret
+8:      str     w0, [x1, #4]
+        ret
+6:      csel    w9, w10, w11, lt
+        b       9f
+        dispatch
+endfunc keep_thread_tail_live
+
+// The tail to replace stores.
+func keep_thread_tail_store
+        cbz     w2, 1f
+        mov     w10, #1
+        mov     w11, #3
+        cmp     w0, #5
+        str     w0, [x1, #8]
+        b       6f
+1:      mov     w10, #2
+        mov     w11, #3
+        cmp     w0, #3
+        b       6f
+7:      str     w0, [x1]
+        ret
+8:      str     w0, [x1, #4]
+        ret
+6:      csel    w9, w10, w11, lt
+        b       9f
+        dispatch
+endfunc keep_thread_tail_store
+
+// The tail to replace loads from an argument (it may fault).
+func keep_thread_tail_load
+        cbz     w2, 1f
+        mov     w10, #1
+        mov     w11, #3
+        cmp     w0, #5
+        ldr     w12, [x3]
+        b       6f
+1:      mov     w10, #2
+        mov     w11, #3
+        cmp     w0, #3
+        b       6f
+7:      str     w0, [x1]
+        ret
+8:      str     w0, [x1, #4]
+        ret
+6:      csel    w9, w10, w11, lt
+        b       9f
+        dispatch
+endfunc keep_thread_tail_load
+
 // As opaque_flat_cond, but the case the select leads to reads the state
 // it chose: the select stays.
 func keep_thread_select_live

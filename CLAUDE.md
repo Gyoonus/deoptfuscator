@@ -197,7 +197,9 @@ and kept candidates must have a reason.
   that stores nothing and loads only from the frame above the stack
   pointer (not from a constant address: the file is analysed at base 0,
   not where it runs), and whose register and flag writes are dead at
-  the new target. Liveness follows
+  the new target; a branch put in place of a select tests the select's
+  condition, checked with the solver where it is not the select's own
+  place (a tail several blocks share). Liveness follows
   registers byte by byte (VEX offsets) and the x86-64 flags one by one: a
   partial register write
   (`mov cl, 1`) writes only its bytes, and VEX reads a whole register and

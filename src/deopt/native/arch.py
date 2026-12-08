@@ -252,6 +252,8 @@ class Arm64(Arch):
     def not_taken(self, insn):
         return self.NOP.to_bytes(4, "little")
 
+    BRANCH_ON_ROOM = 8  # the least room branch_on needs
+
     def branch_on(self, insn, target, other, room):
         """Bytes for room bytes from the select insn: a branch to target on
         the condition the select moves its first operand on (b.cond),
@@ -511,6 +513,8 @@ class Amd64(Arch):
 
     def not_taken(self, insn):
         return self.nops(insn.size)
+
+    BRANCH_ON_ROOM = 4  # jcc and jmp rel8; rel32 needs up to 11
 
     def branch_on(self, insn, target, other, room):
         """Bytes for room bytes from the cmov insn: a jcc to target on the

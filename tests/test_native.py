@@ -128,7 +128,7 @@ SELECTS = {
 # each opaque_* function (in opaque_flat_cond, a select and the jump
 # after it are one), none in a keep_thread_* one.
 DEFLAT = {"opaque_flat", "opaque_flat_slot", "opaque_flat_select",
-          "opaque_flat_cond"}
+          "opaque_flat_cond", "opaque_flat_tail"}
 # Jumps of other keep_* functions that are threaded, checked by hand:
 # their branch depends on the way in, but not on the way of the jump. In
 # keep_stack_two_ways the jump comes from the way that stores 3, and goes
@@ -141,10 +141,12 @@ _X86 = ["mov dword ptr [rsi], edi", "mov dword ptr [rsi + 4], edi", "ret"]
 TARGETS = {
     "AArch64": {"opaque_flat": _ARM, "opaque_flat_select": _ARM,
                 "opaque_flat_slot": [*_ARM[:2], "add sp, sp, #0x10"],
-                "opaque_flat_cond": [*_ARM, "ret"]},
+                "opaque_flat_cond": [*_ARM, "ret"],
+                "opaque_flat_tail": [*_ARM[:2], "ret", "ret", _ARM[0]]},
     "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
                "opaque_flat_slot": [*_X86[:2], "add rsp, 0x18"],
-               "opaque_flat_cond": [*_X86, "ret"]},
+               "opaque_flat_cond": [*_X86, "ret"],
+               "opaque_flat_tail": [*_X86[:2], "ret", "ret", _X86[0]]},
 }
 # Selects of keep_* functions that are constant (checked by hand): the
 # halves macro of the path cases selects on x * ~x & 1, which is 0.
