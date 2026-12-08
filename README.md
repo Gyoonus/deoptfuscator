@@ -489,22 +489,22 @@ statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 
 | ARM64                   | plain build | with bogus control flow | after `deobfuscate-so` |
 |-------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches    |         694 |                   1,901 |                **557** |
-| instructions            |       4,406 |                  11,863 |                  7,916 |
+| conditional branches    |         694 |                   1,901 |                **555** |
+| instructions            |       4,406 |                  11,863 |                  7,855 |
 | junk self-loops (`b .`) |           0 |                     210 |                  **0** |
 
 | x86-64                    | plain build | with bogus control flow | after `deobfuscate-so` |
 |---------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches      |         577 |                   1,841 |                **653** |
-| instructions              |       4,123 |                  12,424 |                  8,110 |
+| conditional branches      |         577 |                   1,841 |                **650** |
+| instructions              |       4,123 |                  12,424 |                  8,056 |
 | junk self-loops (`jmp .`) |           0 |                     208 |                  **5** |
 
-On ARM64 it patched 1,289 branches: 725 proven by propagation, 17 by paths,
-266 with the same destination on both sides and 281 with a dead
-computation on one side; and 23 selects (by propagation). On x86-64 it
-patched 1,170 branches: 653 by propagation, 16 by paths and 501 with a dead
-computation. It took 421 s (ARM64) and 1,186 s (x86-64), measured with up
-to four runs sharing four cores.
+On ARM64 it patched 1,291 branches and selects: 660 proven by propagation
+(the selects among them), 107 by paths, 266 branches with the same
+destination on both sides and 258 with a dead computation on one side.
+On x86-64 it patched 1,155: 606 by propagation, 60 by paths and 489 with
+a dead computation. It took 507 s (ARM64) and 731 s (x86-64),
+measured with up to four runs sharing four cores.
 
 How many of the obfuscator's branches are left? The pass reads two global
 variables in every predicate it inserts, and the program never reads them.
@@ -516,7 +516,7 @@ share code with the provers:
 |---|---:|---:|---:|
 | ARM64, O-LLVM (fixture) | 1,275 | 1 | 99.9% |
 | ARM64, Pluto (not a fixture yet) | 2,352 | 18 | 99.2% |
-| x86-64, O-LLVM (fixture) | 1,347 | 155 | 88.5% |
+| x86-64, O-LLVM (fixture) | 1,347 | 153 | 88.6% |
 
 The one left in the ARM64 O-LLVM build is a predicate whose computation
 writes x1, which then reaches a return: x1 may be part of the return
