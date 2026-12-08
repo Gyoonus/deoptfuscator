@@ -38,8 +38,10 @@ class Error(Exception):
 
 
 def find_tool(name, override=None):
-    # The release tarball ships redex-all in bin/ next to this script.
-    bundled = os.path.join(ROOT, "bin", name)
+    # The release tarball ships redex-all in bin/ next to this script (the
+    # Windows zip ships bin/redex-all.exe).
+    bundled = os.path.join(ROOT, "bin", name + (".exe" if os.name == "nt"
+                                                else ""))
     path = override or shutil.which(name) or (
         bundled if os.access(bundled, os.X_OK) else None)
     if not path:

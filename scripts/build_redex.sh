@@ -10,6 +10,9 @@
 #
 # Needs the Redex build dependencies; see the Dockerfile for the package list.
 # On macOS: Xcode command line tools and `brew install cmake ninja boost jsoncpp`.
+# On Windows: an MSYS2 MINGW64 shell with git and MinGW-w64's boost, cmake,
+# gcc, jsoncpp and make (see .github/workflows/windows.yml); Redex calls this
+# build experimental.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,5 +44,5 @@ fi
 cmake -S "$SRC" -B "$BUILD" "${ARGS[@]}" -DCMAKE_BUILD_TYPE=Release \
   ${REDEX_CMAKE_ARGS:-}
 cmake --build "$BUILD" --target redex-all \
-  -j "${JOBS:-$(getconf _NPROCESSORS_ONLN)}"
+  -j "${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc)}"
 echo "built: $BUILD/redex-all"

@@ -1,0 +1,146 @@
+name: windows
+
+# Builds redex-all with the DeoptfuscatorPass on Windows (x86-64) with MSYS2's
+# MinGW-w64 toolchain, the way Redex's own CI builds it on Windows (Redex
+# calls this build experimental). scripts/package_release.sh then packages the
+# Windows zip, with the MinGW-w64 DLLs next to redex-all.exe, and the golden
+# test runs the packaged binary from Windows' own Python, outside MSYS2.
+on:
+  push:
+    paths:
+      - .github/workflows/windows.yml
+      - scripts/build_redex.sh
+      - scripts/package_release.sh
+      - REDEX_COMMIT
+      - deoptfuscator.py
+      - tests/test_golden.py
+      - tests/dexmetrics.py
+  pull_request:
+    paths:
+      - .github/workflows/windows.yml
+      - scripts/build_redex.sh
+      - scripts/package_release.sh
+      - REDEX_COMMIT
+      - deoptfuscator.py
+      - tests/test_golden.py
+      - tests/dexmetrics.py
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to build (default: the caller's)"
+        type: string
+        default: ""
+      version:
+        description: "Version in the zip's name"
+        type: string
+        default: dev
+
+concurrency:
+  group: windows-${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 340
+    env:
+      VERSION: ${{ inputs.version || 'dev' }}
+    steps:
+      # The configs and keep rules go into the zip as they are in the
+      # repository, with LF line endings.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: git make zip unzip
+          pacboy: >-
+            boost
+            cmake
+            gcc
+            jsoncpp
+            make
+
+      - name: Record package versions
+        id: deps
+        shell: msys2 {0}
+        run: |
+          versions="$(pacman -Q mingw-w64-x86_64-boost mingw-w64-x86_64-jsoncpp \
+            mingw-w64-x86_64-gcc | tr ' \n' '-_')"
+          echo "$versions"
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+      # As on macOS, the first build compiles all of Redex, and the build
+      # directory is saved even when the build fails, so that the next attempt
+      # resumes instead of starting over.
+      - name: Restore build directory
+        uses: actions/cache/restore@v4
+        with:
+          path: build
+          key: redex-windows-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: redex-windows-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-
+
+      # The generator Redex's own Windows CI uses.
+      - name: Build redex-all
+        id: build
+        shell: msys2 {0}
+        env:
+          CMAKE_GENERATOR: MSYS Makefiles
+          JOBS: "4"
+        run: scripts/build_redex.sh
+
+      - name: Save build directory
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: build
+          key: redex-windows-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Check that the pass is registered
+        shell: msys2 {0}
+        run: build/redex-build/redex-all.exe --show-passes | grep DeoptfuscatorPass
+
+      - name: Package
+        timeout-minutes: 10
+        shell: msys2 {0}
+        run: |
+          scripts/package_release.sh build/redex-build/redex-all.exe "$VERSION" dist
+          unzip -l dist/*.zip
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Outside MSYS2, so redex-all.exe can only load the DLLs bundled next to
+      # it. The runner image has the Android SDK; its build-tools provide
+      # zipalign, apksigner and dexdump. No APK is run: the test compares
+      # dexdump disassembly.
+      - name: Golden test with the packaged binary
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath $env:RUNNER_TEMP
+          $pkg = (Get-ChildItem "$env:RUNNER_TEMP/deoptfuscator-*" -Directory | Select-Object -First 1).FullName
+          Get-Content "$pkg/INSTALL.txt"
+          Get-ChildItem "$pkg/bin" -Name
+          $passes = & "$pkg/bin/redex-all.exe" --show-passes
+          if ($LASTEXITCODE -ne 0) { throw "redex-all.exe exited with $LASTEXITCODE" }
+          if (-not ($passes | Select-String DeoptfuscatorPass)) { throw "DeoptfuscatorPass is not registered" }
+          $bt = Get-ChildItem "$env:ANDROID_HOME/build-tools" -Directory |
+            Sort-Object { [version]($_.Name -replace '-.*', '') } | Select-Object -Last 1
+          Get-ChildItem $bt.FullName -Name
+          $env:PATH = "$($bt.FullName);$env:PATH"
+          $env:REDEX = "$pkg/bin/redex-all.exe"
+          python tests/test_golden.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deoptfuscator-windows-x86_64
+          path: dist/*.zip
