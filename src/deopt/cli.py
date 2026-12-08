@@ -12,7 +12,7 @@ import sys
 from . import __version__
 
 COMMANDS = ("mcp", "deobfuscate", "deobfuscate-so", "check-branch",
-            "overview", "classes", "show", "search", "xrefs", "rename",
+            "check-block", "overview", "classes", "show", "search", "xrefs", "rename",
             "export")
 
 HELP = f"""\
@@ -35,6 +35,10 @@ Android apps and read their code. Nothing is installed or run.
       Is the branch or select at ADDRESS constant: proven, assumed (if the
       facts hold at the start of its block: "x8 = 5", "w9 in 1, 2, 3"),
       refuted (the claim "taken" or "not-taken" is false), or open.
+  deoptfuscator check-block LIB.so ADDRESS [--depth N]
+      Can the block that contains ADDRESS run? Runs the analysis of
+      deobfuscate-so: "unreachable" with the branches proven to go the other
+      way, or "may-run" with a path of blocks from an entry to it.
   deoptfuscator overview APK
   deoptfuscator classes APK [QUERY]
   deoptfuscator show APK TARGET [--outline]
@@ -85,6 +89,11 @@ def main(argv=None):
                         "repeatable")
     s.add_argument("--claim", help="taken or not-taken (for a select: "
                                    "holds or fails)")
+    s.add_argument("--depth", type=int, default=3,
+                   help="blocks the path prover goes back (default 3)")
+    s = sub.add_parser("check-block")
+    s.add_argument("lib")
+    s.add_argument("address", help="any address inside the block")
     s.add_argument("--depth", type=int, default=3,
                    help="blocks the path prover goes back (default 3)")
     s = sub.add_parser("overview")
@@ -138,6 +147,8 @@ def main(argv=None):
         "check-branch": lambda: ws.check_branch(args.lib, args.address,
                                                 args.assume, args.claim,
                                                 args.depth),
+        "check-block": lambda: ws.check_block(args.lib, args.address,
+                                              args.depth),
         "overview": lambda: ws.overview(args.apk),
         "classes": lambda: ws.list_classes(args.apk, args.query, args.limit,
                                            args.offset),

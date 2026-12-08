@@ -482,11 +482,12 @@ class QueryTest(NativeTestCase):
 
     @classmethod
     def setUpClass(cls):
-        from deopt.native import prepare
-        cls.fronts = {}
+        from deopt.native import analyse, prepare
+        cls.fronts, cls.analyses = {}, {}
         for arch, sub in ARCHS.items():
             lib = os.path.join(FIXTURES, "cases", sub, "libpaths.so")
             cls.fronts[arch] = (lib, prepare(lib))
+            cls.analyses[arch] = analyse(lib)
 
     def nth(self, front, func, index, select=False):
         graph = front.graph
@@ -604,6 +605,51 @@ class QueryTest(NativeTestCase):
                 self.assertTrue(proven)
                 self.assertLessEqual(proven, patched)
 
+    def test_a_block_that_cannot_run(self):
+        from deopt.native import NativeError, check_block
+        for arch in ARCHS:
+            lib, front = self.fronts[arch]
+            graph = front.graph
+            last = [(n, i) for n, i in front.branches
+                    if graph.function_name(n) == "opaque_paths_sub_or"][2][1]
+            analysis = self.analyses[arch]
+            junk, kept = front.arch.target(last), front.arch.fall(last)
+            with self.subTest(arch=arch):
+                r = check_block(lib, junk, analysis=self.analyses[arch])
+                self.assertEqual(r["verdict"], "unreachable")
+                self.assertEqual(r["block"], f"{junk:#x}")
+                self.assertEqual(r["function"], "opaque_paths_sub_or")
+                self.assertEqual(len(r["why"]), 1)
+                self.assertIn(f"the branch at {last.address:#x} is proven "
+                              "never taken", r["why"][0]["because"])
+                # An address in the middle of the block is the block's.
+                r = check_block(lib, junk + 1,
+                                analysis=self.analyses[arch])
+                self.assertEqual((r["verdict"], r["block"]),
+                                 ("unreachable", f"{junk:#x}"))
+                # The other side may run: a path from the function's start.
+                r = check_block(lib, kept, analysis=self.analyses[arch])
+                self.assertEqual(r["verdict"], "may-run")
+                via = r["via"]
+                self.assertEqual(via[0]["entry"], "function entry")
+                self.assertEqual(via[-1]["block"], f"{kept:#x}")
+                self.assertTrue(all(s["function"] == "opaque_paths_sub_or"
+                                    for s in via))
+                # No block is both: every block of the graph that is not
+                # live is unreachable, the others may run.
+                for node in analysis.cfg.model.nodes():
+                    if node.block is None or not node.size:
+                        continue
+                    if node.addr in analysis.graph.conflicted:
+                        continue
+                    want = ("may-run" if node.addr in analysis.graph.live
+                            else "unreachable")
+                    self.assertEqual(check_block(
+                        lib, node.addr, analysis=analysis)["verdict"],
+                        want, hex(node.addr))
+                with self.assertRaises(NativeError):
+                    check_block(lib, 0x10, analysis=self.analyses[arch])
+
     def test_wrong_questions(self):
         from deopt.native import NativeError
         for arch in ARCHS:
@@ -661,9 +707,16 @@ class QueryToolTest(unittest.TestCase):
                               {"address": "0x10415"}):
                     out.append(await s.call_tool("check_branch",
                                                  {**args, **extra}))
+                for block in ("0x10374", "0x1036c"):
+                    out.append(await s.call_tool(
+                        "check_block", {"path": self.LIB, "address": block}))
                 return out
 
-        open_, assumed, bad = asyncio.run(session())
+        open_, assumed, bad, junk, runs = asyncio.run(session())
+        self.assertIn("unreachable", junk.content[0].text)
+        self.assertIn("0x10368 is proven never taken", junk.content[0].text)
+        self.assertIn("may-run", runs.content[0].text)
+        self.assertIn("function entry", runs.content[0].text)
         self.assertIn("open", open_.content[0].text)
         self.assertIn("assumed, taken side only", assumed.content[0].text)
         self.assertIn("facts (assumed at the start of block",
@@ -687,6 +740,12 @@ class QueryToolTest(unittest.TestCase):
             code = main(["check-branch", self.LIB, "0x10415"])
         self.assertEqual(code, 1)
         self.assertIn("no conditional branch", err.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["check-block", self.LIB, "0x10375"])
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertIn("(the block starts at 0x10374)", out.getvalue())
+        self.assertIn("unreachable", out.getvalue())
 
 
 @unittest.skipIf(os.environ.get("DEOPT_NATIVE_QUICK"), "DEOPT_NATIVE_QUICK")

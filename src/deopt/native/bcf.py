@@ -493,16 +493,16 @@ def _prepare(path, depth, log):
         selects=_selects(cfg, obj, arch, graph))
 
 
-def deobfuscate_so(path, output, depth=3, log=None):
-    """Patch the constant branches and selects of the ARM64 or x86-64 ELF
-    file at path into output. Returns the report (a dict)."""
-    from .common import BOTH, TAKEN
+def _analyse(path, depth, log):
+    """_prepare, then the rounds that prove branches and selects constant:
+    what deobfuscate_so patches. Returns the namespace of _prepare with
+    patches (instruction address -> patch), rnd (the rounds run), and the
+    last propagation, step and error counts."""
+    from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
     from .propagate import Propagator
 
-    log = log or (lambda *_: None)
-    t0 = time.time()
     front = _prepare(path, depth, log)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths, prop = front.graph, front.paths, front.prop
@@ -585,6 +585,25 @@ def deobfuscate_so(path, output, depth=3, log=None):
             break
         graph.update_live()
         paths.forget_unproven()
+    front.patches, front.rnd, front.prop = patches, rnd, prop
+    front.psteps, front.perrors = psteps, perrors
+    return front
+
+
+def deobfuscate_so(path, output, depth=3, log=None):
+    """Patch the constant branches and selects of the ARM64 or x86-64 ELF
+    file at path into output. Returns the report (a dict)."""
+    from .common import BOTH
+
+    log = log or (lambda *_: None)
+    t0 = time.time()
+    front = _analyse(path, depth, log)
+    proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
+    graph, paths = front.graph, front.paths
+    builds, psteps, perrors = front.builds, front.psteps, front.perrors
+    pathsteps, patherrors = front.pathsteps, front.patherrors
+    branches, selects = front.branches, front.selects
+    patches, rnd = front.patches, front.rnd
 
     kept = []
     for node, last in branches:

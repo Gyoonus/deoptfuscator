@@ -98,7 +98,8 @@ Other MCP clients:
 | `rename` | Records a name, with the evidence, for a class, method or field (see below) |
 | `export_names` | Writes the names as a ProGuard mapping |
 | `deobfuscate_so` | Removes bogus control flow from an ARM64 or x86-64 `.so`; writes `lib_deobfuscated.so` and a JSON report (research prototype, needs the `[native]` extra; see [Native libraries](#native-libraries-research-prototype)) |
-| `check_branch` | Asks whether one conditional branch or select of such a file is constant: proven, constant if facts you assume about registers hold (`assumed`), refuted, or open (see [Asking about one branch](#asking-about-one-branch)) |
+| `check_branch` | Asks whether one conditional branch or select of such a file is constant: proven, constant if facts you assume about registers hold (`assumed`), refuted, or open (see [Asking about one branch, or one block](#asking-about-one-branch-or-one-block)) |
+| `check_block` | Asks whether a block of such a file can run once the proven branches are known: `unreachable` with the branches that were proven to go the other way, or `may-run` with a path of blocks from an entry to it (see [Asking about one branch, or one block](#asking-about-one-branch-or-one-block)) |
 
 Classes, methods and fields are referred to by short ids (`c12`, `m345`,
 `f6`) that stay the same for a given file, or by descriptor or Java name.
@@ -371,7 +372,7 @@ The proofs rest on these assumptions, which are repeated in every report:
   fault;
 - angr's VEX lifter models the instructions correctly.
 
-### Asking about one branch
+### Asking about one branch, or one block
 
 `deoptfuscator check-branch lib.so 0x1234`, and the MCP tool
 `check_branch`, answer for one branch or select, at the address the report
@@ -391,13 +392,25 @@ in the instruction (`--assume 'w8 in 1, 2, 3'`, `'x8 = 5'`, `'rax in
 | `contradicted` | The facts leave no side feasible: they cannot hold where the block is entered. |
 | `unreachable`, `unknown` | The block cannot be reached once the graph is settled, or is code that a jump with unknown targets may reach. |
 
-Nothing is executed; the first question about a file takes as long as the
-analysis of `deobfuscate-so` (minutes for a library of a few thousand
-branches), and the MCP server keeps that file's analysis for the next
-ones. Facts are put on the registers at the start of the block, not at the
-instruction, and nothing here finds where a value of a state variable
-comes from: that is the agent's part (TODO: facts about memory; a way to
-list the values a register takes at a block).
+`deoptfuscator check-block lib.so 0x1234`, and `check_block`, ask about a
+block (any address in it): can it run once the branches `deobfuscate-so`
+proves constant are known? The answer is `unreachable`, with the branches
+that were proven to go the other way and the blocks that lead here, which
+cannot run either; or `may-run`, with a path of blocks from an entry to
+the block and, at each conditional branch on it, which way it goes and
+that no proof removes it. `may-run` is not a proof that the block runs:
+it says nothing excludes it.
+
+Nothing is executed. `check-branch` takes as long as the first rounds of
+`deobfuscate-so` (the CFG, the indirect jumps and one propagation);
+`check-block` runs its whole analysis (minutes for a library of a few
+thousand branches, more for the largest), and the MCP server keeps one
+file's analysis of each kind for the next questions. Facts are put on the
+registers at the start of the block, not at the instruction, and nothing
+here finds where a value of a state variable comes from: that is the
+agent's part (TODO: facts about memory, such as the stack slot of a
+dispatcher's state variable; a way to list the values a register takes at
+a block).
 
 ### Results on cJSON
 

@@ -49,6 +49,9 @@ library (for an app, unzip lib/arm64-v8a/*.so or lib/x86_64/*.so first)
 and patches the conditional
 branches it proves constant (O-LLVM-style bogus control flow) into
 <name>_deobfuscated.so, for a disassembler or decompiler to read.
+check_block(path, address) says whether a block can run once the branches
+deobfuscate_so proves constant are known, and why not (the branches proven to
+go the other way) or by which path it may.
 check_branch(path, address, assume, claim) asks about one branch or select of
 such a file: proven constant (the proof deobfuscate_so would patch it with),
 constant if facts you assume about registers at the start of its block hold
@@ -162,6 +165,28 @@ def build(workspace=None):
         analysis; the file's analysis is kept for the next ones. Needs the
         [native] extra (angr)."""
         return _call(ws.check_branch, path, address, assume, claim, depth)
+
+    @tool(READ)
+    def check_block(
+            path: Annotated[str, Field(description=(
+                "Path of an ARM64 (AArch64) or x86-64 ELF shared library "
+                "or executable"))],
+            address: Annotated[str, Field(description=(
+                "Any address inside the block (0x1234)"))],
+            depth: Annotated[int, Field(description=(
+                "How many blocks back the path prover looks (default 3)"),
+                ge=0, le=8)] = 3) -> str:
+        """Can this block of native code (ARM64 or x86-64) run? Runs the
+        whole analysis of deobfuscate_so (without writing a file) and says
+        'unreachable' with the branches that were proven to go the other
+        way (and the blocks that lead here, which cannot run either), or
+        'may-run' with a path of blocks from an entry to it and the
+        conditional branches on it, which no proof removes: nothing
+        here excludes that it runs. Static only. The first call on a file
+        takes as long as deobfuscate_so (minutes to hours for a big
+        library); the analysis is kept for the next ones. Needs the
+        [native] extra (angr)."""
+        return _call(ws.check_block, path, address, depth)
 
     @tool(READ)
     def list_classes(

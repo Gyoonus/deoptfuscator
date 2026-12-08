@@ -24,12 +24,19 @@ that a global is always set to). The answer is one of
 
 The facts hold at the start of the block that ends in the instruction,
 for registers only (`x8 = 5`, `w9 in 1, 2, 3`, `rax in 0x10..0x20`).
+
+check_block asks the other way round: can this block run? It runs the whole
+analysis of deobfuscate_so and answers "unreachable" with the branches that
+were proven to go the other way (and the blocks that lead to this one,
+which are unreachable themselves), or "may-run" with a path of the graph
+from an entry to the block, with each branch on it: not proven constant, so
+nothing here excludes that it runs.
 """
 
 import re
 import time
 
-from .bcf import NativeError, _prepare, assumptions
+from .bcf import NativeError, _analyse, _prepare, assumptions
 from .common import NOT_TAKEN, TAKEN
 
 VERDICTS = ("proven", "assumed", "refuted", "open", "contradicted",
@@ -244,3 +251,162 @@ def check_branch(path, address, assume=(), claim=None, depth=3, log=None,
                 f"with the facts only the {word(side)} side is feasible, "
                 f"not the {word(want)} one: the claim fails wherever they "
                 "hold")
+
+
+def analyse(path, depth=3, log=None):
+    """The whole analysis of deobfuscate_so (minutes to hours for a library
+    of thousands of branches), without writing a file: what check_block
+    starts from."""
+    return _analyse(path, depth, log or (lambda *_: None))
+
+
+def _node_at(front, address):
+    for node in front.cfg.model.nodes():
+        if (node.block is not None and node.size
+                and node.addr <= address < node.addr + node.size):
+            return node
+    return None
+
+
+def _ends(front, node):
+    """The text of the last instruction of node, and the patch there."""
+    insn = node.block.capstone.insns[-1].insn
+    return (f"{insn.mnemonic} {insn.op_str}".strip(), insn,
+            front.patches.get(insn.address))
+
+
+PATCH_TEXT = {
+    "taken": "proven always taken",
+    "not-taken": "proven never taken",
+    "same-destination": "folded: both sides reach the same instruction",
+    "equivalent": ("folded: both sides reach the same instruction, and "
+                   "what one computes first is not read afterwards"),
+    "always": "a select proven to pick its first value",
+    "never": "a select proven to pick its second value",
+}
+
+
+def _patch_text(patch):
+    return PATCH_TEXT.get(patch["verdict"], patch["verdict"]) + (
+        f" ({patch['by']}, round {patch['round']})")
+
+
+def _why_dead(front, node, depth, seen):
+    """Why node cannot run: each way in is a branch proven to go the other
+    way, or a block that cannot run either."""
+    graph = front.graph
+    out = []
+    for pred in sorted(graph.cfg.model.graph.predecessors(node),
+                       key=lambda n: n.addr):
+        if pred.block is None or not pred.size:
+            continue
+        entry = {"from": f"{pred.addr:#x}",
+                 "function": graph.function_name(pred)}
+        text, insn, patch = _ends(front, pred)
+        entry["ends"] = f"{insn.address:#x}: {text}"
+        if (pred.addr, node.addr) in graph.dead:
+            entry["because"] = (
+                f"the branch at {insn.address:#x} is "
+                + (_patch_text(patch) if patch
+                   else "known to go the other way"))
+        elif pred.addr in graph.live:
+            entry["because"] = "?"  # not reached: a live way in makes live
+        elif pred.addr in seen:
+            entry["because"] = "a loop of blocks that cannot run"
+        elif depth <= 0:
+            entry["because"] = "the block cannot run (not followed further)"
+        else:
+            seen = seen | {pred.addr}
+            entry["because"] = "the block cannot run either"
+            entry["why"] = _why_dead(front, pred, depth - 1, seen)
+        out.append(entry)
+    return out
+
+
+def _witness(front, node):
+    """The shortest path of live edges from an entry to node, as a list of
+    blocks (the entry first), or None."""
+    graph, g = front.graph, front.graph.cfg.model.graph
+    prev, work, found = {node.addr: None}, [node], None
+    nodes = {n.addr: n for n in g.nodes}
+    while work and found is None:
+        nxt = []
+        for n in work:
+            if n.addr in graph.roots:
+                found = n
+                break
+            for p in g.predecessors(n):
+                if (p.addr in graph.live and p.addr not in prev
+                        and (p.addr, n.addr) not in graph.dead):
+                    prev[p.addr] = n.addr
+                    nxt.append(p)
+        work = nxt
+    if found is None:
+        return None
+    chain = []
+    cur = found.addr
+    while cur is not None:
+        chain.append(nodes[cur])
+        cur = prev[cur]
+    return chain
+
+
+def check_block(path, address, depth=3, log=None, analysis=None):
+    """Whether the block that contains address can run, after the branches
+    deobfuscate_so proves constant. Returns a dict: verdict ("unreachable",
+    "may-run" or "unknown"), why (the proof tree of an unreachable block)
+    or via (a path from an entry to a block that may run), and the block.
+    `analysis` is analyse(path, depth)."""
+    t0 = time.time()
+    if isinstance(address, str):
+        address = int(address, 0)
+    front = analysis or _analyse(path, depth, log or (lambda *_: None))
+    depth = front.paths.depth
+    graph, arch = front.graph, front.arch
+    node = _node_at(front, address)
+    if node is None or node.is_simprocedure:
+        raise NativeError(f"{address:#x}: not in a block of the code of "
+                          "this file that the graph reaches by its own "
+                          "edges (give an address in a function)")
+    text, insn, patch = _ends(front, node)
+    out = {"address": f"{address:#x}", "block": f"{node.addr:#x}",
+           "size": node.size, "function": graph.function_name(node),
+           "ends": f"{insn.address:#x}: {text}", "arch": arch.name,
+           "patched": None if patch is None else
+           {"kind": patch["kind"], "verdict": patch["verdict"],
+            "by": patch["by"]}}
+
+    def done(verdict, **more):
+        out.update(verdict=verdict, **more)
+        out["seconds"] = round(time.time() - t0, 1)
+        out["assumptions"] = assumptions(type(arch))
+        return out
+
+    if node.addr in graph.conflicted:
+        return done("unknown", reason="the block overlaps another at a "
+                    "different instruction boundary: angr decoded one of "
+                    "them from the middle of an instruction")
+    if node.addr not in graph.live:
+        why = _why_dead(front, node, 6, {node.addr})
+        return done("unreachable", why=why, reason=(
+            "every way into it is a branch proven to go the other way, or "
+            "a block that cannot run" if why else
+            "no block leads to it and it is not an entry"))
+    chain = _witness(front, node)
+    via = []
+    for k, n in enumerate(chain):
+        t, i, p = _ends(front, n)
+        step = {"block": f"{n.addr:#x}", "function": graph.function_name(n),
+                "ends": f"{i.address:#x}: {t}"}
+        if k == 0:
+            step["entry"] = graph.root_reason(n)
+        if arch.is_cond(i) and k + 1 < len(chain):
+            nxt = chain[k + 1].addr
+            step["goes"] = ("taken" if nxt == arch.target(i)
+                            else "not-taken")
+            step["branch"] = ("not proven constant" if p is None
+                              else _patch_text(p))
+        via.append(step)
+    return done("may-run", via=via, reason=(
+        "a path of blocks from an entry reaches it along edges that no "
+        "proof removes: nothing here excludes that it runs"))

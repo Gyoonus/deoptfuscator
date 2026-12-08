@@ -53,6 +53,7 @@ class Workspace:
         self.lock = threading.RLock()
         self.native_lock = threading.Lock()
         self.native_front = None
+        self.native_analysis = None
 
     def open(self, apk):
         with self.lock:
@@ -366,6 +367,49 @@ class Workspace:
         if r["verdict"] in ("proven", "refuted") and not r["facts"]:
             lines.append("proven with the assumptions of the reports of "
                          "deobfuscate_so (ASSUMPTIONS)")
+        return "\n".join(lines)
+
+    def check_block(self, path, address, depth=3):
+        """Whether a block of an ARM64 or x86-64 ELF file can run, once
+        the branches deobfuscate_so proves constant are known (see
+        native/query.py)."""
+        from .native import NativeError, analyse, check_block
+
+        src = self._elf(path)
+        st = os.stat(src)
+        key = (src, st.st_mtime_ns, st.st_size, depth)
+        try:
+            with self.native_lock:
+                if (self.native_analysis is None
+                        or self.native_analysis[0] != key):
+                    self.native_analysis = None
+                    self.native_analysis = (key, analyse(src, depth))
+                r = check_block(src, address, depth,
+                                analysis=self.native_analysis[1])
+        except NativeError as e:
+            raise ToolError(str(e)) from None
+        where = (f" (the block starts at {r['block']})"
+                 if r["block"] != r["address"] else "")
+        lines = [f"{r['address']}{where}: {r['size']} bytes in "
+                 f"{r['function'] or '?'}, ends {r['ends']}",
+                 f"{r['verdict']}: {r['reason']}"]
+        if r["patched"]:
+            lines.append("its last instruction was patched: "
+                         f"{r['patched']['verdict']} ({r['patched']['by']})")
+
+        def tree(entries, indent):
+            for e in entries[:12]:
+                lines.append(f"{indent}from {e['from']} ({e['ends']}): "
+                             f"{e['because']}")
+                tree(e.get("why", []), indent + "  ")
+            if len(entries) > 12:
+                lines.append(f"{indent}... {len(entries) - 12} more")
+
+        tree(r.get("why", []), "  ")
+        for step in r.get("via", []):
+            more = "".join(f"; {step[k]}" for k in ("entry", "goes", "branch")
+                           if k in step)
+            lines.append(f"  {step['block']} ({step['ends']}){more}")
         return "\n".join(lines)
 
     def deobfuscate_so(self, path, output=None, depth=3):

@@ -112,6 +112,10 @@ All notable changes to this project are documented here. The format follows
   `deobfuscate-so` patches with), assumed (only if the facts hold), refuted,
   open or contradicted (`src/deopt/native/query.py`; the MCP server keeps
   the file's analysis between questions). Static only.
+- `deoptfuscator check-block` and the MCP tool `check_block` ask whether a
+  block can run once the branches `deobfuscate-so` proves constant are
+  known: unreachable, with the branches proven to go the other way, or
+  may-run, with a path of blocks from an entry to it.
 - `experiments/native_bcf/mutate.py` removes each rule of the
   dead-computation fold in turn and lists the `keep_*` cases that fail.
 - `experiments/native_bcf/`: a ground truth for O-LLVM-style builds (taint
