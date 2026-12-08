@@ -286,11 +286,12 @@ class Workspace:
                                         log=lambda *_: None)
         except driver.Error as e:
             message = str(e)
-            if "redex-all" in message and "not found" in message:
+            if "redex-all" in message and ("not found" in message or
+                                           message.startswith("cannot run")):
                 message += REDEX_HELP
             raise ToolError(message) from None
         except (OSError, zipfile.BadZipFile) as e:
-            raise ToolError(f"{type(e).__name__}: {e}") from None
+            raise ToolError(driver.error_text(e)) from None
         report = result.get("report") or {}
         report_path = os.path.splitext(output)[0] + ".report.json"
         driver.write_report(report, report_path)
@@ -344,9 +345,11 @@ class Workspace:
 
 REDEX_HELP = """
 redex-all (Redex with the DeoptfuscatorPass) is needed to deobfuscate; the
-other tools work without it. Get it from the release tarball (Linux x86_64),
-the Docker image, or build it with scripts/build_redex.sh, then put it on
-PATH or set $REDEX. See https://github.com/Gyoonus/deoptfuscator#readme"""
+other tools work without it. Get it from a release (Linux x86_64 and macOS
+tarballs; a Windows x86-64 zip from v2.3 on), with Homebrew on a Mac
+(brew install gyoonus/tap/deoptfuscator), from the Docker image, or build it
+with scripts/build_redex.sh, then put it on PATH or set $REDEX. See
+https://github.com/Gyoonus/deoptfuscator#readme"""
 
 
 def resolve(p, r, target):

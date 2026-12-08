@@ -4,6 +4,9 @@
 
 [![CI](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gyoonus/deoptfuscator/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Gyoonus/deoptfuscator)](https://github.com/Gyoonus/deoptfuscator/releases/latest)
+[![Gyoonus/deoptfuscator MCP server](https://glama.ai/mcp/servers/Gyoonus/deoptfuscator/badges/score.svg)](https://glama.ai/mcp/servers/Gyoonus/deoptfuscator)
+
+**Sound deobfuscation for AI agents.**
 
 **[Project page](https://gyoonus.github.io/deoptfuscator/)**: real
 control-flow graphs from the test app, before and after deobfuscation,
@@ -19,10 +22,11 @@ Coding agents can use it too: an MCP server lets them deobfuscate an APK,
 read its code and record the names they work out. Everything is static,
 and no APK is installed or run.
 
-Native libraries are next. `deobfuscate-so`, a research prototype on the
+Native code is next. A research prototype on the
 [`research/native`](https://github.com/Gyoonus/deoptfuscator/tree/research/native#native-libraries-research-prototype)
-branch, removes O-LLVM-style bogus control flow from ARM64 and x86-64 `.so`
-files. It is not in the release yet.
+branch removes O-LLVM-style bogus control flow from ARM64 and x86-64
+`.so` libraries, with the same rule: it changes only the branches it
+proves go the same way for every input. It is not in the release yet.
 
 ![The deoptfuscator command on the obfuscated 2buntu fixture: a method full of opaque predicates, the same method after deobfuscate, and a recorded class name](docs/demo.gif)
 
@@ -60,7 +64,8 @@ Or build the image yourself with `docker build -t deoptfuscator .` and run
 `deoptfuscator` instead of `ghcr.io/gyoonus/deoptfuscator`. Without Docker
 or Homebrew, use the
 [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
-for Linux or macOS.
+for Linux or macOS, or the zip for Windows (x86-64, attached to releases
+from v2.3 on).
 
 Options:
 
@@ -84,6 +89,61 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
 > builds and runs on current Linux. The original ART-based implementation (v1)
 > that the paper describes is kept at tag
 > [`v1`](https://github.com/Gyoonus/deoptfuscator/tree/v1).
+
+## Use in jadx
+
+A [jadx](https://github.com/skylot/jadx) plugin runs Deoptfuscator on each
+APK that jadx opens, before jadx decompiles it, so jadx shows the
+deobfuscated code. It needs jadx 1.5.1 or later, and is in jadx's plugin
+list: in jadx-gui, open Plugins > Manage plugins, select Deoptfuscator
+under Available and press Install. Or, from the command line:
+
+```sh
+jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"
+```
+
+jadx installs the plugin's jar from the latest release; releases carry it
+from v2.2 on. The plugin runs the `deoptfuscator` command, so install that
+too: `brew install gyoonus/tap/deoptfuscator` on a Mac, or
+`pip install deoptfuscator` with `redex-all` from the
+[release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
+on `PATH`. On Windows, `pip install deoptfuscator` and take
+`redex-all.exe` from the Windows zip (releases from v2.3 on); put it on
+`PATH`, or set the `REDEX` environment variable to it with `setx` (as the
+zip's `INSTALL.txt` shows), which jadx-gui started from the Start menu
+sees too. The plugin looks for
+the command on `PATH`, in `~/.local/bin`, in `/opt/homebrew/bin` and
+`/usr/local/bin` (jadx-gui started from the macOS Finder gets a short
+`PATH`), on Windows in pip's `Scripts` folders (which python.org's
+installer leaves off `PATH`), or where the option `deoptfuscator.path`
+says.
+
+- jadx loads the deobfuscated copy in place of the APK only when the
+  DeoptfuscatorPass removed at least one counter field. An app without this
+  obfuscation opens unchanged.
+- The copy keeps the APK's file name and is not signed. It is kept, with
+  the pass's counts, in jadx's cache directory (`plugins-data/deoptfuscator`),
+  so the same APK is deobfuscated once per Deoptfuscator version.
+- When the command is missing or fails, jadx opens the original APK and its
+  log says why.
+- Options (`-P<name>=<value>` with jadx-cli): `deoptfuscator.enable`
+  (default `yes`), `deoptfuscator.path`, `deoptfuscator.timeout` (seconds,
+  default 600).
+
+On the 2buntu fixture, decompiled with jadx 1.5.6 (`jadx --no-res`), with
+the plugin's own source in [jadx-plugin/](jadx-plugin/):
+
+| | Without the plugin | With the plugin |
+|---|---:|---:|
+| Lines of Java | 15,433 | 6,481 |
+| `JADX WARN` comments | 370 | 36 |
+| Methods marked "Code decompiled incorrectly" | 8 | 1 |
+| Errors jadx reports at the end | 14 | 0 |
+
+The lines of Java leave out the stack traces jadx writes into the error
+comments of methods it fails on. Without the plugin, a `StackOverflowError`
+in jadx's region maker adds 2,000 to 3,100 more, depending on the run; with
+the plugin there are none.
 
 ## Use with agents (MCP)
 
@@ -177,7 +237,8 @@ once in a terminal, then reconnect.
 with Apple silicon, `brew install gyoonus/tap/deoptfuscator` puts it on
 `PATH`. Otherwise take it from the
 [release tarball](https://github.com/Gyoonus/deoptfuscator/releases/latest)
-for Linux x86_64 or macOS (Apple silicon, macOS 15 or later), or
+for Linux x86_64 or macOS (Apple silicon, macOS 15 or later), the zip for
+Windows x86-64 (releases from v2.3 on; `redex-all.exe`), or
 [build it from source](#building-without-docker). The macOS binaries are
 not notarized: download the tarball with `curl` or `gh`, or after a browser
 download run `xattr -dr com.apple.quarantine` on the extracted directory.

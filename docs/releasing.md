@@ -1,6 +1,9 @@
 # Releasing
 
 The steps that make Deoptfuscator easy to install, and where each one stands.
+They cover the released tool. Its extension to native code
+(`deobfuscate-so`, a research prototype on `research/native`) is not
+released yet, so nothing here covers it.
 
 ## 0. GitHub Actions
 
@@ -37,14 +40,17 @@ Then, for each release:
 1. Set `__version__` in `src/deopt/__init__.py` and both versions in
    `server.json` to the release, for example `2.1.0`, and move the
    CHANGELOG's Unreleased entries under it.
-2. Commit, tag `v2.1` and push the tag. Creating the release on the web
-   with a new tag works too (v2.1 was released that way from a phone):
-   `release.yml` then fills its notes from `RELEASE_NOTES_<tag>.md` if
-   they are empty. `pypi.yml` checks that the tag
-   matches the version and is not a dev release. It then builds the package
-   and runs the smoke test on the wheel. Last, it uploads the package with
-   trusted publishing, so no token is stored. `release.yml` publishes the
-   Docker image and the Linux tarball for the same tag.
+2. Commit, tag `v2.1` and push the tag. `release.yml` creates the
+   release, with `RELEASE_NOTES_<tag>.md` as its notes. Creating the
+   release on the web with a new tag works too (v2.1 was released that way
+   from a phone): `release.yml` then fills the notes from that file if
+   they are empty. A Claude Code cloud session cannot push tags (HTTP
+   403); v2.3's tag was pushed from the maintainer's Mac. `pypi.yml`
+   checks that the tag matches the version and is not a dev release. It
+   then builds the package and runs the smoke test on the wheel. Last, it
+   uploads the package with trusted publishing, so no token is stored.
+   `release.yml` publishes the Docker image and the Linux tarball for the
+   same tag.
 3. Done after v2.1: the README and `plugin/.mcp.json` install with
    `uvx deoptfuscator mcp` (`tests/test_agent.py` checks that the two
    match).
@@ -127,9 +133,19 @@ macOS tarball) and push to the tap's `main`.
 Installed on a Mac (macOS 15, Apple silicon) on 2026-12-07: `redex-all`
 was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
 `deoptfuscator` on the 2buntu fixture removed 146 counter fields (585
-predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0); the
-formula has pointed at v2.1.1 since the same day, not yet installed on a
-Mac.
+predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0). The
+formula pointed at v2.1.1 the same day, and at v2.2 (PyPI 2.2.0) and
+v2.3 (PyPI 2.3.0) on 2026-12-08, each time with the checksum matching the
+release asset's digest.
+
+v2.3 installed on a Mac mini (Apple silicon, Homebrew 7.0.19) on
+2026-12-08: `brew install gyoonus/tap/deoptfuscator` put 2.3.0 in the
+Cellar and `redex-all` in `/opt/homebrew/bin`; `deoptfuscator --version`
+printed 2.3.0, after uvx fetched PyPI's 2.3.0 on first use; and
+`deoptfuscator deobfuscate --json` on the 2buntu fixture removed 146
+counter fields (585 predicates resolved, 1 kept), as in CI, in about 3
+seconds. Homebrew warned that the Mac's Command Line Tools were outdated,
+which did not affect the install.
 
 - TODO: `brew audit` and `brew style` have not been run on the formula
   (only its Ruby syntax was checked), and neither has `brew test`.
@@ -166,3 +182,164 @@ The plugin's server was missing in two situations:
 - While the server added by hand was there, `/mcp` listed only that one,
   not the plugin's. Removing it brought the plugin's server back. The
   README already says to use one or the other.
+
+## 5. jadx plugin
+
+jadx installs external plugins from GitHub releases: the location id
+`github:Gyoonus:deoptfuscator:jadx-deoptfuscator` means the asset of a
+release of this repository whose name starts with `jadx-deoptfuscator` and
+ends with `.jar` (jadx's `GithubReleaseResolver`). jadx 1.5.6 and 1.5.7
+read the version from the jar's name; 1.5.1 shows the release's title
+instead. Installs work either way.
+
+- jadx 1.5.1 to 1.5.3 install from the latest release only.
+- From 1.5.4 on, jadx reads the **ten latest** releases and installs the
+  newest one that is compatible with it. If any of the ten has no such
+  asset, the install fails ("Release artifact with prefix
+  'jadx-deoptfuscator' not found"). jadx-gui's Install button takes the
+  same path. This was checked in the sources of 1.5.4 to 1.5.7 and of
+  `master` on 2026-12-08.
+- Updates read the latest release only.
+
+`release.yml` builds the jar from the tag and attaches it, from v2.2 on.
+v2.2 was published with the jar, but jadx 1.5.6 could not install the
+plugin, because v2.1.1, v2.1, v2 and v1 had no jar. On 2026-12-08, v2.2's
+jar was attached to those four releases too, and each one's notes say so.
+jadx installs v2.2's own jar, the newest. A release without the jar would
+break installs with jadx 1.5.4 or later until ten newer releases carry it,
+and updates until the next release. If the `jadx-plugin` job fails,
+re-run it before anything else.
+
+Its source stays here, in `jadx-plugin/`. jadx itself takes no external
+plugins; its "Available" list (the marketplace) is
+[jadx-decompiler/jadx-plugins-list](https://github.com/jadx-decompiler/jadx-plugins-list),
+where a plugin is added by a pull request with one file,
+`list/<category>/<plugin id>.json`, holding the location id. The file name
+must be the plugin's id (`deoptfuscator`), and the list's builder resolves
+the location id, so the pull request can only pass once a release carries
+the jar.
+
+Tested on 2026-12-07 with the jar built from this tree, the real
+`deoptfuscator` 2.1.1 and `redex-all`, on Linux:
+
+- jadx-cli 1.5.6 and 1.5.1, on the 2buntu fixture: the plugin removed 146
+  counter fields (585 predicates, 1 kept), as in CI, and jadx loaded the
+  copy. With 1.5.6 and `--no-res`, the output went from 15,433 to 6,481
+  lines of Java, `JADX WARN` comments from 370 to 36, methods marked "Code
+  decompiled incorrectly" from 8 to 1, and the errors jadx reports from 14
+  to 0. The lines leave out the stack traces jadx writes into the error
+  comments of methods it fails on: without the plugin, a
+  `StackOverflowError` in jadx's region maker added 3,091 lines in this
+  run and 2,068 in a later one (1.5.7). The README and the v2.2 notes
+  first gave 18,524 lines, with them.
+- jadx-gui 1.5.6 (under Xvfb): the class tree shows the APK under its own
+  name, and the 2buntu SQLiteOpenHelper's `onCreate` reads as one `execSQL`
+  call instead of being wrapped in counter updates and a bogus `switch`.
+- An APK that v2 had already deobfuscated: no counter field removed, so
+  jadx opened it unchanged; the second time, from the cache, without
+  running the command.
+- Without the command on `PATH`: jadx opened the original and logged how to
+  install it.
+
+Installed from the releases on 2026-12-08, on Linux, after the jar was
+attached to the older releases:
+
+- `jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"`
+  installed the plugin with jadx 1.5.1, 1.5.6 and 1.5.7, each time the
+  same file as v2.2's asset (same SHA-256). jadx 1.5.6 and 1.5.7 list it
+  as version 2.2.0; jadx 1.5.1 as "Deoptfuscator v2.2", the release's
+  title. `jadx plugins --update` with 1.5.7 found no update.
+- The list's builder resolves an entry with `resolveMetadata`. Called from
+  jadx 1.5.7's library, it gave plugin id `deoptfuscator` (the file name
+  the list requires), version 2.2.0.
+- With jadx 1.5.7, PyPI's `deoptfuscator` 2.2.0 and `redex-all` from the
+  v2.2 Linux tarball, on the 2buntu fixture with `--no-res`: 146 counter
+  fields removed (585 predicates, 1 kept), and the same output as with
+  1.5.6 above (15,433 → 6,481 lines of Java, `JADX WARN` 370 → 36,
+  "Code decompiled incorrectly" 8 → 1, errors 14 → 0).
+- After v2.3 was published: jadx 1.5.7 and 1.5.1 installed v2.3's jar
+  (2.3.0, the same SHA-256 as the release asset).
+
+The list pull request,
+[jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28),
+was merged on 2026-12-08 without review comments, and the list's release
+v27 carries the entry: plugin id `deoptfuscator`, the location id above,
+name "Deoptfuscator", and the plugin's description and homepage. In
+jadx-gui 1.5.7 the list is under Plugins > Manage plugins, Available,
+whose Install installs the location id, as `jadx plugins --install` does
+(above).
+
+- TODO: jadx-gui's Available list has not been opened since the merge:
+  this repository's cloud sessions cannot fetch the list (their network
+  refuses GitHub's API for jadx-decompiler's repositories).
+- TODO: not tested on macOS. Windows: see 6.
+
+## 6. Windows zip
+
+`windows.yml` builds `redex-all.exe` on GitHub's `windows-latest` runner
+with MSYS2's MinGW-w64 toolchain (MINGW64), the way Redex's own CI builds
+it on Windows; Redex calls this build experimental. Redex links it
+statically there, so `bin/redex-all.exe` (about 32 MB) is the zip's only
+binary, next to the driver, the configs and keep rules, the debug
+keystore and `INSTALL.txt`, as in the other tarballs.
+`scripts/package_release.sh` checks with `ldd` that the binary needs
+nothing outside Windows' own system folder, and would bundle a MinGW DLL
+if it did.
+
+The release workflow runs `windows.yml` for each tag and attaches
+`deoptfuscator-<tag>-windows-x86_64.zip` (from v2.3 on: earlier tags do
+not build on Windows). A failure there leaves the other assets published;
+re-run the run's failed jobs to attach the zip.
+
+v2.3 (2026-12-08) was the first release with the zip. Its release run
+took 8 minutes, the Windows job 5 of them: tag runs restore the build
+directory that `main`'s runs cache (pull request runs cannot, and built
+Redex from scratch, in up to 56 minutes). The zip's `INSTALL.txt` sets
+`REDEX` with `setx`, so that jadx-gui started from the Start menu sees
+it.
+
+Measured on 2026-12-08, in runs of `windows.yml`:
+
+- The first build took 33 minutes with 4 jobs. The build directory is
+  cached, even when the build fails, and later runs with the pass unchanged
+  took under 30 seconds.
+- `ldd redex-all.exe`: only `ntdll`, `KERNEL32`, `KERNELBASE`, `msvcrt`,
+  `WS2_32`, `ucrtbase` and `RPCRT4`, all from `C:\Windows\System32`.
+- Golden test, from Windows' own Python 3.12 outside MSYS2, with the
+  packaged `redex-all.exe` and the runner's Android build-tools
+  (`zipalign.exe`, `apksigner.bat`, `dexdump.exe`): all 8 tests pass. On
+  2buntu, with both configs: 585 opaque predicates resolved, 146 counter
+  fields removed, 1 kept, outputs signed.
+- jadx plugin (`tests/jadx_e2e.py`): jadx-cli 1.5.7, the jar built from the
+  tree, the `deoptfuscator.exe` that `pip install .` put on `PATH`, and
+  `REDEX` set to the packaged binary. On 2buntu with `--no-res`, the same
+  as on Linux: 15,433 → 6,481 lines of Java (stack-trace lines 3,091 → 0),
+  `JADX WARN` 370 → 36, "Code decompiled incorrectly" 8 → 1, jadx's exit
+  status 3 → 0; the plugin reported 146 counter fields removed, 585
+  predicates resolved, 1 kept. jadx also logged that it left out 14 zip
+  entries of the APK whose obfuscated names hold characters Windows does
+  not allow in file names (a tab, a newline); they are resources, which
+  `--no-res` does not decode.
+- Agent tools, with the same installed package: `tests/test_agent.py`
+  passes (22 tests; the macOS quarantine test is skipped, as its stand-in
+  for `redex-all` is a shell script), the MCP server over stdio and
+  `deobfuscate` with the packaged binary included. `tests/smoke_package.py`
+  passes with the `deoptfuscator.exe` in Python's `Scripts` folder: the
+  CLI, `deoptfuscator mcp` started as an agent's client starts it, and
+  `deobfuscate` (146 counter fields removed).
+
+These runs found bugs that only Windows shows, all fixed before the first
+zip: the plugin did not extend the command's `PATH` (Windows names the
+variable `Path`, and `ProcessBuilder.environment()` is case-sensitive);
+the driver crashed writing `--json` output that names obfuscated classes
+to a pipe, which Windows writes in its ANSI code page; and two error
+messages lost their path (Windows' message for a program that cannot be
+started does not name it, and Python's quoted form of an `OSError`
+doubles a Windows path's backslashes).
+
+- TODO: not tested on a Windows PC (only on the runner image), in jadx-gui
+  on Windows, on Windows on ARM, or from a checkout with CRLF line endings
+  (the workflow turns `core.autocrlf` off).
+- TODO: the jadx plugin's unit tests do not run on Windows: their stand-in
+  for the command is a shell script. `tests/jadx_e2e.py` covers the plugin
+  there instead.

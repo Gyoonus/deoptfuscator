@@ -43,8 +43,20 @@ with --json also to stdout as {{"error": ...}}), 2 on a usage error.
 """
 
 
+def utf8_output():
+    """Write stdout and stderr as UTF-8, as the driver does (utf8_output()
+    there): obfuscated names and code are often outside the locale's
+    encoding, which on Windows is the ANSI code page for pipes and files."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        encoding = (getattr(stream, "encoding", None) or "").lower()
+        if reconfigure and encoding.replace("-", "") != "utf8":
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    utf8_output()
     if argv in (["-h"], ["--help"], []):
         print(HELP, end="")
         return 0 if argv else 2

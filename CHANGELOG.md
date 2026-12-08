@@ -5,7 +5,41 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v2.3] - 2026-12-08
+
 ### Added
+- Windows (x86-64): releases attach `deoptfuscator-<tag>-windows-x86_64.zip`
+  with `redex-all.exe`, built with MSYS2's MinGW-w64 toolchain (a build
+  Redex calls experimental) and statically linked. The `windows` workflow
+  builds it and runs the golden test with the packaged binary outside
+  MSYS2, the jadx plugin in jadx-cli 1.5.7 (`tests/jadx_e2e.py`), and the
+  agent tools' tests with the package installed by pip.
+- jadx plugin: on Windows it also looks for `deoptfuscator.exe` in pip's
+  `Scripts` folders, which python.org's installer leaves off `PATH`.
+
+### Fixed
+- `--json` output on Windows: the driver and the CLI write UTF-8 whatever
+  the locale. Windows writes pipes in its ANSI code page, where printing an
+  obfuscated name such as U+02BC raised `UnicodeEncodeError`, so the jadx
+  plugin got no result. The driver also reads its report as UTF-8.
+- jadx plugin on Windows: the command's `PATH` was not extended, because
+  Windows names the variable `Path`.
+- Error messages on Windows name the path: a `redex-all` that cannot be
+  started is reported as `cannot run PATH: reason` (Windows' own message
+  does not name it), and a missing file as `path: reason` instead of
+  Python's quoted form, which doubles a Windows path's backslashes.
+
+## [v2.2] - 2026-12-08
+
+### Added
+- jadx plugin (`jadx-plugin/`): jadx runs the `deoptfuscator` command on
+  each APK it opens and loads the deobfuscated copy in its place, when the
+  pass removed at least one counter field. Install it with
+  `jadx plugins --install "github:Gyoonus:deoptfuscator:jadx-deoptfuscator"`
+  (jadx 1.5.1 or later); releases attach its jar. On the 2buntu fixture,
+  jadx 1.5.6's output goes from 15,433 to 6,481 lines of code and from 14
+  errors to none. (First published as 18,524 lines, a count that included
+  the stack traces jadx writes for the methods it fails on.)
 - Homebrew tap, [Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap):
   `brew install gyoonus/tap/deoptfuscator` installs the macOS tarball,
   with `redex-all` on `PATH` and a `deoptfuscator` command that runs the
@@ -21,9 +55,24 @@ All notable changes to this project are documented here. The format follows
   `scripts/make_cfg_native.py` (capstone, pyelftools and Graphviz).
 
 ### Changed
+- Tagline "Sound deobfuscation for AI agents" on the README, the
+  project page's title and previews, the PyPI and plugin descriptions and
+  the MCP Registry entry. The registry description now contains the word
+  "deobfuscation", which registry searches match on; it reaches the
+  registry with the next release. More PyPI and plugin keywords.
+- Introductions say that native libraries are next, and point to the
+  research prototype on `research/native`: the README, the project page,
+  `docs/`, the PyPI, plugin and MCP Registry descriptions, and CLAUDE.md,
+  which now asks every introduction to cover native code.
+- The project page's footer, the release guide (`docs/releasing.md`) and
+  CLAUDE.md's branch table mention native code too. CLAUDE.md's list of
+  introductions adds release notes, the Homebrew tap's README, the
+  repository's description and directory listings.
 - README: links the project page.
 - README: the server is listed in the MCP Registry
   (`io.github.Gyoonus/deoptfuscator`, from v2.1.1).
+- README and project page: link the server's listing on
+  [Glama](https://glama.ai/mcp/servers/Gyoonus/deoptfuscator).
 
 ## [v2.1.1] - 2026-12-06
 
@@ -164,7 +213,9 @@ Control-flow Obfuscation Using Android Runtime (ART)", IEEE Access 10 (2022),
 and shown at BlackHat Arsenal USA 2020. Kept at tag `v1`; its Git LFS
 objects are no longer downloadable.
 
-[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.3...HEAD
+[v2.3]: https://github.com/Gyoonus/deoptfuscator/compare/v2.2...v2.3
+[v2.2]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1.1...v2.2
 [v2.1.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1...v2.1.1
 [v2.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2...v2.1
 [v2]: https://github.com/Gyoonus/deoptfuscator/compare/v1...v2

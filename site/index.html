@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deoptfuscator</title>
-<meta name="description" content="Deoptfuscator removes counter-based opaque predicates from Android apps, after proving each removal safe. A Redex pass, a command-line tool and an MCP server for coding agents. Native libraries are next: a research prototype removes bogus control flow from ARM64 and x86-64 .so files.">
-<meta property="og:title" content="Deoptfuscator">
-<meta property="og:description" content="Undo counter-based control-flow obfuscation in Android apps, with a proof for every field it rewrites. Native libraries are next, in a research prototype.">
+<title>Deoptfuscator: sound deobfuscation for AI agents</title>
+<meta name="description" content="Sound deobfuscation for AI agents. Deoptfuscator removes counter-based opaque predicates from Android apps, after proving each removal safe, and a research prototype does the same for ARM64 and x86-64 native libraries. A Redex pass, a command-line tool and an MCP server for coding agents.">
+<meta property="og:title" content="Deoptfuscator: sound deobfuscation for AI agents">
+<meta property="og:description" content="Sound deobfuscation for AI agents: undo counter-based control-flow obfuscation in Android apps, with a proof for every field it rewrites. Native libraries are next.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gyoonus.github.io/deoptfuscator/">
 <meta property="og:image" content="https://gyoonus.github.io/deoptfuscator/og.png">
@@ -261,7 +261,7 @@ footer{border-top:1px solid var(--line)}
     <div class="text">
       <h1>Deoptfuscator</h1>
       <p class="lede">Removes counter-based opaque predicates from Android apps, and proves that each removal keeps the app's behaviour.</p>
-      <p class="soft">A <a href="https://github.com/facebook/redex">Redex</a> pass, a command-line tool and an MCP server for coding agents. Everything is static: no APK is installed or run. Native libraries are next: a <a href="#research">research prototype</a> removes bogus control flow from ARM64 and x86-64 <code>.so</code> files.</p>
+      <p class="soft">A <a href="https://github.com/facebook/redex">Redex</a> pass, a command-line tool and an MCP server for coding agents. Everything is static: no APK is installed or run. Native libraries are next: a <a href="#research">research prototype</a> removes bogus control flow from ARM64 and x86-64 code.</p>
       <div class="cta">
         <a class="btn primary" href="#install">Install</a>
         <a class="btn" href="#agents">Use with agents</a>
@@ -487,7 +487,7 @@ deoptfuscator deobfuscate app.apk --json</pre><button type="button" class="cp" d
       </div>
       <div class="span">
         <h3>Release tarball or source</h3>
-        <p><a href="https://github.com/Gyoonus/deoptfuscator/releases/latest">Linux x86_64 and macOS (Apple silicon)</a> builds of <code>redex-all</code>, or build Redex with the pass at the pinned commit. The first build takes about an hour on 4 cores.</p>
+        <p><a href="https://github.com/Gyoonus/deoptfuscator/releases/latest">Linux x86_64, macOS (Apple silicon) and Windows x86-64</a> builds of <code>redex-all</code> (Windows from v2.3 on), or build Redex with the pass at the pinned commit. The first build takes about an hour on 4 cores.</p>
         <div class="copy"><pre id="i4">scripts/build_redex.sh
 export REDEX=$PWD/build/redex-build/redex-all
 python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy="i4">Copy</button></div>
@@ -661,7 +661,7 @@ python3 deoptfuscator.py app.apk</pre><button type="button" class="cp" data-copy
         <p class="small" style="max-width:36ch">Static deobfuscation of Android apps: bytecode, and native libraries in research. Contact: gyoonus at gmail dot com (Gyoosik Kim).</p>
       </div>
       <div><h3>Project</h3><ul><li><a href="https://github.com/Gyoonus/deoptfuscator">GitHub</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/releases/latest">Releases</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
-      <div><h3>Packages</h3><ul><li><a href="https://pypi.org/project/deoptfuscator/">PyPI</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/pkgs/container/deoptfuscator">Docker image</a></li><li><a href="https://registry.modelcontextprotocol.io/v0/servers?search=deoptfuscator">MCP Registry</a></li></ul></div>
+      <div><h3>Packages</h3><ul><li><a href="https://pypi.org/project/deoptfuscator/">PyPI</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/pkgs/container/deoptfuscator">Docker image</a></li><li><a href="https://registry.modelcontextprotocol.io/v0/servers?search=deoptfuscator">MCP Registry</a></li><li><a href="https://glama.ai/mcp/servers/Gyoonus/deoptfuscator">Glama</a></li></ul></div>
       <div><h3>Read</h3><ul><li><a href="https://ieeexplore.ieee.org/document/9791370">Paper</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/docs/roadmap.md">Roadmap</a></li><li><a href="https://github.com/Gyoonus/deoptfuscator/blob/main/LICENSE">MIT License</a></li></ul></div>
     </div>
     <p class="ack">This research was supported by the Basic Science Research Program through the National Research Foundation of Korea (NRF), funded by the Ministry of Science and ICT (no. 2018R1A2B2004830). The control-flow graphs above are drawn from the test app by <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_cfg.py">scripts/make_cfg.py</a>, and from the cJSON library by <a href="https://github.com/Gyoonus/deoptfuscator/blob/main/scripts/make_cfg_native.py">scripts/make_cfg_native.py</a>.</p>

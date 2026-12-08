@@ -4,3 +4,4 @@ __pycache__/
 dist/
 *.egg-info/
 *_deobfuscated.report.json
+.gradle/

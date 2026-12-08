@@ -9,6 +9,10 @@
 # On macOS, the non-system libraries redex-all loads (Boost, JsonCpp and what
 # they pull in from Homebrew) are copied into lib/ with dylibbundler
 # (`brew install dylibbundler`), so the tarball does not need Homebrew.
+# On Windows (an MSYS2 MINGW64 shell, with zip), it writes
+# deoptfuscator-VERSION-windows-x86_64.zip instead, with bin/redex-all.exe.
+# Redex links it statically there; any MinGW-w64 DLL it still loads is copied
+# next to it, so the zip does not need MSYS2.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,8 +25,13 @@ case "$(uname -s)-$(uname -m)" in
   Linux-aarch64) PLATFORM=linux-arm64 ;;
   Darwin-arm64) PLATFORM=macos-arm64 ;;
   Darwin-x86_64) PLATFORM=macos-x86_64 ;;
+  MINGW64_NT-*-x86_64) PLATFORM=windows-x86_64 ;;
   *) echo "unsupported platform: $(uname -s)-$(uname -m)" >&2; exit 1 ;;
 esac
+EXE=""
+if [ "$PLATFORM" = windows-x86_64 ]; then
+  EXE=.exe
+fi
 
 NAME="deoptfuscator-${VERSION}-${PLATFORM}"
 STAGE="$(mktemp -d)"
@@ -30,9 +39,10 @@ trap 'rm -rf "$STAGE"' EXIT
 DIR="$STAGE/$NAME"
 
 mkdir -p "$DIR/bin" "$OUT"
-cp "$REDEX_ALL" "$DIR/bin/redex-all"
-chmod 755 "$DIR/bin/redex-all"
-strip "$DIR/bin/redex-all" 2>/dev/null || true
+OUT="$(cd "$OUT" && pwd)"
+cp "$REDEX_ALL" "$DIR/bin/redex-all$EXE"
+chmod 755 "$DIR/bin/redex-all$EXE"
+strip "$DIR/bin/redex-all$EXE" 2>/dev/null || true
 cp -r "$ROOT/deoptfuscator.py" "$ROOT/deoptfuscator.keystore" "$ROOT/config" \
   "$ROOT/LICENSE" "$ROOT/README.md" "$DIR/"
 
@@ -111,7 +121,48 @@ build-tools on PATH (apksigner also needs Java), for example:
 Without them, pass --no-sign: the unsigned APK is enough for static analysis.
 EOF
   ;;
+windows-*)
+  # Redex links redex-all.exe statically with MinGW-w64, so this finds no DLL
+  # today. Should one appear, it goes next to redex-all.exe, where Windows
+  # looks for a program's DLLs first.
+  ldd "$DIR/bin/redex-all.exe" | awk '$3 ~ /^\/mingw64\// {print $3}' \
+    | sort -u | while read -r dll; do
+      cp "$dll" "$DIR/bin/"
+    done
+  # Nothing may still load from MSYS2: everything comes from bin/ or Windows.
+  LOADS="$(ldd "$DIR/bin/redex-all.exe")"
+  if grep -E '=> ' <<< "$LOADS" | grep -viE "=> (/c/windows/|$DIR/bin/)"; then
+    echo "error: the DLLs above are not bundled" >&2
+    exit 1
+  fi
+  cat > "$DIR/INSTALL.txt" <<EOF
+Deoptfuscator ${VERSION} for Windows (x86-64)
+
+bin\redex-all.exe was built with MSYS2's MinGW-w64 toolchain (a build Redex
+calls experimental) and needs no other files. Install Python 3.10 or later,
+then run:
+
+  python deoptfuscator.py app.apk     (writes app_deobfuscated.apk)
+
+Signing the output needs zipalign and apksigner from the Android SDK
+build-tools on PATH (apksigner also needs Java). Without them, pass
+--no-sign: the unsigned APK is enough for static analysis.
+
+The deoptfuscator command (pip install deoptfuscator), its MCP server and
+the jadx plugin find redex-all.exe on PATH or where REDEX says. To set REDEX
+for the programs started from now on, jadx-gui from the Start menu included:
+
+  setx REDEX "C:\path\to\\${NAME}\bin\redex-all.exe"
+
+(set REDEX=... instead sets it for the current Command Prompt window only.)
+EOF
+  ;;
 esac
 
-tar -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"
-echo "$OUT/$NAME.tar.gz"
+if [ "$PLATFORM" = windows-x86_64 ]; then
+  (cd "$STAGE" && zip -qr "$OUT/$NAME.zip" "$NAME")
+  echo "$OUT/$NAME.zip"
+else
+  tar -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"
+  echo "$OUT/$NAME.tar.gz"
+fi
