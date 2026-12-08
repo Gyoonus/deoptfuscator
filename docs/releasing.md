@@ -212,10 +212,14 @@ Tested on 2026-12-07 with the jar built from this tree, the real
 
 - jadx-cli 1.5.6 and 1.5.1, on the 2buntu fixture: the plugin removed 146
   counter fields (585 predicates, 1 kept), as in CI, and jadx loaded the
-  copy. With 1.5.6 and `--no-res`, the output went from 18,524 to 6,481
+  copy. With 1.5.6 and `--no-res`, the output went from 15,433 to 6,481
   lines of Java, `JADX WARN` comments from 370 to 36, methods marked "Code
   decompiled incorrectly" from 8 to 1, and the errors jadx reports from 14
-  to 0.
+  to 0. The lines leave out the stack traces jadx writes into the error
+  comments of methods it fails on: without the plugin, a
+  `StackOverflowError` in jadx's region maker added 3,091 lines in this
+  run and 2,068 in a later one (1.5.7). The README and the v2.2 notes
+  first gave 18,524 lines, with them.
 - jadx-gui 1.5.6 (under Xvfb): the class tree shows the APK under its own
   name, and the 2buntu SQLiteOpenHelper's `onCreate` reads as one `execSQL`
   call instead of being wrapped in counter updates and a bogus `switch`.
@@ -239,7 +243,7 @@ attached to the older releases:
 - With jadx 1.5.7, PyPI's `deoptfuscator` 2.2.0 and `redex-all` from the
   v2.2 Linux tarball, on the 2buntu fixture with `--no-res`: 146 counter
   fields removed (585 predicates, 1 kept), and the same output as with
-  1.5.6 above (18,524 → 6,481 lines of Java, `JADX WARN` 370 → 36,
+  1.5.6 above (15,433 → 6,481 lines of Java, `JADX WARN` 370 → 36,
   "Code decompiled incorrectly" 8 → 1, errors 14 → 0).
 
 - TODO: the list pull request. The location id resolves now (above).
