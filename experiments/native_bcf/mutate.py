@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Mutation tests of the rules of the dead-computation fold, of the stack
-slots, of the indirect jumps, of the returns and of the conditional
-selects.
+slots, of the indirect jumps, of the returns, of the conditional selects
+and of the threading of jumps past a flattening dispatcher.
 
 Each mutation removes one rule from src/deopt/native (by editing the source
 text of a module in memory) and runs deobfuscate-so on the folding cases
-(libfold.so), the stack cases (libstack.so), the jump cases (libjumps.so)
-and the select cases (libselect.so). A rule is covered when some keep_*
-branch or select gets patched without it (a fold mutation may also be
+(libfold.so), the stack cases (libstack.so), the jump cases (libjumps.so),
+the select cases (libselect.so) and the flattened cases (libdeflat.so). A
+rule is covered when some keep_* branch or select gets patched without it,
+or a keep_thread_* jump or select threaded (a fold mutation may also be
 caught by a stack case, as the stack cases have branches whose sides
 differ by a store). Three rules are of precision, not of soundness: what
 they take away only makes the prover keep more, so no keep_* branch is
@@ -61,9 +62,15 @@ set, or on any case, and their mutations are expected to patch nothing:
   and are given up (jump-one-pass); it does not decode the code after a
   return that nothing leads to, so it makes no function of it
   (tail-at-angr-function).
+- ARM64, threading: the store of keep_thread_store is not an instruction
+  the walk allows, so the rule against stores is not reached
+  (thread-store; on x86-64 the store is a `mov`, which it allows).
+- Both, threading: a select's rewrite never lands on the bytes it
+  replaces in the cases (the `avoid` range of Threader.thread_select has
+  no mutation: the rewrite would move instruction boundaries on x86-64).
 
 Usage: mutate.py [LIB.so ...]   (default: the libfold.so, libstack.so,
-libjumps.so and libselect.so fixtures)
+libjumps.so, libselect.so and libdeflat.so fixtures)
 """
 
 import os
@@ -74,9 +81,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CASES = os.path.join(ROOT, "tests", "fixtures", "native", "cases")
 LIBS = [os.path.join(CASES, d, f"lib{n}.so")
-        for n in ("fold", "stack", "jumps", "select") for d in ("", "x86_64")]
+        for n in ("fold", "stack", "jumps", "select", "deflat")
+        for d in ("", "x86_64")]
 # Executed in this order: a module takes names from the ones before it.
-MODULES = ("arch", "jumps", "stack", "liveness", "propagate", "paths", "bcf")
+MODULES = ("arch", "jumps", "stack", "liveness", "propagate", "paths", "bcf",
+           "deflat")
 
 # name -> [(module, old source text, new)] or [("attr", class, name, added)]
 MUTATIONS = {
@@ -471,10 +480,10 @@ MUTATIONS = {
     # with the second check on one graph.
     "jump-one-pass": [("bcf",
                        ("        if not graph.resolve(paths.targets, "
-                        "last=last):\n"
+                        "last=last) and not moved:\n"
                         "            graph.settled = not graph.missing\n"),
                        ("        graph.resolve(paths.targets, last=last)\n"
-                        "        if True:\n"
+                        "        if not moved:\n"
                         "            graph.settled = True\n")),
                       ("bcf", "BUILDS = 4\n", "BUILDS = 1\n")],
     # A function symbol that a jump lists taken for a case of its table.
@@ -529,6 +538,51 @@ MUTATIONS = {
                       "                    or graph.returned_into(node)):\n"),
                      ("            if (last.address in patches or node.addr "
                       "not in graph.live):\n"))],
+    # Jumps threaded past a dispatcher (deflat.py): a branch on the way
+    # taken though both sides are feasible; an instruction that is not
+    # known to write registers alone, or a store, skipped; a load that
+    # may fault skipped (from any address, a constant one, one below the
+    # stack pointer or one above the function's start); what the skipped
+    # code writes not checked dead, or the register of a select that
+    # becomes a branch; a jump that an unknown jump may reach threaded.
+    "thread-undecided": [("deflat",
+                          "        if len(live) != 1:\n",
+                          "        if not live:\n")],
+    "thread-impure": [("deflat",
+                       ("                raise _Stop(f\"{i.mnemonic} is not "
+                        "pure\")\n"),
+                       "                pass\n")],
+    "thread-store": [("deflat",
+                      "                raise _Stop(\"store\")\n",
+                      "                pass\n")],
+    "thread-load-any": [("deflat",
+                         ("            if not self._safe_load(s, n, "
+                          "address):\n"),
+                         "            if False:\n")],
+    "thread-load-constant": [("deflat",
+                              ("        if not address.symbolic:\n"
+                               "            return False\n"),
+                              ("        if not address.symbolic:\n"
+                               "            return True\n"))],
+    "thread-load-below-sp": [("deflat",
+                              ("        return top is not None and top[0] == "
+                               "loc[0] and loc[1] >= top[1]\n"),
+                              "        return True\n")],
+    "thread-load-above": [("deflat",
+                           "        if loc is None or loc[1] + n > 0:\n",
+                           "        if loc is None:\n")],
+    "thread-live": [("deflat",
+                     "                    and not self.lv.live(pos, changed)):\n",
+                     "                    ):\n")],
+    "thread-select-live": [("deflat",
+                            ("            found.append(self._walk(st, after, "
+                             "[*guards, c], eff.changes,\n"),
+                            ("            found.append(self._walk(st, after, "
+                             "[*guards, c], frozenset(),\n"))],
+    "thread-unprovable": [("deflat",
+                           ("                    or node.addr not in g.live "
+                            "or g.unprovable(node)\n"),
+                           "                    or node.addr not in g.live\n")],
 }
 
 
@@ -537,6 +591,7 @@ def run_one(name, lib, out):
     from deopt.native import (
         arch,
         bcf,
+        deflat,
         jumps,
         liveness,
         paths,
@@ -546,7 +601,7 @@ def run_one(name, lib, out):
 
     modules = {"arch": arch, "jumps": jumps, "liveness": liveness,
                "stack": stack, "propagate": propagate, "paths": paths,
-               "bcf": bcf}
+               "bcf": bcf, "deflat": deflat}
     srcs = {}
     for m in MUTATIONS[name]:
         if m[0] == "attr":
@@ -575,7 +630,11 @@ def run_one(name, lib, out):
     r = bcf.deobfuscate_so(lib, out)
     keep = sorted({p["function"] for p in r["patched"]
                    if (p["function"] or "").startswith("keep_")})
-    done = sum(1 for p in r["patched"]
+    # A jump of a keep_* function threaded (but those checked by hand in
+    # tests/test_native.py, THREADS).
+    keep += sorted({p["function"] + " (thread)" for p in r["threaded"]
+                    if (p["function"] or "").startswith("keep_thread_")})
+    done = sum(1 for p in r["patched"] + r["threaded"]
                if (p["function"] or "").startswith(("fold_", "opaque_")))
     print(f"{name:24} keep_* patched: {', '.join(keep) or '-'}; "
           f"fold_* and opaque_* patches: {done}", flush=True)

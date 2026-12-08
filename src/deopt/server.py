@@ -48,7 +48,9 @@ Native code: deobfuscate_so(path) takes an ARM64 or x86-64 ELF shared
 library (for an app, unzip lib/arm64-v8a/*.so or lib/x86_64/*.so first)
 and patches the conditional
 branches it proves constant (O-LLVM-style bogus control flow) into
-<name>_deobfuscated.so, for a disassembler or decompiler to read.
+<name>_deobfuscated.so, for a disassembler or decompiler to read; jumps
+into a flattening dispatcher go straight to the block it would pick, where
+that is the same for every input.
 check_block(path, address) says whether a block can run once the branches
 deobfuscate_so proves constant are known, and why not (the branches proven to
 go the other way) or by which path it may.
@@ -125,7 +127,11 @@ def build(workspace=None):
         way for every possible input becomes a jump or nops of the same
         length (`b`/`nop` on ARM64, `jmp`/`nop` on x86-64), as does a
         branch whose two sides differ only in registers nothing reads
-        afterwards; nothing else changes. Writes a new file (the input is not changed) and a JSON
+        afterwards. A direct jump whose target only leads to one place
+        for every input (the dispatcher of flattened code, given the state
+        set before the jump) goes there directly, and a select of the next
+        state at the end of a block becomes a conditional branch and a
+        jump to the two places; nothing else changes. Writes a new file (the input is not changed) and a JSON
         report of every branch. A research prototype; needs the [native]
         extra (angr). Takes minutes for a library of a few thousand
         branches."""

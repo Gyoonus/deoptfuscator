@@ -11,10 +11,12 @@
 #   cases/libpaths.so         the path cases in cases/paths.S
 #   cases/libjumps.so         the indirect jump cases in cases/jumps.S
 #   cases/libselect.so        the conditional select cases in cases/select.S
+#   cases/libdeflat.so        the cases of jumps into a dispatcher in
+#                            cases/deflat.S
 #   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the assembly cases
 #                            in cases/fold_x86_64.S, stack_x86_64.S,
-#                            paths_x86_64.S, jumps_x86_64.S and
-#                            select_x86_64.S)
+#                            paths_x86_64.S, jumps_x86_64.S,
+#                            select_x86_64.S and deflat_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
@@ -120,5 +122,8 @@ done
 "${CC[@]}" -nostdlib "$OUT/cases/select.S" -o "$OUT/cases/libselect.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/select_x86_64.S" \
     -o "$OUT/cases/x86_64/libselect.so"
+"${CC[@]}" -nostdlib "$OUT/cases/deflat.S" -o "$OUT/cases/libdeflat.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/deflat_x86_64.S" \
+    -o "$OUT/cases/x86_64/libdeflat.so"
 ls -l "$OUT"/cjson/*.so "$OUT"/cjson/x86_64/*.so "$OUT"/cases/*.so \
     "$OUT"/cases/x86_64/*.so

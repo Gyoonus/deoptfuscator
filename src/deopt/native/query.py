@@ -257,7 +257,7 @@ def analyse(path, depth=3, log=None):
     """The whole analysis of deobfuscate_so (minutes to hours for a library
     of thousands of branches), without writing a file: what check_block
     starts from."""
-    return _analyse(path, depth, log or (lambda *_: None))
+    return _analyse(path, depth, log or (lambda *_: None), thread=False)
 
 
 def _node_at(front, address):
@@ -360,7 +360,8 @@ def check_block(path, address, depth=3, log=None, analysis=None):
     t0 = time.time()
     if isinstance(address, str):
         address = int(address, 0)
-    front = analysis or _analyse(path, depth, log or (lambda *_: None))
+    front = analysis or _analyse(path, depth, log or (lambda *_: None),
+                                 thread=False)
     depth = front.paths.depth
     graph, arch = front.graph, front.arch
     node = _node_at(front, address)

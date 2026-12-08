@@ -115,6 +115,23 @@ All notable changes to this project are documented here. The format follows
   decoded from those bytes before, and keeps it now, with the 32
   predicates still patched. `cases/jumps.S` and `cases/jumps_x86_64.S`
   have the cases, and `mutate.py` a mutation for each rule.
+- deobfuscate-so threads jumps past a flattening dispatcher
+  (`src/deopt/native/deflat.py`). After the branches are patched, it runs
+  the code at the target of each direct jump from the values the
+  propagation prover has for the jump's block; if each conditional branch
+  on the way has one feasible side (at least one), and the code stores
+  nothing, loads only from the frame above the stack pointer and writes
+  only registers and flags that are dead where it arrives, the jump goes
+  there. A select of the next state at the end of a block becomes a
+  conditional branch and a jump to the two places it leads to. The
+  report lists them (`threaded`). Static only; nothing is threaded
+  where the state is computed from input. `cases/deflat.S` and
+  `cases/deflat_x86_64.S` have flattened functions (state in a register,
+  in a stack slot, selected by a predicate or by a real comparison) and a
+  `keep_*` case for each rule, and `mutate.py` a mutation for each. On a
+  2025 CTF challenge (CPCTF `Fortune_Teller`, x86-64), 8 jumps into the
+  dispatcher are threaded; its select is in a tail two blocks share, which
+  is not handled yet.
 - experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in

@@ -579,24 +579,25 @@ class _Moved(Exception):
         self.moved = moved
 
 
-def _analyse(path, depth, log):
+def _analyse(path, depth, log, thread=True):
     """_prepare, then the rounds that prove branches and selects constant:
     what deobfuscate_so patches. Returns the namespace of _prepare with
     patches (instruction address -> patch), rnd (the rounds run), and the
-    last propagation, step and error counts. Starts again if a round finds
-    a function that moves its return, which the proofs before assumed it
-    did not."""
+    last propagation, step and error counts; and, if thread, the jumps
+    threaded on the patched code (threads, deflat.py). Starts again if a
+    round finds a function that moves its return, which the proofs before
+    assumed it did not."""
     moved = set()
     while True:
         try:
-            return _analyse_once(path, depth, log, moved)
+            return _analyse_once(path, depth, log, moved, thread)
         except _Moved as e:
             moved = e.moved
             log(f"{len(moved)} functions change their return address; "
                 "starting again")
 
 
-def _analyse_once(path, depth, log, moved):
+def _analyse_once(path, depth, log, moved, thread=True):
     from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
@@ -686,19 +687,28 @@ def _analyse_once(path, depth, log, moved):
             break
         graph.update_live()
         paths.forget_unproven()
+    front.threads, front.threader = {}, None
+    if thread:
+        from .deflat import thread_jumps
+        front.threads, front.threader = thread_jumps(
+            proj, arch, graph, prop, lv, patches, tails, graph.function_name)
+        log(f"{len(front.threads)} jumps threaded past the code they "
+            "skip")
     front.patches, front.rnd, front.prop = patches, rnd, prop
     front.psteps, front.perrors = psteps, perrors
     return front
 
 
-def deobfuscate_so(path, output, depth=3, log=None):
+def deobfuscate_so(path, output, depth=3, log=None, thread=True):
     """Patch the constant branches and selects of the ARM64 or x86-64 ELF
-    file at path into output. Returns the report (a dict)."""
+    file at path into output, and, if thread, retarget the jumps whose
+    target only leads to one place (deflat.py). Returns the report (a
+    dict)."""
     from .common import BOTH
 
     log = log or (lambda *_: None)
     t0 = time.time()
-    front = _analyse(path, depth, log)
+    front = _analyse(path, depth, log, thread)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths = front.graph, front.paths
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -747,7 +757,9 @@ def deobfuscate_so(path, output, depth=3, log=None):
 
     with open(path, "rb") as f:
         data = bytearray(f.read())
-    for p in patches.values():
+    # A branch patched into a jump may have been threaded since: its
+    # bytes are those of the thread.
+    for p in [*patches.values(), *front.threads.values()]:
         off = obj.addr_to_offset(p["insn_addr"])
         data[off:off + len(p["bytes"])] = p["bytes"]
     tmp = output + ".tmp"
@@ -759,6 +771,12 @@ def deobfuscate_so(path, output, depth=3, log=None):
     patched = sorted(patches.values(), key=lambda p: p["insn_addr"])
     for p in patched:
         if arch.angr_name == "AARCH64":  # the instruction word, as before
+            p["word"] = f"{int.from_bytes(p['bytes'], 'little'):#010x}"
+        p["bytes"] = p["bytes"].hex()
+        del p["insn_addr"]
+    threaded = sorted(front.threads.values(), key=lambda p: p["insn_addr"])
+    for p in threaded:
+        if arch.angr_name == "AARCH64" and len(p["bytes"]) == 4:
             p["word"] = f"{int.from_bytes(p['bytes'], 'little'):#010x}"
         p["bytes"] = p["bytes"].hex()
         del p["insn_addr"]
@@ -786,6 +804,13 @@ def deobfuscate_so(path, output, depth=3, log=None):
         "kept_reasons": dict(collections.Counter(k["reason"] for k in kept)),
         # The conditional selects (cmov, csel) that were not patched.
         "kept_selects": kept_selects,
+        # Direct jumps retargeted past code that only leads to one place
+        # (deflat.py): from is the old target, to the new one. A branch
+        # in patched that is threaded too has these bytes in the output.
+        # A select of the next state, and the code after it to the end of
+        # its block, replaced by a branch to `to` on its condition and a
+        # jump to `else`.
+        "threaded": threaded,
         # The indirect jumps outside the PLT: where they go inside the
         # file, or null (nothing is proven in the code around them).
         "indirect_jumps": jumps,
@@ -799,10 +824,12 @@ def deobfuscate_so(path, output, depth=3, log=None):
         "rounds": rnd,
         "depth": depth,
         "cfg_builds": builds,
-        "steps": {"paths": pathsteps + paths.steps, "propagation": psteps},
+        "steps": {"paths": pathsteps + paths.steps, "propagation": psteps,
+                  "threading": getattr(front.threader, "steps", 0)},
         # Blocks or paths angr raised an error on; each counts as unknown.
         "errors": {"paths": dict(patherrors + paths.errors),
-                   "propagation": dict(perrors)},
+                   "propagation": dict(perrors),
+                   "threading": dict(getattr(front.threader, "errors", {}))},
         "seconds": round(time.time() - t0, 1),
         "assumptions": assumptions(type(arch)),
     }

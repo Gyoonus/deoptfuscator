@@ -284,8 +284,8 @@ instruction it always is (on ARM64 a `mov`, `add`, `mvn` or `neg`; on
 x86-64 a `mov` or nops). Every other byte stays the same, so addresses do
 not move, and a disassembler that follows the branches no longer reaches
 the junk blocks. The code that computes the predicates stays in place,
-its result unused (TODO: check how Ghidra and IDA show it). The tool does
-not undo flattening itself.
+its result unused (TODO: check how Ghidra and IDA show it). It also
+retargets jumps past a flattening dispatcher, where that is proven (below).
 
 How it proves a branch constant: angr executes the code symbolically, from
 a state that assumes nothing. Registers start unknown, a memory load
@@ -329,8 +329,37 @@ predicate once the other half is patched:
   constant address in the library, or from the object a GOT slot points
   to.
 
+### Flattened code
+
+Control-flow flattening (O-LLVM's `-fla`) puts every block of a function
+behind a dispatcher: a block sets a state variable to the number of the
+next block and jumps to the dispatcher, which compares the state with
+each number and jumps to the block it names. Once the branches are
+patched, the tool threads such jumps
+([deflat.py](src/deopt/native/deflat.py)). For each direct jump it
+executes the code at the target, on the patched code, from the values the
+propagation prover has for the block of the jump. If every conditional
+branch on the way has one feasible side only (and there is at least one),
+and that code stores nothing, loads only from the function's frame and
+writes only registers and flags that nothing reads where it arrives, the
+jump goes there directly. A select of the next state at the end of a
+block (`csel`, `cmovcc`) is threaded for each value of its condition: the
+select and the instructions after it in its block become a conditional
+branch on the select's condition and a jump (`b.cond` and `b`, `jcc` and
+`jmp`), padded with nops. The dispatcher's code stays in place; a
+disassembler then shows each block going to the next one.
+
+Not threaded (TODO): a state kept in a stack slot where the dispatcher
+also stores (as compilers do at `-O0`); a select in a tail that several
+blocks share, which the compiler makes when blocks end alike (the state is
+known there only for each block that jumps in); loads from a constant
+address (the file is analysed at base 0, not where it runs). A state
+computed from input, rather than selected from constants, is a real
+decision and stays.
+
 The report (`lib_deobfuscated.report.json`) lists every branch: how each
-patched branch was proven, and why each kept branch was kept.
+patched branch was proven, and why each kept branch was kept; and each
+threaded jump or select (`threaded`).
 
 The proofs rest on these assumptions, which are repeated in every report:
 
@@ -536,12 +565,14 @@ changing the pass, re-running the script only recompiles the pass.
   through reflection or JNI would see them gone.
 * The output is signed with the debug key in `deoptfuscator.keystore`
   (password `123456`) and is meant for analysis.
-* Native libraries (research prototype): ARM64 and x86-64 ELF only. Only
-  bogus control flow is undone, not control-flow flattening, instruction
-  substitution or string encryption: in a flattened binary the tool
-  patches the predicates (as selects of the next state) but the
-  dispatcher stays (3 CTF binaries with predicates, 105 of their 106
-  predicate selects: [experiments/native_bcf/](experiments/native_bcf/README.md#ctf-challenges)). Values kept on the stack are tracked only
+* Native libraries (research prototype): ARM64 and x86-64 ELF only. Bogus
+  control flow is undone; control-flow flattening only where a jump or a
+  select of the next state is proven to lead to one block (see [Flattened
+  code](#flattened-code)): the dispatcher stays in place. Instruction
+  substitution and string encryption are not undone. In flattened CTF
+  binaries the tool patches the predicates as selects of the next state
+  (3 binaries with predicates, 105 of their 106 predicate selects:
+  [experiments/native_bcf/](experiments/native_bcf/README.md#ctf-challenges)). Values kept on the stack are tracked only
   in the function's own frame, at known offsets, and dropped at calls and
   at a store at an unknown index, so a predicate whose inputs went through
   such a slot stays. On x86-64 more predicates stay than on ARM64 (11.5%

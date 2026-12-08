@@ -447,6 +447,11 @@ class Workspace:
             (f"conditional selects: {report['conditional_selects']}; "
              f"patched {by['always'] + by['never']} that always pick the "
              "same value (now a plain move or a nop)"),
+            (f"threaded: {sum('else' not in t for t in report['threaded'])}"
+             " jumps and "
+             f"{sum('else' in t for t in report['threaded'])} selects of "
+             "the next state now go past code that leads only to one place "
+             "(a flattening dispatcher)"),
             f"kept: {len(report['kept'])} branches, "
             f"{len(report['kept_selects'])} selects",
         ]

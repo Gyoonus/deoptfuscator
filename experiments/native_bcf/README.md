@@ -455,9 +455,13 @@ patched are all in code that the toolchain adds
 flattened functions are not simpler for it (that needs deflattening),
 but the bogus half of every predicate is now a plain move.
 
-Deflattening is the next step for these files. It needs an assumption
-that the tool does not make today: that the dispatcher's state variable
-takes only the values that the blocks assign.
+Deflattening was the next step for these files. It turned out not to
+need an assumption about the state variable (that it takes only the
+values the blocks assign): the propagation prover already carries the
+state a block sets to the block's jump into the dispatcher, so the tool
+now runs the dispatcher from there and threads the jump where every
+branch on the way is decided (`deflat.py`; README, "Flattened code").
+TODO: measure it on these files.
 
 Two changes to the tool came from these binaries, each with its soundness
 cases (`cases/stack.S`, `cases/stack_x86_64.S`) and mutations:
@@ -600,18 +604,17 @@ second round's predicates are not more: not examined why).
 **Flattening.** The ground truth cannot score `bcf-fla`. Every branch
 of the flattened code depends, through the state variable, on a select
 that depends on the obfuscator's globals, so it labels all but one of the
-6,532 branches as the obfuscator's, and the tool, which does not undo
-flattening, removes none of them (0 of 6,531). The number to read is the
+6,532 branches as the obfuscator's, and the tool, which did not undo
+flattening when this was measured, removes none of them (0 of 6,531). The number to read is the
 selects. The predicates of the bogus control flow end in a select of the
 next state, and the tool patched 2,330 of the 2,575 that the ground truth
 labels as the obfuscator's (90.5%); the 1,002 it labels clean (the
 program's own and the flattening's) all stay. Of the 245 that stay, 135
 are `cset`s of `y < 10` (not constant) and 110 are `csel`s, not looked at
 one by one (TODO). This is the same result as on the CTF binaries above:
-what is removed is the bogus half of every predicate, the dispatcher
-stays, and undoing that needs an assumption that the tool does not make
-(the dispatcher's state variable takes only the values the blocks
-assign).
+what is removed is the bogus half of every predicate, and the dispatcher
+stays. The threading of jumps past the dispatcher (`deflat.py`) came
+after this measurement (TODO: measure it on `bcf-fla`).
 
 **Substitution.** `bcf-sub` was the build that needed the path prover to
 start from the propagation prover's values (a predicate whose two halves

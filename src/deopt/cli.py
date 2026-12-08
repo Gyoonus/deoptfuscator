@@ -30,7 +30,9 @@ Android apps and read their code. Nothing is installed or run.
       Native code (ARM64 or x86-64 ELF, research prototype; needs
       deoptfuscator[native]):
       patches the conditional branches it proves constant (O-LLVM-style
-      bogus control flow) into LIB_deobfuscated.so, with a report.
+      bogus control flow) into LIB_deobfuscated.so, with a report, and
+      sends jumps into a flattening dispatcher to the block it picks,
+      where that is the same for every input.
   deoptfuscator check-branch LIB.so ADDRESS [--assume FACT]... [--claim C]
       Is the branch or select at ADDRESS constant: proven, assumed (if the
       facts hold at the start of its block: "x8 = 5", "w9 in 1, 2, 3"),

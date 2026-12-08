@@ -14,6 +14,7 @@ VEX offsets, see Arch.bytes_of) and the flags as Arch.flag_units.
 """
 
 import collections
+import types
 from types import MappingProxyType
 
 # VEX's flag thunk: the flags are computed from an operation and its
@@ -250,6 +251,21 @@ class Arm64(Arch):
 
     def not_taken(self, insn):
         return self.NOP.to_bytes(4, "little")
+
+    def branch_on(self, insn, target, other, room):
+        """Bytes for room bytes from the select insn: a branch to target on
+        the condition the select moves its first operand on (b.cond),
+        then a jump to other, then nops (never run)."""
+        w = int.from_bytes(insn.bytes, "little")
+        off = (target - insn.address) >> 2
+        if room < 8 or not -(1 << 18) <= off < (1 << 18):
+            raise ValueError(f"b.cond from {insn.address:#x} cannot reach "
+                             f"{target:#x}")
+        code = (0x54000000 | (off & 0x7FFFF) << 5
+                | (w >> 12) & 0xF).to_bytes(4, "little")
+        code += self.taken(types.SimpleNamespace(address=insn.address + 4,
+                                                 size=4), other)
+        return code + self.NOP.to_bytes(4, "little") * ((room - 8) // 4)
 
     def select(self, insn):
         """csel, csinc, csinv, csneg and their aliases (cset, csetm, cinc,
@@ -495,6 +511,24 @@ class Amd64(Arch):
 
     def not_taken(self, insn):
         return self.nops(insn.size)
+
+    def branch_on(self, insn, target, other, room):
+        """Bytes for room bytes from the cmov insn: a jcc to target on the
+        cmov's condition, a jmp to other, then nops (never run)."""
+        b = bytes(insn.bytes)
+        cc = b[2 if 0x40 <= b[0] <= 0x4F else 1] - 0x40
+        a = insn.address
+        rel8 = target - (a + 2)
+        if -128 <= rel8 < 128:
+            code = bytes([0x70 + cc, rel8 & 0xFF])
+        else:
+            code = (bytes([0x0F, 0x80 + cc])
+                    + ((target - (a + 6)) & 0xFFFFFFFF).to_bytes(4, "little"))
+        left = room - len(code)
+        if left < 2:
+            raise ValueError(f"no room for a jcc and a jmp at {a:#x}")
+        return code + self.taken(types.SimpleNamespace(
+            address=a + len(code), size=left), other)
 
     REGS64 = ("rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi",
               "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15")

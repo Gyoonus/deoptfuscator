@@ -14,7 +14,10 @@ subdirectories).
   jumps_x86_64.S) have indirect jumps through tables: a branch is proven
   only where every jump that may reach it has its targets listed; and
   calls to functions that change their return address, after which
-  nothing is patched. The
+  nothing is patched. The deflattening cases (deflat.S,
+  deflat_x86_64.S) have jumps into a dispatcher: in the opaque_* ones the
+  values at each jump decide the dispatcher, and the jump goes past it;
+  no jump of a keep_* one is threaded. The
   select cases (select.S, select_x86_64.S) have conditional selects
   (csel, cmov): those with a constant condition become the instruction
   they always are, which is checked against the select with VEX.
@@ -120,6 +123,28 @@ SELECTS = {
         "opaque_select_bcf": ["mov ecx, edx"],
         "opaque_select_paths": ["mov eax, esi"],
     },
+}
+# Jumps threaded past a dispatcher (deflat.S, deflat_x86_64.S): three in
+# each opaque_* function (in opaque_flat_cond, a select and the jump
+# after it are one), none in a keep_thread_* one.
+DEFLAT = {"opaque_flat", "opaque_flat_slot", "opaque_flat_select",
+          "opaque_flat_cond"}
+# Jumps of other keep_* functions that are threaded, checked by hand:
+# their branch depends on the way in, but not on the way of the jump. In
+# keep_stack_two_ways the jump comes from the way that stores 3, and goes
+# to the return of 1; in keep_jump_mid_block from case 0, whose 10 makes
+# the shared tail's x * ~x & 1 zero, and goes to the return of 10.
+THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1}
+# Where the threaded jumps of DEFLAT go (their first instruction).
+_ARM = ["str w0, [x1]", "str w0, [x1, #4]", "ret"]
+_X86 = ["mov dword ptr [rsi], edi", "mov dword ptr [rsi + 4], edi", "ret"]
+TARGETS = {
+    "AArch64": {"opaque_flat": _ARM, "opaque_flat_select": _ARM,
+                "opaque_flat_slot": [*_ARM[:2], "add sp, sp, #0x10"],
+                "opaque_flat_cond": [*_ARM, "ret"]},
+    "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
+               "opaque_flat_slot": [*_X86[:2], "add rsp, 0x18"],
+               "opaque_flat_cond": [*_X86, "ret"]},
 }
 # Selects of keep_* functions that are constant (checked by hand): the
 # halves macro of the path cases selects on x * ~x & 1, which is 0.
@@ -304,10 +329,29 @@ class CasesTest(NativeTestCase):
                              f"{func}: {ps}")
             self.assertEqual([becomes(arch, p) for p in ps],
                              constant.get(func), f"{lib}: {func}: {ps}")
+        threaded = {}
+        for p in report["threaded"]:
+            func = function(int(p["addr"], 16))
+            self.assertEqual(p["function"], func, p)
+            threaded.setdefault(func, []).append(p)
+        for func, ps in threaded.items():
+            if (func or "").startswith("keep_"):
+                self.assertEqual(len(ps), THREADS.get(func, 0),
+                                 f"{lib}: jump threaded in {func}: {ps}")
         # Only the patched instructions changed: a branch to a jump or
         # nops of the same length, a select to what it does when its
-        # condition has the proven value.
+        # condition has the proven value, a threaded jump to a jump to
+        # where it goes now.
         ranges = set()
+        for p in report["threaded"]:
+            addr, code = int(p["addr"], 16), bytes.fromhex(p["bytes"])
+            off = obj.addr_to_offset(addr)
+            ranges |= set(range(off, off + len(code)))
+            insns = disassemble(arch, addr, code)
+            self.assertEqual(insns[0].split()[-1].lstrip("#"), p["to"], p)
+            if "else" in p:  # a select: a branch on its condition, a jump
+                self.assertEqual(insns[1].split()[-1].lstrip("#"),
+                                 p["else"], p)
         for p in report["patched"]:
             addr, code = int(p["addr"], 16), bytes.fromhex(p["bytes"])
             off = obj.addr_to_offset(addr)
@@ -405,6 +449,34 @@ class CasesTest(NativeTestCase):
                 self.assertIn(("not-taken", "paths"),
                               [(p["verdict"], p["by"])
                                for p in patched["opaque_paths_sub_or"]])
+
+    def test_threaded_jumps(self):
+        def first(proj, addr):  # the instruction at addr, as text
+            code = proj.loader.memory.load(int(addr, 16), 16)
+            insn = next(proj.arch.capstone.disasm(code, 0))
+            return f"{insn.mnemonic} {insn.op_str}".strip()
+
+        for arch, sub in ARCHS.items():
+            with self.subTest(arch=arch):
+                _, report = self.check(arch, "libdeflat.so")
+                got = {}
+                for p in report["threaded"]:
+                    got.setdefault(p["function"], []).append(p)
+                self.assertEqual(set(got), DEFLAT)
+                proj = __import__("angr").Project(
+                    os.path.join(FIXTURES, "cases", sub, "libdeflat.so"),
+                    auto_load_libs=False, main_opts={"base_addr": 0})
+                for func in DEFLAT:
+                    # Where each state goes, in the order of the jumps
+                    # (and to, else of a select): 1 to the store after
+                    # the first jump, 2 to the store 4 bytes further, 3
+                    # to the end.
+                    where = []
+                    for p in got[func]:
+                        where += [first(proj, p["to"])]
+                        if "else" in p:
+                            where += [first(proj, p["else"])]
+                    self.assertEqual(where, TARGETS[arch][func], func)
 
     def test_constant_selects(self):
         for arch in ARCHS:

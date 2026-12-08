@@ -27,8 +27,8 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
-| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps and of the selects (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
+| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps, of the selects and of the threading (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
@@ -189,7 +189,15 @@ and kept candidates must have a reason.
   (`cases/jumps.S`, `cases/jumps_x86_64.S`) and for the selects
   (`cases/select.S`, `cases/select_x86_64.S`). A select is patched only
   into the instruction it always is, between registers; the test checks
-  each such patch against the select with VEX. Liveness follows
+  each such patch against the select with VEX. Each rule of the
+  threading (`deflat.py`) needs a case and a mutation too
+  (`cases/deflat.S`, `cases/deflat_x86_64.S`): a jump, or a select of the next state, is
+  retargeted only past code that every input takes the same way (at
+  least one conditional branch decided, each with one feasible side),
+  that stores nothing and loads only from the frame above the stack
+  pointer (not from a constant address: the file is analysed at base 0,
+  not where it runs), and whose register and flag writes are dead at
+  the new target. Liveness follows
   registers byte by byte (VEX offsets) and the x86-64 flags one by one: a
   partial register write
   (`mov cl, 1`) writes only its bytes, and VEX reads a whole register and
