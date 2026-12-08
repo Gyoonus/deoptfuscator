@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v2.3] - 2026-12-08
+
 ### Added
 - Windows (x86-64): releases attach `deoptfuscator-<tag>-windows-x86_64.zip`
   with `redex-all.exe`, built with MSYS2's MinGW-w64 toolchain (a build
@@ -211,7 +213,8 @@ Control-flow Obfuscation Using Android Runtime (ART)", IEEE Access 10 (2022),
 and shown at BlackHat Arsenal USA 2020. Kept at tag `v1`; its Git LFS
 objects are no longer downloadable.
 
-[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.2...HEAD
+[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.3...HEAD
+[v2.3]: https://github.com/Gyoonus/deoptfuscator/compare/v2.2...v2.3
 [v2.2]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1.1...v2.2
 [v2.1.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1...v2.1.1
 [v2.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2...v2.1

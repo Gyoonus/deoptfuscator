@@ -149,9 +149,12 @@ build-tools on PATH (apksigner also needs Java). Without them, pass
 --no-sign: the unsigned APK is enough for static analysis.
 
 The deoptfuscator command (pip install deoptfuscator), its MCP server and
-the jadx plugin find redex-all.exe on PATH or where REDEX says, for example:
+the jadx plugin find redex-all.exe on PATH or where REDEX says. To set REDEX
+for the programs started from now on, jadx-gui from the Start menu included:
 
-  set REDEX=C:\path\to\\${NAME}\bin\redex-all.exe
+  setx REDEX "C:\path\to\\${NAME}\bin\redex-all.exe"
+
+(set REDEX=... instead sets it for the current Command Prompt window only.)
 EOF
   ;;
 esac
