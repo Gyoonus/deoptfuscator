@@ -179,14 +179,30 @@ and kept candidates must have a reason.
   an instruction. For liveness, a jump is a tail call only to such an
   entry or to a PLT stub. Do not use claripy's `identical()` to compare
   expressions: it also holds for distinct symbols of one size (use
-  `common.same()`).
+  `common.same()`). Every solver query has a time limit
+  (`common.SOLVER_TIMEOUT`; mixed boolean-arithmetic can keep Z3 busy
+  for hours), and a query out of time proves nothing: a condition may
+  hold (`may_hold`), the values are not known (`solutions`). Make solvers
+  with `new_solver()`; angr does not ask its own (`LAZY_SOLVES`), as the
+  provers read every successor. Its cases are in `cases/timeout.S` and
+  `cases/timeout_x86_64.S`, with a mutation.
   Do not use capstone's `regs_access()` for liveness: 5.0.7 reports
   `cmp w8, #10` as writing w8 and reading nothing (use
   `Liveness.effects()`, from VEX).
   A shared library or PIE is analysed at address 0: a load on a folded
   side is from the file only at an address the code made from its own
   (`adrp`, `lea rip`), never from an immediate or the propagation's
-  constants (`Liveness.entries()`).
+  constants (`Liveness.entries()`). In the provers such an address
+  (`adrp`, `adr`, `lea rip`, a literal or rip-relative operand, a
+  return address) is the symbol `base` (any page below 2**63) plus its
+  address at 0 (`common.load_base`, lifted without VEX's optimizations,
+  which would fold the constant past the hook), a load reads the file
+  only at `base` plus a constant (`common.rebase`), and a jump goes to
+  `base` plus its target; a constant address is absolute, not in the
+  file. Indirect jumps are found by their instruction
+  (`Arch.is_jump_register`), not by VEX's target, which may be a
+  constant it folded. Its cases are in `cases/base.S` and
+  `cases/base_x86_64.S`, with mutations.
   Each rule of a fold needs a `keep_*` case in `cases/fold.S` (ARM64) or
   `cases/fold_x86_64.S` that fails when the rule is removed, and a mutation
   in `experiments/native_bcf/mutate.py` that shows it. The same holds for
@@ -207,17 +223,32 @@ and kept candidates must have a reason.
   above it, and whose register,
   flag and frame byte writes are dead at the new target. A frame byte is
   dead where every way from there, on the code before any threading,
-  stores it again before it may be read, or returns: escaped frames, loads
-  at unknown offsets, calls (but to a standard C function whose arguments
+  stores it again before it may be read, or returns: escaped frames (but
+  for an escape only by freeing the frame: slots that hold addresses in
+  it dropped as the stack pointer goes back to its start, past the red
+  zone on x86-64), loads at unknown offsets, calls (but to a standard C function whose arguments
   fit in registers), tail calls before the frame is freed and unknown code
   read it; a store counts only if nothing before it in its block may
   leave the block (a division traps), unless the solver shows no
   execution does (a division by 2). A branch put in place of a select
   tests the select's condition, checked with the solver where it is not
-  the select's own place (a tail several blocks share). A pass that
+  the select's own place (a tail several blocks share). An indirect jump
+  listed with one or two targets is rewritten into the instructions
+  before it that are kept, then a jump, or a branch and a jump
+  (`rewrite_indirect`): the branch holds exactly when the jump goes to
+  its target (where the code runs), the stores are the same, every
+  register byte and flag live at a target holds the same value, and
+  nothing dropped stores, leaves the block or may fault. Its cases are in
+  `cases/indirect.S` and `cases/indirect_x86_64.S`, with mutations. A
+  pass that
   threads a jump is followed by another on its output (`PASSES` in
   `bcf.py`): a dispatcher only the entry still falls into then has one
-  state, and its branches are proven. Liveness follows
+  state, and its branches are proven. The propagation passes nothing
+  along an exit whose guard is false for the values at its block's entry
+  (as conditional constant propagation does; the block's exits are looked
+  at again when its entry changes), unless another exit goes to the same
+  place: its cases are in `cases/edges.S` and `cases/edges_x86_64.S`,
+  with mutations. Liveness follows
   registers byte by byte (VEX offsets) and the x86-64 flags one by one: a
   partial register write
   (`mov cl, 1`) writes only its bytes, and VEX reads a whole register and

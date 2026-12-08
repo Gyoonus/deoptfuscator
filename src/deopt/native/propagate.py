@@ -12,7 +12,12 @@ entry to the block any value that mentions one of its symbols is replaced
 by a phi (it would be a copy from an earlier execution). The branch at
 the end of a block is constant if its guard over these expressions is
 valid or unsatisfiable; no path condition is used, so the result holds on
-every path.
+every path. An exit whose guard is false for the values at its block's
+entry passes nothing on, as in conditional constant propagation: a block
+that only such exits enter gets no values (none of its branches is
+proven), and a dispatcher that only one way still enters, with one state,
+does not get the states of the cases that way never reaches. A block runs
+again whenever its entry changes, and its exits are then looked at again.
 
 This proves predicates whose inputs are computed blocks earlier and carried
 through loops that do not change them, which bounded paths cannot reach.
@@ -24,11 +29,17 @@ from angr import claripy
 
 from .arch import arch_of
 from .common import (
+    BASE,
     blank_state,
+    code_address,
     feasible_sides,
+    new_solver,
+    rebase,
     registers,
     same,
     select_condition,
+    solutions,
+    successors,
 )
 from .stack import Frames
 
@@ -81,8 +92,8 @@ class Propagator:
             return v
         key = (v.hash(), v.variables, v.depth)  # as same() compares
         if key not in self.consts:
-            values = claripy.Solver().eval(v, 2)
-            self.consts[key] = values[0] if len(values) == 1 else None
+            vals = solutions(new_solver(), v, 2)  # None: out of time
+            self.consts[key] = vals[0] if vals and len(vals) == 1 else None
         c = self.consts[key]
         return v if c is None else claripy.BVV(c, v.size())
 
@@ -103,8 +114,8 @@ class Propagator:
     def _loads(self):
         """A load_symbol for one execution of a block: a stack slot's
         value, or a symbol; the n-th load of an instruction is
-        ld_<insn>_<n> (ldp loads twice). Constant addresses are recorded in
-        load_address."""
+        ld_<insn>_<n> (ldp loads twice). Constant addresses in the file
+        (common.rebase) are recorded in load_address."""
         counts = {}
 
         def load(s, n, address):
@@ -120,8 +131,9 @@ class Propagator:
                 # into the block changed.
                 for other in ("ld_", "fld_"):
                     self.load_address.pop(f"{other}{ins:x}_{k}", None)
-                if not address.symbolic:
-                    self.load_address[name] = (address.concrete_value, n)
+                here = rebase(self.proj, address)
+                if here is not None and not here.symbolic:
+                    self.load_address[name] = (here.concrete_value, n)
                 return claripy.BVS(name, n * 8, explicit_name=True)
             return self.frames.load(s, n, address, symbol)
         return load
@@ -152,8 +164,8 @@ class Propagator:
         if insns == 0:
             return st
         try:
-            return self.proj.factory.successors(
-                st, num_inst=insns or len(node.instruction_addrs))
+            return successors(self.proj, st,
+                              num_inst=insns or len(node.instruction_addrs))
         except Exception as e:  # noqa: BLE001  angr could not model the code
             self.errors[f"{type(e).__module__}.{type(e).__name__}"] += 1
             return None
@@ -214,12 +226,22 @@ class Propagator:
             return
         entry = f"phi_{start:x}_{lr}"
         t = s.regs.pc
-        if t.symbolic and not t.variables <= {entry}:
+        # (An address made from the code's own is the base plus one.)
+        if t.symbolic and not t.variables <= {entry, BASE}:
             return
         if t.symbolic and same(t, claripy.BVS(entry, t.size(),
                                               explicit_name=True)):
             return
         self.ret_moved.add(start)
+
+    def _callee(self, node, s):
+        """The address of the function that the call ending node, with
+        successor s, goes to; None if not one known."""
+        pc = s.regs.pc
+        insns = node.block.capstone.insns if node.block else ()
+        if insns and self.arch.call_target(insns[-1].insn) is not None:
+            return None if pc.symbolic else pc.concrete_value  # direct
+        return code_address(self.proj, pc)
 
     @property
     def moved_returns(self):
@@ -262,19 +284,28 @@ class Propagator:
             self.frames.reading = n.addr
             succs = self._step(n)
             out = {}
+            # Targets of the block's exits that no execution takes: their
+            # guard is false for the values at its entry, which hold on
+            # every way in. Nothing flows to them along these exits, as in
+            # conditional constant propagation: a dispatcher that only one
+            # way still enters, with one state, does not pass the values
+            # of its other cases on. When the entry changes, the block runs
+            # again and its exits are looked at again.
+            never = set()
             if succs is not None:
                 exits = succs.all_successors
                 for s in exits:
                     if s.history.jumpkind == "Ijk_Ret":
                         self._check_return(n, s)
                     elif s.history.jumpkind == "Ijk_Call":
-                        pc = s.regs.pc
-                        out["call"] = (*self._out(s), None if pc.symbolic
-                                       else pc.concrete_value)
+                        out["call"] = (*self._out(s), self._callee(n, s))
                     elif s.history.jumpkind != "Ijk_Boring":
                         continue
                     elif not s.regs.pc.symbolic:
-                        out[s.regs.pc.concrete_value] = self._out(s)
+                        if s.history.jump_guard.is_false():
+                            never.add(s.regs.pc.concrete_value)
+                        else:
+                            out[s.regs.pc.concrete_value] = self._out(s)
                     elif len(exits) == 1:
                         # An indirect jump: the same values wherever it
                         # goes.
@@ -286,6 +317,10 @@ class Propagator:
                         or (n.addr, m.addr) in g.dead or not m.block):
                     continue
                 if kind == "Ijk_Boring":
+                    # Another exit may go to the same place (a branch to
+                    # the next instruction).
+                    if m.addr in never and m.addr not in out:
+                        continue
                     # Unknown if angr could not run the block.
                     inc, slots, escaped = (out.get(m.addr) or out.get("jump")
                                            or (top, {}, True))

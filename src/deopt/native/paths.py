@@ -29,8 +29,14 @@ from .common import (
     blank_state,
     feasible_sides,
     havoc_values,
+    load_base,
+    may_hold,
+    new_solver,
+    rebase,
     registers,
     select_condition,
+    solutions,
+    successors,
 )
 from .jumps import LIMIT
 
@@ -123,8 +129,8 @@ class PathProver:
         guards = []
         for node, nxt in zip(path, path[1:]):
             self.steps += 1
-            succs = self.proj.factory.successors(
-                st, num_inst=len(node.instruction_addrs))
+            succs = successors(self.proj, st,
+                               num_inst=len(node.instruction_addrs))
             if self._is_call_to(node, nxt):
                 calls = [s for s in succs.all_successors
                          if s.history.jumpkind == "Ijk_Call"]
@@ -136,9 +142,11 @@ class PathProver:
             for s in exits:
                 if s.history.jumpkind != "Ijk_Boring":
                     raise Unknown(f"exit {s.history.jumpkind}")
-            if len(exits) == 1 and exits[0].regs.pc.symbolic:
-                # An indirect jump: on this path it goes to nxt.
-                guards.append(exits[0].regs.pc == nxt.addr)
+            if len(exits) == 1 and self._indirect(node):
+                # An indirect jump: on this path it goes to nxt, where the
+                # code runs.
+                guards.append(exits[0].regs.pc
+                              == load_base(self.proj) + nxt.addr)
                 st = exits[0].copy()
                 st.regs.pc = claripy.BVV(nxt.addr, 64)
                 continue
@@ -155,6 +163,13 @@ class PathProver:
             guards = guards + self.facts(st)
         return st, guards
 
+    def _indirect(self, node):
+        """Whether node ends with an indirect jump."""
+        insns = node.block.capstone.insns if node.block else ()
+        if not insns:
+            return False
+        return self.arch.is_jump_register(insns[-1].insn)
+
     @staticmethod
     def _only(guards, states):
         """Raise Unknown if angr constrained a state beyond the guards."""
@@ -168,8 +183,8 @@ class PathProver:
         """The sides of the last block's branch feasible along path."""
         st, guards = self._walk(path)
         self.steps += 1
-        succs = self.proj.factory.successors(
-            st, num_inst=len(path[-1].instruction_addrs))
+        succs = successors(self.proj, st,
+                           num_inst=len(path[-1].instruction_addrs))
         exits = {}
         for s in succs.all_successors:
             if s.history.jumpkind != "Ijk_Boring":
@@ -190,7 +205,7 @@ class PathProver:
         self.steps += 1
         k = path[-1].instruction_addrs.index(sel.address)
         if k:
-            succs = self.proj.factory.successors(st, num_inst=k)
+            succs = successors(self.proj, st, num_inst=k)
             succs = succs.all_successors
             if (len(succs) != 1 or succs[0].history.jumpkind != "Ijk_Boring"
                     or succs[0].regs.pc.symbolic
@@ -208,15 +223,15 @@ class PathProver:
         """The values e can take under solver's constraints, if there are
         at most LIMIT of them, within span of one another; else None.
         (Listing the values of an expression that nothing bounds would
-        take LIMIT queries to find that out.)"""
-        values = solver.eval(e, 2)
-        if len(values) < 2:
-            return list(values)
-        if solver.satisfiable(extra_constraints=[
-                claripy.UGT(e - values[0] + span, 2 * span)]):
+        take LIMIT queries to find that out.) None too if the solver runs
+        out of time."""
+        values = solutions(solver, e, 2)
+        if values is None or len(values) < 2:
+            return None if values is None else list(values)
+        if may_hold(solver, claripy.UGT(e - values[0] + span, 2 * span)):
             return None
-        values = solver.eval(e, LIMIT + 1)
-        return None if len(values) > LIMIT else list(values)
+        values = solutions(solver, e, LIMIT + 1)
+        return None if values is None or len(values) > LIMIT else list(values)
 
     @staticmethod
     def _value_variables(e):
@@ -241,9 +256,13 @@ class PathProver:
         (jumps.StaticMemory), else a fresh symbol, whose name is added to
         unknown. If the guards so far leave the address few values, all
         in read-only memory, the value is the one at the address it
-        has."""
+        has. Only an address in the file (common.rebase) is read."""
         mem = self.memory
         fresh = claripy.BVS("mem", n * 8)
+        address = rebase(self.proj, address)
+        if address is None:
+            unknown.add(fresh.args[0])
+            return fresh
         if not address.symbolic:
             a = address.concrete_value
             v = mem.constant(a, n)
@@ -253,10 +272,9 @@ class PathProver:
                 return claripy.BVS(f"got_{a:x}", 64, explicit_name=True)
             unknown.add(fresh.args[0])
             return fresh
-        solver = claripy.Solver()
-        solver.add(s.solver.constraints)
+        solver = new_solver(s.solver.constraints)
         addrs = (self._few(solver, address, LIMIT * 8)
-                 if solver.satisfiable() else None)
+                 if may_hold(solver) else None)
         vals = [mem.constant(a, n) for a in addrs or ()]
         if not vals or any(v is None for v in vals):
             unknown.add(fresh.args[0])
@@ -291,25 +309,30 @@ class PathProver:
         st, guards = self._walk(
             path, lambda s, n, a: self._static_load(s, n, a, unknown))
         self.steps += 1
-        succs = self.proj.factory.successors(
-            st, num_inst=len(path[-1].instruction_addrs)).all_successors
+        succs = successors(self.proj, st, num_inst=len(
+            path[-1].instruction_addrs)).all_successors
         if len(succs) != 1 or succs[0].history.jumpkind != "Ijk_Boring":
             raise Unknown("not one jump")
         self._only(guards, succs)
-        solver = claripy.Solver()
-        solver.add(guards)
-        if not solver.satisfiable():
+        solver = new_solver(guards)
+        if not may_hold(solver):
             return frozenset()  # no execution takes this path
         pc = self._static(succs[0].regs.pc)
-        if not pc.symbolic:
-            return frozenset({pc.concrete_value})
         if pc.op == "BVS":
             name = next(iter(pc.variables))
             if not name.startswith("got_"):
                 raise Unknown("jump to an unknown value")
             here = self.memory.pointer(int(name[4:], 16), 8)[1]
             return frozenset(() if here is None else (here,))
-        values = solver.eval(pc, SOME + 1)
+        # Where the jump goes in the file: pc is where the code runs.
+        pc = rebase(self.proj, pc)
+        if pc is None:
+            raise Unknown("jump to an address not in the file")
+        if not pc.symbolic:
+            return frozenset({pc.concrete_value})
+        values = solutions(solver, pc, SOME + 1)
+        if values is None:
+            raise Unknown("the solver ran out of time")
         if len(values) <= SOME:
             return frozenset(values)
         # More than a few: not worth listing if the target is computed

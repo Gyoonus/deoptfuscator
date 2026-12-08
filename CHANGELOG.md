@@ -240,6 +240,105 @@ All notable changes to this project are documented here. The format follows
   jump is threaded: the `cmove`s that pick the next state are hoisted to
   the loop's head, before the dispatcher, whose compares overwrite their
   flags (TODO).
+- The threading takes the frame's bytes as dead past a free of the frame:
+  when the stack pointer goes back to the frame's start (on x86-64, past
+  its red zone, so never there) and slots that hold addresses in the
+  frame are dropped below it, which lets the frame escape, nothing it
+  held before can be read any more (`stack.py`, `below_sp`; the prover
+  still lets it escape). Code flattened at `-O0` by Hikari keeps
+  the address of the state's slot in another slot and stores the state
+  through it, so its return made the frame escape and no jump to it was
+  threaded: on `cases/flat.c` flattened by Hikari for ARM64, from the
+  function's entry, 11 conditional branches before and the source's 2
+  after (131 instructions before, 66 after; 6 jumps threaded, one pass).
+  New cases `opaque_flat_o0_freed` and `keep_thread_slot_dropped`
+  (`deflat.S`) and `keep_thread_slot_red_zone_freed`
+  (`deflat_x86_64.S`), mutations `thread-slot-freed-anywhere` and
+  `thread-slot-freed-red-zone`. `keep_stack_one_way_address` now gets its
+  jump threaded and its compare proven by the second pass on ARM64 too,
+  as on x86-64 (checked by hand: `THREADS` and `LATER_BRANCHES` in
+  `tests/test_native.py`).
+- The propagation prover passes nothing along an exit whose guard is
+  false for the values at its block's entry (`propagate.py`), as
+  conditional constant propagation does: a block that only such exits
+  enter gets no values, and a dispatcher that only one way still enters,
+  with one state, no longer gets the states of the cases that way never
+  reaches. The block runs again when its entry changes, and its exits are
+  looked at again. Flattening at `-O2` keeps the state in a register and
+  the latch jumps back into the dispatcher; once the first pass has
+  threaded the jumps of the cases, the second proves the dispatcher on
+  the way from the entry. On `cases/flat.c` (`build_variants.sh`, below),
+  from the function's entry, conditional branches left after
+  deobfuscate-so: Hikari's flattening at `-O2` 10 → 2 on ARM64 (12 without
+  this) and 9 → 2 on x86-64 (11 without), Arkari's at `-O2` on ARM64
+  9 → 2 (11 without). New cases `cases/edges.S` and
+  `cases/edges_x86_64.S` (`libedges.so`; `test_exits_no_execution_takes`)
+  and mutations `edges-unsure` and `edges-same-target`.
+- Soundness: the provers took a shared library or PIE to run where angr
+  loads it, at address 0. A branch that compares an address the code
+  makes from its own (`adr`, `adrp`, `lea rip`) with a constant was
+  proven, as was the code after a jump to a constant address or after a
+  load from one. Such an address is now the symbol `base` (any page
+  below 2**63) plus its address at 0 (`common.load_base`; the return
+  address of a call too), the file is read only at `base` plus a constant
+  (`common.rebase`), a jump goes to `base` plus its target, and the
+  blocks are lifted without VEX's optimizations, which would put the
+  constant into the instructions that read it. An indirect jump is found
+  by its instruction, as VEX makes a constant of a target computed from
+  constants. New cases `cases/base.S` and `cases/base_x86_64.S`
+  (`libbase.so`, built with a section at a fixed address;
+  `test_load_address`) and mutations `base-zero` and
+  `jump-folded-direct`.
+- `keep_jump_stale_load` (`cases/jumps.S`, `cases/jumps_x86_64.S`): the
+  mutation `load-address-stale` had no case left since the fold stopped
+  reading loads in a file loaded anywhere; the path prover still uses
+  the address of a load to list where a jump goes, and the case's jump
+  is given up without it.
+- deobfuscate-so rewrites an indirect jump that the path prover lists with
+  one or two targets (`deflat.py`, `Threader.rewrite_indirect`): the jump,
+  and as few instructions before it as the room needs, become those of
+  them that are kept, moved up, then a jump, or a conditional branch (on
+  the flags; on ARM64 also `cbz`, `tbz`) and a jump. The solver checks
+  that the branch goes to its target exactly when the jump does, that the
+  stores are the same and that every register byte and flag live at a
+  target holds the same value; nothing dropped stores, leaves the block or
+  may fault. Hikari and Arkari hide a branch this way, with a table and a
+  flag, but their tables are in writable data, which the tool takes as
+  unknown: their jumps are not listed yet (TODO). New cases
+  `cases/indirect.S` and `cases/indirect_x86_64.S` (`libindirect.so`;
+  `test_rewritten_indirect_jumps`) and mutations `ind-any-branch`,
+  `ind-live-ignored`, `ind-stores-ignored` and `ind-drop-faulting`. The
+  last jump of `keep_jump_table_chain` is rewritten into `tbz` and `b` on
+  ARM64, `je` and `jmp` on x86-64, and on x86-64 that of
+  `keep_jump_table_deep` too (checked by hand: `THREADS` in
+  `tests/test_native.py`); their branches are kept. `mutate.py` now counts
+  a jump threaded or rewritten in any `keep_*` function beyond those
+  `THREADS` lists.
+- Every solver query of deobfuscate-so has a time limit (5 s,
+  `common.SOLVER_TIMEOUT`): Pluto's mixed boolean-arithmetic kept Z3 on
+  one query for more than six minutes, and deobfuscate-so on a 21 KB file
+  (`pluto-all.O0.aarch64.so`, below) for more than an hour, when it was
+  stopped. A query out of time proves nothing (`common.may_hold`,
+  `common.solutions`), so the result stays sound but may depend on the
+  machine's speed. angr no longer asks its own solver, which has no limit,
+  whether each successor can run (`LAZY_SOLVES`): the provers read every
+  successor and decide that themselves. New cases `cases/timeout.S` and
+  `cases/timeout_x86_64.S` (`libtimeout.so`; `test_solver_out_of_time`): a
+  branch and a select on whether the product of two arguments is that of
+  two primes, which only factoring shows may hold. Mutation
+  `timeout-proves`.
+- experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
+  function, the steps of the Collatz sequence) with each obfuscation of
+  O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with
+  all of a family's at once, at `-O0` and `-O2`, for ARM64 and x86-64
+  (88 files); experiments/native_bcf/variants.py runs deobfuscate-so on
+  each and counts, from the function's entry, the conditional branches
+  and indirect jumps left (results in experiments/native_bcf/README.md).
+- The mutation `stack-call-keeps` changes the code where it now is
+  (`Frames.after_call` in `stack.py`, since the assumption on standard C
+  functions moved it there); it named code that was no longer in
+  `propagate.py`, so `mutate.py` stopped there. `keep_stack_call` catches
+  it on both instruction sets.
 - experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in

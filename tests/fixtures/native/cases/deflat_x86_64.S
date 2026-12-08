@@ -609,6 +609,35 @@ func keep_thread_slot_escaped
         ret
 endfunc keep_thread_slot_escaped
 
+// Case 1 frees the frame at once: the slot at [rsp], 152 bytes below the
+// frame's start, holds the address of the slot the dispatcher stores
+// ([rsp + 132]) and is dropped below the red zone, which lets the address
+// out. The red zone keeps the 128 bytes below the stack pointer, so the
+// frame is not freed: case 1 reads the slot through the same address kept
+// in [rsp + 120], 32 bytes below the frame's start.
+func keep_thread_slot_red_zone_freed
+        sub     rsp, 152
+        lea     rax, [rsp + 132]
+        mov     qword ptr [rsp], rax
+        mov     qword ptr [rsp + 120], rax
+        test    edx, edx
+        je      2f
+        mov     dword ptr [rsp + 140], 1
+        jmp     1f
+2:      mov     dword ptr [rsp + 140], 2
+1:      mov     r11d, dword ptr [rsp + 140]
+        mov     dword ptr [rsp + 132], r11d
+        cmp     r11d, 1
+        je      7f
+        mov     dword ptr [rsi], edi
+        add     rsp, 152
+        ret
+7:      add     rsp, 152
+        mov     rax, qword ptr [rsp - 32]
+        mov     eax, dword ptr [rax]
+        ret
+endfunc keep_thread_slot_red_zone_freed
+
 // Case 1 calls a function that may take arguments on the stack, where
 // the slots are.
 func keep_thread_slot_call

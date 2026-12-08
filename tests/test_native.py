@@ -18,7 +18,17 @@ subdirectories).
   deflat_x86_64.S) have jumps into a dispatcher: in the opaque_* ones the
   values at each jump decide the dispatcher, and the jump goes past it
   (also at -O0, where the dispatcher stores into the frame); no jump of
-  a keep_* one is threaded. The
+  a keep_* one is threaded. The edge cases (edges.S, edges_x86_64.S)
+  have a block that only a branch never taken enters: the opaque_* one
+  must be patched by the propagation, which passes nothing along such a
+  branch. The indirect cases (indirect.S, indirect_x86_64.S) have jumps
+  through tables in read-only memory with one or two targets: those of
+  the opaque_* functions become a jump, or a branch and a jump, after
+  the instructions before them that are kept; no keep_* one is
+  rewritten. The load address cases (base.S, base_x86_64.S) compare an
+  address made from the code's own with a constant, and jump to or load
+  from a constant address: no branch there is proven, as the file is not
+  loaded at 0 where it runs. The
   select cases (select.S, select_x86_64.S) have conditional selects
   (csel, cmov): those with a constant condition become the instruction
   they always are, which is checked against the select with VEX. The
@@ -81,8 +91,9 @@ STACK = {"AArch64": _STACK, "x86-64": _STACK | {"opaque_stack_red_zone"}}
 # keep_jump_table_deep by itself on x86-64).
 GIVEN_UP = {
     "AArch64": {"keep_jump_table_writable", "keep_jump_into_block",
-                "keep_jump_table_deep"},
-    "x86-64": {"keep_jump_table_writable", "keep_jump_into_block"},
+                "keep_jump_table_deep", "keep_jump_stale_load"},
+    "x86-64": {"keep_jump_table_writable", "keep_jump_into_block",
+               "keep_jump_stale_load"},
 }
 # Functions that change their return address (jumps.S, jumps_x86_64.S),
 # and on x86-64 the one that jumps to one; their PLT stubs have the same
@@ -135,11 +146,12 @@ SELECTS = {
 # after it are one; in opaque_flat_entry, one in the second pass), none
 # in a keep_thread_* one. opaque_flat_red_zone stores into the red zone,
 # which ARM64 does not have; opaque_flat_o0_div divides, which does not
-# trap on ARM64.
+# trap on ARM64. opaque_flat_o0_freed frees a frame that holds its own
+# address, which on x86-64 the red zone would keep.
 _DEFLAT = {"opaque_flat", "opaque_flat_entry", "opaque_flat_slot",
            "opaque_flat_select", "opaque_flat_cond", "opaque_flat_tail",
            "opaque_flat_o0"}
-DEFLAT = {"AArch64": _DEFLAT,
+DEFLAT = {"AArch64": _DEFLAT | {"opaque_flat_o0_freed"},
           "x86-64": _DEFLAT | {"opaque_flat_red_zone", "opaque_flat_o0_div"}}
 # Jumps of other keep_* functions that are threaded, checked by hand:
 # their branch depends on the way in, but not on the way of the jump. In
@@ -150,16 +162,37 @@ DEFLAT = {"AArch64": _DEFLAT,
 # pointer down skip the store of 3 into the slot, which is then above the
 # stack pointer, and its load, to the return of 1 (the slot's bytes are
 # dead there); the way that moves it up, past the slot, is not threaded.
-# On x86-64, keep_stack_one_way_address's jump comes from the way where
-# the pointer in the frame is the slot's own address, so the slot holds 5
-# at the compare, and goes to the return of 2: the two stores it skips
-# are of immediates, into the frame at known offsets. On ARM64 the
-# stores are of registers, and the jump is not threaded (not looked at
-# why).
+# keep_stack_one_way_address's jump comes from the way where the pointer
+# in the frame is the slot's own address, so the slot holds 5 at the
+# compare, and goes to the return of 2: the slot's bytes are dead there.
+# (The return frees the frame with its own address in a slot; on ARM64,
+# which has no red zone, the slot is dropped and the address let out,
+# into memory below the stack pointer: stack.py, below_sp.)
 _THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1,
-            "keep_stack_sp_late_way": 2}
+            "keep_stack_sp_late_way": 2, "keep_stack_one_way_address": 1,
+            "keep_jump_table_chain": 1}
+# The last jump of keep_jump_table_chain goes to entry 0 or 1 of its
+# table by bit 0 of the second argument. On ARM64 it becomes tbz w1, #0 to
+# .Lxc0 and b to .Lxc1, after the mov w8, #1 that both read (x10 is dead at
+# both). On x86-64 the and r9d, 1 before it leaves ZF set for entry 0: the
+# add r10, rax, mov r8d, 1 and jmp r10 become mov r8d, 1, je .Lxc0 and jmp
+# .Lxc1 (r10 and the flags are written again at both before any read).
+# The same holds for the last jump of keep_jump_table_deep on x86-64 (je
+# .Ldd0, jmp .Ldd1); on ARM64 it is left. The branches the cases keep are
+# not touched.
 THREADS = {"AArch64": _THREADS,
-           "x86-64": {**_THREADS, "keep_stack_one_way_address": 1}}
+           "x86-64": {**_THREADS, "keep_jump_table_deep": 1}}
+# The jumps of the indirect cases that are rewritten: the instructions
+# the new code ends with (on x86-64 nops may follow).
+INDIRECT = {
+    "AArch64": {"opaque_ind_cset": ["mov w8, wzr", "b.eq #0x103f8",
+                                    "b #0x10400"],
+                "opaque_ind_bit": ["tbnz w0, #0, #0x10424", "b #0x1042c"],
+                "opaque_ind_one": ["b #0x10454"]},
+    "x86-64": {"opaque_ind_cset": ["mov r8d, 0", "je 0x13ff", "jmp 0x1404"],
+               "opaque_ind_bit": ["jne 0x142a", "jmp 0x1430"],
+               "opaque_ind_one": ["jmp 0x145c"]},
+}
 # Where the threaded jumps of DEFLAT go (their first instruction).
 _ARM = ["str w0, [x1]", "str w0, [x1, #4]", "ret"]
 _X86 = ["mov dword ptr [rsi], edi", "mov dword ptr [rsi + 4], edi", "ret"]
@@ -169,7 +202,8 @@ TARGETS = {
                 "opaque_flat_slot": [*_ARM[:2], "add sp, sp, #0x10"],
                 "opaque_flat_cond": [*_ARM, "ret"],
                 "opaque_flat_tail": [*_ARM[:2], "ret", "ret", _ARM[0]],
-                "opaque_flat_o0": [*_ARM[:2], "mov w0, wzr"]},
+                "opaque_flat_o0": [*_ARM[:2], "mov w0, wzr"],
+                "opaque_flat_o0_freed": [*_ARM[:2], "mov w0, wzr"]},
     "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
                "opaque_flat_entry": [_X86[1], "xor eax, eax", _X86[0]],
                "opaque_flat_o0_div": [_X86[0], "mov eax, edi",
@@ -184,13 +218,14 @@ TARGETS = {
 # a jump of the first pass goes past them, from the way where the compare
 # is decided, so the code that still reaches them comes only from the
 # other way, where it is decided too. keep_stack_two_ways' compare of 3
-# is then reached only where the slot holds 4; on x86-64,
+# is then reached only where the slot holds 4;
 # keep_stack_one_way_address's, only where the pointer in the slot is the
 # argument or what the call left there, not the frame's address, so the
 # store through it leaves 3 in the slot. The behaviour is the original's:
 # the first branch of the function decides what the compare did.
 LATER_BRANCHES = {
-    "AArch64": {"keep_stack_two_ways": ["b #0x11028"]},
+    "AArch64": {"keep_stack_one_way_address": ["nop"],
+                "keep_stack_two_ways": ["b #0x11028"]},
     "x86-64": {"keep_stack_one_way_address": ["nop"],
                "keep_stack_two_ways": ["jmp 0x1fbb"]},
 }
@@ -424,7 +459,7 @@ class CasesTest(NativeTestCase):
             for p in later:
                 a = int(p["addr"], 16)
                 self.assertTrue(any(
-                    t["pass"] < p["pass"]
+                    t["pass"] < p["pass"] and "from" in t
                     and int(t["from"], 16) <= a < int(t["to"], 16)
                     for t in threaded.get(func, [])),
                     f"{lib}: {func}: no earlier jump past {p}")
@@ -442,6 +477,15 @@ class CasesTest(NativeTestCase):
             off = obj.addr_to_offset(addr)
             ranges |= set(range(off, off + len(code)))
             insns = disassemble(arch, addr, code)
+            if p.get("kind") == "indirect":
+                # The kept instructions, then a branch to "to" and a jump
+                # to "else", or a jump to "to"; then nops.
+                real = [i for i in insns if i.partition(" ")[0] != "nop"]
+                ends = [p["to"]] + ([p["else"]] if p.get("else") else [])
+                self.assertEqual([i.split()[-1].lstrip("#")
+                                  for i in real[-len(ends):]], ends, p)
+                self.assertTrue(real[-1].startswith(("b ", "jmp ")), p)
+                continue
             then = {int(q["addr"], 16): q for q in p.get("then", [])}
             for q in then.values():  # patched by a later pass
                 self.assertEqual(q["kind"], "branch", p)
@@ -522,8 +566,9 @@ class CasesTest(NativeTestCase):
                     jumps.setdefault(j["function"], []).append(j["targets"])
                 # Listed: the three cases, both entries of each jump of
                 # the chain, no target in this file for the pointer of
-                # the GOT. Given up: the table that can change, and the
-                # chain that needs the CFG built too many times.
+                # the GOT. Given up: the table that can change, the chain
+                # that needs the CFG built too many times, and the offset
+                # loaded from an argument on one way in.
                 for func in ("keep_jump_table_split", "keep_jump_mid_block",
                              "opaque_in_jump_case"):
                     self.assertEqual([len(t) for t in jumps[func]], [3])
@@ -553,6 +598,60 @@ class CasesTest(NativeTestCase):
                 self.assertIn(("not-taken", "paths"),
                               [(p["verdict"], p["by"])
                                for p in patched["opaque_paths_sub_or"]])
+
+    def test_exits_no_execution_takes(self):
+        # The opaque_* branch is proven by the propagation alone, in the
+        # first pass: nothing is threaded (a store keeps every jump where
+        # it is).
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched, report = self.check(arch, "libedges.so")
+                self.assertEqual({f for f in patched
+                                  if not f.startswith("keep_")},
+                                 {"opaque_edges_loop"})
+                self.assertEqual([(p["verdict"], p["by"], p["pass"])
+                                  for p in patched["opaque_edges_loop"]],
+                                 [("not-taken", "propagation", 1)])
+                self.assertEqual(report["threaded"], [])
+
+    def test_rewritten_indirect_jumps(self):
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched, report = self.check(arch, "libindirect.so")
+                self.assertEqual(patched, {})
+                got = {}
+                for p in report["threaded"]:
+                    self.assertEqual(p["kind"], "indirect", p)
+                    code = disassemble(arch, int(p["addr"], 16),
+                                       bytes.fromhex(p["bytes"]))
+                    got[p["function"]] = [
+                        i for i in code if i.partition(" ")[0] != "nop"]
+                self.assertEqual(got, INDIRECT[arch])
+
+    def test_load_address(self):
+        # check() fails on any patch or threaded jump of a keep_* case.
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched, report = self.check(arch, "libbase.so")
+                self.assertEqual(patched, {})
+                self.assertEqual(report["threaded"], [])
+                self.assertEqual(
+                    {j["function"]: j["targets"]
+                     for j in report["indirect_jumps"]},
+                    {"keep_addr_jump": None, "keep_addr_load": None})
+
+    def test_solver_out_of_time(self):
+        # Each branch and select is decided only by factoring a product of
+        # two primes, which the solver does not do in its time: a query
+        # out of time proves nothing (common.SOLVER_TIMEOUT).
+        for arch in ARCHS:
+            with self.subTest(arch=arch):
+                patched, report = self.check(arch, "libtimeout.so")
+                self.assertEqual(patched, {})
+                self.assertEqual(
+                    {k["function"] for k in [*report["kept"],
+                                             *report["kept_selects"]]},
+                    {"keep_timeout_branch", "keep_timeout_select"})
 
     def test_threaded_jumps(self):
         def first(proj, addr):  # the instruction at addr, as text

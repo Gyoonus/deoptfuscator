@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """Mutation tests of the rules of the dead-computation fold, of the stack
 slots, of the indirect jumps, of the returns, of the conditional selects,
-of the threading of jumps past a flattening dispatcher and of the
-assumption on standard C functions.
+of the threading of jumps past a flattening dispatcher, of the rewrite of
+an indirect jump with one or two targets, of the exits the propagation
+leaves out (no execution takes them), of where a file loaded anywhere
+runs, and of the assumption on standard C functions.
 
 Each mutation removes one rule from src/deopt/native (by editing the source
 text of a module in memory) and runs deobfuscate-so on the folding cases
 (libfold.so), the stack cases (libstack.so), the jump cases (libjumps.so),
-the select cases (libselect.so), the flattened cases (libdeflat.so) and,
+the select cases (libselect.so), the flattened cases (libdeflat.so), the
+cases of exits no execution takes (libedges.so), the indirect jumps to
+rewrite (libindirect.so), the load address cases (libbase.so) and,
 with the assumption on standard C functions (libc_pointers), its cases
 (libassume.so). A rule is covered when some keep_* branch or select gets
-patched without it, or a keep_thread_* jump or select threaded (a fold
+patched without it, or a jump or select of a keep_* function threaded
+or rewritten beyond those tests/test_native.py checks by hand (a fold
 mutation may also be caught by a stack case, as the stack cases have
 branches whose sides differ by a store; libc-keep-derived patches
 keep_libc_pointer_slot the right way, as p does point to x there, and is
@@ -71,8 +76,9 @@ expected to patch nothing:
   and are given up (jump-one-pass); it does not decode the code after a
   return that nothing leads to, so it makes no function of it
   (tail-at-angr-function).
-- ARM64, threading: no red zone (red-zone, red-zone-edge: the cases are
-  in deflat_x86_64.S and stack_x86_64.S).
+- ARM64, threading: no red zone (red-zone, red-zone-edge,
+  thread-slot-freed-red-zone: the cases are in deflat_x86_64.S and
+  stack_x86_64.S).
 - Both, threading: the bytes a walk stores are in its own function's
   frame (_walk_store), and the search of slots_dead does not leave the
   function, so it never meets a second frame (the single base, the
@@ -91,7 +97,8 @@ expected to patch nothing:
   boundaries on x86-64).
 
 Usage: mutate.py [LIB.so ...]   (default: the libfold.so, libstack.so,
-libjumps.so, libselect.so, libdeflat.so and libassume.so fixtures)
+libjumps.so, libselect.so, libdeflat.so, libedges.so, libindirect.so,
+libbase.so and libassume.so fixtures)
 """
 
 import os
@@ -102,13 +109,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CASES = os.path.join(ROOT, "tests", "fixtures", "native", "cases")
 LIBS = [os.path.join(CASES, d, f"lib{n}.so")
-        for n in ("fold", "stack", "jumps", "select", "deflat", "assume")
+        for n in ("fold", "stack", "jumps", "select", "deflat", "edges",
+                  "indirect", "base", "timeout", "assume")
         for d in ("", "x86_64")]
 # Run with the assumption on standard C functions (libc_pointers).
 ASSUME = "libassume.so"
 # Executed in this order: a module takes names from the ones before it.
-MODULES = ("libc", "arch", "jumps", "stack", "liveness", "propagate", "paths",
-           "bcf", "deflat")
+MODULES = ("libc", "arch", "common", "jumps", "stack", "liveness",
+           "propagate", "paths", "bcf", "deflat")
 
 # name -> [(module, old source text, new)] or [("attr", class, name, added)]
 MUTATIONS = {
@@ -279,12 +287,11 @@ MUTATIONS = {
          '    prototype_base = frozenset({"rsp", "d", "fs"})')],
     # Stack slots (stack.py). Slots kept across a call; below the stack
     # pointer; at a store at an unknown offset in the frame.
-    "stack-call-keeps": [("propagate",
-                          ("                               or self.frames."
-                           "call_escapes(vals, slots))\n"
-                           "                    slots = {}\n"),
-                          ("                               or self.frames."
-                           "call_escapes(vals, slots))\n"))],
+    "stack-call-keeps": [("stack",
+                          ("            return self.call_escapes(values, "
+                           "slots), {}, False, False\n"),
+                          ("            return self.call_escapes(values, "
+                           "slots), slots, False, False\n"))],
     "stack-below-sp": [("stack",
                         ("        if s.globals[\"escaped\"] or not "
                          "s.globals[\"slots\"]:\n            return\n"
@@ -478,8 +485,10 @@ MUTATIONS = {
                                  ("        if bound is None or bound[0] != "
                                   "old[0]:\n"),
                                  "        if bound is None:\n")],
-    # The fold. A load symbol's address kept from an earlier way into its
-    # block; a jump to any function angr makes taken for a tail call.
+    # A load symbol's address kept from an earlier way into its block (the
+    # path prover then lists a jump with the target that address gives:
+    # keep_jump_stale_load); a jump to any function angr makes taken for a
+    # tail call (the fold).
     "load-address-stale": [("propagate",
                             ("                for other in (\"ld_\", "
                              "\"fld_\"):\n"
@@ -667,9 +676,9 @@ MUTATIONS = {
     # the replaced tail writes not counted, a load in it that may fault
     # skipped.
     "thread-tail-flags": [("deflat",
-                           ("        if (len(taken) != 1 or solver.satisfiable("
-                            "\n                extra_constraints=[taken[0] != "
-                            "cond[0]])):\n"),
+                           ("        if (len(taken) != 1\n"
+                            "                or may_hold(new_solver(guards), "
+                            "taken[0] != cond[0])):\n"),
                            "        if len(taken) != 1:\n")],
     "thread-tail-live": [("deflat",
                           "        changed = changes | eff.changes\n",
@@ -717,6 +726,27 @@ MUTATIONS = {
     "thread-slot-tail": [("deflat",
                           "                        if sp != (base, 0):\n",
                           "                        if False:\n")],
+    # An escape at a drop of slots taken for a free of the frame, with the
+    # frame still there (keep_thread_slot_dropped), or with its bytes in
+    # the red zone (keep_thread_slot_red_zone_freed).
+    "thread-slot-freed-anywhere": [("stack",
+                                    ("        if (s.globals[\"escaped\"] and "
+                                     "loc is not None\n"
+                                     "                and loc[1] >= "
+                                     "self.red_zone):\n"),
+                                    "        if s.globals[\"escaped\"]:\n")],
+    "thread-slot-freed-red-zone": [("stack",
+                                    ("                and loc[1] >= "
+                                     "self.red_zone):\n"),
+                                    "                and loc[1] >= 0):\n")],
+    # An exit is left out of the propagation only where its guard is false
+    # (keep_edges_late), and its target is still entered by another exit
+    # that goes there (keep_edges_same_target).
+    "edges-unsure": [("propagate", "if s.history.jump_guard.is_false():",
+                      "if not s.history.jump_guard.is_true():")],
+    "edges-same-target": [("propagate",
+                           "if m.addr in never and m.addr not in out:",
+                           "if m.addr in never:")],
     "thread-slot-edges": [("deflat",
                            ("                elif kind not in (\"Ijk_Call\", "
                             "\"Ijk_Ret\"):\n"),
@@ -774,11 +804,65 @@ MUTATIONS = {
                            ("                    or node.addr not in g.live "
                             "or g.unprovable(node)\n"),
                            "                    or node.addr not in g.live\n")],
+    # The rewrite of an indirect jump (libindirect.so): a branch whose
+    # condition is not the jump's choice (keep_thread_ind_cond), a unit
+    # live where the jump goes left with another value
+    # (keep_thread_ind_live), other stores (keep_thread_ind_store), a load
+    # that may fault dropped (keep_thread_ind_fault).
+    "ind-any-branch": [("deflat",
+                        "                if self._equivalent(solver, g, c):\n",
+                        "                if True:\n"),
+                       ("deflat",
+                        ("            if not self._equivalent(solver, "
+                         "guard.get(t, claripy.false()), c):\n"),
+                        "            if False:\n")],
+    "ind-live-ignored": [("deflat",
+                          "            if units and lv.live(t, frozenset(units)):\n",
+                          "            if False:\n")],
+    "ind-stores-ignored": [("deflat",
+                            ("            a, b = old.globals[\"stores\"], "
+                             "s.globals[\"stores\"]\n"),
+                            "            a, b = (), ()\n")],
+    "ind-drop-faulting": [("deflat", "        drop -= unsafe\n", "")],
+    # A file loaded anywhere taken to be at 0, where angr loads it
+    # (libbase.so): an address made from the code's own compared with a
+    # constant (keep_addr_cmp), a jump to a constant (keep_addr_jump), a
+    # load from one (keep_addr_load).
+    "base-zero": [("common",
+                   ("        if getattr(proj.loader.main_object, \"pic\", "
+                    "True):\n"),
+                   "        if False:\n")],
+    # Indirect jumps found by VEX's target alone: one to a constant it
+    # folds is taken for a direct jump (keep_addr_jump).
+    "jump-folded-direct": [("jumps",
+                            ("        if (isinstance(vex.next, "
+                             "pyvex.expr.Const)\n"
+                             "                and not (insns and "
+                             "arch.is_jump_register(insns[-1].insn))):\n"),
+                            ("        if isinstance(vex.next, "
+                             "pyvex.expr.Const):\n"))],
+    # A solver query out of time taken to be unsatisfiable: a side that
+    # only factoring shows may run is taken never to
+    # (keep_timeout_branch, keep_timeout_select).
+    "timeout-proves": [("common",
+                        ("    except claripy.errors."
+                         "ClaripySolverInterruptError:\n"
+                         "        return True\n"),
+                        ("    except claripy.errors."
+                         "ClaripySolverInterruptError:\n"
+                         "        return False\n"))],
 }
 
 
 # keep_* functions with a branch that a pass after the first proves.
 LATER = {"keep_stack_two_ways", "keep_stack_one_way_address"}
+# Jumps of keep_* functions threaded or rewritten, checked by hand
+# (tests/test_native.py, THREADS).
+_THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1,
+            "keep_stack_sp_late_way": 2, "keep_stack_one_way_address": 1,
+            "keep_jump_table_chain": 1}
+THREADS = {"AArch64": _THREADS,
+           "x86-64": {**_THREADS, "keep_jump_table_deep": 1}}
 
 
 def run_one(name, lib, out):
@@ -786,6 +870,7 @@ def run_one(name, lib, out):
     from deopt.native import (
         arch,
         bcf,
+        common,
         deflat,
         jumps,
         libc,
@@ -795,7 +880,7 @@ def run_one(name, lib, out):
         stack,
     )
 
-    modules = {"libc": libc, "arch": arch, "jumps": jumps,
+    modules = {"libc": libc, "arch": arch, "common": common, "jumps": jumps,
                "liveness": liveness,
                "stack": stack, "propagate": propagate, "paths": paths,
                "bcf": bcf, "deflat": deflat}
@@ -833,10 +918,14 @@ def run_one(name, lib, out):
                    if (p["function"] or "").startswith("keep_")
                    and not (p["function"] in LATER and p["pass"] > 1
                             and p["kind"] == "branch")})
-    # A jump of a keep_* function threaded (but those checked by hand in
-    # tests/test_native.py, THREADS).
-    keep += sorted({p["function"] + " (thread)" for p in r["threaded"]
-                    if (p["function"] or "").startswith("keep_thread_")})
+    # Jumps of a keep_* function threaded or rewritten beyond those checked
+    # by hand in tests/test_native.py (THREADS).
+    threads = {}
+    for p in r["threaded"]:
+        if (p["function"] or "").startswith("keep_"):
+            threads[p["function"]] = threads.get(p["function"], 0) + 1
+    keep += sorted(f"{f} (thread)" for f, n in threads.items()
+                   if n > THREADS[r["arch"]].get(f, 0))
     done = sum(1 for p in r["patched"] + r["threaded"]
                if (p["function"] or "").startswith(("fold_", "opaque_")))
     print(f"{name:24} keep_* patched: {', '.join(keep) or '-'}; "

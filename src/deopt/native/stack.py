@@ -306,6 +306,20 @@ class Frames:
         self._kill(s, [k for k in s.globals["slots"]
                        if top is None or k[0] != top[0]
                        or k[1] < top[1] - self.red_zone])
+        # With the stack pointer back at the frame's start (and, on
+        # x86-64, past its red zone), the frame is freed: every byte of it
+        # is below the stack pointer, where it may change at any time, so
+        # nothing can be read from it any more that its stores before
+        # decided. An escape here, at the drop of slots that held
+        # addresses in the frame (escaped was false before: the return
+        # above), then lets out nothing. The prover still lets the frame
+        # escape (a load from there may return the address); the
+        # threading's liveness of frame bytes need not (deflat.py,
+        # _summarize).
+        loc = self._locate(s.regs.sp)
+        if (s.globals["escaped"] and loc is not None
+                and loc[1] >= self.red_zone):
+            s.globals["freed"] = True
 
     def cover(self, name, value):
         """Raise the bound of the merged stack pointer `name` so that it

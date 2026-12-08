@@ -60,7 +60,11 @@ runs on the code before any threading, with the propagation's values at
 each block: a threaded jump only skips stores whose bytes are dead, so
 a byte dead before the threading stays dead after it. A byte is taken
 as read where the frame may have escaped (any code may then read it),
-by a load at an offset not known, by a call (it may read its stack
+but for an escape only by freeing the frame: slots that hold addresses
+in the frame dropped as the stack pointer goes back to the frame's
+start (on x86-64, past its red zone, so never there), after which every
+byte of the frame is below the stack pointer and may change at any
+time (stack.py, below_sp); by a load at an offset not known, by a call (it may read its stack
 arguments, in the caller's frame) unless the callee is a standard C
 function whose arguments all fit in registers (libc.py), by a jump to a
 function's start while the frame is still there, and by code the graph
@@ -70,6 +74,26 @@ block only if no instruction before it may leave the block: one with an
 exit in VEX (a division traps when its divisor is 0) is let pass only
 when, from the propagation's values at the block, no execution takes
 the exit (a division by 2).
+
+An indirect jump that the path prover lists with one target or two in
+the file's code (Graph.targets: an entry of a table in read-only memory,
+when the guards on every way in bound the index; obfuscators that hide
+branches this way choose the entry with a flag) is rewritten the same
+way (rewrite_indirect): the jump and as few instructions before it as
+the room needs become those of them that are kept, moved up (on x86-64
+a rip-relative operand is made to address what it did), then a jump to
+the target, or a conditional branch to one target and a jump to the
+other. The branch is on the flags (`b.cond`, `jcc`), or on ARM64 on a
+register being zero or one of its bits (`cbz`, `tbz`). From the
+propagation's values at the block, with what the file fixes about the
+loads (the table), the solver checks that the branch goes to its target
+exactly when the jump does, where the code runs (the target plus the
+load base, common.py). The new code must make the same stores, in the
+same order, and leave the same value in every register byte and flag
+live where it goes; it drops no instruction that stores or may leave
+the block, and no load that may fault (one at an address in the file
+or in the frame above the stack pointer cannot). What is dropped and
+found needed is kept, and the check runs again.
 
 Nothing else changes: the dispatcher stays, for the jumps not threaded.
 TODO: a shared tail whose block has no instruction to give up for the
@@ -90,12 +114,21 @@ import types
 
 from angr import claripy
 
-from .common import blank_state, select_condition
+from .common import (
+    blank_state,
+    load_base,
+    may_hold,
+    new_solver,
+    rebase,
+    select_condition,
+    successors,
+)
 from .stack import Frames
 
 STEPS = 64  # blocks walked from the target of a jump
 LIMIT = 4096  # (block, bytes) pairs a search of slot liveness visits
 TRIES = 3  # tails of a block tried for a branch on a shared select
+TRIES_IND = 8  # tails of a block tried for an indirect jump
 # Exits that end an execution with a signal: an alignment check (movaps)
 # or a division by zero in the block of the jump. The executions that
 # take them do not reach the jump.
@@ -218,8 +251,11 @@ class Threader:
         if not data:
             raise _Stop("no code")
         kw = {"num_inst": num} if num else {}
+        # The bytes run, for the instructions that use their own address
+        # (common.blank_state).
+        st.globals["code"] = (addr, bytes(data))
         try:
-            return self.proj.factory.successors(st, insn_bytes=data, **kw)
+            return successors(self.proj, st, insn_bytes=data, **kw)
         except Exception as e:  # noqa: BLE001  angr could not model the code
             name = f"{type(e).__module__}.{type(e).__name__}"
             self.errors[name] = self.errors.get(name, 0) + 1
@@ -304,11 +340,8 @@ class Threader:
                 raise _Stop(f"exit {s.history.jumpkind}")
             if s.regs.pc.symbolic:
                 raise _Stop("jump to a value")
-            if not g.is_true():
-                solver = claripy.Solver()
-                solver.add(guards)
-                if not solver.satisfiable(extra_constraints=[g]):
-                    continue
+            if not g.is_true() and not may_hold(new_solver(guards), g):
+                continue
             live.append(s)
         if len(live) != 1:
             raise _Stop("both sides feasible" if live else "no way out")
@@ -385,7 +418,10 @@ class Threader:
         for s in succs.all_successors:
             if s.history.jump_guard.is_false() or s.history.jumpkind in FAULTS:
                 continue
-            escaped[0] = escaped[0] or s.globals["escaped"]
+            # An escape only by freeing the frame (stack.py, below_sp)
+            # leaves nothing of what the frame held before to read.
+            escaped[0] = escaped[0] or (s.globals["escaped"]
+                                        and not s.globals.get("freed"))
             pc = None if s.regs.pc.symbolic else s.regs.pc.concrete_value
             if s.history.jumpkind == "Ijk_Call":
                 values = {r.name: s.registers.load(r.name)
@@ -423,8 +459,8 @@ class Threader:
                 or out[0].regs.pc.concrete_value != addrs[-1]):
             return True
         guard = out[0].history.jump_guard
-        return not guard.is_true() and st.solver.satisfiable(
-            extra_constraints=[claripy.Not(guard)])
+        return not guard.is_true() and may_hold(
+            new_solver(st.solver.constraints), claripy.Not(guard))
 
     def _no_stack_arguments(self, target):
         """Whether a call to target reads nothing of its caller's frame
@@ -620,13 +656,15 @@ class Threader:
                     continue
                 yield node, i, sel, end - sel.address
 
-    def _at(self, node, addr):
+    def _at(self, node, addr, load=None, store=None):
         """The state at addr, inside node, from the propagation's values
-        at node's entry, and what holds there."""
+        at node's entry, and what holds there (load, store: the hooks of
+        blank_state, by default the propagation's)."""
         prop = self.prop
         st = blank_state(self.proj, node.addr, prop.entry[node.addr],
-                         prop._loads(), self.frames.store,
+                         load or prop._loads(), store or self.frames.store,
                          self.frames.below_sp)
+        st.globals["loads"], st.globals["stores"] = (), ()
         Frames.start(st, prop.slots[node.addr], prop.escaped[node.addr])
         if addr == node.addr:
             return st, claripy.true()
@@ -756,12 +794,391 @@ class Threader:
                  if s.history.jumpkind == "Ijk_Boring"
                  and not s.regs.pc.symbolic
                  and s.regs.pc.concrete_value == to]
-        solver = claripy.Solver()
-        solver.add(guards)
-        if (len(taken) != 1 or solver.satisfiable(
-                extra_constraints=[taken[0] != cond[0]])):
+        if (len(taken) != 1
+                or may_hold(new_solver(guards), taken[0] != cond[0])):
             return None
         return p, code, to, other, max(k1, k2)
+
+    # Indirect jumps that the path prover listed with one or two targets.
+
+    def indirect(self, nodes, taken):
+        """(node, the jump instruction, its targets, sorted) for each
+        indirect jump at the end of a live node that the path prover
+        listed (Graph.targets) with one or two places in the file's code,
+        none a function entry; not in taken (bytes rewritten already)."""
+        g = self.g
+        for node in nodes:
+            if not self._candidate(node):
+                continue
+            a = node.instruction_addrs[-1]
+            ts = g.targets.get(a)
+            if (a not in g.sites or a in g.unresolved or not ts
+                    or len(ts) > 2 or a in taken or a in self.patches):
+                continue
+            if any(t in self.tails or not g.memory.executable(t)
+                   or not self.obj.contains_addr(t) for t in ts):
+                continue
+            i = self.lv.insn(a)
+            if i is not None:
+                yield node, i, sorted(ts)
+
+    def _static_value(self, s, n, address):
+        """What the file fixes about the n bytes at address (one value, or
+        one for each of the few the address can take), or None."""
+        from .paths import LIMIT, PathProver
+
+        mem = self.g.memory
+        address = rebase(self.proj, address)  # in the file, if it is
+        if address is None:
+            return None
+        if not address.symbolic:
+            v = mem.constant(address.concrete_value, n)
+            return None if v is None else claripy.BVV(v, n * 8)
+        solver = new_solver(s.solver.constraints)
+        addrs = (PathProver._few(solver, address, LIMIT * 8)
+                 if may_hold(solver) else None)
+        vals = [mem.constant(a, n) for a in addrs or ()]
+        if not vals or any(v is None for v in vals):
+            return None
+        e = claripy.BVV(vals[-1], n * 8)
+        for a, v in zip(addrs[-2::-1], vals[-2::-1]):
+            e = claripy.If(address == a, claripy.BVV(v, n * 8), e)
+        return e
+
+    def _indirect_hooks(self):
+        """Loads and stores for the old and new code of an indirect jump:
+        a load returns a stack slot's value, else what the file fixes, else
+        a fresh symbol; each load is recorded with whether it may fault,
+        each store in order ("loads", "stores")."""
+        def load(s, n, address):
+            safe = (self._safe_load(s, n, address)
+                    or self._static_value(s, n, address) is not None)
+            s.globals["loads"] = s.globals["loads"] + (
+                (s.scratch.ins_addr, safe),)
+
+            def symbol(prefix):
+                v = self._static_value(s, n, address)
+                return (v if v is not None
+                        else claripy.BVS(f"{prefix}ind", n * 8))
+            return self.frames.load(s, n, address, symbol)
+
+        def store(s, address, data, n, condition):
+            s.globals["stores"] = s.globals["stores"] + (
+                (address, data, n, condition),)
+            self.frames.store(s, address, data, n, condition)
+        return load, store
+
+    def _moved(self, insns, p):
+        """The bytes of insns put one after the other from p (on x86-64 a
+        rip-relative operand is made to address what it did), or None."""
+        out = b""
+        for i in insns:
+            code = bytearray(self.lv.bytes_at(i.address)[:i.size])
+            q = p + len(out)
+            if q != i.address and self.arch.name == "x86-64":
+                full = next(self.proj.arch.capstone.disasm(
+                    bytes(code), i.address, 1), None)
+                if full is None:
+                    return None
+                if "rip" in full.op_str:
+                    off, size = full.disp_offset, full.disp_size
+                    if size != 4:
+                        return None
+                    disp = full.disp + i.address - q
+                    if not -(1 << 31) <= disp < (1 << 31):
+                        return None
+                    code[off:off + 4] = (disp & 0xFFFFFFFF).to_bytes(
+                        4, "little")
+            out += bytes(code)
+        return out
+
+    def rewrite_indirect(self, node, jump, targets):
+        """Bytes that replace the end of node, whose indirect jump goes to
+        one of targets: (address, bytes, to, else or None) or None. The
+        jump and as few instructions before it as the room needs (TRIES_IND
+        tails at most) become the instructions of that tail that are kept,
+        moved up, then a jump (one target) or a branch to one target and a
+        jump to the other (two). See the module's docstring for what is
+        checked."""
+        insns = self._patched_insns(node)
+        addrs = [i.address for i in insns]
+        if not addrs or addrs[-1] != jump.address:
+            return None
+        end = jump.address + jump.size
+        for k in range(len(insns) - 1, max(-1, len(insns) - 1 - TRIES_IND),
+                       -1):
+            if any(addrs[k] <= t < end for t in targets):
+                return None
+            try:
+                found = self._indirect_at(node, insns[k:-1], addrs[k], end,
+                                          targets)
+            except _Stop:
+                found = None
+            if found is not None:
+                return found
+        return None
+
+    def _indirect_at(self, node, tail, p, end, targets):
+        """rewrite_indirect with the tail from p (tail: its instructions
+        before the jump)."""
+        lv = self.lv
+        load, store = self._indirect_hooks()
+        st, guard = self._at(node, p, load, store)
+        guards = [] if guard.is_true() else [guard]
+        st.globals["loads"], st.globals["stores"] = (), ()
+        solver = new_solver(guards)
+        # The old code: every execution leaves it by the jump.
+        old = None
+        for s in self._run(st.copy(), p, end - p).all_successors:
+            g = s.history.jump_guard
+            if g.is_false() or not may_hold(solver, g):
+                continue
+            if s.history.jumpkind != "Ijk_Boring" or old is not None:
+                return None
+            old = s
+        if old is None:
+            return None
+        # Where the jump goes, where the code runs.
+        pc, base = old.regs.pc, load_base(self.proj)
+        conds = {t: pc == base + t for t in targets}
+        if may_hold(solver,
+                    claripy.And(*(claripy.Not(c) for c in conds.values()))):
+            return None
+        # Drop what can be dropped; keep what the check finds needed.
+        drop = set()
+        for i in tail:
+            eff = lv.effects(i.address, lv.bytes_at(i.address))
+            if eff is not None and eff.mem != "store" and not eff.exits:
+                drop.add(i.address)
+        unsafe = {a for a, safe in old.globals["loads"] if not safe}
+        drop -= unsafe
+        for _ in range(len(tail) + 1):
+            kept = [i for i in tail if i.address not in drop]
+            body = self._moved(kept, p)
+            if body is None or len(body) >= end - p:
+                return None
+            room = end - p - len(body)
+            new = self._indirect_code(st, guards, solver, conds, body, p,
+                                      room, targets)
+            if new is None:
+                return None
+            code, to, other = new
+            verdict = self._indirect_same(st, guards, solver, old, conds,
+                                          code, p, drop, tail)
+            if verdict is True:
+                return p, code, to, other
+            if not verdict:
+                return None
+            drop -= verdict
+        return None
+
+    def _indirect_code(self, st, guards, solver, conds, body, p, room,
+                       targets):
+        """body, then a jump to the one target, or a branch whose
+        condition, on the state after body, holds exactly when the old
+        code goes to its target, and a jump to the other: (bytes, to,
+        else) or None."""
+        arch = self.arch
+        q = p + len(body)
+        if len(targets) == 1:
+            try:
+                code = arch.taken(types.SimpleNamespace(address=q, size=room),
+                                  targets[0])
+            except ValueError:
+                return None
+            return body + self._pad(code, room), targets[0], None
+        mid = self._run(st.copy(), p, len(body), data=body) if body else None
+        if mid is not None:
+            mids = [s for s in mid.all_successors
+                    if not s.history.jump_guard.is_false()]
+            if len(mids) != 1 or mids[0].history.jumpkind != "Ijk_Boring":
+                return None
+            mid = mids[0]
+        else:
+            mid = st
+        regs = None
+        for to, other in (targets, targets[::-1]):
+            c = conds[to]
+            samples = None
+            for form in arch.branch_forms():
+                g = None
+                if form[0] != "cc":
+                    if regs is None:
+                        regs = [mid.registers.load(f"x{r}")
+                                for r in range(31)]
+                    if samples is None:
+                        samples = self._samples(solver, regs, c)
+                    if not self._fits(form, samples):
+                        continue
+                    g = arch.form_guard(form, regs)
+                code = self._branch_and_jump(form, q, to, other, room)
+                if code is None:
+                    continue
+                if g is None:
+                    succs = self._run(mid.copy(), q, len(code), num=1,
+                                      data=code).all_successors
+                    taken = [s.history.jump_guard for s in succs
+                             if s.history.jumpkind == "Ijk_Boring"
+                             and not s.regs.pc.symbolic
+                             and s.regs.pc.concrete_value == to]
+                    if len(taken) != 1:
+                        continue
+                    g = taken[0]
+                if self._equivalent(solver, g, c):
+                    return body + code, to, other
+        return None
+
+    def _branch_and_jump(self, form, q, to, other, room):
+        """At q, room bytes: the branch form to `to`, then a jump to
+        other, then nops; None if they do not fit or reach."""
+        arch = self.arch
+        for size in ((2, 6) if arch.name == "x86-64" else (4,)):
+            try:
+                branch = arch.branch_form(form, q, to, size)
+                if len(branch) > size:
+                    continue
+                jump = arch.taken(types.SimpleNamespace(
+                    address=q + size, size=room - size), other)
+            except ValueError:
+                continue
+            if size + len(jump) > room:
+                continue
+            return self._pad(branch + jump, room)
+        return None
+
+    def _pad(self, code, room):
+        """code, then nops (never run) to room bytes."""
+        n = room - len(code)
+        if self.arch.name == "x86-64":
+            return code + self.arch.nops(n)
+        return code + self.arch.NOP.to_bytes(4, "little") * (n // 4)
+
+    @staticmethod
+    def _samples(solver, regs, c):
+        """A few values of regs (x0..x30) where c holds and where it does
+        not: (c's value, the values)."""
+        out = []
+        for want in (True, False):
+            extra = [c if want else claripy.Not(c)]
+            try:
+                sols = solver.batch_eval(regs, 3, extra_constraints=extra)
+            except Exception:  # noqa: BLE001  claripy's errors vary
+                sols = []
+            out += [(want, v) for v in sols]
+        return out
+
+    @staticmethod
+    def _fits(form, samples):
+        """Whether the register form's condition agrees with c on every
+        sample."""
+        for want, vals in samples:
+            if form[0] == "cbz":
+                _, r, wide, nz = form
+                v = vals[r] if wide else vals[r] & 0xFFFFFFFF
+                got = (v != 0) if nz else (v == 0)
+            else:
+                _, r, b, nz = form
+                got = bool(vals[r] >> b & 1) == nz
+            if got != want:
+                return False
+        return bool(samples)
+
+    def _follow(self, st, p, code):
+        """[(state, guard)] for each way the code at p (its bytes) leaves
+        its bytes from st, with the conjunction of the guards on the way
+        (VEX ends a block at a conditional branch)."""
+        out, work = [], [(st, p, claripy.true())]
+        for _ in range(4):
+            nxt = []
+            for s, a, guard in work:
+                for t in self._run(s, a, p + len(code) - a,
+                                   data=code[a - p:]).all_successors:
+                    g = claripy.And(guard, t.history.jump_guard)
+                    if (t.history.jumpkind == "Ijk_Boring"
+                            and not t.regs.pc.symbolic
+                            and p <= t.regs.pc.concrete_value < p + len(code)):
+                        nxt.append((t, t.regs.pc.concrete_value, g))
+                    else:
+                        out.append((t, g))
+            if not nxt:
+                return out
+            work = nxt
+        raise _Stop("code runs too long")
+
+    @staticmethod
+    def _equivalent(solver, g, c):
+        """Whether g holds exactly when c does, given the guards."""
+        return not may_hold(solver, g != c)
+
+    def _indirect_same(self, st, guards, solver, old, conds, code, p, drop,
+                       tail):
+        """Whether the new code, run where the old one was, goes where it
+        went, made the same stores, and left the same value in every unit
+        (register byte, flag) live where it goes. True if so; else the
+        dropped instructions to keep (a set, empty if none would help)."""
+        lv = self.lv
+        new, guard = {}, {}
+        for s, g in self._follow(st.copy(), p, code):
+            if g.is_false() or not may_hold(solver, g):
+                continue
+            if s.history.jumpkind != "Ijk_Boring" or s.regs.pc.symbolic:
+                return set()
+            t = s.regs.pc.concrete_value
+            if t not in conds or t in new:
+                return set()
+            new[t], guard[t] = s, g
+        for t, c in conds.items():
+            if not self._equivalent(solver, guard.get(t, claripy.false()), c):
+                return set()
+        # The same stores, in the same order; else keep what the kept
+        # instructions read.
+        for s in new.values():
+            a, b = old.globals["stores"], s.globals["stores"]
+            if len(a) != len(b):
+                return self._fed(drop, tail)
+            for x, y in zip(a, b):
+                if x[2] != y[2] or may_hold(solver, claripy.Or(
+                        x[0] != y[0], x[1] != y[1], x[3] != y[3])):
+                    return self._fed(drop, tail)
+        # The units live where it goes hold the same values.
+        diff = set()
+        for t, s in new.items():
+            c = conds[t]
+            units = set()
+            for r in self.prop.regs:
+                vo, vn = old.registers.load(r.name), s.registers.load(r.name)
+                if vo is vn or vo.hash() == vn.hash():
+                    continue
+                if r.name.startswith("cc_"):
+                    if may_hold(solver, c, vo != vn):
+                        units |= set(self.arch.flag_units)
+                    continue
+                for b in range(r.size):
+                    if may_hold(solver, c,
+                                vo[8 * b + 7:8 * b] != vn[8 * b + 7:8 * b]):
+                        units.add(r.vex_offset + b)
+            if units and lv.live(t, frozenset(units)):
+                diff |= {u for u in units if lv.live(t, frozenset({u}))}
+        if not diff:
+            return True
+        keep = set()
+        for a in drop:
+            eff = lv.effects(a, lv.bytes_at(a))
+            if eff is not None and eff.writes & diff:
+                keep.add(a)
+        return keep or self._fed(drop, tail)
+
+    def _fed(self, drop, tail):
+        """The dropped instructions that write what a later kept one
+        reads."""
+        lv, keep = self.lv, set()
+        for i in tail:
+            if i.address in drop:
+                continue
+            reads = lv.effects(i.address, lv.bytes_at(i.address)).reads
+            keep |= {a for a in drop if a < i.address
+                     and lv.effects(a, lv.bytes_at(a)).writes & reads}
+        return keep
 
     def run(self, nodes, function_name):
         """Thread every select it can, then every jump it can (but those
@@ -828,6 +1245,24 @@ class Threader:
                 "insn": f"{insn.mnemonic} {insn.op_str}".strip(),
                 "from": f"{target:#x}", "to": f"{to:#x}",
                 "blocks_skipped": blocks, "bytes": code}
+        for node, jump, targets in self.indirect(nodes, rewritten):
+            try:
+                found = self.rewrite_indirect(node, jump, targets)
+            except _Stop:
+                continue
+            if found is None:
+                continue
+            p, code, to, other = found
+            self._record(p, code)
+            rewritten |= set(range(p, jump.address + jump.size))
+            rec = {"function": function_name(node),
+                   "addr": f"{p:#x}", "insn_addr": p, "kind": "indirect",
+                   "insn": f"{jump.mnemonic} {jump.op_str}".strip(),
+                   "jump": f"{jump.address:#x}", "to": f"{to:#x}",
+                   "blocks_skipped": 0, "bytes": code}
+            if other is not None:
+                rec["else"] = f"{other:#x}"
+            out[p] = rec
         return out
 
 

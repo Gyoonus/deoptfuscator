@@ -898,6 +898,104 @@ none is now; 3 conditional branches are, which the first pass made of
 the function's 3 selects (not read by hand). The other six binaries of
 that section get the same patches and threads as before.
 
+## One function, many obfuscations
+
+[build_variants.sh](build_variants.sh) builds the same function,
+`collatz_steps` of [flat.c](../../tests/fixtures/native/cases/flat.c),
+with each obfuscation of the four families that the ollvm-pass plugins
+port to LLVM 18, and with all of a family's at once (`-all`): O-LLVM's
+bogus control flow, flattening, substitution and split; Pluto's bogus
+control flow, flattening, mixed boolean-arithmetic and substitution;
+Hikari's bogus control flow, flattening, indirect branches (with and
+without encrypted targets), substitution, split and constant encryption;
+Arkari's flattening and indirect branches. Each at `-O0` and `-O2`, for
+ARM64 and x86-64: 88 files in `build/native-variants/` (the plugins draw
+their constants at random, so a new build differs). Arkari's flattening
+reads a module option named after O-LLVM's (`has_fla`), which its
+policy sets.
+
+[variants.py](variants.py) runs `deobfuscate-so` on each and counts, from
+the function's entry, following direct jumps and branches (a call is
+counted, not followed), the conditional branches and the indirect jumps.
+The source has 2 conditional branches (the loop's and the if's), so a
+file counts as solved (✅) when 2 are left and no indirect jump. Cells:
+conditional branches before → after (`+ 1 ind.`: an indirect jump). A
+count can grow: where a jump is threaded past a select of the next state,
+the select becomes a conditional branch and a jump (two such in each
+`pluto-all` build at `-O0`, so 28 → 30). Measured with `variants.py -j 2`
+while the full test and, for the last file, the mutation tests shared
+the machine's four cores: every file takes less than 144 s, most a few
+seconds, but `pluto-all.O0.aarch64.so`, 1173 s (before solver queries had
+a time limit it ran for more than an hour, when it was stopped, one query
+on Pluto's mixed boolean-arithmetic alone for more than six minutes;
+CHANGELOG).
+
+| Variant | ARM64 -O0 | ARM64 -O2 | x86-64 -O0 | x86-64 -O2 |
+|---|---|---|---|---|
+| plain | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
+| arkari-all | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
+| arkari-cff | ✅ 11 → 2 | ✅ 9 → 2 | ✅ 11 → 2 | ❌ 9 → 11 |
+| arkari-indbr | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
+| hikari-all | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
+| hikari-bcf | ❌ 16 → 6 | ✅ 2 → 2 | ❌ 16 → 4 | ✅ 2 → 2 |
+| hikari-cff | ✅ 11 → 2 | ✅ 10 → 2 | ✅ 11 → 2 | ✅ 9 → 2 |
+| hikari-constenc | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
+| hikari-indibran | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
+| hikari-indibran-enc | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
+| hikari-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
+| hikari-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ❌ 3 → 3 |
+| ollvm-all | ❌ 80 → 81 | ✅ 115 → 2 | ❌ 80 → 81 | ❌ 159 → 117 |
+| ollvm-bcf | ✅ 30 → 2 | ✅ 3 → 2 | ✅ 16 → 2 | ✅ 4 → 2 |
+| ollvm-fla | ✅ 6 → 2 | ❌ 7 → 7 | ✅ 6 → 2 | ❌ 7 → 7 |
+| ollvm-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
+| ollvm-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
+| pluto-all | ❌ 28 → 30 | ❌ 39 → 41 | ❌ 28 → 30 | ❌ 39 → 39 |
+| pluto-bcf | ✅ 30 → 2 | ✅ 18 → 2 | ✅ 16 → 2 | ❌ 17 → 3 |
+| pluto-fla | ✅ 6 → 2 | ❌ 7 → 7 | ✅ 6 → 2 | ❌ 7 → 7 |
+| pluto-mba | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
+| pluto-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
+
+52 of the 88 have the source's 2 branches left, the 4 plain builds
+included. Substitution, split, mixed boolean-arithmetic and constant
+encryption add no branch to this function, and nothing is patched in
+them. Bogus control flow is removed in O-LLVM's 4 builds and in 3 of
+Pluto's (not at `-O2` on x86-64); Hikari's is folded by the compiler at
+`-O2` (2 → 2) and stays at `-O0` (below). Flattening is undone at `-O0`
+for every family on both
+instruction sets, and at `-O2` for Hikari's on both and Arkari's on
+ARM64: there the flattened loop keeps its state in a register, and the
+dispatcher is proven once the infeasible edges are left out of the
+propagation (CHANGELOG). O-LLVM's four passes together at `-O2` on ARM64
+go from 115 branches to 2.
+
+What is left:
+
+- Indirect branches (Hikari's `indibran`, Arkari's `indbr`, and the
+  `-all` builds of both): the function jumps through a table of
+  addresses in writable data (Arkari's are stored minus a key). The tool
+  takes writable memory as unknown, so the jump's targets are not listed
+  and nothing near it is proven (TODO: show that nothing writes the
+  table, and patch an indirect jump into a direct one).
+- Hikari's bogus control flow at `-O0` (16 → 6 on ARM64, 16 → 4 on
+  x86-64): its predicates read private globals in writable data, which
+  are unknown for the same reason (at `-O2` the compiler sees that
+  nothing writes them and folds them).
+- Flattening at `-O2` by O-LLVM and Pluto (both instruction sets) and
+  Arkari (x86-64): the compiler hoists the selects of the next state
+  above the dispatcher, whose compares then overwrite their flags, and a
+  case does `mov w16, w18` (`mov esi, r9d`) and jumps into the
+  dispatcher, which nothing decides. Testing the select's condition
+  again where the case jumps needs a compare, a branch and a jump where
+  the case has two instructions (TODO). On ARM64 the O-LLVM build keeps
+  a select in x18, which the tool takes as read by the caller (the
+  platform register: Android keeps the shadow call stack there), so a
+  write to it is never skipped.
+- Hikari's substitution at `-O2` on x86-64 (3 → 3): nothing obfuscated
+  is left; the compiler rotated the loop, so its test is there twice
+  (read by hand).
+- Pluto's bogus control flow at `-O2` on x86-64 (17 → 3), and the `-all`
+  builds of O-LLVM (but `-O2` on ARM64) and Pluto: not read yet (TODO).
+
 ## Mutation tests
 
 [mutate.py](mutate.py) removes one rule of the code at a time, in memory
@@ -1012,11 +1110,17 @@ plugins); the objects are in `build/native-more/`. Each is run with
 `deoptfuscator deobfuscate-so` and scored with `evaluate.py` as above (the
 ground truth is for the obfuscated builds only).
 
-The mutation tests (`mutate.py`, see above) run on the four case
+The mutation tests (`mutate.py`, see above) run on the ten case
 libraries of both instruction sets. With no argument they run one after
 the other; the full run above took 45 minutes with two at a time. One
 mutation on one library can be run alone:
 `mutate.py --one NAME LIB OUT.so`.
+
+The builds of one function under every obfuscation (above):
+`build_variants.sh` (after `scripts/make_native_fixtures.sh --fetch`,
+which fetches the plugins' source; it builds the Pluto, Hikari and Arkari
+plugins it needs), then `variants.py -j 3`, or `variants.py --table` to
+print the table again from `build/native-variants/results/`.
 
 The Pluto and Hikari builds are not fixtures yet. Build the plugins from
 the same checkout as `scripts/make_native_fixtures.sh` does, add

@@ -30,6 +30,15 @@ FLAGS = ("cc_op", "cc_dep1", "cc_dep2", "cc_ndep")
 Select = collections.namedtuple(
     "Select", "address size dst if_true if_false width always never")
 
+# How an instruction uses its own address (Arch.pc_relative), for a file
+# loaded anywhere (common.load_base): dest is the register it writes an
+# address made from it into (adrp, adr, lea rip; the return address of an
+# ARM64 call), and size its bytes; memory, whether its memory accesses at
+# a constant address are at one made from it (lea's operand is not an
+# access; a literal load, rip-relative operands); pushes, whether it
+# stores its return address (an x86-64 call).
+PcRelative = collections.namedtuple("PcRelative", "dest size memory pushes")
+
 
 class Arch:
     name = ""        # in reports
@@ -129,6 +138,15 @@ class Arch:
         """The Select that insn is, or None."""
         return None
 
+    def pc_relative(self, insn):
+        """The PcRelative of insn, or None if it does not use its own
+        address but to fall through or branch."""
+        return None
+
+    def is_jump_register(self, insn):
+        """Whether insn is an indirect jump (not a call or a return)."""
+        return False
+
     @staticmethod
     def fall(insn):
         return insn.address + insn.size
@@ -225,6 +243,9 @@ class Arm64(Arch):
     def is_call(self, insn):
         return insn.mnemonic in self.CALLS
 
+    def is_jump_register(self, insn):
+        return insn.mnemonic in self.STOPS and insn.mnemonic != "eret"
+
     def call_target(self, insn):
         """The target of a direct call, else None."""
         return insn.operands[0].imm if insn.mnemonic == "bl" else None
@@ -277,6 +298,76 @@ class Arm64(Arch):
         code += self.taken(types.SimpleNamespace(address=insn.address + 4,
                                                  size=4), other)
         return code + self.NOP.to_bytes(4, "little") * ((room - 8) // 4)
+
+    # Conditional branches an indirect jump may become (deflat.py,
+    # Threader.indirect): on the flags (b.cond, every condition but al and
+    # nv), on a register being zero (cbz, cbnz: of all 64 bits or of the
+    # low 32) and on one of its bits (tbz, tbnz).
+    def branch_forms(self):
+        forms = [("cc", c) for c in range(14)]
+        for r in range(31):
+            for wide in (True, False):
+                forms += [("cbz", r, wide, nz) for nz in (False, True)]
+            for b in range(64):
+                forms += [("tbz", r, b, nz) for nz in (False, True)]
+        return forms
+
+    @staticmethod
+    def form_guard(form, regs):
+        """The condition of a branch form of x0..x30 (regs, angr
+        expressions), but for flag forms (None: run the branch)."""
+        from angr import claripy
+        if form[0] == "cbz":
+            _, r, wide, nz = form
+            v = regs[r] if wide else regs[r][31:0]
+            return v != 0 if nz else v == 0
+        if form[0] == "tbz":
+            _, r, b, nz = form
+            return regs[r][b] == (1 if nz else 0)
+        return None
+
+    def branch_form(self, form, address, target, room):
+        """Bytes at address for room bytes: the branch form to target,
+        then nops; ValueError if it cannot reach target."""
+        off = (target - address) >> 2
+        if form[0] == "tbz":
+            _, r, b, nz = form
+            if not -(1 << 13) <= off < (1 << 13):
+                raise ValueError(f"tbz from {address:#x} cannot reach "
+                                 f"{target:#x}")
+            w = ((b >> 5) << 31 | (0x37000000 if nz else 0x36000000)
+                 | (b & 31) << 19 | (off & 0x3FFF) << 5 | r)
+        else:
+            if not -(1 << 18) <= off < (1 << 18):
+                raise ValueError(f"branch from {address:#x} cannot reach "
+                                 f"{target:#x}")
+            if form[0] == "cc":
+                w = 0x54000000 | (off & 0x7FFFF) << 5 | form[1]
+            else:
+                _, r, wide, nz = form
+                w = ((1 << 31 if wide else 0)
+                     | (0x35000000 if nz else 0x34000000)
+                     | (off & 0x7FFFF) << 5 | r)
+        if room < 4:
+            raise ValueError(f"no room for a branch at {address:#x}")
+        return (w.to_bytes(4, "little")
+                + self.NOP.to_bytes(4, "little") * ((room - 4) // 4))
+
+    # Loads from a label (literal): the address is the instruction's plus
+    # an offset.
+    LITERAL = frozenset({"ldr", "ldrsw", "prfm"})
+
+    def pc_relative(self, insn):
+        from capstone.arm64 import ARM64_OP_IMM, ARM64_OP_MEM
+        m, ops = insn.mnemonic, insn.operands
+        if m in ("adr", "adrp"):
+            return PcRelative(insn.reg_name(ops[0].reg), 8, False, False)
+        if m in self.CALLS:
+            return PcRelative("x30", 8, False, False)
+        if (m in self.LITERAL and ops and ops[-1].type == ARM64_OP_IMM
+                and not any(op.type == ARM64_OP_MEM for op in ops)):
+            return PcRelative(None, 0, True, False)
+        return None
 
     def select(self, insn):
         """csel, csinc, csinv, csneg and their aliases (cset, csetm, cinc,
@@ -465,6 +556,9 @@ class Amd64(Arch):
     def is_call(self, insn):
         return insn.mnemonic == "call"
 
+    def is_jump_register(self, insn):
+        return insn.mnemonic == "jmp" and self._imm(insn) is None
+
     def _imm(self, insn):
         from capstone.x86 import X86_OP_IMM
         ops = insn.operands
@@ -548,6 +642,43 @@ class Amd64(Arch):
 
     REGS64 = ("rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi",
               "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15")
+
+    # Conditional branches an indirect jump may become (deflat.py,
+    # Threader.indirect): jcc, on the flags.
+    def branch_forms(self):
+        return [("cc", c) for c in range(16)]
+
+    @staticmethod
+    def form_guard(form, regs):
+        return None
+
+    def branch_form(self, form, address, target, room):
+        """Bytes at address for room bytes: jcc to target (rel8, else
+        rel32), then nops; ValueError if there is no room."""
+        cc = form[1]
+        rel8 = target - (address + 2)
+        if -128 <= rel8 < 128:
+            code = bytes([0x70 + cc, rel8 & 0xFF])
+        else:
+            code = (bytes([0x0F, 0x80 + cc])
+                    + ((target - (address + 6)) & 0xFFFFFFFF).to_bytes(
+                        4, "little"))
+        if room < len(code):
+            raise ValueError(f"no room for a jcc at {address:#x}")
+        return code + self.nops(room - len(code))
+
+    def pc_relative(self, insn):
+        from capstone.x86 import X86_OP_MEM, X86_REG_RIP
+        ops = insn.operands
+        rip = any(op.type == X86_OP_MEM and op.mem.base == X86_REG_RIP
+                  for op in ops)
+        call = insn.mnemonic == "call"
+        if insn.mnemonic == "lea" and rip:
+            return PcRelative(insn.reg_name(ops[0].reg), ops[0].size, False,
+                              False)
+        if rip or call:
+            return PcRelative(None, 0, rip, call)
+        return None
 
     def select(self, insn):
         """cmovcc between two 32-bit or 64-bit registers. Not from memory

@@ -443,6 +443,48 @@ func opaque_flat_o0
         ret
 endfunc opaque_flat_o0
 
+// The same, where the frame keeps the address of the state's slot in
+// [sp, #16] and each case stores the state through it (as Hikari's
+// flattening does at -O0). The return drops that slot as it
+// frees the frame, which lets the address out, but only into memory
+// below the stack pointer, where nothing the frame held before can be
+// read from: the bytes the jump of 8f skips ([sp, #8], [sp, #4], [sp])
+// are dead at 3f (stack.py, below_sp).
+func opaque_flat_o0_freed
+        sub     sp, sp, #48
+        stp     x29, x30, [sp, #32]
+        add     x29, sp, #32
+        sub     x8, x29, #4
+        str     x8, [sp, #16]
+        mov     w8, #1
+        ldr     x9, [sp, #16]
+        str     w8, [x9]
+        b       1f                  // threaded to 7f
+7:      str     w0, [x1]
+        mov     w8, #2
+        ldr     x9, [sp, #16]
+        str     w8, [x9]
+        b       1f                  // threaded to 8f
+8:      str     w0, [x1, #4]
+        mov     w8, #3
+        ldr     x9, [sp, #16]
+        str     w8, [x9]
+        b       1f                  // threaded to 3f
+1:      ldur    w8, [x29, #-4]
+        str     w8, [sp, #8]
+        subs    w8, w8, #1
+        str     w8, [sp, #4]
+        b.eq    7b
+        ldr     w8, [sp, #8]
+        subs    w8, w8, #2
+        str     w8, [sp]
+        b.eq    8b
+3:      mov     w0, wzr
+        ldp     x29, x30, [sp, #32]
+        add     sp, sp, #48
+        ret
+endfunc opaque_flat_o0_freed
+
 // The keep_thread_slot_* functions: state 1 jumps to the dispatcher,
 // state 2 falls into it, so the dispatcher's branch is not constant and
 // only the jump of state 1 can be threaded, to 7f. The dispatcher stores
@@ -516,6 +558,40 @@ func keep_thread_slot_escaped
         leave_o0
         ret
 endfunc keep_thread_slot_escaped
+
+// Case 1 frees the bottom of the frame: the slot at [sp] that holds the
+// address of [sp, #36], which the dispatcher stores, is dropped below the
+// stack pointer, which lets the address out. The frame is not freed (the
+// stack pointer is 48 bytes below its start), and case 1 reads [sp, #36]
+// through the same address kept in [sp, #24], above the stack pointer.
+func keep_thread_slot_dropped
+        sub     sp, sp, #64
+        stp     x29, x30, [sp, #48]
+        add     x29, sp, #48
+        add     x10, sp, #36
+        str     x10, [sp]
+        str     x10, [sp, #24]
+        cbz     w2, 2f
+        mov     w9, #1
+        stur    w9, [x29, #-4]
+        b       1f
+2:      mov     w9, #2
+        stur    w9, [x29, #-4]
+1:      ldur    w9, [x29, #-4]
+        str     w9, [sp, #36]
+        cmp     w9, #1
+        b.eq    7f
+        str     w0, [x1]
+        ldp     x29, x30, [sp, #48]
+        add     sp, sp, #64
+        ret
+7:      add     sp, sp, #16
+        ldr     x10, [sp, #8]
+        ldr     w0, [x10]
+        ldp     x29, x30, [sp, #32]
+        add     sp, sp, #48
+        ret
+endfunc keep_thread_slot_dropped
 
 // Case 1 calls a function that may take arguments on the stack, where
 // the slots are.

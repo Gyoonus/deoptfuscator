@@ -162,6 +162,36 @@ func keep_jump_into_block
         ret
 endfunc keep_jump_into_block
 
+// The offset the jump adds is loaded in a block that two ways enter: from
+// a table in read-only memory on the shorter way, which the propagation
+// runs first, and from an argument on the other. The load's symbol names
+// its latest execution, whose address is not constant: the address of
+// the first one must not stay with it, or the jump would be listed with
+// the one target the table gives. It is given up.
+func keep_jump_stale_load
+        test    esi, esi
+        je      2f
+        lea     r10, [rip + jtabs]
+        jmp     3f
+2:      mov     r10, rdx
+        jmp     4f
+4:      jmp     5f
+5:      nop
+3:      movsxd  r8, dword ptr [r10]
+        jmp     6f
+6:      lea     r9, [rip + .Lsbase]
+        add     r8, r9
+        mov     eax, 1
+        jmp     r8
+.Lscase0:
+        cmp     eax, 1
+        jne     .Lsbase             // taken if the jump lands elsewhere
+        ret
+.Lsbase:
+        mov     eax, -1
+        ret
+endfunc keep_jump_stale_load
+
 // A table of functions. The second one is entered from the jump with
 // r8d = 1, and from its callers with any value: a function symbol is a
 // function, not a case of the table.
@@ -475,6 +505,7 @@ jtabo:  .short  .Locase0 - .Locase0
 jtabl:  .long   .Llcase0 - jtabl
         .long   .Llcase1 - jtabl
         .long   .Llcase2 - jtabl
+jtabs:  .long   .Lscase0 - .Lsbase
 
         .data
         .p2align 1

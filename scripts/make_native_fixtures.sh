@@ -13,13 +13,24 @@
 #   cases/libselect.so        the conditional select cases in cases/select.S
 #   cases/libdeflat.so        the cases of jumps into a dispatcher in
 #                            cases/deflat.S
+#   cases/libedges.so         the cases of exits no execution takes in
+#                            cases/edges.S
+#   cases/libindirect.so      the cases of indirect jumps rewritten into
+#                            branches in cases/indirect.S
+#   cases/libbase.so          the cases of where a file loaded anywhere
+#                            runs in cases/base.S (its section abs_code
+#                            at 0x20000)
+#   cases/libtimeout.so       the cases of solver queries out of time in
+#                            cases/timeout.S
 #   cases/libassume.so        the cases of the assumption on standard C
 #                            functions (libc_pointers) in cases/assume.S
 #   cases/libflat.O0.so       cases/flat.c, flattened at -O0
 #   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the assembly cases
 #                            in cases/fold_x86_64.S, stack_x86_64.S,
 #                            paths_x86_64.S, jumps_x86_64.S,
-#                            select_x86_64.S, deflat_x86_64.S and
+#                            select_x86_64.S, deflat_x86_64.S,
+#                            edges_x86_64.S, indirect_x86_64.S,
+#                            base_x86_64.S, timeout_x86_64.S and
 #                            assume_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
@@ -144,6 +155,21 @@ EOF
 "${CC[@]}" -nostdlib "$OUT/cases/deflat.S" -o "$OUT/cases/libdeflat.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/deflat_x86_64.S" \
     -o "$OUT/cases/x86_64/libdeflat.so"
+"${CC[@]}" -nostdlib "$OUT/cases/edges.S" -o "$OUT/cases/libedges.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/edges_x86_64.S" \
+    -o "$OUT/cases/x86_64/libedges.so"
+"${CC[@]}" -nostdlib "$OUT/cases/indirect.S" -o "$OUT/cases/libindirect.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/indirect_x86_64.S" \
+    -o "$OUT/cases/x86_64/libindirect.so"
+# The constants of the cases are addresses in abs_code.
+ABS=(-Wl,--section-start=abs_code=0x20000)
+"${CC[@]}" -nostdlib "${ABS[@]}" "$OUT/cases/base.S" \
+    -o "$OUT/cases/libbase.so"
+"${CC64[@]}" -nostdlib "${ABS[@]}" "$OUT/cases/base_x86_64.S" \
+    -o "$OUT/cases/x86_64/libbase.so"
+"${CC[@]}" -nostdlib "$OUT/cases/timeout.S" -o "$OUT/cases/libtimeout.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/timeout_x86_64.S" \
+    -o "$OUT/cases/x86_64/libtimeout.so"
 "${CC[@]}" -nostdlib "$OUT/cases/assume.S" -o "$OUT/cases/libassume.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/assume_x86_64.S" \
     -o "$OUT/cases/x86_64/libassume.so"

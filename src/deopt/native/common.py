@@ -5,10 +5,21 @@ registers start as fresh symbols, every memory load returns a fresh symbol
 and stores are dropped. Every real execution is one assignment of those
 symbols, so a branch side that is infeasible here is infeasible in every
 real execution.
+
+A shared library or PIE runs where the loader puts it, but angr loads it
+at address 0. So that no proof holds only there, an address the code
+makes from its own (adrp, adr, lea rip, a literal or rip-relative load,
+the return address of a call) is the symbol `base` (load_base: any page
+below 2**63) plus the address at 0, and a load is from the file only at
+an address that is base plus a constant offset into it (rebase). The
+program counter stays the address at 0: a jump is to base plus its
+target.
 """
 
 from angr import BP_AFTER, BP_BEFORE, claripy
 from angr import options as o
+
+from .arch import arch_of
 
 # Loads and stores are redirected to this concrete address, so that angr
 # never concretizes a symbolic address (which would add constraints).
@@ -31,6 +42,156 @@ def same(a, b):
                       and a.depth == b.depth)
 
 
+BASE = "base"
+
+
+def load_base(proj):
+    """Where the file is loaded, as an expression: 0 for an executable
+    linked where it runs; for a shared library or PIE (loaded at 0 here)
+    the symbol `base` at a 4 KiB boundary below 2**63, where Linux puts
+    user space on ARM64 and x86-64 (so base plus an offset into the file
+    does not wrap)."""
+    b = getattr(proj, "_deopt_base", None)
+    if b is None:
+        if getattr(proj.loader.main_object, "pic", True):
+            b = claripy.Concat(claripy.BVV(0, 1),
+                               claripy.BVS(BASE, 51, explicit_name=True),
+                               claripy.BVV(0, 12))
+        else:
+            b = claripy.BVV(0, 64)
+        proj._deopt_base = b
+    return b
+
+
+def rebase(proj, e):
+    """The address in the file (as loaded here, at 0) of the address e
+    computes where the code runs: e minus load_base, as an expression
+    without the base; None if e is not the base plus an offset (in a file
+    loaded anywhere, a constant is an absolute address, not one in it)."""
+    base = load_base(proj)
+    if not base.symbolic:
+        return e
+    out = _rebase(e, base)
+    if out is None or BASE in out.variables:
+        return None
+    return out
+
+
+def _rebase(e, base):
+    if same(e, base):
+        return claripy.BVV(0, e.size())
+    if e.op == "__add__":
+        for k, x in enumerate(e.args):
+            r = _rebase(x, base)
+            if r is not None:
+                rest = [y for j, y in enumerate(e.args) if j != k]
+                for y in rest:
+                    r = r + y
+                return r
+        return None
+    if e.op == "__sub__":
+        r = _rebase(e.args[0], base)
+        if r is None:
+            return None
+        for y in e.args[1:]:
+            r = r - y
+        return r
+    return None
+
+
+def code_address(proj, pc):
+    """The address at 0 of the instruction that pc, computed by an
+    indirect jump or call where the code runs, is at: an int, or None if
+    pc is not one constant there."""
+    off = rebase(proj, pc)
+    return None if off is None or off.symbolic else off.concrete_value
+
+
+def successors(proj, st, **kw):
+    """angr's successors of st. In a file loaded anywhere, without VEX's
+    optimizations: they would put the constant an adrp or lea rip writes
+    straight into the instructions that read it, past the hook that adds
+    the base (blank_state)."""
+    if load_base(proj).symbolic:
+        kw.setdefault("opt_level", 0)
+    return proj.factory.successors(st, **kw)
+
+
+def _pc_relative(proj, s, addr):
+    """The arch.PcRelative of the instruction at addr that s runs (the
+    bytes in s.globals["code"], (address, bytes), if it covers addr; else
+    the file's), or None."""
+    cache = proj.__dict__.setdefault("_deopt_pcrel", {})
+    arch = proj.__dict__.get("_deopt_arch") or proj.__dict__.setdefault(
+        "_deopt_arch", arch_of(proj))
+    code = s.globals.get("code") if "code" in s.globals else None
+    if code is not None and code[0] <= addr < code[0] + len(code[1]):
+        data = bytes(code[1][addr - code[0]:addr - code[0] + arch.max_insn])
+    else:
+        data = None
+    key = (addr, data)
+    if key not in cache:
+        if data is None:
+            data = proj.loader.memory.load(addr, arch.max_insn)
+        insn = next(proj.arch.capstone.disasm(data, addr, 1), None)
+        cache[key] = None if insn is None else arch.pc_relative(insn)
+    return cache[key]
+
+
+def _relocate(proj, st, base):
+    """Breakpoints on st that make the values an instruction computes from
+    its own address base plus that address (see the module's doc). The
+    accesses are passed through the returned function, (state, address,
+    data or None) -> (address, data)."""
+    cur = [None]  # PcRelative of the instruction running
+    regs = proj.arch.registers
+
+    def instruction(s):
+        cur[0] = _pc_relative(proj, s, s.inspect.attrs.instruction)
+
+    def done(s):  # writes outside an instruction are the caller's own
+        cur[0] = None
+
+    def write(s):
+        info = cur[0]
+        if info is None or info.dest is None:
+            return
+        at = s.inspect.attrs.reg_write_offset
+        if not isinstance(at, int):
+            at = at.concrete_value  # a BVV on VEX's writes
+        if at != regs[info.dest][0]:
+            return
+        v = s.inspect.attrs.reg_write_expr
+        n = v.size()
+        if v.symbolic:
+            raise ValueError("address made from the pc not constant")
+        if n == 64 and info.size == 8:
+            v = v + base
+        elif n == 64 and info.size == 4:  # lea r32 zero-extends
+            v = claripy.ZeroExt(32, v[31:0] + base[31:0])
+        elif n == 8 * info.size:
+            v = v + base[n - 1:0]
+        else:
+            raise ValueError("address made from the pc not understood")
+        s.inspect.attrs.reg_write_expr = v
+
+    def access(s, address, data):
+        info = cur[0]
+        if info is None:
+            return address, data
+        if info.memory and not address.symbolic:
+            address = address + base
+        if (info.pushes and data is not None and not data.symbolic
+                and data.size() == 64):
+            data = data + base
+        return address, data
+
+    st.inspect.b("instruction", when=BP_BEFORE, action=instruction)
+    st.inspect.b("instruction", when=BP_AFTER, action=done)
+    st.inspect.b("reg_write", when=BP_BEFORE, action=write)
+    return access
+
+
 def blank_state(proj, addr, values, load_symbol, store=None, insn=None):
     """A state at addr with the given register values. Every load returns
     load_symbol(state, nbytes, address), where address is the expression
@@ -39,18 +200,26 @@ def blank_state(proj, addr, values, load_symbol, store=None, insn=None):
     is called at the start of every instruction."""
     # angr would list up to 256 values of a symbolic jump or return
     # target, to make a state of each; the provers read the target itself.
+    # Nor does angr ask its solver (which has no time limit) whether each
+    # successor can run: the provers read all_successors, which has them
+    # all, and decide that themselves.
     st = proj.factory.blank_state(
         addr=addr,
         add_options={o.SYMBOL_FILL_UNCONSTRAINED_REGISTERS,
                      o.SYMBOL_FILL_UNCONSTRAINED_MEMORY,
-                     o.NO_SYMBOLIC_JUMP_RESOLUTION})
+                     o.NO_SYMBOLIC_JUMP_RESOLUTION,
+                     o.LAZY_SOLVES})
     for name, v in values.items():
         st.registers.store(name, v)
 
+    base = load_base(proj)
+    access = (_relocate(proj, st, base) if base.symbolic
+              else (lambda s, a, d: (a, d)))
     address = []
 
     def before_read(s):
-        address.append(s.inspect.attrs.mem_read_address)
+        a, _ = access(s, s.inspect.attrs.mem_read_address, None)
+        address.append(a)
         s.inspect.attrs.mem_read_address = claripy.BVV(SCRATCH, 64)
 
     def after_read(s):
@@ -60,10 +229,11 @@ def blank_state(proj, addr, values, load_symbol, store=None, insn=None):
         s.inspect.attrs.mem_read_expr = load_symbol(s, n, address.pop())
 
     def before_write(s):
+        a, data = access(s, s.inspect.attrs.mem_write_address,
+                         s.inspect.attrs.mem_write_expr)
         if store is not None:
-            data = s.inspect.attrs.mem_write_expr
-            store(s, s.inspect.attrs.mem_write_address, data,
-                  data.size() // 8, s.inspect.attrs.mem_write_condition)
+            store(s, a, data, data.size() // 8,
+                  s.inspect.attrs.mem_write_condition)
         s.inspect.attrs.mem_write_address = claripy.BVV(SCRATCH, 64)
 
     st.inspect.b("mem_read", when=BP_BEFORE, action=before_read)
@@ -87,15 +257,49 @@ def havoc_values(arch, tag):
     return values
 
 
+# Milliseconds a solver query may take. Mixed boolean-arithmetic (Pluto's
+# mba) makes products that Z3 can take hours over. A query out of time
+# answers what proves nothing: a condition may hold (may_hold), the values
+# of an expression are not known (solutions). That is sound, but the result
+# then depends on the machine's speed.
+SOLVER_TIMEOUT = 5000
+
+
+def new_solver(constraints=()):
+    """A solver with the constraints, whose queries stop after
+    SOLVER_TIMEOUT."""
+    solver = claripy.Solver(timeout=SOLVER_TIMEOUT)
+    solver.add(list(constraints))
+    return solver
+
+
+def may_hold(solver, *extra):
+    """Whether some assignment satisfies solver's constraints and extra;
+    True if the solver runs out of time."""
+    try:
+        return solver.satisfiable(extra_constraints=list(extra))
+    except claripy.errors.ClaripySolverInterruptError:
+        return True
+
+
+def solutions(solver, e, n):
+    """Up to n values of e under solver's constraints (a tuple); None if
+    the solver runs out of time."""
+    try:
+        return tuple(solver.eval(e, n))
+    except claripy.errors.ClaripySolverInterruptError:
+        return None
+
+
 def feasible_sides(guard, assumptions=()):
     """The sides of a branch whose taken-guard is `guard` that some
-    assignment allows, given the assumptions."""
-    solver = claripy.Solver()
-    solver.add(list(assumptions))
+    assignment allows, given the assumptions (both where the solver runs
+    out of time)."""
+    solver = new_solver(assumptions)
     sides = set()
-    if solver.satisfiable(extra_constraints=[guard]):
+    if may_hold(solver, guard):
         sides.add(TAKEN)
-    if solver.satisfiable(extra_constraints=[claripy.Not(guard)]):
+    if may_hold(solver, claripy.Not(guard)):
         sides.add(NOT_TAKEN)
     return frozenset(sides)
 
@@ -118,7 +322,7 @@ def select_condition(proj, st, sel):
         s.registers.store(sel.if_false, claripy.BVV(_IF_FALSE, 64))
     if sel.if_true:
         s.registers.store(sel.if_true, claripy.BVV(_IF_TRUE, 64))
-    succs = proj.factory.successors(s, num_inst=1).all_successors
+    succs = successors(proj, s, num_inst=1).all_successors
     if len(succs) != 1:
         return None
     n = succs[0]

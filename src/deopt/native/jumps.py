@@ -109,7 +109,10 @@ def indirect_jumps(cfg):
     binds them."""
     import pyvex
 
+    from .arch import arch_of
+
     obj = cfg.project.loader.main_object
+    arch = arch_of(cfg.project)
     sites = {}
     for node in cfg.model.nodes():
         if (node.block is None or node.size == 0 or node.is_simprocedure
@@ -117,8 +120,14 @@ def indirect_jumps(cfg):
                 or not node.instruction_addrs):
             continue
         vex = node.block.vex
-        if vex.jumpkind != "Ijk_Boring" or isinstance(vex.next,
-                                                      pyvex.expr.Const):
+        if vex.jumpkind != "Ijk_Boring":
+            continue
+        # VEX makes a constant of a target the block computes from
+        # constants (mov x8, #0x20000; br x8): an absolute address, which
+        # in a file loaded anywhere is not where angr loads it.
+        insns = node.block.capstone.insns
+        if (isinstance(vex.next, pyvex.expr.Const)
+                and not (insns and arch.is_jump_register(insns[-1].insn))):
             continue
         sites[node.instruction_addrs[-1]] = node
     # Those angr knows of in a block the graph does not have.
