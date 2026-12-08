@@ -168,9 +168,16 @@ and kept candidates must have a reason.
   found by address (`Graph.anywhere` in `bcf.py`), between the entries
   that are surely functions (function symbols, `.eh_frame`, targets of
   direct calls), not by angr's function, and no branch or select in it is
-  proven. For liveness, a jump is a tail call only to such an entry or to
-  a PLT stub. Do not use claripy's `identical()` to compare expressions:
-  it also holds for distinct symbols of one size (use `common.same()`).
+  proven. A call is not taken to return after it when the function it
+  calls stores into its return address (x86-64) or returns to an address
+  other than the x30 it started with (ARM64), or jumps to one that does,
+  through the PLT or a tail call (`Graph.move_returns`): the callers' code
+  is then treated like that of such a jump, and nothing is patched in the
+  bytes after the call, not even by a fold, as the return may land inside
+  an instruction. For liveness, a jump is a tail call only to such an
+  entry or to a PLT stub. Do not use claripy's `identical()` to compare
+  expressions: it also holds for distinct symbols of one size (use
+  `common.same()`).
   Do not use capstone's `regs_access()` for liveness: 5.0.7 reports
   `cmp w8, #10` as writing w8 and reading nothing (use
   `Liveness.effects()`, from VEX).

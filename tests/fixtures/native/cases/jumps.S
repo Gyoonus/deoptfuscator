@@ -334,6 +334,37 @@ func opaque_after_got_jump
         ret
 endfunc opaque_after_got_jump
 
+// Calls that do not return to the instruction after them (move_returns in
+// bcf.py). skip_word reads the word after its call as data and returns
+// past it, a way to pass a constant that also hides it from a
+// disassembler. A return to an address the prover knows that is not the
+// x30 of the function's start (propagate.py) makes the code of the
+// callers neither proven nor patched.
+func skip_word
+        ldr     w0, [x30]
+        add     x30, x30, #4
+        ret
+endfunc skip_word
+
+// The word after the call decodes as `cbnz x19`, never taken (the callee
+// keeps x19): patching it into a nop would change the constant skip_word
+// returns.
+func keep_moved_return
+        stp     x29, x30, [sp, #-32]!
+        str     x19, [sp, #16]
+        mov     x29, sp
+        mov     x19, xzr
+        bl      skip_word
+        cbnz    x19, 1f                 // data
+        ldr     x19, [sp, #16]
+        ldp     x29, x30, [sp], #32
+        ret
+1:      mov     w0, wzr
+        ldr     x19, [sp, #16]
+        ldp     x29, x30, [sp], #32
+        ret
+endfunc keep_moved_return
+
         .weak   jumps_elsewhere
 
         .section .rodata

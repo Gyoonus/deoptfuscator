@@ -114,8 +114,11 @@ class Graph:
     edges never taken (dead: the other side of proven branches), and where
     the indirect jumps go (see jumps.py)."""
 
-    def __init__(self, cfg, arch):
+    def __init__(self, cfg, arch, moved=()):
         self.cfg = cfg
+        # Functions whose return may not go to the instruction after their
+        # call (move_returns), from an earlier look if moved is given.
+        self.moved_returns = set(moved)
         self.func_starts = set(cfg.kb.functions)
         self.referenced = set(cfg.memory_data) | set(cfg.kb.xrefs.xrefs_by_dst)
         self.conflicted = conflicting_blocks(cfg)
@@ -171,6 +174,13 @@ class Graph:
                          for a in sorted(self.unresolved)]
         self.unsafe = {self.sites[a].function_address
                        for a in self.unresolved if self.sites[a] is not None}
+        # Where a call to a function that moves its return may return,
+        # and angr's functions with such a call: the same.
+        calls = self._moved_calls()
+        self.returns = [around(obj, self.entries, a) for a in sorted(calls)]
+        self.unsafe_returns = {n.function_address for n in calls.values()}
+        self.anywhere += self.returns
+        self.unsafe |= self.unsafe_returns
         self.no_preds = {n.addr for n in g.nodes if g.in_degree(n) == 0}
         starts = self.func_starts - self._cases()
         self.roots = {n.addr for n in g.nodes
@@ -186,13 +196,72 @@ class Graph:
         if node.function_address in self.unsafe:
             return True
         return (self.jumped_into(node.addr)
-                or self.jumped_into(node.addr + max(node.size - 1, 0)))
+                or self.jumped_into(node.addr + max(node.size - 1, 0))
+                or self.returned_into(node))
 
     def jumped_into(self, addr):
         """Whether an unresolved indirect jump may go to addr."""
         return any(lo <= addr < hi for lo, hi in self.anywhere)
 
+    def returned_into(self, node):
+        """Whether a call to a function that moves its return may return
+        into node's bytes, perhaps inside one of its instructions: none
+        of them is patched, not even by a fold."""
+        hi = node.addr + max(node.size, 1)
+        return any(lo < hi and node.addr < up for lo, up in self.returns)
+
+    def _moved_calls(self):
+        """{address of a call to a function in moved_returns: its block}."""
+        out = {}
+        for n, m, d in self.cfg.model.graph.edges(data=True):
+            if (d.get("jumpkind") == "Ijk_Call" and n.block
+                    and m.addr in self.moved_returns):
+                out[n.block.capstone.insns[-1].address] = n
+        return out
+
+    def move_returns(self, starts):
+        """Add the functions at starts to moved_returns: their return may
+        not go to the instruction after their call (Propagator.
+        moved_returns), as an obfuscator's call that hides the bytes after
+        it from a disassembler does. A call to one is then like an
+        indirect jump whose targets are not known (ENTRY): its function's
+        code may be entered anywhere, and it may be entered inside an
+        instruction angr decoded, so nothing there is patched. A function
+        that jumps to the start of one (a tail call) returns where it
+        does. Returns whether the graph changed."""
+        from .liveness import plt_local_functions
+
+        new = set(starts) - self.moved_returns
+        if not new:
+            return False
+        self.moved_returns |= new
+        g = self.cfg.model.graph
+        obj = self.cfg.project.loader.main_object
+        grew = True
+        while grew:
+            # A stub of the PLT for one of them goes to it, or to a
+            # definition that interposes it: that one is not known.
+            stubs = set(plt_local_functions(obj, self.cfg.kb.functions,
+                                            self.moved_returns))
+            grew = bool(stubs - self.moved_returns)
+            self.moved_returns |= stubs
+            for n, m, d in g.edges(data=True):
+                f = n.function_address
+                if (d.get("jumpkind") == "Ijk_Boring"
+                        and m.addr in self.moved_returns
+                        and m.addr == m.function_address and f != m.addr
+                        and f not in self.moved_returns):
+                    self.moved_returns.add(f)
+                    grew = True
+        self._set_roots()
+        self.update_live()
+        return True
+
     def root_reason(self, node):
+        if (node.function_address in self.unsafe_returns
+                or self.returned_into(node)):
+            return ("a call to a function that changes its return address "
+                    "may return anywhere in this code")
         if self.unprovable(node):
             return ("an indirect jump whose targets are not known may go "
                     "anywhere in this code")
@@ -369,7 +438,8 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
     while True:
         n = 0
         for node, last in branches:
-            if last.address in patches or node.addr not in graph.live:
+            if (last.address in patches or node.addr not in graph.live
+                    or graph.returned_into(node)):
                 continue
             target, fall = arch.target(last), arch.fall(last)
             c = canon(target)
@@ -434,7 +504,11 @@ def _settle(proj, graph, paths, last, log):
         props.append(prop)
         paths.entry, paths.loads = prop.entry, prop.load_address
         paths.forget_unproven()
-        if not graph.resolve(paths.targets, last=last):
+        moved = graph.move_returns(prop.moved_returns)
+        if moved:
+            log(f"{len(graph.moved_returns)} functions change their return "
+                "address; their callers' code is not proven")
+        if not graph.resolve(paths.targets, last=last) and not moved:
             graph.settled = not graph.missing
             break
         paths.cache.clear()
@@ -442,12 +516,14 @@ def _settle(proj, graph, paths, last, log):
     return props
 
 
-def _prepare(path, depth, log):
+def _prepare(path, depth, log, moved=()):
     """Load the ELF file at path and settle its graph (the CFG, built again
     until every indirect jump is checked, and the propagation on it):
     what deobfuscate_so and check_branch (query.py) both start from.
-    Returns a namespace of the project, the architecture, the graph, the
-    path prover, the last propagation and the branches and selects."""
+    moved: functions already known to move their return (Graph.
+    move_returns). Returns a namespace of the project, the architecture,
+    the graph, the path prover, the last propagation and the branches and
+    selects."""
     _import_angr()
     import angr
 
@@ -473,7 +549,7 @@ def _prepare(path, depth, log):
             f"building the CFG again with the targets of {len(known)} "
             "indirect jumps")
         cfg = _cfg(proj, arch, known)
-        graph = Graph(cfg, arch)
+        graph = Graph(cfg, arch, moved)
         paths = PathProver(proj, graph, depth)
         paths.memory = graph.memory
         props = _settle(proj, graph, paths, builds >= BUILDS, log)
@@ -485,6 +561,7 @@ def _prepare(path, depth, log):
         pathsteps += paths.steps
         patherrors += paths.errors
         known = graph.listed()
+        moved = graph.moved_returns
     return types.SimpleNamespace(
         proj=proj, arch=arch, obj=obj, cfg=cfg, graph=graph, paths=paths,
         prop=props[-1], builds=builds, psteps=psteps, perrors=perrors,
@@ -493,17 +570,39 @@ def _prepare(path, depth, log):
         selects=_selects(cfg, obj, arch, graph))
 
 
+class _Moved(Exception):
+    """A round found functions that move their return (Graph.
+    move_returns) after branches were proven without knowing it."""
+
+    def __init__(self, moved):
+        super().__init__()
+        self.moved = moved
+
+
 def _analyse(path, depth, log):
     """_prepare, then the rounds that prove branches and selects constant:
     what deobfuscate_so patches. Returns the namespace of _prepare with
     patches (instruction address -> patch), rnd (the rounds run), and the
-    last propagation, step and error counts."""
+    last propagation, step and error counts. Starts again if a round finds
+    a function that moves its return, which the proofs before assumed it
+    did not."""
+    moved = set()
+    while True:
+        try:
+            return _analyse_once(path, depth, log, moved)
+        except _Moved as e:
+            moved = e.moved
+            log(f"{len(moved)} functions change their return address; "
+                "starting again")
+
+
+def _analyse_once(path, depth, log, moved):
     from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
     from .propagate import Propagator
 
-    front = _prepare(path, depth, log)
+    front = _prepare(path, depth, log, moved)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths, prop = front.graph, front.paths, front.prop
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -540,6 +639,8 @@ def _analyse(path, depth, log):
         if rnd > 1:
             prop = Propagator(proj, graph)
             prop.solve()
+            if prop.moved_returns - graph.moved_returns:
+                raise _Moved(graph.moved_returns | prop.moved_returns)
             paths.entry, paths.loads = prop.entry, prop.load_address
             psteps += prop.steps
             perrors += prop.errors
@@ -688,6 +789,13 @@ def deobfuscate_so(path, output, depth=3, log=None):
         # The indirect jumps outside the PLT: where they go inside the
         # file, or null (nothing is proven in the code around them).
         "indirect_jumps": jumps,
+        # Functions that change their return address: the code of their
+        # callers is neither proven nor patched (Graph.move_returns).
+        # Each is a start of angr's function (code that falls into one
+        # counts too), so it is named by angr, not by the entry before.
+        "moved_returns": [
+            {"function": getattr(cfg.kb.functions.get(a), "name", None),
+             "addr": f"{a:#x}"} for a in sorted(graph.moved_returns)],
         "rounds": rnd,
         "depth": depth,
         "cfg_builds": builds,

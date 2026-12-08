@@ -55,6 +55,16 @@ that follow, when such a value
 Blocks entered from an unknown state (any other root, or an edge angr
 could not run) start escaped.
 
+On x86-64 the return address is at the stack pointer of the function's
+start, above the frame. A store there, at an offset the prover knows (an
+obfuscator's `add qword ptr [rsp], 0x21` before `ret`, or `pop` then
+`push`), is recorded (`moved`): the function's return need not go to the
+instruction after its call (bcf.py, Graph.move_returns). TODO: not
+checked are a return with the stack pointer elsewhere than just above the
+return address (`add rsp, 8` then `ret`), and a return address loaded and
+jumped to (`pop rax`, `add rax, 5`, `jmp rax`: an indirect jump whose
+targets are not listed, which the report assumes stays in its function).
+
 What else this assumes (STACK in bcf.py): a function starts with nothing
 below its stack pointer in use; it uses no value left in memory it has not
 written as a pointer (a load from such memory is a plain ld_ symbol, even
@@ -109,9 +119,14 @@ class Frames:
     """The frames of one solve: which symbols are the stack pointers at
     function starts, and the rules above."""
 
-    def __init__(self, sp, callee_saved):
+    def __init__(self, sp, callee_saved, ret_slot=0):
         self.sp = sp                    # angr name of the stack pointer
         self.callee_saved = callee_saved
+        # Bytes of the return address at the stack pointer of a function's
+        # start (x86-64: the call pushed it; ARM64: none, it is in x30),
+        # and the frames whose function stores there (`moved`).
+        self.ret_slot = ret_slot
+        self.moved = set()
         self.bases = set()              # stack pointer symbols of frames
         # Merged stack pointer symbol -> (base, offset): its value is at
         # most base + offset; None if not known. A bound only rises while
@@ -185,11 +200,16 @@ class Frames:
                 and off < k[1] + _size(v)]
 
     def store(self, s, address, data, n, condition):
+        loc = self._locate(address)
+        if (loc is not None and loc[1] < self.ret_slot
+                and loc[1] + n > 0):
+            # Into the return address: the return may go elsewhere than
+            # after the call (bcf.py, Graph.move_returns).
+            self.moved.add(loc[0])
         if s.globals["escaped"]:
             return
         slots = s.globals["slots"]
         derived = self.derived(data)
-        loc = self._locate(address)
         if loc is not None:
             base, off = loc
             hit = self._overlapping(slots, base, off, n)

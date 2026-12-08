@@ -12,7 +12,9 @@ subdirectories).
   paths_x86_64.S) have one, decided by a value carried through a loop and
   the guard of an earlier branch. The jump cases (jumps.S,
   jumps_x86_64.S) have indirect jumps through tables: a branch is proven
-  only where every jump that may reach it has its targets listed. The
+  only where every jump that may reach it has its targets listed; and
+  calls to functions that change their return address, after which
+  nothing is patched. The
   select cases (select.S, select_x86_64.S) have conditional selects
   (csel, cmov): those with a constant condition become the instruction
   they always are, which is checked against the select with VEX.
@@ -72,6 +74,13 @@ GIVEN_UP = {
     "AArch64": {"keep_jump_table_writable", "keep_jump_into_block",
                 "keep_jump_table_deep"},
     "x86-64": {"keep_jump_table_writable", "keep_jump_into_block"},
+}
+# Functions that change their return address (jumps.S, jumps_x86_64.S),
+# and on x86-64 the one that jumps to one; their PLT stubs have the same
+# names.
+MOVED = {
+    "AArch64": {"skip_word"},
+    "x86-64": {"skip1", "skip3", "tail_skip3"},
 }
 JUMPS = {
     "AArch64": {"opaque_after_jumps", "opaque_in_jump_case",
@@ -381,6 +390,10 @@ class CasesTest(NativeTestCase):
                     self.assertEqual(
                         [len(t) for t in jumps["keep_jump_table_deep"]],
                         [2, 2, 2, 2])
+                moved = {m["function"] for m in report["moved_returns"]}
+                self.assertLessEqual(MOVED[arch], moved)
+                self.assertFalse({f for f in moved if f and f.startswith(
+                    ("keep_", "opaque_"))}, moved)
 
     def test_paths_start_from_propagated_values(self):
         for arch in ARCHS:

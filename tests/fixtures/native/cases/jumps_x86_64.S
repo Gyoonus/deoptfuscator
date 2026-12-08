@@ -372,6 +372,76 @@ func opaque_in_jump_loop
         ret
 endfunc opaque_in_jump_loop
 
+// Calls that do not return to the instruction after them (move_returns in
+// bcf.py). An obfuscator hides code from a disassembler behind a callee
+// that adds to its return address: the bytes after the call are never
+// run, and the real code starts in the middle of what a disassembler
+// decodes there. A store into the return address (stack.py) makes the
+// code of the callers neither proven nor patched.
+//
+// skip1 returns one byte after its call, skip3 three.
+func skip1
+        add     qword ptr [rsp], 1
+        ret
+endfunc skip1
+
+func skip3
+        add     qword ptr [rsp], 3
+        ret
+endfunc skip3
+
+// A tail call returns where its callee does.
+func tail_skip3
+        jmp     skip3
+endfunc tail_skip3
+
+// After the call angr decodes `or al, 1` and a `jb` that is then never
+// taken. The return goes to the jb's offset, 0x48, which with the next
+// bytes is `mov rax, -1`: patching the jb into a nop would make it `nop;
+// mov eax, -1` (0xffffffff).
+func keep_moved_return
+        push    rbx
+        call    skip3
+        .byte   0x0c, 0x01                      // or al, 1
+        .byte   0x72, 0x48                      // jb, never taken
+        .byte   0xc7, 0xc0, 0xff, 0xff, 0xff, 0xff  // mov eax, -1
+        pop     rbx
+        ret
+        .fill   64, 1, 0xcc
+        xor     eax, eax                        // the jb's target
+        pop     rbx
+        ret
+endfunc keep_moved_return
+
+// The same through a tail call.
+func keep_moved_return_tail
+        push    rbx
+        call    tail_skip3
+        .byte   0x0c, 0x01                      // or al, 1
+        .byte   0x72, 0x48                      // jb, never taken
+        .byte   0xc7, 0xc0, 0xff, 0xff, 0xff, 0xff  // mov eax, -1
+        pop     rbx
+        ret
+        .fill   64, 1, 0xcc
+        xor     eax, eax
+        pop     rbx
+        ret
+endfunc keep_moved_return_tail
+
+// A branch the fold would skip: both sides reach the same place, one
+// after writing cl, which nothing reads. The return goes to the second
+// byte, and the real code is `mov eax, 0x05b10272` over the jb: the fold's
+// `jmp` would make it `mov eax, 0x05b102eb`.
+func keep_moved_return_fold
+        push    rbx
+        call    skip1
+        .byte   0x3c, 0xb8                      // cmp al, 0xb8
+        .byte   0x72, 0x02                      // jb over the next
+        .byte   0xb1, 0x05                      // mov cl, 5
+        pop     rbx
+        ret
+endfunc keep_moved_return_fold
+
         .weak   jumps_elsewhere
 
         .section .rodata

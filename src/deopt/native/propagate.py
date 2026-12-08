@@ -50,7 +50,11 @@ class Propagator:
         self.load_address = {}  # ld_ symbol -> the constant address read
         # Stack slots (stack.py) on entry to each block, and whether the
         # frame may have escaped.
-        self.frames = Frames(self.sp, self.arch.callee_saved)
+        self.frames = Frames(self.sp, self.arch.callee_saved,
+                             self.arch.ret_sp)
+        # Functions (their starts) whose return may not go to the
+        # instruction after their call: see moved_returns.
+        self.ret_moved = set()
         self.slots = {}
         self.escaped = {}
         # Blocks where a frame starts: function starts entered with a new
@@ -196,6 +200,33 @@ class Propagator:
         self.escaped[node.addr] = escaped
         return True
 
+    def _check_return(self, node, s):
+        """ARM64: a return (successor s of node) to an address the prover
+        knows that is not the one in the link register at the start of the
+        function (`add x30, x30, #4`, `adr x30, ...` before `ret`) moves
+        the return. One it does not know (x30 loaded from a slot that was
+        dropped) is left to the calling convention."""
+        lr, start = self.arch.lr, node.function_address
+        if lr is None or start not in self.frame_starts:
+            return
+        entry = f"phi_{start:x}_{lr}"
+        t = s.regs.pc
+        if t.symbolic and not t.variables <= {entry}:
+            return
+        if t.symbolic and same(t, claripy.BVS(entry, t.size(),
+                                              explicit_name=True)):
+            return
+        self.ret_moved.add(start)
+
+    @property
+    def moved_returns(self):
+        """The starts of the functions whose return may not go to the
+        instruction after their call: on x86-64 they store into their
+        return address (stack.py), on ARM64 they return to a known address
+        other than the one in x30 at their start."""
+        return self.ret_moved | {int(b.split("_")[1], 16)
+                                 for b in self.frames.moved}
+
     def _out(self, s):
         """Register values, slots and whether the frame escaped, at the
         end of successor s."""
@@ -231,7 +262,9 @@ class Propagator:
             if succs is not None:
                 exits = succs.all_successors
                 for s in exits:
-                    if s.history.jumpkind == "Ijk_Call":
+                    if s.history.jumpkind == "Ijk_Ret":
+                        self._check_return(n, s)
+                    elif s.history.jumpkind == "Ijk_Call":
                         out["call"] = self._out(s)
                     elif s.history.jumpkind != "Ijk_Boring":
                         continue

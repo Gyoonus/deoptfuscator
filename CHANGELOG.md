@@ -101,6 +101,20 @@ All notable changes to this project are documented here. The format follows
   selects are patched (3 were not before), and on the 2023 Qiangwang
   challenge `Reverse-ezre`, 58 of 59 (see experiments/native_bcf/README.md,
   "CTF challenges").
+- deobfuscate-so checks that calls return to the instruction after them,
+  where it can see the return: a function that stores into its return
+  address (x86-64), or returns to an address other than the x30 it
+  started with (ARM64), is listed in the report (`moved_returns`), with
+  the PLT stubs and the functions that jump to it. The code of its callers
+  is treated like that of an indirect jump whose targets are not listed:
+  no branch or select there is proven, and nothing is patched in the
+  bytes after the call, not even by a fold, as the return may land inside
+  an instruction. A 2025 challenge, L3HCTF `obfuscate`, hides code this
+  way (a callee adds to its return address, so the bytes after the call
+  are junk that a disassembler decodes); deobfuscate-so patched one branch
+  decoded from those bytes before, and keeps it now, with the 32
+  predicates still patched. `cases/jumps.S` and `cases/jumps_x86_64.S`
+  have the cases, and `mutate.py` a mutation for each rule.
 - experiments/native_bcf/build_more.sh builds zlib, lz4 and libyaml, and
   cJSON with substitution, flattening, a second round or Pluto's mixed
   boolean-arithmetic, for ARM64, from pinned sources; the results are in

@@ -346,11 +346,17 @@ The proofs rest on these assumptions, which are repeated in every report:
 - on x86-64, instructions do not overlap (a block that overlaps another
   at a different instruction boundary is not patched);
 - calls follow the calling convention, AAPCS64 or the System V AMD64 ABI:
-  they return to the next instruction with the callee-saved registers
-  unchanged, a callee outside the library reads no register but its
-  arguments (and sp, x18 / rsp, al, r10, fs, the direction flag), and a
-  caller reads no register the callee wrote except the return and
-  callee-saved registers;
+  they return to the next instruction (checked where the tool can see it:
+  a store into the return address on x86-64, a return to an address other
+  than the x30 a function started with on ARM64; not yet a return after
+  the function moved its stack pointer, or a return address that it loads
+  and jumps to, on x86-64; the code of the callers
+  of such a function is then treated like that of a jump whose targets
+  are not listed, and nothing is patched in the bytes its return may go
+  to) with the callee-saved registers unchanged, a callee outside the
+  library reads no register but its arguments (and sp, x18 / rsp, al,
+  r10, fs, the direction flag), and a caller reads no register the callee
+  wrote except the return and callee-saved registers;
 - a function's frame changes only by its own stores, and during its
   calls, until an address in it is stored elsewhere or passed to a call;
   memory below the stack pointer may change at any time (a signal handler

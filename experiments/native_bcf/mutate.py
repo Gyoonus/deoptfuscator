@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Mutation tests of the rules of the dead-computation fold, of the stack
-slots, of the indirect jumps and of the conditional selects.
+slots, of the indirect jumps, of the returns and of the conditional
+selects.
 
 Each mutation removes one rule from src/deopt/native (by editing the source
 text of a module in memory) and runs deobfuscate-so on the folding cases
@@ -40,6 +41,19 @@ set, or on any case, and their mutations are expected to patch nothing:
 - ARM64, jumps: angr resolves none of the jumps of the cases, so relying
   on what it resolves changes nothing (jump-trust-angr; on x86-64 it
   reads a table in .data as the file has it).
+- ARM64, returns: the return address is in x30, so no store moves it
+  (return-store-ignored); no case jumps to a function that moves its
+  return, or has a branch to fold after a call to one (return-tail-ignored,
+  return-fold: jumps_x86_64.S has both).
+- x86-64, returns: a return's address is on the stack, not in a register
+  the function started with, so the check of returns has nothing to
+  compare it with (return-ret-ignored: the store into it is what is
+  checked); angr resolves the jump of a PLT stub to the library's
+  definition, so the rule for jumps to the start of such a function finds
+  the stubs without the rule for the PLT (return-plt-ignored). The
+  analysis starts again when a later round finds such a function (_Moved
+  in bcf.py); no case needs that, as the first propagation finds every
+  one of them.
 - x86-64, jumps: angr lists the last jump of keep_jump_table_deep by
   itself, so the CFG is not built too many times (jump-last-build-drops);
   it decodes no code after a jump it does not resolve, so with one build
@@ -487,6 +501,34 @@ MUTATIONS = {
                                "node)):\n"),
                               ("            if (sel.address in patches or "
                                "node.addr not in graph.live):\n"))],
+    # Returns that may go elsewhere than after their call (Graph.
+    # move_returns in bcf.py): a store into the return address (x86-64)
+    # or a return to an address other than the x30 of the function's
+    # start (ARM64) not seen; a stub of the PLT for such a function, or a
+    # function that jumps to the start of one, not counted; a fold in the
+    # bytes such a return may go to.
+    "return-store-ignored": [("stack",
+                              "            self.moved.add(loc[0])\n",
+                              "            pass\n")],
+    "return-ret-ignored": [("propagate",
+                            "                        self._check_return(n, "
+                            "s)\n",
+                            "                        pass\n")],
+    "return-plt-ignored": [("bcf",
+                            ("            grew = bool(stubs - "
+                             "self.moved_returns)\n"
+                             "            self.moved_returns |= stubs\n"),
+                            "            grew = False\n")],
+    "return-tail-ignored": [("bcf",
+                             ("                    self.moved_returns.add(f)"
+                              "\n                    grew = True\n"),
+                             "                    pass\n")],
+    "return-fold": [("bcf",
+                     ("            if (last.address in patches or node.addr "
+                      "not in graph.live\n"
+                      "                    or graph.returned_into(node)):\n"),
+                     ("            if (last.address in patches or node.addr "
+                      "not in graph.live):\n"))],
 }
 
 

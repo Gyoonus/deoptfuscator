@@ -170,6 +170,10 @@ class Arm64(Arch):
         "ldrsw": 4, "ldursw": 4})  # access size; None: the register's
     calling_convention = (
         "Calls follow AAPCS64: a call returns to the instruction after it "
+        "(the prover checks a return whose address it knows: one that is "
+        "not the x30 of the function's start makes the code of the "
+        "callers unprovable, like that of an indirect jump whose targets "
+        "are not listed) "
         "with x19-x29 and sp as they were; a callee reads no register but "
         "its arguments (x0-x8, v0-v7), sp and x18; after a return, the "
         "caller reads no register the callee wrote but x0-x7, v0-v15, "
@@ -324,7 +328,10 @@ class Amd64(Arch):
                                "g"))})
     calling_convention = (
         "Calls follow the System V AMD64 ABI: a call returns to the "
-        "instruction after it with rbx, rbp, r12-r15 and rsp as they were; "
+        "instruction after it (the prover checks the stores it can place: "
+        "one into the return address makes the code of the callers "
+        "unprovable, like that of an indirect jump whose targets are not "
+        "listed) with rbx, rbp, r12-r15 and rsp as they were; "
         "a callee reads no register but its arguments (rdi, rsi, rdx, rcx, "
         "r8, r9, xmm0-xmm7), al, r10, rsp, fs and the direction flag; after "
         "a return, the caller reads no register the callee wrote but rax, "
