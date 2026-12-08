@@ -495,6 +495,149 @@ and finals files are on other hosts that this session could not reach.
 TODO: look at DEF CON quals and finals 2019 to 2024 where a host is
 reachable.
 
+## Other libraries
+
+cJSON is one library. To see what the tool does on others, three
+libraries were built for ARM64 with the same compiler and flags (clang 18,
+`-O2`, `-g0`), at pinned tags, by [build_more.sh](build_more.sh): zlib
+v1.3.1, lz4 v1.10.0 and libyaml 0.2.5. Each was built without
+obfuscation; zlib and libyaml also with the O-LLVM plugin's bogus control
+flow on every block (`bcf_prob` 100, once) and with Pluto's. lz4 with
+bogus control flow gives a 7.5 MB object for `lz4.c` alone, so lz4 is
+measured without it only. Nothing was run; the libraries were compiled
+and read.
+
+Measured at `6d9b972`. "Obfuscator's" is the ground truth's count and
+"left" how many of those are still reachable after the tool. Branches are
+those reachable from the function symbols (`tests/elfmetrics.py`):
+
+| Build | Branches | Obfuscator's | Left | Removed | Branches after | Self-loops | Patched (branches + selects) | Seconds |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| zlib, plain | 1,565 | 0 | | | 1,559 | 0 | 8 + 1 | 1,591 |
+| libyaml, plain | 2,504 | 0 | | | 2,494 | 0 | 12 + 0 | 1,306 |
+| lz4, plain | 3,538 | 0 | | | 3,463 | 0 | 77 + 0 | 4,473 |
+| zlib, O-LLVM | 3,683 | 2,335 | 22 | 99.1% | 1,320 | 486 → 0 | 2,522 + 106 | 3,998 |
+| libyaml, O-LLVM | 8,255 | 5,616 | 55 | 99.0% | 2,575 | 780 → 4 | 5,892 + 160 | 3,047 |
+| libyaml, Pluto | 15,260 | 12,565 | 124 | 99.0% | 3,103 | 0 → 0 | 12,537 + 4,424 | 5,389 |
+
+Seconds are with up to four runs sharing four cores. The count of branches
+after can be below the plain build's (zlib: 1,320 against 1,565): the
+obfuscated builds are compiled on their own, so they are not the same code
+as the plain build, and the number to read is "left". zlib built with
+Pluto's bogus control flow was still being analysed when this was
+written (TODO: its row).
+
+One change to the tool came out of these libraries, the check of every
+indirect jump (see above), found on libyaml built without obfuscation;
+nothing else was changed for them.
+
+The plain builds show how often the tool patches a branch of the program
+itself. zlib: of 8 branches, 6 are labelled clean and 2 are in
+`tm_clones` (not in the ground truth); libyaml: of 12, 8 clean, 2 in
+`tm_clones` and 2 in code angr could not lift; lz4: of 77, 67 clean, 8 in
+code angr could not lift (`UnsupportedIROpError`, 21 blocks) and 2 in
+`tm_clones`. Each is a proof, as every patch is, but they have not been
+read as the cJSON ones were. TODO: read them (a listing of the 78 patches
+of an earlier version on lz4, with the guards before each, was made and
+not finished).
+
+On libyaml, plain, the two branches that were patched wrongly before the
+indirect jumps were checked, `0x26a20` and `0x26d84` in
+`yaml_parser_fetch_flow_scalar`, are kept. The report lists 7 indirect
+jumps for it: 5 with a list of targets (18 to 24 each) and 2 with an empty
+list (the `tm_clones` ones). zlib has 3 (the 2, and one in `inflate` that
+is given up) and lz4 6 (2 listed, 2 empty and 2 given up: in
+`LZ4F_freeCDict` and `LZ4F_decompress`). libyaml with Pluto's has 5 (the 2
+empty ones and 3 listed, with 18, 23 and 21 targets); its report keeps
+3,156 branches: 3,140 because both sides are feasible, 14 because the
+proven branches make them unreachable and 2 at function entries.
+
+Of the program's own branches (the ground truth labels them clean), the
+tool also patched some in the obfuscated builds: 10 in zlib with O-LLVM's
+(5 as dead computations, 3 by the paths, 2 with both sides at the same
+place), 13 in libyaml with O-LLVM's (all by the paths) and 8 in libyaml
+with Pluto's (2 by the paths, 6 by propagation); and, where the ground
+truth cannot label a branch (code angr cannot lift), 23 in zlib and 104 in
+libyaml with O-LLVM's. Each is a proof, as every patch is, and none has
+been read (TODO).
+
+## Harder variants
+
+The O-LLVM bogus control flow alone is the easy case: every predicate is
+the same one. [build_more.sh](build_more.sh) also builds cJSON (ARM64,
+`-O2`) with the bogus control flow and another pass. Measured at
+`6d9b972`, with the same ground truth:
+
+| Variant | Passes | Obfuscator's | Left | Removed | Branches after | Self-loops | Patched (branches + selects) | Seconds |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `bcf-sub` | O-LLVM bogus control flow, instruction substitution | 1,521 | 22 | 98.6% | 582 | 283 → 3 | 1,509 + 257 | 637 |
+| `bcf-x2` | O-LLVM bogus control flow applied twice | 1,273 | 1 | 99.9% | 520 | 301 → 0 | 1,285 + 1 | 381 |
+| `pluto-bcf-mba` | Pluto's bogus control flow, mixed boolean-arithmetic | 2,339 | 27 | 98.8% | 504 | 0 → 0 | 2,323 + 735 | 521 |
+| `pluto-bcf-sub-mba` | Pluto's, substitution and mixed boolean-arithmetic | 2,278 | 39 | 98.3% | 531 | 5 → 1 | 2,280 + 747 | 663 |
+| `bcf-fla` | O-LLVM bogus control flow, flattening | see below | | | 6,532 | 0 → 0 | 2 + 2,330 | 4,355 |
+
+In the two builds with Pluto, the ground truth cannot label some branches
+(it follows the code angr can run): 14 in `pluto-bcf-mba` (all of them
+still reachable) and 59 in `pluto-bcf-sub-mba` (6 patched), so "left" is
+counted without them. The builds are not byte-reproducible: the plugins
+choose their junk at random, so a rebuilt library gives numbers that
+differ a little (TODO: seed them, and pin the hashes).
+
+`bcf-x2` has about as many bogus branches as the build with one round (the
+second round's predicates are not more: not examined why).
+
+**Flattening.** The ground truth cannot score `bcf-fla`. Every branch
+of the flattened code depends, through the state variable, on a select
+that depends on the obfuscator's globals, so it labels all but one of the
+6,532 branches as the obfuscator's, and the tool, which does not undo
+flattening, removes none of them (0 of 6,531). The number to read is the
+selects. The predicates of the bogus control flow end in a select of the
+next state, and the tool patched 2,330 of the 2,575 that the ground truth
+labels as the obfuscator's (90.5%); the 1,002 it labels clean (the
+program's own and the flattening's) all stay. Of the 245 that stay, 135
+are `cset`s of `y < 10` (not constant) and 110 are `csel`s, not looked at
+one by one (TODO). This is the same result as on the CTF binaries above:
+what is removed is the bogus half of every predicate, the dispatcher
+stays, and undoing that needs an assumption that the tool does not make
+(the dispatcher's state variable takes only the values the blocks
+assign).
+
+**Substitution.** `bcf-sub` was the build that needed the path prover to
+start from the propagation prover's values (a predicate whose two halves
+`a & b` and `a ^ !b` are computed in different blocks). Of the 20 branches
+that the tool patched and the ground truth labels clean, all were read: 13
+are the inlined `if (offset == length)` after the whitespace loop (the
+first of them in full, the other 12 by the two instructions before them),
+2 are the same check in another form (read in full), `0x1f424` in
+`parse_string` is a second `cmp x14, x13; b.hs` whose two ways in were
+both taken on the same compare, `0x21150` in `utf16_literal_to_utf8` tests
+a value that is below 2^20 plus `0x10000`, so it is below `0x110000`, and
+3 are folds (the two sides lead to the same instruction). Of the 360
+tainted selects in code that is still reachable, 257 were patched and 103
+are `cset`s of `y < 10`, which are not constant (the other half of the
+predicate is, and the consumers of the `cset`s are patched); 27 more are
+in code that is unreachable after the patches.
+
+The 22 tainted branches left in `bcf-sub` were looked at one by one (a
+script that is not in the repository prints what the path prover and the
+propagation prover see at each). At the ones examined, the propagation
+prover has the block's registers as `phi_<block>_<reg>` symbols, that is,
+as values that came from a merge. Two changes to the propagation prover
+were tried on this build only, each in a copy of the source (not in the
+repository):
+
+- processing the blocks in reverse postorder instead of first in, first
+  out: 4 more branches patched, all the obfuscator's (`0x1dbec`,
+  `0x1dbf4`, `0x1f53c`, `0x21940`), none lost, 551 s against 648 s;
+- keeping the latest value of each way into a block, and merging them
+  again each time one changes (a phi stays a phi): 3 of those 4, and
+  nothing else.
+
+The first would leave 18 of 1,521. It is not in the tool: it changes the
+order for every build, and the rest would have to be measured again
+(TODO: run it on every build above, adopt it if no patch is lost, and
+run the tests and the mutations with it).
+
 ## Mutation tests
 
 [mutate.py](mutate.py) removes one rule of the code at a time, in memory
@@ -556,6 +699,13 @@ python3 experiments/native_bcf/evaluate.py \
 ```
 
 For x86-64, use `tests/fixtures/native/cjson/x86_64/libcjson.bcf.so`.
+The libraries and the harder variants are built by `build_more.sh`
+(`--fetch` first, with the network; then offline; run
+`scripts/make_native_fixtures.sh --fetch` before, as it builds the
+plugins); the objects are in `build/native-more/`. Each is run with
+`deoptfuscator deobfuscate-so` and scored with `evaluate.py` as above (the
+ground truth is for the obfuscated builds only).
+
 The mutation tests (`mutate.py`, see above) run on the four case
 libraries of both instruction sets. With no argument they run one after
 the other; the full run above took 45 minutes with two at a time. One
