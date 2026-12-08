@@ -8,8 +8,14 @@ text of a module in memory) and runs deobfuscate-so on the folding cases
 and the select cases (libselect.so). A rule is covered when some keep_*
 branch or select gets patched without it (a fold mutation may also be
 caught by a stack case, as the stack cases have branches whose sides
-differ by a store). Some rules have no effect on one instruction set, or
-on any case, and their mutations are expected to patch nothing:
+differ by a store). Three rules are of precision, not of soundness: what
+they take away only makes the prover keep more, so no keep_* branch is
+patched without them, and the mutation shows as a lost opaque_* patch
+(libstack.so, both instruction sets): stack-slotphi-no-bound loses
+opaque_stack_ptr_slot_loop and opaque_stack_ptr_slot_plain_way,
+stack-slotphi-plain-way loses the second and stack-load-no-bound loses
+opaque_stack_ptr_slot_load. Some rules have no effect on one instruction
+set, or on any case, and their mutations are expected to patch nothing:
 
 - ARM64: division does not trap; no instruction writes part of a general
   register, so which bytes a read keeps does not matter either; no call
