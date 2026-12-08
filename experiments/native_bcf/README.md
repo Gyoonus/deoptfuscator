@@ -531,8 +531,12 @@ Seconds are with up to four runs sharing four cores. The count of branches
 after can be below the plain build's (zlib: 1,320 against 1,565): the
 obfuscated builds are compiled on their own, so they are not the same code
 as the plain build, and the number to read is "left". zlib built with
-Pluto's bogus control flow was still being analysed when this was
-written (TODO: its row).
+Pluto's bogus control flow has no row: the run was stopped after 6 hours,
+still in its second round (the first had found 4,904 branches proven
+constant, 1,948 with equivalent sides and 2,427 constant selects; with
+another run sharing the four cores for part of the time). yaml-Pluto, the
+largest build that finished, took 5,389 s. TODO: find where the second
+round spends the time, then measure zlib-Pluto.
 
 One change to the tool came out of these libraries, the check of every
 indirect jump (see above), found on libyaml built without obfuscation;
