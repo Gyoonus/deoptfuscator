@@ -10,8 +10,9 @@
 # they pull in from Homebrew) are copied into lib/ with dylibbundler
 # (`brew install dylibbundler`), so the tarball does not need Homebrew.
 # On Windows (an MSYS2 MINGW64 shell, with zip), it writes
-# deoptfuscator-VERSION-windows-x86_64.zip instead, with bin/redex-all.exe and
-# the MinGW-w64 DLLs it loads next to it, so the zip does not need MSYS2.
+# deoptfuscator-VERSION-windows-x86_64.zip instead, with bin/redex-all.exe.
+# Redex links it statically there; any MinGW-w64 DLL it still loads is copied
+# next to it, so the zip does not need MSYS2.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -121,9 +122,9 @@ Without them, pass --no-sign: the unsigned APK is enough for static analysis.
 EOF
   ;;
 windows-*)
-  # Windows looks for a program's DLLs in its own directory first, so the
-  # MinGW-w64 DLLs redex-all.exe loads (Boost, JsonCpp, the GCC runtime and
-  # what they pull in) go next to it.
+  # Redex links redex-all.exe statically with MinGW-w64, so this finds no DLL
+  # today. Should one appear, it goes next to redex-all.exe, where Windows
+  # looks for a program's DLLs first.
   ldd "$DIR/bin/redex-all.exe" | awk '$3 ~ /^\/mingw64\// {print $3}' \
     | sort -u | while read -r dll; do
       cp "$dll" "$DIR/bin/"
@@ -137,9 +138,9 @@ windows-*)
   cat > "$DIR/INSTALL.txt" <<EOF
 Deoptfuscator ${VERSION} for Windows (x86-64)
 
-bin\redex-all.exe was built with MSYS2's MinGW-w64 toolchain, which Redex
-calls experimental. The DLLs it needs are next to it in bin\. Install
-Python 3.10 or later, then run:
+bin\redex-all.exe was built with MSYS2's MinGW-w64 toolchain (a build Redex
+calls experimental) and needs no other files. Install Python 3.10 or later,
+then run:
 
   python deoptfuscator.py app.apk     (writes app_deobfuscated.apk)
 

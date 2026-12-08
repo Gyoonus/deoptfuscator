@@ -2,9 +2,11 @@ name: windows
 
 # Builds redex-all with the DeoptfuscatorPass on Windows (x86-64) with MSYS2's
 # MinGW-w64 toolchain, the way Redex's own CI builds it on Windows (Redex
-# calls this build experimental). scripts/package_release.sh then packages the
-# Windows zip, with the MinGW-w64 DLLs next to redex-all.exe, and the golden
-# test runs the packaged binary from Windows' own Python, outside MSYS2.
+# calls this build experimental, and links redex-all.exe statically there).
+# scripts/package_release.sh then packages the Windows zip. The golden test
+# runs the packaged binary from Windows' own Python, outside MSYS2, and
+# tests/jadx_e2e.py runs the jadx plugin built from this tree in jadx-cli,
+# with the deoptfuscator package installed from this tree.
 on:
   push:
     paths:
@@ -15,6 +17,9 @@ on:
       - deoptfuscator.py
       - tests/test_golden.py
       - tests/dexmetrics.py
+      - tests/jadx_e2e.py
+      - jadx-plugin/**
+      - src/**
   pull_request:
     paths:
       - .github/workflows/windows.yml
@@ -24,6 +29,9 @@ on:
       - deoptfuscator.py
       - tests/test_golden.py
       - tests/dexmetrics.py
+      - tests/jadx_e2e.py
+      - jadx-plugin/**
+      - src/**
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -86,12 +94,11 @@ jobs:
           key: redex-windows-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: redex-windows-${{ hashFiles('REDEX_COMMIT') }}-${{ steps.deps.outputs.versions }}-
 
-      # The generator Redex's own Windows CI uses.
+      # Ninja comes with MSYS2's cmake, so build_redex.sh builds with it.
       - name: Build redex-all
         id: build
         shell: msys2 {0}
         env:
-          CMAKE_GENERATOR: MSYS Makefiles
           JOBS: "4"
         run: scripts/build_redex.sh
 
@@ -104,7 +111,9 @@ jobs:
 
       - name: Check that the pass is registered
         shell: msys2 {0}
-        run: build/redex-build/redex-all.exe --show-passes | grep DeoptfuscatorPass
+        run: |
+          build/redex-build/redex-all.exe --show-passes | grep DeoptfuscatorPass
+          ldd build/redex-build/redex-all.exe
 
       - name: Package
         timeout-minutes: 10
@@ -137,7 +146,35 @@ jobs:
           Get-ChildItem $bt.FullName -Name
           $env:PATH = "$($bt.FullName);$env:PATH"
           $env:REDEX = "$pkg/bin/redex-all.exe"
+          "REDEX=$env:REDEX" >> $env:GITHUB_ENV
           python tests/test_golden.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      # The plugin's unit tests need a POSIX shell; on Windows it is tested
+      # end to end instead: jadx-cli (the newest release when this was
+      # written) loads the jar built here, and the plugin runs the
+      # deoptfuscator.exe that pip installs, with REDEX set above.
+      - name: jadx plugin end to end
+        shell: pwsh
+        run: |
+          gradle -p jadx-plugin assemble
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Command deoptfuscator
+          Invoke-WebRequest https://github.com/skylot/jadx/releases/download/v1.5.7/jadx-1.5.7.zip -OutFile "$env:RUNNER_TEMP/jadx.zip"
+          Expand-Archive "$env:RUNNER_TEMP/jadx.zip" -DestinationPath "$env:RUNNER_TEMP/jadx"
+          $jar = (Get-ChildItem jadx-plugin/build/libs/jadx-deoptfuscator-*.jar | Select-Object -First 1).FullName
+          python tests/jadx_e2e.py --jadx "$env:RUNNER_TEMP/jadx/bin/jadx.bat" --plugin-jar $jar
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v4
