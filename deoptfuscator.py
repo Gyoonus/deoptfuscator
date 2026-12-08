@@ -165,7 +165,7 @@ def load_report(outdir):
     path = os.path.join(outdir, "meta", "deoptfuscator-report.json")
     if not os.path.exists(path):
         return None
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -261,6 +261,21 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
     return result
 
 
+def utf8_output():
+    """Write stdout and stderr as UTF-8.
+
+    Obfuscated names are often outside the locale's encoding, and Windows
+    writes pipes and files in its ANSI code page (cp1252, for one), where
+    printing them raises UnicodeEncodeError: the jadx plugin, which reads
+    --json output from a pipe, got nothing.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        encoding = (getattr(stream, "encoding", None) or "").lower()
+        if reconfigure and encoding.replace("-", "") != "utf8":
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Undo counter-based control-flow obfuscation in an APK.")
@@ -293,6 +308,7 @@ def main(argv=None):
                              "(progress goes to stderr)")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
+    utf8_output()
 
     def log(*a):
         print(*a, file=sys.stderr if args.json else sys.stdout)

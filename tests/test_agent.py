@@ -258,6 +258,26 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no-redex-all", json.loads(out)["error"])
 
+    def test_json_on_a_code_page_stdout(self):
+        # Windows writes pipes in its ANSI code page, which lacks most
+        # characters obfuscators use (U+02BC is not in cp1252): the JSON the
+        # jadx plugin reads must still come out, as UTF-8.
+        import subprocess
+        env = dict(os.environ, PYTHONIOENCODING="cp1252",
+                   PYTHONPATH=os.path.join(ROOT, "src"))
+        missing = os.path.join(self.tmp, "oʼ.apk")
+        no_redex = os.path.join(self.tmp, "redex-all-ʼ")
+        for argv, name in [(["deobfuscate", missing, "--json"], missing),
+                           ([self.apk, "--no-sign", "--json", "--redex",
+                             no_redex], no_redex)]:
+            proc = subprocess.run(
+                [sys.executable, "-c",
+                 "import sys; from deopt.cli import main; "
+                 "sys.exit(main(sys.argv[1:]))", *argv],
+                env=env, capture_output=True, check=False)
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            self.assertIn(name, json.loads(proc.stdout.decode("utf-8"))["error"])
+
     def test_macos_quarantine_hint(self):
         # A release tarball downloaded with a browser: macOS kills redex-all.
         from unittest import mock
