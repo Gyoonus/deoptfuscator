@@ -26,7 +26,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - Redex is built at `0b99e95` (2026-12-08), whose constant propagation,
   copy propagation, register allocation and class reordering declare dex
-  039 support.
+  039 support. On the 2buntu fixture, `config/aggressive.json` now leaves
+  7,019 instructions instead of 7,010; the default config's numbers and
+  the Obfuscapk fixture's are unchanged.
 - `DeoptfuscatorPass` declares dex 039 support. It keeps a counter that a
   method handle names: a field handle reads or writes its field without a
   field instruction, which its analysis does not see.

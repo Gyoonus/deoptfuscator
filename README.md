@@ -468,7 +468,7 @@ On the obfuscated 2buntu app in
 | opaque branches |        585 |        56 |      **0** |         **0** |
 | counter updates |        585 |       577 |      **0** |         **0** |
 | switches        |        434 |        11 |          9 |             9 |
-| instructions    |     19,940 |    13,406 |      7,345 |         7,010 |
+| instructions    |     19,940 |    13,406 |      7,345 |         7,019 |
 | methods         |        437 |       437 |        437 |           380 |
 
 `opaque branches` counts `rem-int ..., 2` results that decide an `if-eqz` /
