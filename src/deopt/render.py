@@ -63,7 +63,9 @@ class Renderer:
         ids = members or classes
         return text, (ids[0] if ids else None)
 
-    def method_code(self, m):
+    def method_code(self, m, refs=True):
+        """A method's instructions; with `refs`, each line that refers to an
+        app class or member ends with its id."""
         lines, offset = [], 0
         for ins in m.encoded.get_instructions():
             op = ins.get_name()
@@ -75,7 +77,7 @@ class Renderer:
                         f":{offset + int(b.group(1), 16):04x}"
             text, ref = self.instruction(op, out)
             line = f"      {offset:04x}: {op} {text}".rstrip()
-            lines.append(f"{line}  # {ref}" if ref else line)
+            lines.append(f"{line}  # {ref}" if ref and refs else line)
             offset += ins.get_length() // 2
         return lines
 
@@ -107,6 +109,9 @@ class Renderer:
                 notes.append("overrides " + over.split("->")[0])  # owner
             elif over is not None:
                 notes.append(f"overrides {over.id}")
+        source = self.n.source(m)
+        if source:
+            notes.append(f"suggested by {source}")
         note = self.n.note(m)
         if note:
             notes.append(note)

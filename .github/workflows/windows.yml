@@ -173,7 +173,7 @@ jobs:
         run: |
           gradle -p jadx-plugin assemble
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pip install .
+          python -m pip install ".[llm]"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Command deoptfuscator
           Invoke-WebRequest https://github.com/skylot/jadx/releases/download/v1.5.7/jadx-1.5.7.zip -OutFile "$env:RUNNER_TEMP/jadx.zip"

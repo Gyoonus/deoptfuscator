@@ -300,6 +300,45 @@ single session.
 The task, harness, transcripts and scoring are in the experiment's
 [write-up](https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/symbol_recovery/README.md#step-5-an-agent-with-the-mcp-server-agentnamespy).
 
+### Name suggestions without an agent
+
+`deoptfuscator suggest-names` asks Claude directly for the original names
+of obfuscated classes, methods and fields, from how the code uses them:
+the idea of DeGuard (Bichsel et al., CCS 2016), with Claude in place of
+its statistical model. It uses your own Claude API
+credentials and the `anthropic` package:
+
+```sh
+pip install 'deoptfuscator[llm]'
+export ANTHROPIC_API_KEY=...                           # or: ant auth login
+deoptfuscator suggest-names app.apk --dry-run          # prompts and a cost estimate; sends nothing
+deoptfuscator suggest-names app.apk --model sonnet     # every identifier whose name looks obfuscated
+deoptfuscator suggest-names app.apk m252 --model opus  # one method; a class stands for itself and its members
+```
+
+- It always reads Deoptfuscator's output. The APK is deobfuscated first,
+  so `redex-all` is needed (the result is cached), and the requests show
+  the deobfuscated code whenever counter fields were removed. In the
+  research prototype on the 2buntu fixture, deobfuscated code took 47%
+  fewer input tokens and gave slightly more exact names: 89.3% against
+  87.6% of 178 library identifiers, one run each
+  ([write-up](https://github.com/Gyoonus/deoptfuscator/blob/research/experiments/experiments/symbol_recovery/README.md)).
+- One request per class family (a class and the classes nested in it)
+  shows the family's declarations and bytecode, and the answer is JSON.
+  Names already recorded are shown in the code and never replaced.
+- Suggestions are written to `app.names.json`, marked with the model that
+  made them (`show` prints `// suggested by ...`), and are exported like
+  any other names. A later `rename` replaces a suggestion. `--no-write`
+  only prints them.
+- The families' code is sent to the Claude API. Requests estimated above
+  $0.50 are sent only after you confirm, or with `--yes`. For the 2buntu
+  fixture, `--dry-run` estimates 59 requests and about 244K input tokens:
+  about $0.90 with `--model sonnet` or $1.80 with `--model opus`, at list
+  prices.
+- TODO: this command's accuracy and actual cost are not measured yet.
+  The research numbers above come from a prototype whose prompts differ
+  in detail.
+
 ## How it works
 
 The obfuscation technique Deoptfuscator targets drives opaque predicates with
