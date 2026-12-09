@@ -144,8 +144,7 @@ v2.3 (PyPI 2.3.0) on 2026-12-08, and at v2.4 (PyPI 2.4.0) on 2026-12-09,
 each time with the checksum matching the release asset's digest. From
 v2.4 on, the formula's command runs `deoptfuscator[llm]`, so that
 `suggest-names` and the jadx plugin's "Suggest names with Claude" have
-the `anthropic` package. That command was run on Linux with uvx (it
-printed 2.4.0 and imported `anthropic`), not through Homebrew.
+the `anthropic` package.
 
 v2.3 installed on a Mac mini (Apple silicon, Homebrew 7.0.19) on
 2026-12-08: `brew install gyoonus/tap/deoptfuscator` put 2.3.0 in the
@@ -156,8 +155,27 @@ counter fields (585 predicates resolved, 1 kept), as in CI, in about 3
 seconds. Homebrew warned that the Mac's Command Line Tools were outdated,
 which did not affect the install.
 
+v2.4 upgraded on the same Mac mini on 2026-12-09:
+
+- `brew update && brew upgrade deoptfuscator` went from 2.3.0 to 2.4.0,
+  and its caveats showed the `suggest-names` note. Homebrew's only
+  warnings were about the Mac's Command Line Tools, as for v2.3.
+- `deoptfuscator --version` printed 2.4.0, after uvx fetched the package
+  and its dependencies in about 3 seconds on first use.
+- `redex-all --show-passes` listed the DeoptfuscatorPass.
+- `deoptfuscator suggest-names --help` ran without error, so the
+  `anthropic` package was there.
+- On a copy of the 2buntu fixture, `deobfuscate --json` removed 146
+  counter fields (585 predicates resolved, 1 kept), as in CI, in about 2
+  seconds. `suggest-names 'Lo/ˏˏ;' --dry-run --json`, with no
+  credentials in the environment, named opus as the default model and
+  estimated 1 request, 5 identifiers and 5,583 input tokens, about $0.03
+  with opus or $0.02 with sonnet. It sent nothing and wrote no names
+  file.
+- `brew test deoptfuscator` passed.
+
 - TODO: `brew audit` and `brew style` have not been run on the formula
-  (only its Ruby syntax was checked), and neither has `brew test`.
+  (only its Ruby syntax was checked). `brew test` passed for v2.4.
 - TODO: update the tap from `release.yml`. That needs a token that can
   push to the tap, stored as a secret; none is set up.
 - TODO: notarization would remove the dialogs for browser downloads too. It
