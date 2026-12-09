@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v2.5] - 2026-12-10
+
 ### Added
 - Dex 037, 038 and 039 input, which d8 writes for apps with a higher
   `minSdkVersion` (dex 039 from 28). v2.4 stopped on it: `redex-all` read
@@ -304,7 +306,8 @@ Control-flow Obfuscation Using Android Runtime (ART)", IEEE Access 10 (2022),
 and shown at BlackHat Arsenal USA 2020. Kept at tag `v1`; its Git LFS
 objects are no longer downloadable.
 
-[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.4...HEAD
+[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.5...HEAD
+[v2.5]: https://github.com/Gyoonus/deoptfuscator/compare/v2.4...v2.5
 [v2.4]: https://github.com/Gyoonus/deoptfuscator/compare/v2.3...v2.4
 [v2.3]: https://github.com/Gyoonus/deoptfuscator/compare/v2.2...v2.3
 [v2.2]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1.1...v2.2
