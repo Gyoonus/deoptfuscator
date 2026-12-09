@@ -11,6 +11,7 @@ Run: python3 tests/test_agent.py
 import asyncio
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -317,6 +318,383 @@ class ToolsTest(unittest.TestCase):
                                    log=lambda *a: None)
             self.assertEqual(fix in str(cm.exception), hinted,
                              (platform, marked, str(cm.exception)))
+
+
+class FakeClaude:
+    """Stands in for anthropic.Anthropic: lists models, and answers each id a
+    request lists with `answer(id)` (or declines when `refuse(question)`)."""
+
+    MODELS = (("test-sonnet-old", "sonnet", "active", 2025),
+              ("test-sonnet-new", "sonnet", "active", 2026),
+              ("test-sonnet-retiring", "sonnet", "deprecated", 2027),
+              ("test-opus", "opus", "active", 2026))
+
+    def __init__(self, answer=None, refuse=None):
+        import datetime
+        import types
+
+        self.calls = []
+        self.answer = answer or (lambda i: ("Recovered" if i[0] == "c"
+                                            else "recovered") + i.upper())
+        self.refuse = refuse or (lambda question: False)
+        models = [types.SimpleNamespace(
+            id=i, line=line, lifecycle=state,
+            created_at=datetime.datetime(year, 1, 1,
+                                         tzinfo=datetime.timezone.utc))
+            for i, line, state, year in self.MODELS]
+        self.models = types.SimpleNamespace(list=lambda: iter(models))
+        self.beta = types.SimpleNamespace(
+            messages=types.SimpleNamespace(create=self.create))
+
+    def create(self, **kw):
+        import types
+
+        self.calls.append(kw)
+        question = kw["messages"][0]["content"][1]["text"]
+        usage = types.SimpleNamespace(input_tokens=1000, output_tokens=100,
+                                      cache_read_input_tokens=0,
+                                      cache_creation_input_tokens=0)
+        if self.refuse(question):
+            return types.SimpleNamespace(
+                model=kw["model"], stop_reason="refusal", content=[],
+                stop_details=types.SimpleNamespace(category="cyber"),
+                usage=usage)
+        ids = question.split(": ", 1)[1].split(", ")
+        names = [{"id": i, "name": self.answer(i), "reason": f"uses of {i}"}
+                 for i in ids]
+        return types.SimpleNamespace(
+            model=kw["model"], stop_reason="end_turn", usage=usage,
+            content=[types.SimpleNamespace(type="thinking", thinking=""),
+                     types.SimpleNamespace(type="text", text=json.dumps(
+                         {"names": names}))])
+
+
+class SuggestTest(unittest.TestCase):
+    """suggest-names (src/deopt/suggest.py), with a stand-in for the Claude
+    API: nothing is sent. The fixture's code is read as Deoptfuscator's
+    result says: a cached result.json with no counter field removed stands
+    in for running redex-all (except in test_uses_the_deobfuscated_copy)."""
+
+    def setUp(self):
+        from deopt import suggest
+
+        self.s = suggest
+        self.tmp = tempfile.mkdtemp(prefix="deopt-suggest-test-")
+        self.apk = os.path.join(self.tmp, "app.apk")
+        shutil.copyfile(FIXTURE, self.apk)
+        self.cache = os.path.join(self.tmp, "cache")
+        self.ws = Workspace()
+        self.p, _, _ = self.ws.open(self.apk)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def fake_result(self, removed=0):
+        """A cached Deoptfuscator result for the fixture (as the jadx plugin
+        writes it)."""
+        from deopt import __version__
+
+        work = os.path.join(self.cache, f"{self.s.sha256_file(self.apk)}-"
+                                        f"{__version__}")
+        os.makedirs(work, exist_ok=True)
+        with open(os.path.join(work, "result.json"), "w") as f:
+            json.dump({"counter_fields_removed": removed,
+                       "opaque_predicates_resolved": 0,
+                       "candidates_kept": 0}, f)
+        return work
+
+    def suggest(self, targets=(), **kw):
+        kw.setdefault("cache_dir", self.cache)
+        return self.s.suggest_names(self.ws, self.apk, targets, **kw)
+
+    def test_dry_run(self):
+        self.fake_result()
+        prompts = os.path.join(self.tmp, "prompts")
+        r = self.suggest(dry_run=True, prompts_dir=prompts)
+        self.assertGreater(r["requests"], 10)
+        self.assertEqual(r["code"], self.apk)
+        files = sorted(os.listdir(prompts))
+        self.assertEqual(len(files), r["requests"])
+        text = read_all(prompts)
+        asked = set(re.findall(r"[cmf]\d+", " ".join(
+            re.findall(r"^Name these ids: (.*)$", text, re.MULTILINE))))
+        k = self.p.classes[PROVIDER]
+        by_name = {m.name: m.id for m in (*k.methods.values(),
+                                          *k.fields.values())}
+        self.assertIn(k.id, asked)
+        self.assertIn(by_name["ˏ"], asked)  # obfuscated field
+        self.assertNotIn(by_name["query"], asked)  # platform's name
+        self.assertNotIn(by_name["<init>"], asked)
+        self.assertNotIn("  # m", text)  # no reference comments
+        est = r["estimate"]
+        self.assertEqual(set(est["cost_usd"]), {"sonnet", "opus"})
+        self.assertGreater(est["cost_usd"]["opus"], est["cost_usd"]["sonnet"])
+        self.assertFalse(os.path.exists(names_path(self.apk)))
+        self.assertIn("nothing was sent", self.s.format_result(r))
+
+    def test_writes_names_with_their_source(self):
+        self.fake_result()
+        api = FakeClaude()
+        field = f"{PROVIDER}->ˏ:{HELPER}"
+        r = self.suggest([LISTENER, field], model="sonnet", client=api,
+                         yes=True)
+        listener = self.p.classes[LISTENER]
+        method = next(iter(listener.methods.values()))
+        self.assertEqual(len(api.calls), 2)  # two families
+        kw = api.calls[0]
+        self.assertEqual(kw["model"], "test-sonnet-new")  # newest active
+        self.assertEqual(kw["fallbacks"], "default")
+        self.assertEqual(kw["output_config"]["format"]["schema"],
+                         self.s.SCHEMA)
+        family = kw["messages"][0]["content"][0]
+        self.assertEqual(family["cache_control"], {"type": "ephemeral"})
+        questions = sorted(c["messages"][0]["content"][1]["text"]
+                           for c in api.calls)
+        field_id = self.p.classes[PROVIDER].fields[("ˏ", HELPER)].id
+        self.assertEqual(questions, sorted([
+            f"Name these ids: {listener.id}, {method.id}",
+            f"Name these ids: {field_id}"]))
+        self.assertEqual(r["written"], 3)
+        self.assertEqual({s["status"] for s in r["suggestions"]}, {"written"})
+        n = Names(names_path(self.apk))
+        self.assertEqual(n.data["classes"][LISTENER]["name"],
+                         "Recovered" + listener.id.upper())
+        entry = n.data["methods"][method.key]
+        self.assertEqual(entry["source"], "test-sonnet-new")
+        self.assertEqual(entry["note"], f"uses of {method.id}")
+        shown = self.ws.show(self.apk, method.id)
+        self.assertIn("suggested by test-sonnet-new", shown)
+        # A person's rename replaces the suggestion and its note.
+        self.ws.rename(self.apk, method.id, "onArticleSelected")
+        entry = Names(names_path(self.apk)).data["methods"][method.key]
+        self.assertEqual(entry, {"name": "onArticleSelected"})
+
+    def test_names_recorded_before_are_kept(self):
+        self.fake_result()
+        listener = self.p.classes[LISTENER]
+        method = next(iter(listener.methods.values()))
+        self.ws.rename(self.apk, method.id, "onArticleSelected")
+        with self.assertRaises(ToolError) as cm:
+            self.suggest([method.id], model="sonnet", client=FakeClaude(),
+                         yes=True)
+        self.assertIn("already named", str(cm.exception))
+        api = FakeClaude()
+        self.suggest([LISTENER], model="sonnet", client=api, yes=True)
+        question = api.calls[0]["messages"][0]["content"][1]["text"]
+        self.assertEqual(question, f"Name these ids: {listener.id}")
+        self.assertIn("onArticleSelected",
+                      api.calls[0]["messages"][0]["content"][0]["text"])
+        # Constructors and platform overrides (known from android.jar) are
+        # refused as targets.
+        k = self.p.classes[PROVIDER]
+        for name in ("<init>", "query") if self.p.platform.jar else \
+                ("<init>",):
+            m = next(x for x in k.methods.values() if x.name == name)
+            with self.assertRaises(ToolError):
+                self.suggest([m.id], model="sonnet", client=api, yes=True)
+
+    def test_answers_are_cached(self):
+        self.fake_result()
+        api = FakeClaude()
+        first = self.suggest([PROVIDER], model="opus", client=api, yes=True,
+                             write=False)
+        self.assertEqual(len(api.calls), 1)
+        self.assertEqual({s["status"] for s in first["suggestions"]},
+                         {"suggested"})
+        again = self.suggest([PROVIDER], model="opus", client=api, yes=True,
+                             write=False)
+        self.assertEqual(len(api.calls), 1)
+        self.assertEqual(again["cached"], 1)
+        self.assertEqual(first["suggestions"], again["suggestions"])
+        self.assertFalse(os.path.exists(names_path(self.apk)))
+
+    def test_asks_before_spending(self):
+        self.fake_result()
+        api = FakeClaude()
+        dear = (1000.0, 1000.0)  # USD per million tokens
+        with self.assertRaises(ToolError) as cm:
+            self.suggest([PROVIDER], model="opus", client=api, price=dear)
+        self.assertIn("--yes", str(cm.exception))
+        asked = []
+        with self.assertRaises(ToolError):
+            self.suggest([PROVIDER], model="opus", client=api, price=dear,
+                         confirm=lambda text: asked.append(text) or False)
+        self.assertIn("Claude API", asked[0])
+        self.assertEqual(api.calls, [])
+        # An unknown price asks too; a cheap request does not.
+        with self.assertRaises(ToolError):
+            self.suggest([PROVIDER], model="claude-unknown-x", client=api)
+        self.suggest([PROVIDER], model="opus", client=api)
+        self.assertEqual(len(api.calls), 1)
+        with self.assertRaises(ToolError) as cm:
+            self.suggest([PROVIDER], client=api)  # no model chosen
+        self.assertIn("--model", str(cm.exception))
+
+    def test_refusals_and_bad_names(self):
+        self.fake_result()
+        api = FakeClaude(answer=lambda i: "class" if i[0] == "f" else
+                         "Ok" + i)
+        k = self.p.classes[PROVIDER]
+        field = next(f for f in k.fields.values() if f.name == "ˏ")
+        r = self.suggest([LISTENER, field.id], model="sonnet", client=api,
+                         yes=True)
+        statuses = {s["id"]: s["status"] for s in r["suggestions"]}
+        self.assertIn("not a valid Java", statuses[field.id])
+        listener = self.p.classes[LISTENER]
+        self.assertEqual(statuses[listener.id], "written")
+        # A class gets a simple name: a package or '$' is not taken.
+        api = FakeClaude(answer=lambda i: "com.x.Thing" if i[0] == "c" else
+                         "ok" + i)
+        r = self.suggest([PROVIDER], model="sonnet", client=api, yes=True)
+        provider = self.p.classes[PROVIDER].id
+        self.assertEqual({s["id"]: s["status"] for s in r["suggestions"]}
+                         [provider], "not written: not a simple class name")
+        # A declined request is reported and not retried from the cache.
+        api2 = FakeClaude(refuse=lambda q: True)
+        r = self.suggest([PROVIDER], model="sonnet", client=api2, yes=True)
+        self.assertEqual(r["problems"][0]["refusal"], "cyber")
+        self.assertEqual({s["status"] for s in r["suggestions"]},
+                         {"no answer"})
+
+    def test_missing_credentials(self):
+        self.fake_result()
+        api = FakeClaude()
+
+        def no_auth():
+            raise TypeError('"Could not resolve authentication method. ..."')
+        api.models.list = no_auth
+        with self.assertRaises(ToolError) as cm:
+            self.suggest([PROVIDER], model="sonnet", client=api, yes=True)
+        self.assertIn("ANTHROPIC_API_KEY", str(cm.exception))
+
+    def test_needs_deoptfuscator(self):
+        # No cached result and no redex-all: no suggestions, even dry runs.
+        from unittest import mock
+        no_redex = os.path.join(self.tmp, "no-redex-all")
+        with mock.patch.dict(os.environ, REDEX=no_redex):
+            code, out, _ = run_cli(["suggest-names", self.apk, "--dry-run",
+                                    "--cache-dir", self.cache, "--json"])
+        self.assertEqual(code, 1)
+        error = json.loads(out)["error"]
+        self.assertIn("redex-all", error)
+        self.assertIn("scripts/build_redex.sh", error)
+
+    def test_command(self):
+        self.fake_result()
+        code, out, err = run_cli(["suggest-names", self.apk, PROVIDER,
+                                  "--dry-run", "--cache-dir", self.cache,
+                                  "--json"])
+        self.assertEqual(code, 0, err)
+        r = json.loads(out)
+        self.assertEqual(r["requests"], 1)
+        self.assertIn("estimate", r)
+        from unittest import mock
+        env = {k: v for k, v in os.environ.items()
+               if k != "DEOPTFUSCATOR_MODEL"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            code, out, err = run_cli(["suggest-names", self.apk, PROVIDER,
+                                      "--cache-dir", self.cache])
+        self.assertEqual(code, 1)
+        self.assertIn("--model", err)
+
+    def test_real_sdk_request(self):
+        # The request the anthropic package builds from suggest-names'
+        # arguments, over a mock transport (nothing leaves this process).
+        try:
+            import anthropic
+            import httpx2
+        except ImportError:
+            self.skipTest("needs the anthropic package (deoptfuscator[llm])")
+        self.fake_result()
+        seen = []
+
+        def handler(request):
+            seen.append(request)
+            if request.url.path == "/v1/models":
+                return httpx2.Response(200, json={
+                    "data": [{"id": "test-opus", "type": "model",
+                              "display_name": "Test", "line": "opus",
+                              "lifecycle": "active",
+                              "created_at": "2026-01-01T00:00:00Z"}],
+                    "has_more": False, "first_id": "test-opus",
+                    "last_id": "test-opus"})
+            body = json.loads(request.content)
+            ids = body["messages"][0]["content"][1]["text"].split(": ")[1]
+            names = [{"id": i, "name": "recovered" + i.upper(), "reason": "r"}
+                     for i in ids.split(", ")]
+            return httpx2.Response(200, json={
+                "id": "msg_test", "type": "message", "role": "assistant",
+                "model": body["model"], "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "content": [{"type": "text",
+                             "text": json.dumps({"names": names})}],
+                "usage": {"input_tokens": 10, "output_tokens": 5}})
+
+        client = anthropic.Anthropic(
+            api_key="test-key-not-real", max_retries=0,
+            http_client=anthropic.DefaultHttpxClient(
+                transport=httpx2.MockTransport(handler)))
+        field = f"{PROVIDER}->ˏ:{HELPER}"
+        r = self.suggest([field], model="opus", client=client, yes=True)
+        self.assertEqual(r["model"], "test-opus")
+        self.assertEqual([s["status"] for s in r["suggestions"]], ["written"])
+        message = seen[-1]
+        self.assertIn(self.s.FALLBACK_BETA, message.headers["anthropic-beta"])
+        body = json.loads(message.content)
+        self.assertEqual(body["fallbacks"], "default")
+        self.assertEqual(body["output_config"]["effort"], "medium")
+        self.assertEqual(body["output_config"]["format"]["type"],
+                         "json_schema")
+        self.assertEqual(body["messages"][0]["content"][0]["cache_control"],
+                         {"type": "ephemeral"})
+
+    @unittest.skipUnless(REDEX, "needs redex-all")
+    def test_uses_the_deobfuscated_copy(self):
+        from unittest import mock
+        os.environ.setdefault("REDEX", REDEX)
+        code, counts, work = self.s.ensure_deobfuscated(self.ws, self.apk,
+                                                       self.cache)
+        self.assertGreater(counts["counter_fields_removed"], 0)
+        self.assertEqual(code, os.path.join(work, "app.apk"))
+        self.assertTrue(os.path.isfile(os.path.join(work, "report.json")))
+        self.assertEqual(sorted(f for f in os.listdir(work)
+                                if f.startswith("partial-")), [])
+        # Reused, as the jadx plugin reuses its results.
+        with mock.patch.object(self.ws, "run_deobfuscate",
+                               side_effect=AssertionError("ran again")):
+            again = self.s.ensure_deobfuscated(self.ws, self.apk, self.cache)
+        self.assertEqual(again[0], code)
+        r = self.suggest(dry_run=True)
+        self.assertEqual(r["code"], code)
+        # The requests show the copy, without the removed counter fields;
+        # targets and results use app.apk's ids, which the removed fields
+        # shift in the copy.
+        copy = self.ws.open(code)[0]
+        mine = self.p.classes[PROVIDER].fields[("ˏ", HELPER)]
+        theirs = copy.classes[PROVIDER].fields[("ˏ", HELPER)]
+        self.assertNotEqual(mine.id, theirs.id)
+        counter = self.p.classes[HELPER].fields[("ˎ", "I")]
+        self.assertNotIn(("ˎ", "I"), copy.classes[HELPER].fields)
+        self.assertIn(f"field {theirs.id} ", read_all(r["prompts"]))
+        api = FakeClaude()
+        r = self.suggest([mine.id], model="sonnet", client=api, yes=True,
+                         write=False)
+        self.assertEqual(api.calls[0]["messages"][0]["content"][1]["text"],
+                         f"Name these ids: {theirs.id}")
+        self.assertEqual([(s["id"], s["target"]) for s in r["suggestions"]],
+                         [(mine.id, mine.key)])
+        with self.assertRaises(ToolError) as cm:
+            self.suggest([counter.id], model="sonnet", client=api, yes=True)
+        self.assertIn("not in Deoptfuscator's output", str(cm.exception))
+
+
+def read_all(folder):
+    """The text of the files in `folder`, in name order."""
+    out = []
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            out.append(f.read())
+    return "".join(out)
 
 
 def run_cli(argv):

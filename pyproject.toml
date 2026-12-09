@@ -27,6 +27,11 @@ dependencies = [
     "mcp>=1.21.2",
 ]
 
+[project.optional-dependencies]
+# suggest-names asks the Claude API (pip install 'deoptfuscator[llm]'); 2.18
+# is the release it was written and tested against.
+llm = ["anthropic>=2.18"]
+
 [project.urls]
 Homepage = "https://github.com/Gyoonus/deoptfuscator"
 Issues = "https://github.com/Gyoonus/deoptfuscator/issues"

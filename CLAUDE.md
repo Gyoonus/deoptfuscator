@@ -24,7 +24,7 @@ ART libraries, Git LFS).
 |---|---|
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
-| `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
+| `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store, name suggestions from the Claude API (`suggest-names`, in `suggest.py`; on Deoptfuscator's output only) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx deoptfuscator mcp`, from PyPI) and the `analyze-apk` skill |
 | `jadx-plugin/` | jadx plugin (Java 11, Gradle): runs the `deoptfuscator` command on each APK before jadx loads it; its jar is attached to releases (`release.yml`) |
@@ -126,9 +126,11 @@ python3 tests/test_golden.py
 - Inside the image: `docker run --rm --entrypoint python3 deoptfuscator
   /opt/deoptfuscator/tests/test_golden.py`
 - Agent tools: `python3 tests/test_agent.py` (needs `androguard` and `mcp`,
-  e.g. `pip install -e .`; its deobfuscate test needs `redex-all`). It
+  e.g. `pip install -e .`; its deobfuscate tests need `redex-all`). It
   parses the 2buntu fixture, checks renaming rules and drives the MCP server
-  over stdio.
+  over stdio. It tests `suggest-names` with a stand-in for the Claude API,
+  and the request the `anthropic` package builds over a mock transport
+  (`pip install -e '.[llm]'`; skipped without it): nothing is sent.
 - Plugin: `claude plugin validate .` (the missing `version` is deliberate:
   the plugin and its skill follow the default branch's commits; the MCP
   server it starts is the `deoptfuscator` package from PyPI).

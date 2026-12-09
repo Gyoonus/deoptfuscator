@@ -73,6 +73,9 @@ def main():
         run(cmd, "rename", apk, HELPER, "com.twobuntu.db.ArticleHelper")
         expect(run(cmd, "show", apk, HELPER, "--outline"),
                "Lcom/twobuntu/db/ArticleHelper;", "rename")
+        # The wheel has suggest-names (sending needs deoptfuscator[llm]).
+        expect(run(cmd, "suggest-names", "--help"), "--dry-run",
+               "suggest-names --help")
         tools, text = asyncio.run(mcp_session(cmd, apk))
         expect(" ".join(sorted(tools)), "deobfuscate", "mcp: tools listed")
         expect(text, "CREATE TABLE article", "mcp: show")

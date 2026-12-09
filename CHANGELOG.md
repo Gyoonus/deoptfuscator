@@ -5,11 +5,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `deoptfuscator suggest-names APK [TARGET ...] --model sonnet|opus|ID`
+  asks Claude, without an agent, for the original names of obfuscated
+  classes, methods and fields (DeGuard's idea, with Claude as the model):
+  one request per class family, with its declarations and bytecode,
+  answered as JSON. It always reads Deoptfuscator's output: the APK is
+  deobfuscated first (needs `redex-all`; cached by the APK's SHA-256 in the
+  jadx plugin's layout). The names go to the names file, marked with the
+  model, and never replace names recorded before. `--dry-run` writes the
+  prompts and estimates the cost without sending anything; requests
+  estimated above $0.50 need a confirmation or `--yes`. Needs the
+  `anthropic` package: `pip install 'deoptfuscator[llm]'`. Its accuracy
+  is not measured yet.
+- CI: an `agent-tools` job runs `tests/test_agent.py` on Linux.
+
 ### Changed
 - Project page: shows the jadx plugin. The hero names it, the results
   have the README's jadx table for the 2buntu fixture, the install
   section starts with it (from jadx's plugin list, or `jadx plugins
   --install`), and the footer links jadx's plugin list.
+
+### Fixed
+- Deobfuscating an APK that does not exist reports the missing file, not
+  a missing `redex-all`: the input is checked before the tools.
 
 ## [v2.3] - 2026-12-08
 
