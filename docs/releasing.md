@@ -45,7 +45,11 @@ Then, for each release:
    release on the web with a new tag works too (v2.1 was released that way
    from a phone): `release.yml` then fills the notes from that file if
    they are empty. A Claude Code cloud session cannot push tags (HTTP
-   403); v2.3's tag was pushed from the maintainer's Mac. `pypi.yml`
+   403); v2.3's tag was pushed from the maintainer's Mac. Nor can it create
+   one through GitHub's API: for v2.4, the refs API and the Releases API
+   were refused too (HTTP 403). v2.4 was released on the web, from
+   `https://github.com/Gyoonus/deoptfuscator/releases/new?tag=v2.4&target=main&title=Deoptfuscator%20v2.4`
+   with the notes left empty, and `release.yml` filled them. `pypi.yml`
    checks that the tag matches the version and is not a dev release. It
    then builds the package and runs the smoke test on the wheel. Last, it
    uploads the package with trusted publishing, so no token is stored.
@@ -92,7 +96,8 @@ github.com/modelcontextprotocol/registry, read on 2026-12-06):
   refuses the tag otherwise, and `tests/test_agent.py` checks it.
 
 It first ran for v2.1.1 on 2026-12-06: the registry lists
-`io.github.Gyoonus/deoptfuscator` 2.1.1 as active.
+`io.github.Gyoonus/deoptfuscator` 2.1.1 as active. On 2026-12-09 it
+listed 2.4.0 as the latest.
 
 If only the `mcp-registry` job fails, re-run that job alone: PyPI refuses a
 second upload of the same version. Not checked: whether the registry
@@ -135,8 +140,12 @@ was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
 `deoptfuscator` on the 2buntu fixture removed 146 counter fields (585
 predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0). The
 formula pointed at v2.1.1 the same day, and at v2.2 (PyPI 2.2.0) and
-v2.3 (PyPI 2.3.0) on 2026-12-08, each time with the checksum matching the
-release asset's digest.
+v2.3 (PyPI 2.3.0) on 2026-12-08, and at v2.4 (PyPI 2.4.0) on 2026-12-09,
+each time with the checksum matching the release asset's digest. From
+v2.4 on, the formula's command runs `deoptfuscator[llm]`, so that
+`suggest-names` and the jadx plugin's "Suggest names with Claude" have
+the `anthropic` package. That command was run on Linux with uvx (it
+printed 2.4.0 and imported `anthropic`), not through Homebrew.
 
 v2.3 installed on a Mac mini (Apple silicon, Homebrew 7.0.19) on
 2026-12-08: `brew install gyoonus/tap/deoptfuscator` put 2.3.0 in the
@@ -259,6 +268,13 @@ attached to the older releases:
   "Code decompiled incorrectly" 8 → 1, errors 14 → 0).
 - After v2.3 was published: jadx 1.5.7 and 1.5.1 installed v2.3's jar
   (2.3.0, the same SHA-256 as the release asset).
+- After v2.4 was published (2026-12-09): jadx 1.5.7, 1.5.6 and 1.5.1
+  installed v2.4's jar, the same SHA-256 as the release asset. jadx
+  1.5.6 and 1.5.7 list it as 2.4.0, and 1.5.1 as "Deoptfuscator v2.4".
+  The v2.4 Linux tarball's `redex-all` with PyPI's `deoptfuscator[llm]`
+  2.4.0, on the 2buntu fixture: 146 counter fields removed (585
+  predicates, 1 kept), as in CI. `suggest-names --dry-run` on one class
+  named opus as the default model and sent nothing.
 
 The list pull request,
 [jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28),

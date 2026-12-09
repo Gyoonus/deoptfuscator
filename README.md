@@ -164,8 +164,9 @@ code jadx shows, which is Deoptfuscator's output:
    Checked rows are renamed in jadx as a rename of your own is, and kept
    in the jadx project's renames.
 
-It needs the `deoptfuscator` command with the `anthropic` package
-(`pip install 'deoptfuscator[llm]'`). Options: `deoptfuscator.model`
+It needs the `deoptfuscator` command with the `anthropic` package:
+`pip install 'deoptfuscator[llm]'`, or Homebrew's command, which has it
+from v2.4 on. Options: `deoptfuscator.model`
 (`opus`, `sonnet` or a model id, to skip the choice) and
 `deoptfuscator.effort` (default `medium`). On the 2buntu fixture's
 library code, Opus gave 94.4% of the original names exactly and Sonnet
