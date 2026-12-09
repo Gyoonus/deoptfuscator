@@ -26,6 +26,10 @@ All notable changes to this project are documented here. The format follows
   section starts with it (from jadx's plugin list, or `jadx plugins
   --install`), and the footer links jadx's plugin list.
 
+### Fixed
+- Deobfuscating an APK that does not exist reports the missing file, not
+  a missing `redex-all`: the input is checked before the tools.
+
 ## [v2.3] - 2026-12-08
 
 ### Added

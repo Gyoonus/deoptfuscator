@@ -237,6 +237,10 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
     config = config or os.path.join(ROOT, "config", "default.json")
     keep_rules = keep_rules or os.path.join(ROOT, "config", "keep-all.pro")
     keystore = keystore or os.path.join(ROOT, "deoptfuscator.keystore")
+    # The input before the tools: a wrong path is the likelier mistake, and a
+    # missing redex-all should not hide it.
+    with open(apk, "rb"):
+        pass
     redex = find_tool("redex-all", redex or os.environ.get("REDEX"))
     if sign:
         zipalign = find_tool("zipalign")
