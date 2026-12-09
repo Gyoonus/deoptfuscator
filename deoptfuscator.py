@@ -31,6 +31,18 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 DEX_RE = re.compile(r"classes\d*\.dex")
 SIGNATURE_RE = re.compile(
     r"META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC)|SIG-[^/]+)", re.IGNORECASE)
+DEX_MAGIC_RE = re.compile(rb"dex\n(\d{3})\0")
+# The dex versions redex-all reads ("support_dex_version": 39 in the config).
+DEX_VERSIONS = (35, 37, 38, 39)
+# The passes that redex-all (at REDEX_COMMIT) runs on dex 037 and later input
+# that uses those versions' features (interface methods with code, invoke-super
+# of an interface method, call sites, method handles): they declare dex 039
+# support. It aborts at any other pass on such input, so for dex 037 and later
+# the driver leaves the others out of the config. ClassReorderingPass puts each
+# class after its superclass and interfaces, which redex-all requires for that
+# input.
+DEX039_PASSES = ("DeoptfuscatorPass", "ConstantPropagationPass",
+                 "CopyPropagationPass", "RegAllocPass", "ClassReorderingPass")
 
 
 class Error(Exception):
@@ -136,6 +148,55 @@ def extract_dex(apk, workdir):
     return [os.path.join(indir, n) for n in names]
 
 
+def dex_version(path):
+    """The version in a dex file's magic ("dex\\n039\\0" is 39)."""
+    with open(path, "rb") as f:
+        m = DEX_MAGIC_RE.fullmatch(f.read(8))
+    if not m:
+        raise Error(f"{os.path.basename(path)} is not a dex file")
+    return int(m.group(1))
+
+
+def input_dex_version(dex_paths):
+    """The one dex version of `dex_paths`, if redex-all can read it."""
+    versions = {os.path.basename(p): dex_version(p) for p in dex_paths}
+    readable = ", ".join(f"{v:03d}" for v in DEX_VERSIONS)
+    for name, version in versions.items():
+        if version not in DEX_VERSIONS:
+            raise Error(f"{name} is dex {version:03d}; redex-all reads dex "
+                        f"{readable}")
+    if len(set(versions.values())) > 1:
+        listed = ", ".join(f"{n} {v:03d}" for n, v in versions.items())
+        raise Error(f"the dex files have different versions ({listed}); "
+                    "redex-all needs one version")
+    return next(iter(versions.values()))
+
+
+def config_for_version(config, version, workdir):
+    """The config to run on dex `version` input, and the passes left out.
+
+    Dex 035 input runs `config` as it is. For dex 037 and later, a copy in
+    `workdir` keeps only DEX039_PASSES, ends with ClassReorderingPass and
+    lets redex-all read that version.
+    """
+    if version < 37:
+        return config, []
+    with open(config, encoding="utf-8") as f:
+        data = json.load(f)
+    passes = data.get("redex", {}).get("passes", [])
+    kept = [p for p in passes if p in DEX039_PASSES]
+    skipped = [p for p in passes if p not in DEX039_PASSES]
+    if "ClassReorderingPass" not in kept:
+        kept.append("ClassReorderingPass")
+    data.setdefault("redex", {})["passes"] = kept
+    data["support_dex_version"] = max(version,
+                                      data.get("support_dex_version", 35))
+    path = os.path.join(workdir, "config.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1)
+    return path, list(dict.fromkeys(skipped))
+
+
 def run_redex(redex, config, keep_rules, dex_paths, workdir, verbose):
     # No --apkdir: the keep rules already keep every class, so redex does not
     # need the manifest (which obfuscators often mangle).
@@ -229,8 +290,10 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
 
     redex-all is `redex`, $REDEX, on PATH or in bin/ next to this file.
     Returns a dict with "output" (absolute path), "signed", "dex_files",
-    "report" (the DeoptfuscatorPass's report, or None) and, with
-    `keep_workdir`, "workdir". Progress goes to `log`; with `verbose`, the
+    "dex_version" (of the input, e.g. 39), "skipped_passes" (passes of the
+    config that redex-all cannot run on that version, left out), "report"
+    (the DeoptfuscatorPass's report, or None) and, with `keep_workdir`,
+    "workdir". Progress goes to `log`; with `verbose`, the
     tools' own output goes to this process's stderr. Raises Error, OSError
     or zipfile.BadZipFile.
     """
@@ -252,7 +315,14 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
     try:
         dex_paths = extract_dex(apk, workdir)
         result["dex_files"] = len(dex_paths)
-        log(f"[1/3] redex: {len(dex_paths)} dex file(s)")
+        version = input_dex_version(dex_paths)
+        config, skipped = config_for_version(config, version, workdir)
+        result["dex_version"] = version
+        result["skipped_passes"] = skipped
+        log(f"[1/3] redex: {len(dex_paths)} dex file(s), dex {version:03d}")
+        if skipped:
+            log(f"      left out (redex-all runs them only on dex 035): "
+                f"{', '.join(skipped)}")
         outdir, dex_names = run_redex(redex, config, keep_rules, dex_paths,
                                       workdir, verbose)
         result["report"] = load_report(outdir)
@@ -351,6 +421,8 @@ def main(argv=None):
             "output": result["output"],
             "signed": result["signed"],
             "dex_files": result["dex_files"],
+            "dex_version": result["dex_version"],
+            "skipped_passes": result["skipped_passes"],
             "report": os.path.abspath(args.report) if args.report else None,
             "summary": summarize(result["report"]),
         }, ensure_ascii=False))
