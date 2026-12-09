@@ -276,15 +276,18 @@ def _members(k):
 @dataclass
 class Request:
     family: str  # outermost class descriptor
-    text: str  # the family's declarations and code (the cached prefix)
+    text: str  # the family's declarations and code
     targets: list  # Klass and Member objects to name
 
     def question(self):
         return "Name these ids: " + ", ".join(x.id for x in self.targets)
 
     def content(self):
-        return [{"type": "text", "text": self.text,
-                 "cache_control": {"type": "ephemeral"}},
+        # Not marked for the prompt cache: each family is sent once per run
+        # (a repeated request is answered from the answer cache on disk), so
+        # in the measured runs nothing was read back, and every request paid
+        # the cache-write premium (25% of its input) for nothing.
+        return [{"type": "text", "text": self.text},
                 {"type": "text", "text": self.question()}]
 
     def cache_key(self, model, effort):

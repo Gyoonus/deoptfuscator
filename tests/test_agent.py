@@ -528,7 +528,7 @@ class SuggestTest(unittest.TestCase):
         self.assertEqual(kw["output_config"]["format"]["schema"],
                          self.s.SCHEMA)
         family = kw["messages"][0]["content"][0]
-        self.assertEqual(family["cache_control"], {"type": "ephemeral"})
+        self.assertNotIn("cache_control", family)  # see Request.content
         questions = sorted(c["messages"][0]["content"][1]["text"]
                            for c in api.calls)
         field_id = self.p.classes[PROVIDER].fields[("ˏ", HELPER)].id
@@ -753,8 +753,7 @@ class SuggestTest(unittest.TestCase):
         self.assertEqual(body["output_config"]["effort"], "medium")
         self.assertEqual(body["output_config"]["format"]["type"],
                          "json_schema")
-        self.assertEqual(body["messages"][0]["content"][0]["cache_control"],
-                         {"type": "ephemeral"})
+        self.assertNotIn("cache_control", json.dumps(body))
 
     @unittest.skipUnless(REDEX, "needs redex-all")
     def test_uses_the_deobfuscated_copy(self):

@@ -384,9 +384,15 @@ deoptfuscator suggest-names app.apk m252 --model sonnet  # one method; a class s
   as synthetic, and its expected name looks doubtful
   ([tests/fixtures/README.md](tests/fixtures/README.md)). For comparison,
   the research prototype, whose prompts differ in detail, gave 89.3% with
-  Opus on the same identifiers. The dry run's estimates were close on
-  tokens but low on cost (Opus $1.12 against $1.31), because they leave
-  out the premium for writing to the prompt cache.
+  Opus on the same identifiers.
+
+  These runs marked each family for the prompt cache, and none was read
+  back: each family is sent once, and a repeated request is answered from
+  the answer cache on disk. So 169,784 input tokens paid the 25% premium
+  for cache writes, and nothing was saved. suggest-names no longer marks
+  them. At the same token counts, that costs $1.14 with Opus and $0.51
+  with Sonnet (computed, not measured). The dry run estimated $1.12 and
+  $0.56.
 
 ## How it works
 
