@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Tests of the agent tools (src/deopt): the tools on the 2buntu fixture,
-renaming rules, the names file, and the MCP server over stdio.
+"""Tests of the agent tools (src/deopt): the tools on the 2buntu fixture
+(and on the dex 039 one), renaming rules, the names file, the driver's
+checks of the input, and the MCP server over stdio.
 
 Needs androguard and mcp (pip install -e .); deobfuscate also needs
 redex-all (on PATH or $REDEX) and is skipped without it. Nothing is
@@ -16,6 +17,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,6 +34,9 @@ FIXTURE = os.path.join(HERE, "fixtures", "2buntu", "obfuscated.apk")
 # No counter-based predicates (Obfuscapk's are of another kind).
 NO_COUNTERS = os.path.join(HERE, "fixtures", "obfuscapk", "ringdroid",
                            "obfuscated.apk")
+# Dex 039: default methods, call sites and method handles (README there).
+DEX039 = os.path.join(HERE, "fixtures", "dex039", "obfuscated.apk")
+FIXTURE_PKG = "Lorg/deoptfuscator/fixture/"
 HELPER = "Lo/ˎˎ;"  # SQLiteOpenHelper of the "twobuntu" database
 PROVIDER = "Lo/ˏˏ;"  # the manifest's ContentProvider
 LISTENER = "Lo/ˋᐝ$if;"  # interface implemented by ArticleListActivity
@@ -318,6 +323,128 @@ class ToolsTest(unittest.TestCase):
                                    log=lambda *a: None)
             self.assertEqual(fix in str(cm.exception), hinted,
                              (platform, marked, str(cm.exception)))
+
+
+class Dex039Test(unittest.TestCase):
+    """The tools and the driver's input checks on dex 038 and 039 input."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="deopt-agent-test-")
+        self.apk = os.path.join(self.tmp, "app.apk")
+        shutil.copyfile(DEX039, self.apk)
+        self.ws = Workspace()
+        self.p, _, _ = self.ws.open(self.apk)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def code(self, cls):
+        k = self.p.classes[FIXTURE_PKG + cls + ";"]
+        return self.ws.show(self.apk, k.id)
+
+    def member(self, cls, name):
+        k = self.p.classes[FIXTURE_PKG + cls + ";"]
+        return next(m for m in (*k.methods.values(), *k.fields.values())
+                    if m.name == name)
+
+    def test_shows_the_new_instructions(self):
+        # androguard alone shows const-method-handle's operand as the method
+        # with the handle's index, and the others as None or numbers.
+        c = self.member("Handles", "c")
+        self.assertIn("const-method-handle v0, static-get@"
+                      f"{FIXTURE_PKG}Handles;->c:I  # {c.id}",
+                      self.code("Handles"))
+        boot = self.member("Sites", "boot")
+        sites = self.code("Sites")
+        self.assertIn(
+            'invoke-custom v1, call_site_0("square", (I)I, 7)@'
+            f"{FIXTURE_PKG}Sites;->boot(Ljava/lang/invoke/MethodHandles$Lookup;"
+            "Ljava/lang/String;Ljava/lang/invoke/MethodType;I)"
+            f"Ljava/lang/invoke/CallSite;  # {boot.id}", sites)
+        self.assertIn(
+            "invoke-polymorphic v1, v2, Ljava/lang/invoke/MethodHandle;->"
+            "invokeExact([Ljava/lang/Object;)Ljava/lang/Object;, (I)I", sites)
+        self.assertIn("const-method-type v0, (I)I", sites)
+        describe = self.member("Shape", "describe")
+        self.assertIn(f"invoke-super v2, {FIXTURE_PKG}Shape;->describe()"
+                      f"Ljava/lang/String;  # {describe.id}",
+                      self.code("Square"))
+
+    def test_xrefs_of_handles_and_call_sites(self):
+        # The getter handle reads c when it is invoked; the call site calls
+        # its bootstrap method.
+        c = self.member("Handles", "c")
+        text = self.ws.xrefs(self.apk, c.id)
+        self.assertRegex(text, r"read in: 1\n  m\d+ \S+->counter\(\)")
+        boot = self.member("Sites", "boot")
+        self.assertIn("->run(I)I", self.ws.xrefs(self.apk, boot.id))
+
+    @unittest.skipUnless(REDEX, "needs redex-all")
+    def test_deobfuscate(self):
+        os.environ.setdefault("REDEX", REDEX)
+        text = self.ws.deobfuscate(self.apk)
+        self.assertIn("1 dex file(s), dex 039)", text)
+        self.assertIn("passes left out (redex-all runs them only on dex 035, "
+                      "so dead code may remain): LocalDcePass, "
+                      "DedupBlocksPass, ReduceGotosPass", text)
+        self.assertIn("counter fields removed: 2;", text)
+        self.assertIn("1 x named by a method handle", text)
+
+    def test_driver_reads_the_dex_version(self):
+        from deopt.tools import load_driver
+        driver = load_driver()
+        dex = {}
+        for name, apk in (("dex039", DEX039), ("2buntu", FIXTURE)):
+            dex[name] = os.path.join(self.tmp, name + ".dex")
+            with zipfile.ZipFile(apk) as zf, open(dex[name], "wb") as f:
+                f.write(zf.read("classes.dex"))
+        self.assertEqual(driver.input_dex_version([dex["dex039"]]), 39)
+        self.assertEqual(driver.input_dex_version([dex["2buntu"]]), 35)
+        with self.assertRaises(driver.Error) as cm:
+            driver.input_dex_version([dex["2buntu"], dex["dex039"]])
+        self.assertIn("different versions (2buntu.dex 035, dex039.dex 039)",
+                      str(cm.exception))
+        # An APK with a dex version redex-all cannot read fails before
+        # redex-all runs, and says which versions it reads.
+        newer = os.path.join(self.tmp, "newer.apk")
+        with zipfile.ZipFile(newer, "w") as zf:
+            zf.writestr("classes.dex", b"dex\n040\0" + bytes(104))
+        with self.assertRaises(driver.Error) as cm:
+            driver.deobfuscate(newer, os.path.join(self.tmp, "out.apk"),
+                               redex=os.path.join(self.tmp, "no-redex-all"),
+                               sign=False, log=lambda *a: None)
+        self.assertEqual(str(cm.exception), "classes.dex is dex 040; "
+                         "redex-all reads dex 035, 037, 038, 039")
+
+    def test_driver_config_for_dex_039(self):
+        from deopt.tools import load_driver
+        driver = load_driver()
+        default = os.path.join(driver.ROOT, "config", "default.json")
+        self.assertEqual(driver.config_for_version(default, 35, self.tmp),
+                         (default, []))
+        path, skipped = driver.config_for_version(default, 39, self.tmp)
+        self.assertEqual(skipped, ["LocalDcePass", "DedupBlocksPass",
+                                   "ReduceGotosPass"])
+        with open(path, encoding="utf-8") as f:
+            config = json.load(f)
+        self.assertEqual(config["redex"]["passes"], [
+            "DeoptfuscatorPass", "ConstantPropagationPass",
+            "CopyPropagationPass", "ConstantPropagationPass", "RegAllocPass",
+            "ClassReorderingPass"])
+        self.assertEqual(config["support_dex_version"], 39)
+        # A config of one's own gets ClassReorderingPass, which redex-all
+        # requires for dex 037 and later input, and loses the other passes.
+        own = os.path.join(self.tmp, "own.json")
+        with open(own, "w", encoding="utf-8") as f:
+            json.dump({"redex": {"passes": ["DeoptfuscatorPass",
+                                            "PeepholePass"]}}, f)
+        path, skipped = driver.config_for_version(own, 37, self.tmp)
+        with open(path, encoding="utf-8") as f:
+            config = json.load(f)
+        self.assertEqual(skipped, ["PeepholePass"])
+        self.assertEqual(config["redex"]["passes"],
+                         ["DeoptfuscatorPass", "ClassReorderingPass"])
+        self.assertEqual(config["support_dex_version"], 37)
 
 
 class FakeClaude:

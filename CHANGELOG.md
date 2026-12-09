@@ -5,6 +5,42 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Dex 037, 038 and 039 input, which d8 writes for apps with a higher
+  `minSdkVersion` (dex 039 from 28). v2.4 stopped on it: `redex-all` read
+  only dex 035, and its passes abort on code that uses the newer formats'
+  features (interface methods with code, `invoke-super` of an interface
+  method, call sites, method handles). Now the configs let `redex-all` read
+  dex 035 to 039, and for dex 037 and later the driver runs only the passes
+  that Redex lets run on those features: `DeoptfuscatorPass`, constant and
+  copy propagation, register allocation and `ClassReorderingPass` (which
+  Redex requires for that input). It says which passes it left out
+  (`skipped_passes` and `dex_version` in `--json` output). An unknown dex
+  version, or dex files of different versions, is an error that says so
+  before `redex-all` runs.
+- `tests/fixtures/dex039/`: counter predicates in our own smali, assembled
+  as dex 039 next to a default method, an `invoke-super` of it, call sites
+  and a method handle that names a counter, and
+  `scripts/make_dex039_fixture.py`, which builds it.
+
+### Changed
+- Redex is built at `0b99e95` (2026-12-08), whose constant propagation,
+  copy propagation, register allocation and class reordering declare dex
+  039 support.
+- `DeoptfuscatorPass` declares dex 039 support. It keeps a counter that a
+  method handle names: a field handle reads or writes its field without a
+  field instruction, which its analysis does not see.
+- Both configs end with `ClassReorderingPass`, which puts each class after
+  its superclass and interfaces, as the dex format requires.
+
+### Fixed
+- The agent tools showed `const-method-handle` with another member (the
+  method with the handle's index), and `invoke-custom`, `invoke-polymorphic`
+  and `const-method-type` without their references: androguard does not
+  read the call site and method handle sections. They now read them from
+  the dex file, and cross-references count a handle's target and a call
+  site's bootstrap method.
+
 ## [v2.4] - 2026-12-09
 
 ### Added

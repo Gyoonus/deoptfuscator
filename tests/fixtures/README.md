@@ -38,6 +38,30 @@ Deoptfuscator and disassembled with `dexdump`, never executed.
   synthetic method that returns the constant 1 (TODO: check the
   matching). It is kept, so that the set is the experiment's.
 
+## `dex039/`: counter-based predicates in a dex 039 file
+
+| File | What it is |
+|---|---|
+| `src/org/deoptfuscator/fixture/*.smali` | The sources: four small classes written for this fixture |
+| `obfuscated.apk` | `classes.dex` (dex 039) assembled from them, and a binary `AndroidManifest.xml` (`minSdkVersion` 28); not signed |
+
+- Source: our own code, under this repository's MIT license. Nothing in it
+  comes from an app or an obfuscator: the counters and parity tests are
+  written in the technique's shape (`x = (y + k) % 128`, then a test of
+  `x % 2`), as in the 2buntu fixture.
+- What it holds, besides the predicates: what the dex format allows only
+  from dex 037 (an interface method with code, `Shape.describe()`, and an
+  `invoke-super` of it), dex 038 (`invoke-custom`, `invoke-polymorphic`)
+  and dex 039 (`const-method-handle`, `const-method-type`). The method
+  handle names the counter `Handles.c`, which Deoptfuscator must keep:
+  a field handle reads its field without a field instruction.
+- Made by [scripts/make_dex039_fixture.py](../../scripts/make_dex039_fixture.py)
+  with smali 2.5.2 (`--api 28`, which writes dex 039); the script's
+  docstring says how to fetch smali from Maven Central. The same sources
+  and smali version give the same APK.
+- Used by `Dex039FixtureTest` in [../test_golden.py](../test_golden.py) and
+  `Dex039Test` in [../test_agent.py](../test_agent.py).
+
 ## `obfuscapk/`: Obfuscapk control-flow obfuscation
 
 Made by [scripts/make_fixtures.sh](../../scripts/make_fixtures.sh) from the
@@ -94,7 +118,8 @@ Full commit hashes are in `apps.tsv`.
   dead code elimination, goto cleanup) remove them, and
   `DeoptfuscatorPass` resolves no predicates here ("counter predicates" is 0
   in the results). These fixtures guard v2's cleanup pipeline. The
-  counter-based technique is covered by `2buntu/`.
+  counter-based technique is covered by `2buntu/` (and, in dex 039, by
+  `dex039/`).
 - With Python ≥ 3.12, Obfuscapk's pinned Yapsy 1.12.2 needs `imp` and
   `distutils`. `make_fixtures.sh` adds minimal shims for exactly what it
   uses (`scripts/fixtures/compat/`), plus a placeholder for

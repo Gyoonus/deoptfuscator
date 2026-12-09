@@ -422,7 +422,9 @@ optimizing compiler for this and assumed the rewrite was safe. v2 does it in
 one Redex pass, `DeoptfuscatorPass` ([redex-pass/](redex-pass/)), and only
 rewrites a counter when it can prove that this preserves the app's behaviour:
 
-1. Candidates are non-final, non-volatile `private static int` fields.
+1. Candidates are non-final, non-volatile `private static int` fields that
+   no method handle names (a field handle, from dex 038 on, reads or writes
+   its field without a field instruction).
 2. Values read from a candidate may only flow through parity-preserving
    integer arithmetic into `if-eqz` / `if-nez` tests of `x % 2` or `x & 1`, or
    into writes to other candidates. Values written to it may only be computed
@@ -512,7 +514,8 @@ changing the pass, re-running the script only recompiles the pass.
   encryption and layout obfuscation are not undone. The agent tools help
   recover names, but they do not undo renaming in the APK.
 * The safety argument covers bytecode only: code that reads the counter fields
-  through reflection or JNI would see them gone.
+  through reflection or JNI would see them gone. (Counters that a method
+  handle names are kept.)
 * The output is signed with the debug key in `deoptfuscator.keystore`
   (password `123456`) and is meant for analysis.
 
