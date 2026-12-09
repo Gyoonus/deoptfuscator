@@ -138,7 +138,8 @@ endfunc opaque_flat_cond
 // alike): its block is entered with two states. Each case's jump and the
 // instruction before it become a conditional branch on the select's
 // condition (the flags of the case's cmp, which nothing changes on the
-// way) and a jump.
+// way) and a jump. (*) The next pass finds that jl always taken: case 2
+// is then entered only from case 1's branch, with edi < 5.
 func opaque_flat_tail
         mov     ecx, 1
         jmp     9f                  // threaded to 7f
@@ -151,7 +152,7 @@ func opaque_flat_tail
         mov     ecx, 1
         cmp     edi, 9
         mov     r8d, 3
-        jmp     6f                  // with the mov: jl to the ret, jmp 7b
+        jmp     6f                  // with the mov: jl to the ret, jmp 7b (*)
 6:      cmovl   ecx, r8d
         jmp     9f
         dispatch
@@ -162,7 +163,13 @@ endfunc opaque_flat_tail
 // the second way in, the cmp is right before the jump, so the flags
 // before it are unknown: no tail of either block can be replaced, in
 // this function and in the three after it. The state is 1 or 3 on one
-// way, 2 or 3 on the other, so no branch of the dispatcher is constant.)
+// way, 2 or the fourth argument on the other, so no branch of the
+// dispatcher is constant, and the second way's jump does not fork: past
+// the select, the dispatcher's test of 1 decides nothing. The first
+// way's jump forks, past the select, on the flags of the second cmp, to
+// case 1 or the return, and becomes a branch on them after what is kept,
+// in this function and in the three after it: rewrite_fork, checked by
+// hand in tests/test_native.py, THREADS.)
 func keep_thread_tail_flags
         test    edx, edx
         je      1f
@@ -171,8 +178,7 @@ func keep_thread_tail_flags
         cmp     edi, 5
         cmp     edi, 7
         jmp     6f
-1:      mov     ecx, 3
-        mov     r8d, 2
+1:      mov     r8d, 2
         cmp     edi, 3
         jmp     6f
 7:      mov     dword ptr [rsi], edi
@@ -193,8 +199,7 @@ func keep_thread_tail_live
         cmp     edi, 5
         mov     r9d, 7
         jmp     6f
-1:      mov     ecx, 3
-        mov     r8d, 2
+1:      mov     r8d, 2
         mov     r9d, 8
         cmp     edi, 3
         jmp     6f
@@ -216,8 +221,7 @@ func keep_thread_tail_store
         cmp     edi, 5
         mov     dword ptr [rsi + 8], edi
         jmp     6f
-1:      mov     ecx, 3
-        mov     r8d, 2
+1:      mov     r8d, 2
         cmp     edi, 3
         jmp     6f
 7:      mov     dword ptr [rsi], edi
@@ -238,8 +242,7 @@ func keep_thread_tail_load
         cmp     edi, 5
         mov     r9d, dword ptr [rsi + 8]
         jmp     6f
-1:      mov     ecx, 3
-        mov     r8d, 2
+1:      mov     r8d, 2
         cmp     edi, 3
         jmp     6f
 7:      mov     dword ptr [rsi], edi
@@ -711,3 +714,285 @@ func keep_thread_store_below_sp
 7:      leave
         ret
 endfunc keep_thread_store_below_sp
+
+// Forks (deflat.S): the jump and the instructions before it that are
+// dead at both places become a branch and a jump. x86-64 has no branch on
+// a register: the branch is on the flags as they are, or on those of a
+// compare of the function, copied.
+
+// The dispatcher tests the argument, past a test of the state it
+// decides. Both ways into it fork (with two states, its tests stay), so
+// nothing else is threaded in the function and the forks do not wait
+// for another pass (defer_forks).
+func opaque_fork
+        mov     ecx, 1
+        jmp     9f                  // test edi, edi; je 7f; jmp 8f
+7:      mov     dword ptr [rsi], edi
+        mov     ecx, 2
+        jmp     9f                  // cmp edx, 5; jl 8f; jmp 2f
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+9:      cmp     ecx, 1
+        jne     3f
+        test    edi, edi
+        je      7b
+        jmp     8b
+3:      cmp     edx, 5
+        jl      8b
+2:      ret
+endfunc opaque_fork
+
+// The same, where the block before the dispatcher falls into it.
+func opaque_fork_fall
+        mov     r8d, 5
+        mov     ecx, 1              // with mov r8d: test edi, edi; je 7f; jmp 8f
+9:      cmp     ecx, 1
+        jne     3f
+        test    edi, edi
+        je      7f
+        jmp     8f
+3:      cmp     edx, 5
+        jl      8f
+2:      ret
+7:      mov     dword ptr [rsi], edi
+        mov     ecx, 2
+        jmp     9b                  // cmp edx, 5; jl 8f; jmp 2b
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+endfunc opaque_fork_fall
+
+// The room for the branch and the jump goes on past the jump, into the
+// nops that pad the code up to the next block: the 7 bytes of mov ecx, 1
+// (which case 1 reads) and the jump are not enough.
+func opaque_fork_padding
+        test    edx, edx
+        jne     9f                  // the state from an argument
+        mov     ecx, 1
+        jmp     9f                  // mov ecx, 1; test edi, edi; je 7f; jmp 8f
+        .p2align 4
+7:      mov     eax, ecx
+        ret
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+9:      test    edi, edi
+        je      4f
+        cmp     ecx, 1
+        je      8b
+        ret
+4:      cmp     ecx, 1
+        je      7b
+        ret
+endfunc opaque_fork_padding
+
+// The same, but code outside the file may run from the middle of the
+// padding (its address leaves the code at 8f): the padding stays.
+func keep_fork_padding
+        test    edx, edx
+        jne     9f                  // the state from an argument
+        mov     ecx, 1
+        jmp     9f
+        nop
+        nop
+3:      nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        .p2align 4
+7:      mov     eax, ecx
+        ret
+8:      lea     rax, [rip + 3b]
+        mov     dword ptr [rsi + 4], edi
+        ret
+9:      test    edi, edi
+        je      4f
+        cmp     ecx, 1
+        je      8b
+        ret
+4:      cmp     ecx, 1
+        je      7b
+        ret
+endfunc keep_fork_padding
+
+// Flattened at -O2 (deflat.S): r10d = (edi & 1) + 1 is made before the
+// dispatcher, case 3 copies it into the state, and the relation holds on
+// every way into the dispatcher. Block 1, which the entry and case 1
+// enter with state 3, falls into the dispatcher and forks the same way,
+// on the flags of the and. Case 3's branch is on the dispatcher's
+// compare, copied; the cases are aligned, as compilers align the targets
+// of jumps, and the branch and the jump take the padding.
+func opaque_flat_relation
+        mov     ecx, 3
+1:      mov     r10d, edi
+        and     r10d, 1
+        add     r10d, 1             // je 7f; jmp 8f
+9:      cmp     ecx, 1
+        je      7f
+        cmp     ecx, 2
+        je      8f
+        cmp     ecx, 3
+        je      6f
+        ret
+6:      mov     ecx, r10d
+        jmp     9b                  // cmp ecx, 1; je 7f; jmp 8f
+        .p2align 4
+7:      mov     dword ptr [rsi], edi
+        add     edi, 1
+        mov     ecx, 3
+        jmp     1b
+        .p2align 4
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+endfunc opaque_flat_relation
+
+// Case 4 changes edi after the select and goes back to the dispatcher:
+// no relation for r10d there, and the jump of case 3 stays.
+func keep_flat_relation_merge
+        mov     ecx, 3
+1:      mov     r10d, edi
+        and     r10d, 1
+        add     r10d, 1
+9:      cmp     ecx, 1
+        je      7f
+        cmp     ecx, 2
+        je      8f
+        cmp     ecx, 3
+        je      6f
+        cmp     ecx, 4
+        je      5f
+        ret
+5:      add     edi, 1
+        mov     ecx, 3
+        jmp     9b                  // threaded to 6f
+6:      mov     ecx, r10d
+        jmp     9b
+        .p2align 4
+7:      mov     dword ptr [rsi], edi
+        mov     ecx, 4
+        jmp     1b
+        .p2align 4
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+endfunc keep_flat_relation_merge
+
+// Case 4 calls a function, which may change edi and r10d.
+func keep_flat_relation_call
+        push    rbx
+        mov     ecx, 3
+1:      mov     r10d, edi
+        and     r10d, 1
+        add     r10d, 1
+9:      cmp     ecx, 1
+        je      7f
+        cmp     ecx, 2
+        je      8f
+        cmp     ecx, 3
+        je      6f
+        cmp     ecx, 4
+        je      5f
+        pop     rbx
+        ret
+5:      call    ext_call@PLT
+        mov     ecx, 3
+        jmp     9b                  // threaded to 6f
+6:      mov     ecx, r10d
+        jmp     9b
+        .p2align 4
+7:      mov     dword ptr [rsi], edi
+        mov     ecx, 4
+        jmp     1b
+        .p2align 4
+8:      mov     dword ptr [rsi + 4], edi
+        pop     rbx
+        ret
+endfunc keep_flat_relation_call
+
+// The dispatcher's branch on edi * edx (the second side of the fork, at
+// 3f, decides the state): no compare of the function tests what it
+// does.
+func keep_fork_compare
+        test    edx, edx
+        je      1f
+        jmp     9f                  // the state from an argument: 9f stays
+1:      mov     r8d, 7
+        mov     r9d, 8
+        mov     ecx, 1
+        jmp     9f
+7:      mov     dword ptr [rsi], edi
+        ret
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+9:      mov     r10d, edi
+        imul    r10d, edx
+        test    r10d, r10d
+        je      3f
+        cmp     ecx, 1
+        je      8b
+        ret
+3:      cmp     ecx, 1
+        je      7b
+        ret
+endfunc keep_fork_compare
+
+// Two forks in one pass (forks wait only for the other threads of their
+// function). The first way's jump forks on r8d == 0, past the lea that
+// writes r10d, to case 1's two blocks (5f, 4f), where r10d is dead. The
+// jump of case 1 (10f), which the same pass looks at, forks on the
+// parity of edi + edx: r10d is edi + edx where 10f starts, on every way
+// in before the first fork, but not after it, so that fork may not copy
+// test r10b, 1.
+func keep_fork_dead
+        test    edx, edx
+        je      1f
+        jmp     9f                  // the state from an argument: 9f stays
+1:      mov     ecx, 1
+        jmp     9f                  // test r8d, r8d; je 5f; jmp 4f
+5:      mov     dword ptr [rsi + 8], edi
+        jmp     10f
+4:      mov     dword ptr [rsi + 12], edi
+10:     mov     ecx, 2
+        mov     r9d, 3              // dead: room for the branch
+        jmp     6f
+6:      lea     r11d, [rdi + rdx]
+        test    r11b, 1
+        je      3f
+        cmp     ecx, 2
+        je      8f
+        ret
+3:      cmp     ecx, 2
+        je      7f
+        ret
+7:      mov     dword ptr [rsi], edi
+        ret
+8:      mov     dword ptr [rsi + 4], edi
+        ret
+9:      lea     r10d, [rdi + rdx]
+        test    r10b, 1
+        cmp     ecx, 1
+        jne     6b
+        test    r8d, r8d
+        je      5b
+        jmp     4b
+endfunc keep_fork_dead
+
+// A branch proven constant becomes nops and then a jump (Arch.taken); that
+// jump is threaded in the same pass, past the dispatcher's branch proven
+// with it. The next pass would not thread it: the dispatcher's branch is
+// a jump there, and the walk decides nothing. (On ARM64 such a patch is
+// one instruction.)
+func opaque_patched_jump
+        mov     ecx, 1
+        test    edi, edi
+        je      1f
+        mov     dword ptr [rsi + 8], edi
+1:      cmp     ecx, 1
+        .byte   0x0f, 0x84          // je 9f (rel32), always taken: nops
+        .long   9f - . - 4          // and a jmp, threaded to 7f
+        ret
+9:      cmp     ecx, 1
+        je      7f                  // always taken
+        ret
+7:      mov     dword ptr [rsi], edi
+        ret
+endfunc opaque_patched_jump

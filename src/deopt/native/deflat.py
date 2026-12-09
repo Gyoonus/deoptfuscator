@@ -12,7 +12,8 @@ reaches the jump:
 
 - the code from D reaches B through branches whose side is decided: from
   the register values and stack slots the propagation prover carried to
-  A's entry (they hold on every way into A), only one side is feasible;
+  A's entry (they hold on every way into A), and the relations between
+  registers that hold there (relations.py), only one side is feasible;
 - that code (A excluded) is made of instructions that only write
   registers (Arch.pure, nops, direct branches, and ARM64's loads of one
   register: no call, return, system call, division or barrier), or
@@ -35,7 +36,10 @@ can run, is threaded the same way twice: once with its condition true,
 once false, from just after it. If both walks end somewhere, the select
 and the rest of its block become a conditional branch on the select's
 condition (`b.cond`, `jcc`, with the flags the select read) to the first
-place and a jump to the second, padded with nops (never run); what the
+place and a jump to the second, nops before them where there is room
+(they run and do nothing: no byte is left after the jump that nothing
+runs, which a later pass would take for a way in, as a block with no
+predecessor is one, with nothing known); what the
 select wrote counts as changed, as it is no longer written. Selects are
 threaded first: their block's jump is then part of them. Neither may go
 into the bytes it rewrites (on x86-64 an instruction there may start
@@ -95,10 +99,75 @@ the block, and no load that may fault (one at an address in the file
 or in the frame above the stack pointer cannot). What is dropped and
 found needed is kept, and the check runs again.
 
+Built at -O2, flattened code keeps the state in a register, and the
+compiler merges the ends of the cases: the walk from a case's jump may
+meet a branch on the program's values, not on the state, before it
+reaches the next case. Such a jump is rewritten where its walk forks
+(rewrite_fork): the walk goes on along each side of the one branch with
+two feasible sides, and each side ends somewhere as above (a decided
+branch is needed before the fork or on one side at least: else the walk
+only copies the branch). The jump and as few of the instructions before
+it as the room needs (TRIES_FORK at most) become those of them that are
+kept, then a conditional branch to the first side's place and a jump to
+the other's, checked as rewrite_indirect checks its code: the branch
+goes to the first place exactly when the walk takes the first side.
+Besides the flags and registers as they are, the branch may test a
+compare copied from the function (Arch.is_compare: cmp, cmn, tst, test,
+of registers and an immediate), put in the new code before it; the flags
+it writes must then be dead at both places. A block that falls into the
+dispatcher, with no jump, is rewritten the same way, into its kept
+instructions and a branch and a jump, or only a jump where the walk does
+not fork: the bytes of the instructions dropped are the room. On x86-64
+the nops after a jump, up to the next block, are room too, when nothing
+may enter them (_padding_end, _entered: no block starts there, no
+address there is referenced or listed as a jump's target, and no jump
+whose targets are not known may go there).
+
+Two rules keep a fork from taking a place a later pass would use
+better; soundness needs neither. The decided branch a fork (or a
+one-place rewrite) needs must still be a conditional branch in the code,
+not one patched before: past a patched one the walk decides nothing the
+code does not already decide, and the rewrite would only copy code, such
+as a loop's test, into the jump's place. And while another pass is to
+follow (defer_forks; PASSES in bcf.py), the forks of a function wait
+for a pass that threads nothing else in it: the next pass may prove the
+branches of a dispatcher that fewer places then fall into, and a plain
+jump is put where the fork would have copied a test. A jump that waits is
+left as it is: threaded short of its fork, it could not fork later.
+
+A jump threaded before in the same pass may skip code that writes a
+register byte or a flag dead at its new place; where new code goes, such
+a byte need not hold the propagation's value. Each byte and flag dead
+where the block of the new code starts, and that the block does not
+write before it, holds a fresh symbol in the check of that code
+(_unknown_dead): new code that reads one is not found to do what the old
+did.
+
+On ARM64 x18 is the platform register: a platform may reserve it (for a
+shadow call stack), or it is a temporary register (Linux). Liveness
+counts it as read at a return, so a walk that skips a write of it ends
+nowhere. That read is not counted (_dead_at) when every execution that
+reaches the walk's block entered the file at a root from which the
+file's code does not read x18 before it writes it, calls and returns
+not counted (_clobber_only): that code never gives back the value it was
+entered with, so it returns with x18 as it last wrote it, or as it was
+if it did not write it, and skipping some of those writes changes it at
+a return only from one such value to another. A caller that relies on
+x18 already gets from the original code a value it did not have; one
+that does not reads nothing.
+
 Nothing else changes: the dispatcher stays, for the jumps not threaded.
 TODO: a shared tail whose block has no instruction to give up for the
 room (on x86-64 a jcc and a jmp to far places take 11 bytes) is not
-threaded. In most -O0 functions with a dispatcher in the CTF files
+threaded. TODO: Arkari's flattening built at -O2 for x86-64
+(arkari-cff.O2.x86_64 in build/native-variants) is not undone: the
+compiler merged one case with the switch's default into a block that
+reads the flags of the dispatcher's last compare (sete, cmove), so a
+jump with that case's state is threaded only up to that compare, and
+the block's own jump back carries a state that depends on the way in: a
+walk from it would need the set of values a register may hold there,
+which the propagation does not keep. In most -O0 functions with a
+dispatcher in the CTF files
 (experiments/native_bcf/README.md), the frame escapes: an address in it
 is passed to a call or stored outside it (a buffer to read into, an
 array), and nothing in the frame is known after that.
@@ -110,6 +179,7 @@ reads (they are live at A's exit) are those of the code before it.
 """
 
 import bisect
+import functools
 import types
 
 from angr import claripy
@@ -123,12 +193,14 @@ from .common import (
     select_condition,
     successors,
 )
+from .relations import Relations
 from .stack import Frames
 
 STEPS = 64  # blocks walked from the target of a jump
 LIMIT = 4096  # (block, bytes) pairs a search of slot liveness visits
 TRIES = 3  # tails of a block tried for a branch on a shared select
 TRIES_IND = 8  # tails of a block tried for an indirect jump
+TRIES_FORK = 16  # instructions before a jump a fork may take (rewrite_fork)
 # Exits that end an execution with a signal: an alignment check (movaps)
 # or a division by zero in the block of the jump. The executions that
 # take them do not reach the jump.
@@ -140,6 +212,10 @@ FAULTS = frozenset({"Ijk_SigSEGV", "Ijk_SigBUS", "Ijk_SigFPE",
 class _Stop(Exception):
     """The walk cannot go on: the code is not pure, or its way not
     decided."""
+
+
+class _Walked(Exception):
+    """The walk from a fork's jump does not fork (rewrite_fork)."""
 
 
 class Threader:
@@ -165,6 +241,21 @@ class Threader:
         self.errors = {}
         # Why a walk that stored did not end where it could have: counts.
         self.slot_reasons = {}
+        self.rel = Relations(proj, graph)
+        self._starts = sorted(self.nodes)
+        self._compare_cache = {}
+        self._dead = {}  # (block, address) -> what is unknown (_unknown_dead)
+        # The platform register, and the blocks some root that reads it
+        # reaches (_clobber_only); whether the walk's node is not one.
+        self._platform = lv.units(tuple(arch.platform))
+        self._reads_platform = None
+        self._free = False
+
+    def relations(self, addr):
+        """What the relations at the entry of the block at addr say of the
+        propagation's values there (relations.py), as one condition."""
+        out = self.rel.holds(addr, self.prop.entry[addr])
+        return claripy.And(*out) if out else claripy.true()
 
     # The code as patched.
 
@@ -283,7 +374,9 @@ class Threader:
             out.append(s)
         if len(out) != 1:
             raise _Stop("jump not lifted")
-        return self._restart(out[0], target), out[0].history.jump_guard
+        return (self._restart(out[0], target),
+                claripy.And(self.relations(node.addr),
+                            out[0].history.jump_guard))
 
     def _restart(self, s, addr):
         """A state at addr with the registers and slots of s, whose loads
@@ -328,9 +421,10 @@ class Threader:
         return frozenset(changes)
 
     @staticmethod
-    def _decided(succs, guards):
-        """The one successor some assignment allows, given the guards of
-        the walk so far; _Stop if there is not exactly one."""
+    def _feasible(succs, guards):
+        """The successors some assignment allows, given the guards of the
+        walk so far; _Stop if one leaves other than by a jump to a
+        constant."""
         live = []
         for s in succs.all_successors:
             g = s.history.jump_guard
@@ -343,6 +437,13 @@ class Threader:
             if not g.is_true() and not may_hold(new_solver(guards), g):
                 continue
             live.append(s)
+        return live
+
+    @classmethod
+    def _decided(cls, succs, guards):
+        """The one successor some assignment allows, given the guards of
+        the walk so far; _Stop if there is not exactly one."""
+        live = cls._feasible(succs, guards)
         if len(live) != 1:
             raise _Stop("both sides feasible" if live else "no way out")
         return live[0]
@@ -562,26 +663,79 @@ class Threader:
             return "call"
         return node, pending
 
+    def _clobber_only(self, node):
+        """Whether every execution that reaches node entered the file at a
+        root from which the file's own code does not read the platform
+        register (Arch.platform: x18 on ARM64) before it writes it, calls
+        and returns not counted. That code then never restores the value
+        it was entered with, so it returns with x18 as it last wrote it,
+        or as it was if it did not write it: skipping some of its writes
+        (_dead_at) changes x18 at a return from one value the code wrote
+        to another, or to the value it had. A caller that relies on x18
+        (a platform that reserves it) gets from the original code already
+        a value it did not have; one that does not (Linux, where x18 is a
+        temporary register) reads nothing."""
+        if not self._platform:
+            return False
+        if self._reads_platform is None:
+            lv, g = self.lv, self.g
+            graph = g.cfg.model.graph
+            work = [n for n in graph.nodes if n.addr in g.roots
+                    and lv.live(n.addr, self._platform,
+                                unread=self._platform, calls=False)]
+            seen = set()
+            while work:
+                n = work.pop()
+                if n.addr not in seen:
+                    seen.add(n.addr)
+                    work.extend(graph.successors(n))
+            self._reads_platform = seen
+        return node.addr not in self._reads_platform
+
+    def _may_end(self, pos, changed, st):
+        """Whether a walk at pos, from st, may end there: what it skipped
+        wrote (changed, and the frame bytes st stored) is dead there."""
+        return (self._dead_at(pos, changed)
+                and self.slots_dead(pos, st.globals["written"]))
+
+    def _dead_at(self, pos, changed):
+        """Whether the units in changed are dead at pos; in the platform
+        register, but for its being read after a return, where the walk
+        comes from a node of _clobber_only."""
+        lv = self.lv
+        plat = changed & self._platform
+        if not (self._free and plat):
+            return not lv.live(pos, changed)
+        return (not lv.live(pos, changed - plat)
+                and not lv.live(pos, plat, unread=self._platform))
+
     def thread(self, node, target):
         """Where the jump from node to target can go instead (an address),
-        with the number of blocks skipped; None if nowhere."""
+        with the number of blocks skipped, or None if nowhere; and whether
+        the walk goes on past a branch the values do not decide, each side
+        to somewhere (rewrite_fork then tries first)."""
+        self._free = self._clobber_only(node)
         st, guard = self._exit(node, target)
         # What holds where the jump runs.
         guards = [] if guard.is_true() else [guard]
-        return self._walk(st, target, guards, frozenset())
+        best, fork, _ = self._fork_walk(st, target, guards, range(0))
+        return best, fork is not None
 
-    def _walk(self, st, pos, guards, changed, avoid=range(0)):
+    def _walk(self, st, pos, guards, changed, avoid=range(0), decided=0,
+              first=0, patched=True):
         """The farthest place the walk from st at pos reaches through
         decided branches and pure code, once one conditional branch is
         decided, where what it changed (from changed on) is dead: (address,
         blocks walked), or None. guards: what holds at pos; avoid: the
-        addresses it may not end in (the bytes to be rewritten)."""
+        addresses it may not end in (the bytes to be rewritten); decided,
+        first: the branches decided and the blocks walked before pos;
+        patched: whether a branch proven constant before counts as
+        decided."""
         guards = list(guards)
-        best, seen, decided = None, set(), 0
-        for k in range(STEPS):
+        best, seen = None, set()
+        for k in range(first, STEPS):
             if (decided and pos not in avoid
-                    and not self.lv.live(pos, changed)
-                    and self.slots_dead(pos, st.globals["written"])):
+                    and self._may_end(pos, changed, st)):
                 best = (pos, k)
             key = (pos, self._fingerprint(st))
             if key in seen:
@@ -601,11 +755,16 @@ class Threader:
             changed |= changes
             # A branch proven constant (a jump or nops now) was decided.
             decided += (self.arch.is_cond(self.lv.insn(insns[-1]))
-                        or any(self.patches.get(a, {}).get("kind")
-                               == "branch" for a in insns))
+                        or (patched and self._was_branch(insns)))
             pos = nxt.regs.pc.concrete_value
             st = nxt
         return best
+
+    def _was_branch(self, insns):
+        """Whether a branch among insns (addresses) was proven constant,
+        and patched into a jump or nops."""
+        return any(self.patches.get(a, {}).get("kind") == "branch"
+                   for a in insns)
 
     def _candidate(self, node):
         """Whether node is code of the file that may run, whose way in
@@ -621,19 +780,33 @@ class Threader:
 
     def jumps(self, nodes):
         """(node, the jump instruction at its end, its target, the bytes
-        it may take) for each direct unconditional jump at the end of a
-        live node whose target is not a function."""
-        arch, lv = self.arch, self.lv
+        it may take: _last's) for each direct unconditional jump at the
+        end of a live node whose target is not a function."""
+        arch = self.arch
         for node in nodes:
             if not self._candidate(node):
                 continue
-            a = node.instruction_addrs[-1]
-            i = lv.insn(a)
+            i, slot = self._last(node)
             t = None if i is None else arch.jump_target(i)
             if t is None or t in self.tails or not self.obj.contains_addr(t):
                 continue
-            p = self.patches.get(a)
-            yield node, i, t, len(p["bytes"]) if p else i.size
+            yield node, i, t, slot
+
+    def _last(self, node):
+        """The last instruction of node as patched (None if none), and the
+        bytes it may take (an address and a size): a branch proven
+        constant may be nops and then a jump (Arch.taken), whose room is
+        all of the patch's bytes."""
+        a = node.instruction_addrs[-1]
+        p = self.patches.get(a)
+        if p is None:
+            i = self.lv.insn(a)
+            n = 0 if i is None else i.size
+        else:
+            n = len(p["bytes"])
+            insns = list(self.proj.arch.capstone.disasm(self.code(a, n), a))
+            i = insns[-1] if insns else None
+        return i, types.SimpleNamespace(address=a, size=n)
 
     def _patched_insns(self, node):
         """The instructions of node as patched (capstone)."""
@@ -666,8 +839,9 @@ class Threader:
                          self.frames.below_sp)
         st.globals["loads"], st.globals["stores"] = (), ()
         Frames.start(st, prop.slots[node.addr], prop.escaped[node.addr])
+        rel = self.relations(node.addr)
         if addr == node.addr:
-            return st, claripy.true()
+            return st, rel
         succs = self._run(st, node.addr, addr - node.addr)
         out = []
         for s in succs.all_successors:
@@ -679,7 +853,7 @@ class Threader:
             out.append(s)
         if len(out) != 1:
             raise _Stop("not reached")
-        return out[0], out[0].history.jump_guard
+        return out[0], claripy.And(rel, out[0].history.jump_guard)
 
     def thread_select(self, node, insn, sel, room):
         """Where execution goes after the select sel, in node, when its
@@ -687,6 +861,7 @@ class Threader:
         and the code after it to the end of node can then be replaced by
         a conditional branch and a jump. (to, else, blocks walked) or
         None."""
+        self._free = self._clobber_only(node)
         st, guard = self._at(node, sel.address)
         cond = select_condition(self.proj, st, sel)
         if cond is None:
@@ -751,6 +926,7 @@ class Threader:
 
     def _tail_at(self, node, p, end, target, insn, sel):
         """thread_tail with the rest of node from p on."""
+        self._free = self._clobber_only(node)
         changes = self._pure([i.address for i in self._patched_insns(node)
                               if i.address >= p])
         st, guard = self._at(node, p)
@@ -787,10 +963,10 @@ class Threader:
                 end - p)
         except ValueError:
             return None
-        # The branch, run where it is put, goes to `to` exactly when the
-        # select would have moved its first operand.
-        succs = self._run(start, p, len(code), 1, data=code)
-        taken = [s.history.jump_guard for s in succs.all_successors
+        # The branch, run where it is put (after nops: Arch.taken), goes
+        # to `to` exactly when the select would have moved its first
+        # operand.
+        taken = [g for s, g in self._follow(start.copy(), p, code)
                  if s.history.jumpkind == "Ijk_Boring"
                  and not s.regs.pc.symbolic
                  and s.regs.pc.concrete_value == to]
@@ -920,7 +1096,6 @@ class Threader:
     def _indirect_at(self, node, tail, p, end, targets):
         """rewrite_indirect with the tail from p (tail: its instructions
         before the jump)."""
-        lv = self.lv
         load, store = self._indirect_hooks()
         st, guard = self._at(node, p, load, store)
         guards = [] if guard.is_true() else [guard]
@@ -943,7 +1118,18 @@ class Threader:
         if may_hold(solver,
                     claripy.And(*(claripy.Not(c) for c in conds.values()))):
             return None
-        # Drop what can be dropped; keep what the check finds needed.
+        found = self._rewrite(node, st, solver, old, conds, tail, p, end)
+        return None if found is None else (p, *found)
+
+    def _rewrite(self, node, st, solver, old, conds, tail, p, end,
+                 compares=False):
+        """The new code from p to end, in place of tail and the jump that
+        old (the state after them) took: (bytes, to, else or None) or
+        None. conds: {place: what holds when the old code goes there};
+        compares: whether a branch may also follow a compare copied from
+        the function (_codes). Drop what can be dropped; keep what the
+        check finds needed."""
+        lv = self.lv
         drop = set()
         for i in tail:
             eff = lv.effects(i.address, lv.bytes_at(i.address))
@@ -957,44 +1143,65 @@ class Threader:
             if body is None or len(body) >= end - p:
                 return None
             room = end - p - len(body)
-            new = self._indirect_code(st, guards, solver, conds, body, p,
-                                      room, targets)
-            if new is None:
+            keep = None
+            for code, to, other in self._codes(node, st, solver, conds, body,
+                                               p, room, compares):
+                verdict = self._indirect_same(st, solver, old, conds, code,
+                                              p, drop, tail)
+                if verdict is True:
+                    return code, to, other
+                if verdict:
+                    keep = verdict
+                    break
+            if not keep:
                 return None
-            code, to, other = new
-            verdict = self._indirect_same(st, guards, solver, old, conds,
-                                          code, p, drop, tail)
-            if verdict is True:
-                return p, code, to, other
-            if not verdict:
-                return None
-            drop -= verdict
+            drop -= keep
         return None
 
-    def _indirect_code(self, st, guards, solver, conds, body, p, room,
-                       targets):
-        """body, then a jump to the one target, or a branch whose
+    def _codes(self, node, st, solver, conds, body, p, room, compares):
+        """Candidates for the new code (bytes, to, else or None): body,
+        then a jump to the one place of conds, or a branch whose
         condition, on the state after body, holds exactly when the old
-        code goes to its target, and a jump to the other: (bytes, to,
-        else) or None."""
+        code goes to its place, and a jump to the other; the branch on
+        the flags as they are, or on a register (ARM64), or, with
+        compares, on the flags of a compare of node's function. They run
+        from st with what is dead at p unknown (_unknown_dead): a dead
+        register or flag may not hold the propagation's value."""
         arch = self.arch
+        targets = list(conds)
         q = p + len(body)
         if len(targets) == 1:
             try:
                 code = arch.taken(types.SimpleNamespace(address=q, size=room),
                                   targets[0])
             except ValueError:
-                return None
-            return body + self._pad(code, room), targets[0], None
+                return
+            yield body + code, targets[0], None
+            return
+        st = self._unknown_dead(st, node, p)
         mid = self._run(st.copy(), p, len(body), data=body) if body else None
         if mid is not None:
             mids = [s for s in mid.all_successors
                     if not s.history.jump_guard.is_false()]
             if len(mids) != 1 or mids[0].history.jumpkind != "Ijk_Boring":
-                return None
+                return
             mid = mids[0]
         else:
             mid = st
+        plain = self._plain_codes(solver, conds, body, mid, q, room)
+        copied = (self._compare_codes(node, solver, conds, body, mid, q, room)
+                  if compares else ())
+        # A copied compare reads what the branch in the code reads, not
+        # what an earlier select made of it: try those first, so that the
+        # select's result may die.
+        yield from copied
+        yield from plain
+
+    def _plain_codes(self, solver, conds, body, mid, q, room):
+        """_codes's branches on the flags as they are or on a register,
+        from mid at q."""
+        arch = self.arch
+        targets = list(conds)
         regs = None
         for to, other in (targets, targets[::-1]):
             c = conds[to]
@@ -1014,9 +1221,8 @@ class Threader:
                 if code is None:
                     continue
                 if g is None:
-                    succs = self._run(mid.copy(), q, len(code), num=1,
-                                      data=code).all_successors
-                    taken = [s.history.jump_guard for s in succs
+                    # Through the nops before the branch (Arch.taken).
+                    taken = [g for s, g in self._follow(mid.copy(), q, code)
                              if s.history.jumpkind == "Ijk_Boring"
                              and not s.regs.pc.symbolic
                              and s.regs.pc.concrete_value == to]
@@ -1024,33 +1230,39 @@ class Threader:
                         continue
                     g = taken[0]
                 if self._equivalent(solver, g, c):
-                    return body + code, to, other
-        return None
+                    yield body + code, to, other
+
+    def _compare_codes(self, node, solver, conds, body, mid, q, room):
+        """_codes's branches on the flags of a compare of node's function,
+        copied, from mid at q."""
+        arch = self.arch
+        targets = list(conds)
+        for b, _ in self._compares(node):
+            if len(b) >= room:
+                continue
+            for to, other in (targets, targets[::-1]):
+                for form in arch.branch_forms():
+                    if form[0] != "cc":
+                        continue
+                    code = self._branch_and_jump(form, q + len(b), to, other,
+                                                 room - len(b))
+                    if code is None:
+                        continue
+                    code = b + code
+                    taken = [g for s, g in self._follow(mid.copy(), q, code)
+                             if s.history.jumpkind == "Ijk_Boring"
+                             and not s.regs.pc.symbolic
+                             and s.regs.pc.concrete_value == to]
+                    if (len(taken) == 1
+                            and self._equivalent(solver, taken[0],
+                                                 conds[to])):
+                        yield body + code, to, other
 
     def _branch_and_jump(self, form, q, to, other, room):
-        """At q, room bytes: the branch form to `to`, then a jump to
-        other, then nops; None if they do not fit or reach."""
-        arch = self.arch
-        for size in ((2, 6) if arch.name == "x86-64" else (4,)):
-            try:
-                branch = arch.branch_form(form, q, to, size)
-                if len(branch) > size:
-                    continue
-                jump = arch.taken(types.SimpleNamespace(
-                    address=q + size, size=room - size), other)
-            except ValueError:
-                continue
-            if size + len(jump) > room:
-                continue
-            return self._pad(branch + jump, room)
-        return None
-
-    def _pad(self, code, room):
-        """code, then nops (never run) to room bytes."""
-        n = room - len(code)
-        if self.arch.name == "x86-64":
-            return code + self.arch.nops(n)
-        return code + self.arch.NOP.to_bytes(4, "little") * (n // 4)
+        """At q, room bytes: nops, then the branch form to `to` and a jump
+        to other (Arch.branch_and_jump); None if they do not fit or
+        reach."""
+        return self.arch.branch_and_jump(form, q, to, other, room)
 
     @staticmethod
     def _samples(solver, regs, c):
@@ -1109,8 +1321,7 @@ class Threader:
         """Whether g holds exactly when c does, given the guards."""
         return not may_hold(solver, g != c)
 
-    def _indirect_same(self, st, guards, solver, old, conds, code, p, drop,
-                       tail):
+    def _indirect_same(self, st, solver, old, conds, code, p, drop, tail):
         """Whether the new code, run where the old one was, goes where it
         went, made the same stores, and left the same value in every unit
         (register byte, flag) live where it goes. True if so; else the
@@ -1179,11 +1390,283 @@ class Threader:
                      and lv.effects(a, lv.bytes_at(a)).writes & reads}
         return keep
 
-    def run(self, nodes, function_name):
+    # Jumps whose walk meets one branch that the values do not decide.
+
+    def _fork_walk(self, st, pos, guards, avoid):
+        """(what _walk from st at pos finds, fork, far): fork is None, or,
+        if the walk meets a branch with both sides feasible and each side,
+        walked on, ends somewhere, ([(place, blocks walked)] of the two
+        sides, the condition of the first side's way); far is what _walk
+        finds counting only the decided branches still in the code (not
+        those proven constant before), or None."""
+        guards = list(guards)
+        best, seen, decided, changed = None, set(), 0, frozenset()
+        real, far = 0, None  # those of the decided branches still there
+        for k in range(STEPS):
+            if (decided and pos not in avoid
+                    and self._may_end(pos, changed, st)):
+                best = (pos, k)
+                if real:
+                    far = best
+            key = (pos, self._fingerprint(st))
+            if key in seen:
+                break
+            seen.add(key)
+            try:
+                insns, changes = self._block(pos)
+                succs = self._run(st, pos, num=len(insns))
+                live = self._feasible(succs, guards)
+            except _Stop:
+                break
+            if len(live) == 2:
+                changed |= changes
+                sides, beyond = [], bool(real)
+                for s in live:
+                    if s.globals.get("unsafe"):
+                        return best, None, far
+                    walk = functools.partial(
+                        self._walk, s, s.regs.pc.concrete_value,
+                        [*guards, s.history.jump_guard], changed, avoid,
+                        first=k + 1, patched=False)
+                    side = walk(decided=real)
+                    if side is not None:
+                        beyond = True
+                    else:
+                        side = walk(decided=1)
+                        if side is None:
+                            return best, None, far
+                    sides.append(side)
+                # A branch the values decide, before the fork or on a side,
+                # that is still in the code (not one proven constant
+                # before): else the walk only copies the branch, past jumps,
+                # and the code that reaches it from elsewhere keeps it.
+                if not beyond:
+                    return best, None, far
+                return best, (sides, live[0].history.jump_guard), far
+            if len(live) != 1 or live[0].globals.get("unsafe"):
+                break
+            nxt = live[0]
+            g = nxt.history.jump_guard
+            if not g.is_true():
+                guards.append(g)
+            changed |= changes
+            cond = self.arch.is_cond(self.lv.insn(insns[-1]))
+            decided += cond or self._was_branch(insns)
+            real += cond
+            pos = nxt.regs.pc.concrete_value
+            st = nxt
+        return best, None, far
+
+    def _entered(self, lo, hi):
+        """Whether code may enter the bytes from lo to hi other than at
+        lo: a block starts there, an address there is referenced or listed
+        as a jump's target, or a jump with unknown targets may go there."""
+        g = self.g
+        i = bisect.bisect_right(self._starts, lo)
+        if i < len(self._starts) and self._starts[i] < hi:
+            return True
+        if any(lo < a < hi for a in g.referenced):
+            return True
+        if any(lo < t < hi for ts in g.targets.values() for t in ts):
+            return True
+        return any(g.jumped_into(a) for a in range(lo, hi))
+
+    def _padding_end(self, end):
+        """The end of the nops that follow an unconditional jump ending at
+        end, up to the next block, if nothing may enter them (64 bytes at
+        most); else end. They are room for the new code."""
+        i = bisect.bisect_left(self._starts, end)
+        nxt = self._starts[i] if i < len(self._starts) else end
+        if nxt <= end or nxt - end > 64 or self._entered(end - 1, nxt):
+            return end
+        q = end
+        for insn in self.proj.arch.capstone.disasm(self.code(end, nxt - end),
+                                                   end):
+            if not self.arch.is_nop(insn):
+                return end
+            q = insn.address + insn.size
+        return q if q == nxt else end
+
+    def forks(self, nodes, taken):
+        """(node, the direct unconditional jump at its end or None, where
+        it goes) for each live node that ends with such a jump, or falls
+        into the next block, whose last instruction is not in taken (bytes
+        rewritten already)."""
+        arch = self.arch
+        model = self.g.cfg.model
+        for node in nodes:
+            if not self._candidate(node):
+                continue
+            i, slot = self._last(node)
+            if i is None or slot.address in taken:
+                continue
+            t = arch.jump_target(i)
+            if t is not None:
+                if t not in self.tails and self.obj.contains_addr(t):
+                    yield node, i, t
+                continue
+            end = node.addr + node.size
+            succ = model.get_successors_and_jumpkinds(
+                node, excluding_fakeret=False)
+            if ([(m.addr, k) for m, k in succ] == [(end, "Ijk_Boring")]
+                    and arch.flow(i) == ("next", [end])):
+                yield node, None, end
+
+    def rewrite_fork(self, node, jump, target):
+        """Bytes that replace the end of node, whose jump (None: the way
+        into the next block) goes to target, from which the walk meets one
+        branch the values do not decide (_fork_walk; with no jump, maybe
+        none): (address, bytes, to, else or None, blocks walked) or None.
+        The jump and the instructions before it (TRIES_FORK of them at
+        most, as many as can be first, so that more dead ones are dropped)
+        become those of them that are kept, then a branch to one place and
+        a jump to the other (or a jump), as rewrite_indirect makes them;
+        the branch may also be on the flags of a compare copied from the
+        function (cmp, cmn, tst, test: registers and an immediate)."""
+        insns = self._patched_insns(node)
+        addrs = [i.address for i in insns]
+        if jump is not None:
+            if not addrs or addrs[-1] != jump.address:
+                return None
+            insns = insns[:-1]
+            end = self._padding_end(jump.address + jump.size)
+        else:
+            end = node.addr + node.size
+        n = len(insns)
+        for k in range(max(0, n - TRIES_FORK), n + 1):
+            if k == n and jump is None:
+                break  # no room
+            p = addrs[k] if k < n else jump.address
+            if self._entered(p, end):
+                continue
+            try:
+                found = self._fork_at(node, insns[k:], p, end, jump, target)
+            except _Walked:
+                return None
+            except _Stop:
+                found = None
+            if found is not None:
+                return found
+        return None
+
+    def _fork_at(self, node, tail, p, end, jump, target):
+        """rewrite_fork with the tail from p (tail: its instructions
+        before the jump, or to the end of node)."""
+        self._free = self._clobber_only(node)
+        load, store = self._indirect_hooks()
+        st, guard = self._at(node, p, load, store)
+        guards = [] if guard.is_true() else [guard]
+        st.globals["loads"], st.globals["stores"] = (), ()
+        solver = new_solver(guards)
+        stop = node.addr + node.size if jump is None else (
+            jump.address + jump.size)
+        old = None
+        for s in self._run(st.copy(), p, stop - p).all_successors:
+            g = s.history.jump_guard
+            if g.is_false() or not may_hold(solver, g):
+                continue
+            if s.history.jumpkind != "Ijk_Boring" or old is not None:
+                return None
+            old = s
+        if (old is None or old.regs.pc.symbolic
+                or old.regs.pc.concrete_value != target):
+            return None
+        _, fork, far = self._fork_walk(self._restart(old, target),
+                                       target, guards, range(p, end))
+        if fork is None:
+            if jump is not None or far is None:
+                # thread() goes there, or nowhere, or the way only goes
+                # past branches proven before: so from any tail.
+                raise _Walked
+            sides, c = [far], None
+        else:
+            sides, c = fork
+        if c is None or sides[0][0] == sides[1][0]:
+            conds = {sides[0][0]: claripy.true()}
+        else:
+            conds = {sides[0][0]: c, sides[1][0]: claripy.Not(c)}
+        blocks = max(k for _, k in sides)
+        found = self._rewrite(node, st, solver, old, conds, tail, p, end,
+                              compares=True)
+        return None if found is None else (p, *found, blocks)
+
+    def _compares(self, node):
+        """The compares of node's function (Arch.is_compare), one of each,
+        in address order: (bytes, instruction)."""
+        f = node.function_address
+        if f not in self._compare_cache:
+            out, seen = [], set()
+            for n in sorted(self.g.cfg.model.graph.nodes,
+                            key=lambda n: n.addr):
+                if n.function_address != f or n.block is None:
+                    continue
+                for i in self._patched_insns(n):
+                    b = bytes(i.bytes)
+                    if b not in seen and self.arch.is_compare(i):
+                        seen.add(b)
+                        out.append((b, i))
+            self._compare_cache[f] = out
+        return self._compare_cache[f]
+
+    def _unknown_dead(self, st, node, p):
+        """A copy of st, the state at p in node, in which each byte of a
+        general-purpose register (but the stack pointer) dead where node
+        starts, on the code as patched, and not written in node before p
+        holds a fresh symbol, and so do the flags if one of them is. A jump
+        threaded before in this pass may skip code that writes such a
+        byte, which then need not hold the propagation's value: new code
+        that reads it is not found the same as the old. (A byte node
+        writes before p is made from bytes it reads, live where it
+        starts.)"""
+        lv = self.lv
+        key = (node.addr, p)
+        if key not in self._dead:
+            written = set()
+            for a in node.instruction_addrs:
+                if a >= p:
+                    break
+                written |= lv.effects(a, lv.bytes_at(a)).writes
+            at = node.addr
+            sp = self.proj.arch.register_names[self.proj.arch.sp_offset]
+            dead = {}
+            for name in sorted(self.arch.gpr - {sp, "rsp"}):
+                units = lv.units((name,)) - written
+                if not units:
+                    continue
+                if not lv.live(at, units):
+                    dead[name] = units
+                    continue
+                d = {u for u in units if not lv.live(at, frozenset({u}))}
+                if d:
+                    dead[name] = d
+            flags = any(f not in written and not lv.live(at, frozenset({f}))
+                        for f in self.arch.flag_units)
+            self._dead[key] = (dead, flags)
+        dead, flags = self._dead[key]
+        new = st.copy()
+        for name, units in dead.items():
+            v = new.registers.load(name)
+            base = min(lv.units((name,)))
+            new.registers.store(name, claripy.Concat(*(
+                claripy.BVS(f"dead_{name}_{b}", 8) if base + b in units
+                else v[8 * b + 7:8 * b]
+                for b in reversed(range(v.size() // 8)))))
+        if flags:
+            # Thunk op COPY (0) with an unknown DEP1: every flag state.
+            new.registers.store("cc_op", claripy.BVV(0, 64))
+            new.registers.store("cc_dep1", claripy.BVS("dead_flags", 64))
+            new.registers.store("cc_dep2", claripy.BVV(0, 64))
+            new.registers.store("cc_ndep", claripy.BVV(0, 64))
+        return new
+
+    def run(self, nodes, function_name, defer_forks=False):
         """Thread every select it can, then every jump it can (but those
         in the bytes of a threaded select); returns the records, by
-        address."""
-        out, rewritten = {}, set()
+        address. defer_forks: another pass follows if anything is threaded,
+        so the forks (rewrite_fork) of a function wait for a pass that
+        threads nothing else in it: its propagation may decide what a fork
+        would copy (a dispatcher only one way still enters)."""
+        out, rewritten, pending = {}, set(), []
         nodes = list(nodes)
         for node, insn, sel, room in self.selects(nodes, ()):
             try:
@@ -1222,28 +1705,30 @@ class Threader:
                 "select": f"{sel.address:#x}",
                 "to": f"{to:#x}", "else": f"{other:#x}",
                 "blocks_skipped": blocks, "bytes": code}
-        for node, insn, target, size in self.jumps(nodes):
-            if insn.address in rewritten:
+        for node, insn, target, slot in self.jumps(nodes):
+            if any(a in rewritten
+                   for a in range(slot.address, slot.address + slot.size)):
                 continue
             try:
-                found = self.thread(node, target)
+                found, forked = self.thread(node, target)
             except _Stop:
                 continue
-            if found is None:
+            if forked and defer_forks:
+                # Left as it is: threaded short of the fork, it could not
+                # fork later (the walk from the fork decides nothing).
+                pending.append((node, insn, target, slot))
                 continue
-            to, blocks = found
-            slot = types.SimpleNamespace(address=insn.address, size=size)
-            try:
-                code = self.arch.taken(slot, to)
-            except ValueError:
-                continue  # too far for the bytes the jump has
-            self._record(insn.address, code)
-            out[insn.address] = {
-                "function": function_name(node),
-                "addr": f"{insn.address:#x}", "insn_addr": insn.address,
-                "insn": f"{insn.mnemonic} {insn.op_str}".strip(),
-                "from": f"{target:#x}", "to": f"{to:#x}",
-                "blocks_skipped": blocks, "bytes": code}
+            if forked:
+                # Past a branch the values do not decide, the walk goes
+                # farther: that branch in place of the jump, if it fits.
+                rec = self._fork(node, insn, target, rewritten | set(out),
+                                 function_name)
+                if rec is not None:
+                    out[rec["insn_addr"]] = rec
+                    continue
+            rec = self._jump(node, insn, target, slot, found, function_name)
+            if rec is not None:
+                out[rec["insn_addr"]] = rec
         for node, jump, targets in self.indirect(nodes, rewritten):
             try:
                 found = self.rewrite_indirect(node, jump, targets)
@@ -1262,13 +1747,83 @@ class Threader:
             if other is not None:
                 rec["else"] = f"{other:#x}"
             out[p] = rec
+        # The functions that threaded something else: their forks wait.
+        busy = ({r["function"] for r in out.values()} if defer_forks
+                else set())
+        for node, insn, target, slot in pending:
+            if function_name(node) in busy:
+                continue
+            rec = self._fork(node, insn, target, rewritten | set(out),
+                             function_name)
+            if rec is None:
+                # Walked again: the forks recorded since may have changed
+                # what is live where it went.
+                try:
+                    found, _ = self.thread(node, target)
+                except _Stop:
+                    continue
+                rec = self._jump(node, insn, target, slot, found,
+                                 function_name)
+            if rec is not None:
+                out[rec["insn_addr"]] = rec
+        for node, jump, target in self.forks(nodes, rewritten | set(out)):
+            if jump is not None or function_name(node) in busy:
+                continue  # the jumps' loop tried it, or it waits
+            rec = self._fork(node, jump, target, rewritten | set(out),
+                             function_name)
+            if rec is not None:
+                out[rec["insn_addr"]] = rec
         return out
 
+    def _jump(self, node, insn, target, slot, found, function_name):
+        """The record of the jump insn (in the bytes of slot) threaded to
+        where found says (thread's), its bytes recorded; None if nowhere,
+        or too far for its bytes."""
+        if found is None:
+            return None
+        to, blocks = found
+        try:
+            code = self.arch.taken(slot, to)
+        except ValueError:
+            return None
+        self._record(slot.address, code)
+        return {"function": function_name(node),
+                "addr": f"{slot.address:#x}", "insn_addr": slot.address,
+                "insn": f"{insn.mnemonic} {insn.op_str}".strip(),
+                "from": f"{target:#x}", "to": f"{to:#x}",
+                "blocks_skipped": blocks, "bytes": code}
 
-def thread_jumps(proj, arch, graph, prop, lv, patches, tails, function_name):
+    def _fork(self, node, jump, target, taken, function_name):
+        """rewrite_fork's record, its bytes recorded, or None (also if
+        they overlap taken, the bytes rewritten already)."""
+        try:
+            found = self.rewrite_fork(node, jump, target)
+        except _Stop:
+            return None
+        if found is None:
+            return None
+        p, code, to, other, blocks = found
+        if any(a in taken for a in range(p, p + len(code))):
+            return None
+        self._record(p, code)
+        last = node.instruction_addrs[-1]
+        rec = {"function": function_name(node),
+               "addr": f"{p:#x}", "insn_addr": p, "kind": "fork",
+               "insn": (f"{jump.mnemonic} {jump.op_str}".strip()
+                        if jump is not None else ""),
+               "jump": f"{(jump.address if jump else last):#x}",
+               "from": f"{target:#x}", "to": f"{to:#x}",
+               "blocks_skipped": blocks,
+               "bytes": code}
+        if other is not None:
+            rec["else"] = f"{other:#x}"
+        return rec
+
+def thread_jumps(proj, arch, graph, prop, lv, patches, tails, function_name,
+                 defer_forks=False):
     """Thread the jumps of the live code (see the module's docstring).
     Returns ({jump address: record}, the Threader, for its counts)."""
     t = Threader(proj, arch, graph, prop, lv, patches, tails)
     nodes = sorted(graph.cfg.model.nodes(), key=lambda n: n.addr)
-    return t.run(nodes, function_name), t
+    return t.run(nodes, function_name, defer_forks), t
 

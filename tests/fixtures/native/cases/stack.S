@@ -393,7 +393,9 @@ func opaque_stack_alloca_loop
 endfunc opaque_stack_alloca_loop
 
 // On one of the two ways into the join the stack pointer is above the
-// slot, where a signal handler may write.
+// slot, where a signal handler may write. (The other way falls into the
+// join, and becomes a jump to the return of 1: checked by hand in
+// tests/test_native.py, THREADS.)
 func keep_stack_sp_two_ways
         enter
         add     x29, sp, #48
@@ -419,7 +421,11 @@ func keep_stack_sp_offset
 endfunc keep_stack_sp_offset
 
 // The store through the stack pointer writes the slot on one of the two
-// ways into the join ([sp, #8] is [x29, #-40] if w0 is 0).
+// ways into the join ([sp, #8] is [x29, #-40] if w0 is 0). (The way that
+// moves the stack pointer falls into the join, and becomes a jump to the
+// return of 1; the second pass then proves the compare, which only the
+// other way reaches: checked by hand in tests/test_native.py, THREADS and
+// LATER_BRANCHES.)
 func keep_stack_sp_store
         enter
         add     x29, sp, #48

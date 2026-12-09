@@ -384,6 +384,8 @@ endfunc opaque_stack_alloca_loop
 
 // On one of the two ways into the join the stack pointer is above the
 // slot, by more than the red zone: a signal handler may write the slot.
+// (The other way falls into the join, and becomes a jump to the return
+// of 1: checked by hand in tests/test_native.py, THREADS.)
 func keep_stack_sp_two_ways
         enterdeep
         test    edi, edi
@@ -396,7 +398,10 @@ func keep_stack_sp_two_ways
 endfunc keep_stack_sp_two_ways
 
 // After the join the stack pointer goes up by 0xa0, past the red zone
-// above the slot on the way without the sub.
+// above the slot on the way without the sub. (The way with the sub falls
+// into the join, where the slot stays in the red zone, and becomes a
+// jump to the return of 1: checked by hand in tests/test_native.py,
+// THREADS.)
 func keep_stack_sp_offset
         enterdeep
         test    edi, edi
@@ -408,7 +413,11 @@ func keep_stack_sp_offset
 endfunc keep_stack_sp_offset
 
 // The store through the stack pointer writes the slot on one of the two
-// ways into the join ([rsp+8] is [rbp-32] if edi is 0).
+// ways into the join ([rsp+8] is [rbp-32] if edi is 0). (The way that
+// moves the stack pointer falls into the join, and becomes a jump to the
+// return of 1; the second pass then proves the compare, which only the
+// other way reaches: checked by hand in tests/test_native.py, THREADS and
+// LATER_BRANCHES.)
 func keep_stack_sp_store
         enterfp
         mov     dword ptr [rbp-32], 3

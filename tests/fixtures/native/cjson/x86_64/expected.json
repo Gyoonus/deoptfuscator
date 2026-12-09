@@ -17,8 +17,8 @@
    "functions": 101
   },
   "after": {
-   "instructions": 8056,
-   "conditional_branches": 650,
+   "instructions": 8100,
+   "conditional_branches": 653,
    "self_loops": 5,
    "functions": 101
   },
@@ -28,7 +28,7 @@
    "dead-computation": 489,
    "paths": 60
   },
-  "seconds": 731.0
+  "seconds": 1449.6
  },
  "plain": {
   "before": {

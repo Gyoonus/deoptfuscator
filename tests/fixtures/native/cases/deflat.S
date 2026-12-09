@@ -163,7 +163,13 @@ endfunc opaque_flat_tail
 // the second way in, the cmp is right before the jump, so the flags
 // before it are unknown: no tail of either block can be replaced, in
 // this function and in the three after it. The state is 1 or 3 on one
-// way, 2 or 3 on the other, so no branch of the dispatcher is constant.)
+// way, 2 or the fourth argument on the other, so no branch of the
+// dispatcher is constant, and the second way's jump does not fork: past
+// the select, the dispatcher's test of 1 decides nothing. The first
+// way's jump forks, past the select, on the flags of the second cmp, to
+// case 1 or the return, and becomes a branch on them after what is kept,
+// in this function and in the three after it: rewrite_fork, checked by
+// hand in tests/test_native.py, THREADS.)
 func keep_thread_tail_flags
         cbz     w2, 1f
         mov     w10, #1
@@ -172,7 +178,7 @@ func keep_thread_tail_flags
         cmp     w0, #7
         b       6f
 1:      mov     w10, #2
-        mov     w11, #3
+        mov     w11, w3
         cmp     w0, #3
         b       6f
 7:      str     w0, [x1]
@@ -193,7 +199,7 @@ func keep_thread_tail_live
         mov     w12, #7
         b       6f
 1:      mov     w10, #2
-        mov     w11, #3
+        mov     w11, w3
         mov     w12, #8
         cmp     w0, #3
         b       6f
@@ -215,7 +221,7 @@ func keep_thread_tail_store
         str     w0, [x1, #8]
         b       6f
 1:      mov     w10, #2
-        mov     w11, #3
+        mov     w11, w3
         cmp     w0, #3
         b       6f
 7:      str     w0, [x1]
@@ -236,7 +242,7 @@ func keep_thread_tail_load
         ldr     w12, [x3]
         b       6f
 1:      mov     w10, #2
-        mov     w11, #3
+        mov     w11, w3
         cmp     w0, #3
         b       6f
 7:      str     w0, [x1]
@@ -666,3 +672,240 @@ func keep_thread_store_below_sp
 7:      leave_o0
         ret
 endfunc keep_thread_store_below_sp
+
+// Forks: the walk from a jump meets a branch that the values do not
+// decide, and goes on along each side, to a place each reaches past a
+// branch the values decide there (Threader.rewrite_fork). The jump, and
+// the instructions before it that are dead at both places, become a
+// branch to one of them and a jump to the other. The branch is the
+// dispatcher's (the flattening of an if), or another that holds
+// exactly when it is taken: on the flags or a register as they are, or
+// on the flags of a compare of the function, copied.
+
+// The dispatcher tests the argument, past a test of the state it
+// decides. Both ways into it fork (with two states, its tests stay), so
+// nothing else is threaded in the function and the forks do not wait
+// for another pass (defer_forks).
+func opaque_fork
+        mov     w9, #1
+        b       9f                  // tbnz w0, #0, 7f and b 8f
+7:      str     w0, [x1]
+        mov     w9, #2
+        b       9f                  // tbnz w0, #1, 8f and b 2f
+8:      str     w0, [x1, #4]
+        ret
+9:      cmp     w9, #1
+        b.ne    3f
+        tbnz    w0, #0, 7b
+        b       8b
+3:      tbnz    w0, #1, 8b
+2:      ret
+endfunc opaque_fork
+
+// The same, where the block before the dispatcher falls into it (as code
+// built at -O2 lays it out): its last two instructions, dead at both
+// cases, become the branch and the jump.
+func opaque_fork_fall
+        mov     w10, #5
+        mov     w9, #1              // with mov w10: tbnz w0, #0, 7f and b 8f
+9:      cmp     w9, #1
+        b.ne    3f
+        tbnz    w0, #0, 7f
+        b       8f
+3:      tbnz    w0, #1, 8f
+2:      ret
+7:      str     w0, [x1]
+        mov     w9, #2
+        b       9b                  // tbnz w0, #1, 8f and b 2b
+8:      str     w0, [x1, #4]
+        ret
+endfunc opaque_fork_fall
+
+// Flattened at -O2: the next state is made in a block of its own before
+// the dispatcher (w10 = (w0 & 1) + 1: 1 if w0 is even, 2 if odd), and
+// case 3 copies it into the state. The propagation merges rounds of the
+// loop at the dispatcher, where w10 and w0 become phis; the relation w10
+// = (w0 & 1) + 1 holds on every way into it (relations.py), so the walk
+// from case 3 forks on the parity of w0. Block 1, which the entry and
+// case 1 enter with state 3, falls into the dispatcher and forks the
+// same way.
+func opaque_flat_relation
+        mov     w9, #3
+1:      and     w10, w0, #1
+        add     w10, w10, #1        // with the and: tbz w0, #0, 7f and b 8f
+9:      cmp     w9, #1
+        b.eq    7f
+        cmp     w9, #2
+        b.eq    8f
+        cmp     w9, #3
+        b.eq    6f
+        ret
+6:      mov     w9, w10
+        b       9b                  // with mov w9: tbz w0, #0, 7f and b 8f
+7:      str     w0, [x1]
+        add     w0, w0, #1
+        mov     w9, #3
+        b       1b                  // threaded to 6b, past the writes of w10 (6 no longer reads it)
+8:      str     w0, [x1, #4]
+        ret
+endfunc opaque_flat_relation
+
+// As opaque_flat_relation, but case 4 changes w0 after the select and
+// goes back to the dispatcher, which then has no relation for w10 (its
+// ways in disagree): the jump of case 3 stays. (Case 4's jump goes to
+// case 3, past the dispatcher, which it decides.)
+func keep_flat_relation_merge
+        mov     w9, #3
+1:      and     w10, w0, #1
+        add     w10, w10, #1
+9:      cmp     w9, #1
+        b.eq    7f
+        cmp     w9, #2
+        b.eq    8f
+        cmp     w9, #3
+        b.eq    6f
+        cmp     w9, #4
+        b.eq    5f
+        ret
+5:      add     w0, w0, #1
+        mov     w9, #3
+        b       9b                  // threaded to 6f
+6:      mov     w9, w10
+        b       9b
+7:      str     w0, [x1]
+        mov     w9, #4
+        b       1b
+8:      str     w0, [x1, #4]
+        ret
+endfunc keep_flat_relation_merge
+
+// As keep_flat_relation_merge, but case 4 calls a function, which may
+// change w0 and w10: no relation holds past a call.
+func keep_flat_relation_call
+        stp     x29, x30, [sp, #-16]!
+        mov     w9, #3
+1:      and     w10, w0, #1
+        add     w10, w10, #1
+9:      cmp     w9, #1
+        b.eq    7f
+        cmp     w9, #2
+        b.eq    8f
+        cmp     w9, #3
+        b.eq    6f
+        cmp     w9, #4
+        b.eq    5f
+        ldp     x29, x30, [sp], #16
+        ret
+5:      bl      ext_call
+        mov     w9, #3
+        b       9b                  // threaded to 6f
+6:      mov     w9, w10
+        b       9b
+7:      str     w0, [x1]
+        mov     w9, #4
+        b       1b
+8:      str     w0, [x1, #4]
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc keep_flat_relation_call
+
+// The dispatcher's branch on w0 * w1 (the second side of the fork, at
+// 3f, decides the state): no compare of the function, nor a register,
+// tests what it does.
+func keep_fork_compare
+        cbz     w2, 1f
+        mov     w9, w3              // a state from an argument: 9f stays
+        b       9f
+1:      mov     w10, #7
+        mov     w11, #8
+        mov     w9, #1
+        b       9f
+7:      str     w0, [x1]
+        ret
+8:      str     w0, [x1, #4]
+        ret
+9:      mul     w12, w0, w1
+        cbz     w12, 3f
+        cmp     w9, #1
+        b.eq    8b
+        ret
+3:      cmp     w9, #1
+        b.eq    7b
+        ret
+endfunc keep_fork_compare
+
+// Two forks in one pass (forks wait only for the other threads of their
+// function). The first way's jump forks on bit 0 of w4, past the mul
+// that writes w12, to case 1's two blocks (5f, 4f), where w12 is dead.
+// The jump of case 1 (10f), which the same pass looks at, forks on
+// w0 * w1 == 0: w12 is w0 * w1 where 10f starts, on every way in before
+// the first fork, but not after it, so that fork may not branch on w12
+// (cbz w12).
+func keep_fork_dead
+        cbz     w2, 1f
+        mov     w9, w3              // a state from an argument: 9f stays
+        b       9f
+1:      mov     w9, #1
+        b       9f                  // tbz w4, #0, 5f; b 4f
+5:      str     w0, [x1, #8]
+        b       10f
+4:      str     w0, [x1, #12]
+10:     mov     w9, #2
+        b       6f
+6:      mul     w13, w0, w1
+        cbz     w13, 3f
+        cmp     w9, #2
+        b.eq    8f
+        ret
+3:      cmp     w9, #2
+        b.eq    7f
+        ret
+7:      str     w0, [x1]
+        ret
+8:      str     w0, [x1, #4]
+        ret
+9:      mul     w12, w0, w1
+        cmp     w9, #1
+        b.ne    6b
+        tbz     w4, #0, 5b
+        b       4b
+endfunc keep_fork_dead
+
+// x18 is the platform register: a platform may reserve it (AAPCS64), and
+// a caller then reads it after a return. Code built for a platform where
+// it is a scratch register (as flattened code at -O2 uses it) does not
+// read the x18 it was entered with, and does not keep it: a write to x18
+// that a jump skips is then dead at a return. Here the dispatcher writes
+// x18 on the way to the return.
+func opaque_flat_x18
+        mov     w9, #1
+        b       9f                  // threaded to 7f
+7:      str     w0, [x1]
+        mov     w9, #2
+        b       9f                  // threaded to the ret
+9:      mov     x18, #7
+        cmp     w9, #1
+        b.eq    7b
+        ret
+endfunc opaque_flat_x18
+
+// A function that reads the x18 it was entered with may keep it: here the
+// dispatcher puts it back, after case 1 used x18. The jump of case 1 may
+// not skip that (the first jump skips it to case 1, which writes x18
+// again before any read or return).
+func keep_flat_x18
+        mov     x10, x18
+        cbz     w2, 1f
+        mov     w9, w3              // a state from an argument: 9f stays
+        b       9f
+1:      mov     w9, #1
+        b       9f                  // threaded to 7f
+7:      str     w0, [x1]
+        mov     x18, #5
+        mov     w9, #2
+        b       9f
+9:      mov     x18, x10
+        cmp     w9, #1
+        b.eq    7b
+        ret
+endfunc keep_flat_x18

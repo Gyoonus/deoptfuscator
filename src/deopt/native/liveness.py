@@ -201,12 +201,15 @@ class Liveness:
             return ("tail", []) if t in self.func_starts else ("next", [t])
         return self.arch.flow(i)
 
-    def live(self, start, regs, callee=0):
+    def live(self, start, regs, callee=0, unread=frozenset(),
+             calls=True):
         """True if some unit in regs (see effects()) may be read on a path
         from start before it is written (or if that cannot be ruled out).
         callee > 0:
         start is a called function's entry and only its own reads count
-        (what happens after it returns is the caller's business)."""
+        (what happens after it returns is the caller's business).
+        unread: units that a return does not read, nor a call (its callee
+        outside the file) unless calls."""
         work, seen = [(start, frozenset(regs))], set()
         while work:
             a, pending = work.pop()
@@ -223,12 +226,12 @@ class Liveness:
             kind, succ = self.successors(a)
             if kind == "unknown":
                 return True
-            if kind in ("call", "tail") and self._call_reads(a, pending,
-                                                             callee):
+            if kind in ("call", "tail") and self._call_reads(
+                    a, pending, callee, unread, calls):
                 return True
             if kind in ("return", "tail"):
-                if not callee and pending & self.units(
-                        self.arch.ret_reads):
+                if not callee and pending & (self.units(
+                        self.arch.ret_reads) - unread):
                     return True
                 continue
             # After a call every pending register may still hold its value.
@@ -237,14 +240,18 @@ class Liveness:
                 work.extend((n, pending) for n in succ)
         return False
 
-    def _call_reads(self, a, pending, callee):
-        """Whether the call or tail jump at a may read a pending register."""
+    def _call_reads(self, a, pending, callee, unread=frozenset(),
+                    calls=True):
+        """Whether the call or tail jump at a may read a pending register
+        (unread, calls: see live)."""
         i = self.insn(a)
         target = self.arch.jump_target(i)
         if target is None:
             target = self.arch.call_target(i)
         if target in self.local_funcs and callee < self.depth:
-            return self.live(target, pending, callee + 1)
+            return self.live(target, pending, callee + 1, unread, calls)
+        if not calls:
+            pending = pending - unread
         reads = self.arch.call_reads
         if target in self.prototypes:
             # A standard library function: its prototype (ASSUMPTIONS).

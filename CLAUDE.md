@@ -27,7 +27,7 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), tables of addresses and private data the file only reads (`private.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), relations between registers on every way into a block (`relations.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), tables of addresses and private data the file only reads (`private.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
 | `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps, of the selects, of the threading, of what the file fixes about memory and of the check of tables and of private data (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
@@ -256,6 +256,25 @@ and kept candidates must have a reason.
   register byte and flag live at a target holds the same value, and
   nothing dropped stores, leaves the block or may fault. Its cases are in
   `cases/indirect.S` and `cases/indirect_x86_64.S`, with mutations. A
+  jump, or a block's way into the next, whose walk meets one branch with
+  both sides feasible is rewritten the same way into a branch and a jump
+  (`rewrite_fork`) only when each side goes on to a place where the
+  changes are dead and a branch is decided before the fork or on one
+  side; the branch may test a compare copied from the function, whose
+  flags are then dead at both places; on x86-64 nops after a jump are
+  room only if nothing may enter them; and every register byte and flag
+  dead where the block starts and not written before the new code holds
+  a fresh symbol in its check (a jump threaded before may skip its
+  write). The relations between registers (`relations.py`: the same
+  expression of other registers on every way in, none at a root, past a
+  call or after code not analysed) are guards of the walks. On ARM64 a
+  skipped write of x18 is not taken as read at a return only where no
+  root that reaches the block reads x18 before it writes it. A fork also
+  needs a decided branch that is still a conditional branch, not one
+  patched before, and while another pass follows, the forks of a
+  function wait for a pass that threads nothing else in it
+  (`defer_forks`). Their cases
+  are in `cases/deflat.S` and `cases/deflat_x86_64.S`, with mutations. A
   pass that
   threads a jump is followed by another on its output (`PASSES` in
   `bcf.py`): a dispatcher only the entry still falls into then has one

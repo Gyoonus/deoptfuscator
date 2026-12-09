@@ -51,6 +51,9 @@ class Arch:
     callee_saved = frozenset()   # angr names, kept across a call
     call_reads = frozenset()     # what a callee may read
     ret_reads = frozenset()      # what a caller may read after a return
+    # A register the platform may reserve, and a caller then read after a
+    # return (deflat.py, Threader._clobber_only).
+    platform = frozenset()
     by_definition = frozenset()  # call_reads a function's definition decides
     args = ()                    # integer argument registers, in order
     result = None                # register of an integer or pointer result
@@ -75,6 +78,26 @@ class Arch:
     # complete and smart scans).
     complete_scan = True
 
+    # Sizes (branch, jump) branch_and_jump tries, smallest first.
+    BRANCH_JUMP_SIZES = ()
+
+    def branch_and_jump(self, form, address, to, other, room):
+        """room bytes at address: nops, then the branch form to `to` and a
+        jump to other, at the end (see taken); None if they do not fit
+        or reach."""
+        for size, jsize in self.BRANCH_JUMP_SIZES:
+            a = address + room - size - jsize
+            if a < address:
+                continue
+            try:
+                branch = self.branch_form(form, a, to, size)
+                jump = self.taken(types.SimpleNamespace(address=a + size,
+                                                        size=jsize), other)
+            except ValueError:
+                continue
+            if len(branch) == size:
+                return self.nops(a - address) + branch + jump
+        return None
     def __init__(self, arch):
         """arch: angr's arch. Builds the canonical register names."""
         self.base = {}    # VEX byte offset -> (canonical name, offset, size)
@@ -176,6 +199,8 @@ class Arm64(Arch):
     ret_reads = frozenset({f"x{i}" for i in range(8)}
                           | {f"x{i}" for i in range(18, 31)} | {"sp"}
                           | {f"v{i}" for i in range(16)})
+    # x18: the platform register (AAPCS64), a temporary on Linux.
+    platform = frozenset({"x18"})
     # x8 carries the address of a returned structure: only a function that
     # returns one reads it.
     by_definition = frozenset({"x8"})
@@ -257,6 +282,14 @@ class Arm64(Arch):
     def is_nop(self, insn):
         return insn.mnemonic == "nop"
 
+    def is_compare(self, insn):
+        """Whether insn only sets the flags from registers and an
+        immediate (cmp, cmn, tst): a copy of it runs the same anywhere."""
+        from capstone.arm64 import ARM64_OP_IMM, ARM64_OP_REG
+        return (insn.mnemonic in ("cmp", "cmn", "tst")
+                and all(op.type in (ARM64_OP_REG, ARM64_OP_IMM)
+                        for op in insn.operands))
+
     def flow(self, insn):
         """(kind, next addresses) for liveness: kind is "next", "call",
         "return" or "unknown" (indirect jump, trap)."""
@@ -271,33 +304,39 @@ class Arm64(Arch):
             return "next", [self.target(insn), self.fall(insn)]
         return "next", [self.fall(insn)]
 
+    def nops(self, n):
+        """n bytes of nops (n a multiple of 4)."""
+        return self.NOP.to_bytes(4, "little") * (n // 4)
+
     def taken(self, insn, target):
-        """Bytes that replace the branch insn with a jump to target."""
-        off = (target - insn.address) >> 2
+        """Bytes that replace insn (an address and a size) with a jump to
+        target, at its end: nops before it, if there is room (they run
+        and do nothing), so that no byte is left after the jump that
+        nothing runs (a later pass would take it for a way in)."""
+        a = insn.address + insn.size - 4
+        off = (target - a) >> 2
         if not -(1 << 25) <= off < (1 << 25):
-            raise ValueError(f"b from {insn.address:#x} cannot reach "
-                             f"{target:#x}")
-        return (0x14000000 | (off & 0x3FFFFFF)).to_bytes(4, "little")
+            raise ValueError(f"b from {a:#x} cannot reach {target:#x}")
+        return (self.nops(insn.size - 4)
+                + (0x14000000 | (off & 0x3FFFFFF)).to_bytes(4, "little"))
 
     def not_taken(self, insn):
         return self.NOP.to_bytes(4, "little")
 
     BRANCH_ON_ROOM = 8  # the least room branch_on needs
+    BRANCH_JUMP_SIZES = ((4, 4),)
 
     def branch_on(self, insn, target, other, room):
-        """Bytes for room bytes from the select insn: a branch to target on
-        the condition the select moves its first operand on (b.cond),
-        then a jump to other, then nops (never run)."""
-        w = int.from_bytes(insn.bytes, "little")
-        off = (target - insn.address) >> 2
-        if room < 8 or not -(1 << 18) <= off < (1 << 18):
-            raise ValueError(f"b.cond from {insn.address:#x} cannot reach "
-                             f"{target:#x}")
-        code = (0x54000000 | (off & 0x7FFFF) << 5
-                | (w >> 12) & 0xF).to_bytes(4, "little")
-        code += self.taken(types.SimpleNamespace(address=insn.address + 4,
-                                                 size=4), other)
-        return code + self.NOP.to_bytes(4, "little") * ((room - 8) // 4)
+        """Bytes for room bytes from the select insn: nops, then a branch
+        to target on the condition the select moves its first operand on
+        (b.cond) and a jump to other, at the end (branch_and_jump)."""
+        cc = int.from_bytes(insn.bytes, "little") >> 12 & 0xF
+        code = self.branch_and_jump(("cc", cc), insn.address, target, other,
+                                    room)
+        if code is None:
+            raise ValueError(f"no room for a b.cond and a b at "
+                             f"{insn.address:#x}, or too far")
+        return code
 
     # Conditional branches an indirect jump may become (deflat.py,
     # Threader.indirect): on the flags (b.cond, every condition but al and
@@ -575,6 +614,14 @@ class Amd64(Arch):
     def is_nop(self, insn):
         return insn.mnemonic == "nop"
 
+    def is_compare(self, insn):
+        """Whether insn only sets the flags from registers and an
+        immediate (cmp, test): a copy of it runs the same anywhere."""
+        from capstone.x86 import X86_OP_IMM, X86_OP_REG
+        return (insn.mnemonic in ("cmp", "test")
+                and all(op.type in (X86_OP_REG, X86_OP_IMM)
+                        for op in insn.operands))
+
     def flow(self, insn):
         m = insn.mnemonic
         if m == "call":
@@ -603,42 +650,39 @@ class Amd64(Arch):
         return out
 
     def taken(self, insn, target):
-        """jmp rel8 or rel32 to target, padded with nops to the length of
-        the branch (the padding is never run)."""
+        """jmp rel8 or rel32 to target at the end of insn (an address and
+        a size), nops before it (they run and do nothing), so that no
+        byte is left after the jump that nothing runs (a later pass would
+        take it for a way in)."""
         n = insn.size
-        rel8 = target - (insn.address + 2)
-        if -128 <= rel8 < 128:
-            code = b"\xeb" + (rel8 & 0xFF).to_bytes(1, "little")
+        rel = target - (insn.address + n)
+        if n >= 2 and -128 <= rel < 128:
+            code = b"\xeb" + (rel & 0xFF).to_bytes(1, "little")
         elif n >= 5:
-            rel32 = target - (insn.address + 5)
-            code = b"\xe9" + (rel32 & 0xFFFFFFFF).to_bytes(4, "little")
+            code = b"\xe9" + (rel & 0xFFFFFFFF).to_bytes(4, "little")
         else:
             raise ValueError(f"jmp from {insn.address:#x} cannot reach "
                              f"{target:#x} in {n} bytes")
-        return code + self.nops(n - len(code))
+        return self.nops(n - len(code)) + code
 
     def not_taken(self, insn):
         return self.nops(insn.size)
 
     BRANCH_ON_ROOM = 4  # jcc and jmp rel8; rel32 needs up to 11
+    BRANCH_JUMP_SIZES = ((2, 2), (2, 5), (6, 2), (6, 5))
 
     def branch_on(self, insn, target, other, room):
-        """Bytes for room bytes from the cmov insn: a jcc to target on the
-        cmov's condition, a jmp to other, then nops (never run)."""
+        """Bytes for room bytes from the cmov insn: nops, then a jcc to
+        target on the cmov's condition and a jmp to other, at the end
+        (branch_and_jump)."""
         b = bytes(insn.bytes)
         cc = b[2 if 0x40 <= b[0] <= 0x4F else 1] - 0x40
-        a = insn.address
-        rel8 = target - (a + 2)
-        if -128 <= rel8 < 128:
-            code = bytes([0x70 + cc, rel8 & 0xFF])
-        else:
-            code = (bytes([0x0F, 0x80 + cc])
-                    + ((target - (a + 6)) & 0xFFFFFFFF).to_bytes(4, "little"))
-        left = room - len(code)
-        if left < 2:
-            raise ValueError(f"no room for a jcc and a jmp at {a:#x}")
-        return code + self.taken(types.SimpleNamespace(
-            address=a + len(code), size=left), other)
+        code = self.branch_and_jump(("cc", cc), insn.address, target, other,
+                                    room)
+        if code is None:
+            raise ValueError(f"no room for a jcc and a jmp at "
+                             f"{insn.address:#x}")
+        return code
 
     REGS64 = ("rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi",
               "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15")

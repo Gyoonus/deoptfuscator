@@ -3,8 +3,9 @@
 deobfuscate_so() patches every conditional branch it proves constant: it
 becomes a jump to its target (always taken) or nops (never taken), of the
 same length (`b.cond`, `cbz`/`cbnz`, `tbz`/`tbnz` on ARM64: `b` or `nop`;
-`jcc` on x86-64: `jmp` or a multi-byte nop). So does a branch whose two
-sides do the same: they
+`jcc` on x86-64: `jmp`, after nops where it is shorter, or a multi-byte
+nop: no byte is left after a jump that nothing runs). So does a branch
+whose two sides do the same: they
 reach the same instruction, one of them perhaps after instructions that
 only write registers nothing reads afterwards (see liveness.py). A
 conditional select whose condition is proven constant (`csel` and its
@@ -540,7 +541,10 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
 # this many times; after that, a jump that still goes elsewhere is given
 # up.
 BUILDS = 16
-PASSES = 3  # passes of deobfuscate_so, while each threads a jump
+# Passes of deobfuscate_so, while each threads a jump. A pass that
+# threads other jumps leaves the forks to the next (deflat.py,
+# defer_forks): a dispatcher whose cases fork takes one more.
+PASSES = 4
 
 
 def _cfg(proj, arch, known):
@@ -747,7 +751,7 @@ class _Moved(Exception):
 
 
 def _analyse(path, depth, log, thread=True, libc_pointers=False,
-             private_tables=False, private_data=False):
+             private_tables=False, private_data=False, defer_forks=False):
     """_prepare, then the rounds that prove branches and selects constant:
     what deobfuscate_so patches. Returns the namespace of _prepare with
     patches (instruction address -> patch), rnd (the rounds run), and the
@@ -760,7 +764,7 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False,
         try:
             return _analyse_once(path, depth, log, moved, thread,
                                  libc_pointers, private_tables,
-                                 private_data)
+                                 private_data, defer_forks)
         except _Moved as e:
             moved = e.moved
             log(f"{len(moved)} functions change their return address; "
@@ -768,7 +772,8 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False,
 
 
 def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False,
-                  private_tables=False, private_data=False):
+                  private_tables=False, private_data=False,
+                  defer_forks=False):
     from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
@@ -863,7 +868,8 @@ def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False,
     if thread:
         from .deflat import thread_jumps
         front.threads, front.threader = thread_jumps(
-            proj, arch, graph, prop, lv, patches, tails, graph.function_name)
+            proj, arch, graph, prop, lv, patches, tails, graph.function_name,
+            defer_forks)
         log(f"{len(front.threads)} jumps threaded past the code they "
             "skip")
     front.patches, front.rnd, front.prop = patches, rnd, prop
@@ -891,7 +897,7 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
     log = log or (lambda *_: None)
     t0 = time.time()
     report = _one_pass(path, output, depth, log, thread, libc_pointers,
-                       private_tables, private_data)
+                       private_tables, private_data, passes > 1)
     for p in [*report["patched"], *report["threaded"]]:
         p["pass"] = 1
     n = 1
@@ -900,7 +906,7 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
         log(f"pass {n}: the output again")
         tmp = output + ".pass"
         nxt = _one_pass(output, tmp, depth, log, thread, libc_pointers,
-                        private_tables, private_data)
+                        private_tables, private_data, n < passes)
         if not nxt["patched"] and not nxt["threaded"]:
             os.remove(tmp)
             n -= 1
@@ -966,14 +972,15 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
 
 
 def _one_pass(path, output, depth, log, thread, libc_pointers,
-              private_tables=False, private_data=False):
-    """One pass of deobfuscate_so."""
+              private_tables=False, private_data=False, defer_forks=False):
+    """One pass of deobfuscate_so (defer_forks: another follows if this
+    one threads a jump; deflat.Threader.run)."""
     from .common import BOTH
     from .private import DATA, TABLES
 
     t0 = time.time()
     front = _analyse(path, depth, log, thread, libc_pointers,
-                     private_tables, private_data)
+                     private_tables, private_data, defer_forks)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths = front.graph, front.paths
     builds, psteps, perrors = front.builds, front.psteps, front.perrors

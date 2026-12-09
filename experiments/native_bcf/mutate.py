@@ -96,7 +96,9 @@ expected to patch nothing:
   it (tail-at-angr-function).
 - ARM64, threading: no red zone (red-zone, red-zone-edge,
   thread-slot-freed-red-zone: the cases are in deflat_x86_64.S and
-  stack_x86_64.S).
+  stack_x86_64.S); the nops after a jump are room only on x86-64
+  (fork-padding-entered).
+- x86-64, threading: no platform register (platform-free).
 - Both, threading: the bytes a walk stores are in its own function's
   frame (_walk_store), and the search of slots_dead does not leave the
   function, so it never meets a second frame (the single base, the
@@ -123,6 +125,7 @@ data fixtures)
 import os
 import subprocess
 import sys
+from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -146,7 +149,7 @@ TABLES = ("libtables.so", *(f"libtables_{c}.so" for c in (
 DATA = ("libdata.so", "data_exec")
 # Executed in this order: a module takes names from the ones before it.
 MODULES = ("libc", "arch", "common", "jumps", "stack", "liveness",
-           "propagate", "paths", "bcf", "deflat", "private")
+           "propagate", "paths", "bcf", "relations", "deflat", "private")
 
 # name -> [(module, old source text, new)] or [("attr", class, name, added)]
 MUTATIONS = {
@@ -171,8 +174,9 @@ MUTATIONS = {
     "no-call-reads": [("liveness", "        return bool(pending & reads)",
                        "        return False")],
     "no-ret-reads": [("liveness",
-                      ("if not callee and pending & self.units(\n"
-                       "                        self.arch.ret_reads):"),
+                      ("if not callee and pending & (self.units(\n"
+                       "                        self.arch.ret_reads) - "
+                       "unread):"),
                       "if False:")],
     "any-load": [("liveness",
                   ("        if base is None or (base[0] == \"abs\" and "
@@ -233,10 +237,11 @@ MUTATIONS = {
                               ("        if target in self.local_funcs and "
                                "callee < self.depth:\n"
                                "            return self.live(target, "
-                               "pending, callee + 1)\n"), "")],
+                               "pending, callee + 1, unread, calls)\n"),
+                              "")],
     "callee-reads-ignored": [("liveness",
                               ("            return self.live(target, "
-                               "pending, callee + 1)\n"),
+                               "pending, callee + 1, unread, calls)\n"),
                               "            return False\n")],
     "trap-allowed": [("liveness",
                       "            if (eff.exits or eff.mem == \"store\"",
@@ -705,8 +710,8 @@ MUTATIONS = {
                            "        if loc is None or loc[1] + n > 0:\n",
                            "        if loc is None:\n")],
     "thread-live": [("deflat",
-                     "                    and not self.lv.live(pos, changed)\n",
-                     "\n")],
+                     "            return not lv.live(pos, changed)\n",
+                     "            return True\n")],
     "thread-select-live": [("deflat",
                             ("            found.append(self._walk(st, after, "
                              "[*guards, c], eff.changes,\n"),
@@ -735,9 +740,10 @@ MUTATIONS = {
     # offset not known, read by a call (that may take stack arguments, or
     # is variadic) or by a function jumped to before the frame is freed.
     "thread-slots-dead": [("deflat",
-                           ("                    and self.slots_dead(pos, "
-                            "st.globals[\"written\"])):\n"),
-                           "                    ):\n")],
+                           ("        return (self._dead_at(pos, changed)\n"
+                            "                and self.slots_dead(pos, "
+                            "st.globals[\"written\"]))\n"),
+                           "        return self._dead_at(pos, changed)\n")],
     "thread-slot-read": [("deflat",
                           "                return \"read\"\n",
                           "                pass\n")],
@@ -865,6 +871,75 @@ MUTATIONS = {
                              "s.globals[\"stores\"]\n"),
                             "            a, b = (), ()\n")],
     "ind-drop-faulting": [("deflat", "        drop -= unsafe\n", "")],
+    # Forks (deflat.py, rewrite_fork; libdeflat.so): a compare of the
+    # function copied whatever its flags say (keep_fork_compare; the
+    # check in _compare_codes only sorts out codes before the full one,
+    # _indirect_same, so both go), the
+    # register bytes and flags dead where the block starts, and not
+    # written before the new code, taken to hold the propagation's values
+    # (keep_fork_dead: a fork of the same pass skips a write; the forks of
+    # a function wait only for its other threads), the nops after a jump
+    # taken as room though code may enter them (keep_fork_padding, x86-64:
+    # both checks go, as rewrite_fork checks all of its room again and
+    # _padding_end only keeps the room short of such nops), the platform
+    # register
+    # taken as not kept by a function that reads the value it was entered
+    # with (keep_flat_x18, ARM64).
+    "fork-compare-any": [("deflat",
+                          ("                            and self._equivalent("
+                           "solver, taken[0],\n"
+                           "                                                 "
+                           "conds[to])):\n"),
+                          "                            and True):\n"),
+                         ("deflat",
+                          ("            if not self._equivalent(solver, "
+                           "guard.get(t, claripy.false()), c):\n"),
+                          "            if False:\n")],
+    "fork-dead-known": [("deflat",
+                         "        st = self._unknown_dead(st, node, p)\n",
+                         "")],
+    "fork-padding-entered": [("deflat",
+                              ("        if nxt <= end or nxt - end > 64 or "
+                               "self._entered(end - 1, nxt):\n"),
+                              "        if nxt <= end or nxt - end > 64:\n"),
+                             ("deflat",
+                              "            if self._entered(p, end):\n",
+                              ("            if self._entered(p, end if jump "
+                               "is None\n"
+                               "                             else "
+                               "jump.address + jump.size):\n"))],
+    "platform-free": [("deflat",
+                       ("        return node.addr not in "
+                        "self._reads_platform\n"),
+                       "        return True\n")],
+    # Relations between registers (relations.py; libdeflat.so): at a
+    # merge, those of the first way in kept rather than those every way
+    # has (keep_flat_relation_merge), one kept past a block that writes a
+    # register it reads (the same case), relations kept past a call
+    # (keep_flat_relation_call).
+    "rel-merge": [("relations",
+                   ("                    new = {r: e for r, e in cur.items()\n"
+                    "                           if r in inc and same(inc[r], "
+                    "e)}\n"),
+                   "                    new = cur\n")],
+    "rel-written": [("relations",
+                     ("               if r not in written\n"
+                      "               and not any(v[len(PREFIX):] in written "
+                      "for v in e.variables\n"
+                      "                           if v.startswith(PREFIX))}\n"),
+                     "               if r not in written}\n")],
+    "rel-call": [("relations",
+                  ("                if kind != \"Ijk_Boring\" or effs is "
+                   "None:\n"),
+                  ("                if (kind not in (\"Ijk_Boring\", "
+                   "\"Ijk_FakeRet\")\n"
+                   "                        or effs is None):\n")),
+                 ("relations",
+                  ("                    eff = effs.get(m.addr) or "
+                   "effs.get(\"jump\")\n"),
+                  ("                    eff = (effs.get(m.addr) or "
+                   "effs.get(\"jump\")\n"
+                   "                           or effs.get(\"call\"))\n"))],
     # A file loaded anywhere taken to be at 0, where angr loads it
     # (libbase.so): an address made from the code's own compared with a
     # constant (keep_addr_cmp), a jump to a constant (keep_addr_jump), a
@@ -933,8 +1008,10 @@ MUTATIONS = {
     # Private tables: a relocation that points into a candidate ignored
     # (keep_table_reloc).
     "tab-reloc": [("private",
-                   "    for at, v in relocation_values(proj):\n",
-                   "    for at, v in ():\n")],
+                   ("    for at, v in relocation_values(proj):\n"
+                    "        for i in c.at(v, exact=True):\n"),
+                   ("    for at, v in ():\n"
+                    "        for i in c.at(v, exact=True):\n"))],
     # Private tables: no address just past an object taken to reach it
     # (keep_table_store_end).
     "tab-one-past-end": [("private",
@@ -1353,23 +1430,47 @@ MUTATIONS = {
 
 
 # keep_* functions with a branch that a pass after the first proves.
-LATER = {"keep_stack_two_ways", "keep_stack_one_way_address"}
+LATER = {"keep_stack_two_ways", "keep_stack_one_way_address",
+         "keep_stack_sp_store", "keep_jump_mid_block"}
 # keep_* functions with selects that are constant (their branch is kept):
 # not counted.
 CONSTANT_SELECTS = {"keep_paths_guard_on_one_way"}
-# Jumps of keep_* functions threaded or rewritten, checked by hand
-# (tests/test_native.py, THREADS).
-_THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1,
-            "keep_stack_sp_late_way": 2, "keep_stack_one_way_address": 1,
-            "keep_jump_table_chain": 1, "keep_jump_table_deep": 1}
+# Jumps of keep_* functions threaded or rewritten, checked by hand, by
+# kind (tests/test_native.py, THREADS and thread_kind).
+_THREADS = {"keep_stack_two_ways": ["jump"],
+            "keep_jump_mid_block": ["jump", "fork"],
+            "keep_stack_sp_late_way": ["jump", "jump"],
+            "keep_stack_sp_store": ["fork"],
+            "keep_stack_sp_two_ways": ["fork"],
+            "keep_stack_one_way_address": ["jump"],
+            "keep_jump_table_chain": ["indirect"],
+            "keep_jump_table_deep": ["indirect"],
+            **{f"keep_thread_tail_{k}": ["fork"]
+               for k in ("flags", "live", "store", "load")},
+            "keep_flat_relation_merge": ["jump"],
+            "keep_flat_relation_call": ["jump"],
+            "keep_fork_dead": ["fork"]}
 # Jumps through kept tables of two entries, rewritten into a branch and a
 # jump, and on ARM64 the cset that picks the entry (tests/test_native.py,
 # ENTRY_THREADS).
 _ENTRIES = ("keep_table_entry_adr", "keep_table_entry_branch",
             "keep_table_entry_call", "keep_table_entry_reloc",
             "keep_table_entry_unanalysed", "keep_table_entry_pad")
-THREADS = {"AArch64": {**_THREADS, **{f: 2 for f in _ENTRIES}},
-           "x86-64": {**_THREADS, **{f: 1 for f in _ENTRIES}}}
+THREADS = {"AArch64": {**_THREADS, "keep_flat_x18": ["jump"],
+                       "keep_edges_late": ["fork"],
+                       **{f: ["indirect", "select"] for f in _ENTRIES}},
+           "x86-64": {**_THREADS, "keep_stack_sp_offset": ["fork"],
+                      **{f: ["indirect"] for f in _ENTRIES}}}
+
+
+def thread_kind(p):
+    """The kind of a record of report["threaded"], as tests/test_native.py
+    names it."""
+    if "kind" in p:
+        return p["kind"]
+    if "select" in p:
+        return "tail"
+    return "select" if "else" in p else "jump"
 
 
 def run_one(name, lib, out):
@@ -1385,13 +1486,15 @@ def run_one(name, lib, out):
         paths,
         private,
         propagate,
+        relations,
         stack,
     )
 
     modules = {"libc": libc, "arch": arch, "common": common, "jumps": jumps,
                "liveness": liveness,
                "stack": stack, "propagate": propagate, "paths": paths,
-               "bcf": bcf, "deflat": deflat, "private": private}
+               "bcf": bcf, "relations": relations, "deflat": deflat,
+               "private": private}
     srcs = {}
     for m in MUTATIONS[name]:
         if m[0] == "attr":
@@ -1435,9 +1538,9 @@ def run_one(name, lib, out):
     threads = {}
     for p in r["threaded"]:
         if (p["function"] or "").startswith("keep_"):
-            threads[p["function"]] = threads.get(p["function"], 0) + 1
+            threads.setdefault(p["function"], Counter())[thread_kind(p)] += 1
     keep += sorted(f"{f} (thread)" for f, n in threads.items()
-                   if n > THREADS[r["arch"]].get(f, 0))
+                   if n - Counter(THREADS[r["arch"]].get(f, [])))
     done = sum(1 for p in r["patched"] + r["threaded"]
                if (p["function"] or "").startswith(("fold_", "opaque_")))
     print(f"{name:24} keep_* patched: {', '.join(keep) or '-'}; "

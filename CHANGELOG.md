@@ -483,6 +483,74 @@ All notable changes to this project are documented here. The format follows
   `--assume-private-tables` alone, but Hikari's bogus control flow,
   solved as above (experiments README). Without it, the 88 builds and
   cJSON's have the same patches as before.
+- deobfuscate-so undoes flattening built at `-O2`
+  (`src/deopt/native/deflat.py`, `rewrite_fork`). There the state is in
+  a register and the
+  compiler merges the ends of the cases, so the walk from a case's jump
+  meets a branch on the program's values before the next case. Such a
+  jump is rewritten where its walk forks: the walk goes on along both
+  sides of the one branch with two feasible sides, and when each side
+  ends somewhere (a branch decided before the fork or on one side), the
+  jump and as few of the instructions before it as the room needs (16 at
+  most) become those of them that are kept, a conditional branch to the
+  first side's place and a jump to the other's. The solver checks, as
+  for a rewritten indirect jump, that the branch goes to the first place
+  exactly when the walk takes the first side. The branch may test a
+  compare copied from the function (`cmp`, `cmn`, `tst`, `test` of
+  registers and an immediate), whose flags must then be dead at both
+  places. A block that falls into the dispatcher, with no jump, is
+  rewritten the same way (or into a jump where its walk does not fork),
+  and on x86-64 the nops after a jump are room when nothing may enter
+  them. Relations between registers that hold on every way into a block
+  (`src/deopt/native/relations.py`: a register equal to the same
+  expression of others; none at a root, past a call or after code not
+  analysed) are guards of the walks. A jump threaded before in the same
+  pass may skip the write of a register byte or flag dead at its new
+  place, so each such byte, dead where the new code's block starts and
+  not written before the new code, is a fresh symbol in its check. On
+  ARM64 a skipped write of x18 (the platform register) is not taken as
+  read at a return where every root that reaches the block writes x18
+  before it reads it. Every rewrite that ends in a jump now puts its
+  nops before the jump: a byte after it that nothing runs would be a
+  block with no predecessor, which a later pass takes for a way in, with
+  nothing known; the jump of a branch proven constant is then the last
+  instruction of its patch (`Threader._last`), and is threaded in the
+  same pass (`opaque_patched_jump` on x86-64: the next pass would find
+  only a jump where the branch it passes was). Two rules keep a fork
+  from taking a place a later pass
+  would use better (soundness needs neither): the decided branch must
+  still be a conditional branch, not one patched before, and the forks
+  of a function wait for a pass that threads nothing else in it, so a
+  dispatcher whose cases fork takes one more pass (`PASSES` goes from 3
+  to 4). New cases in `cases/deflat.S` and `cases/deflat_x86_64.S`
+  (`opaque_fork`, `opaque_fork_fall`, `opaque_flat_relation`,
+  `opaque_flat_x18` on ARM64 and `opaque_fork_padding` on x86-64, and
+  `keep_fork_compare`, `keep_fork_dead`, `keep_flat_relation_merge`,
+  `keep_flat_relation_call`, `keep_flat_x18` on ARM64 and
+  `keep_fork_padding` on x86-64) and mutations `fork-compare-any`,
+  `fork-dead-known`, `fork-padding-entered`, `platform-free`,
+  `rel-merge`, `rel-written` and `rel-call`. Jumps of other `keep_*`
+  cases are now rewritten into forks; the test lists each threaded jump
+  of a `keep_*` function by kind (`THREADS`), and the branches a later
+  pass proves past them (`LATER_BRANCHES`: `keep_stack_sp_store` and
+  `keep_jump_mid_block`), checked by hand. On `cases/flat.c`
+  (`build_variants.sh`), O-LLVM's and Pluto's flattening at `-O2` go
+  from 7 conditional branches to 3 on both instruction sets: the
+  dispatcher is no longer reached, and the 3 are the source's loop test,
+  which the compiler rotated so that it is there twice, and its `if`
+  (read by hand). All of Pluto's obfuscations at `-O2` go from 39 to 2
+  on ARM64 (41 before) and from 39 to 41 on x86-64 (39 before: two jumps
+  fork, each adding a branch, and the dispatcher is still reached); the
+  other 82 builds have the same counts as before (experiments README).
+  On cJSON the same 1,291 (ARM64) and 1,155 (x86-64) branches are
+  patched, and the same 1 and 153 of the obfuscator's are left; 15 and
+  6 jumps fork, each on a test of the program (the taint analysis labels
+  every branch they add the program's), which stays for the other ways
+  into it: 559 conditional branches are reachable on ARM64 (555 before)
+  and 653 on x86-64 (650). The instructions go from 7,855 to 7,841 and
+  from 8,056 to 8,100: on x86-64 the nops before the jumps of patched
+  branches now run, and are counted (250 nops, 201 before; the other
+  instructions go from 7,855 to 7,850).
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

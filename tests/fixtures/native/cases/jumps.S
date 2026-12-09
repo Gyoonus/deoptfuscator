@@ -65,7 +65,12 @@ endfunc keep_jump_table_split
 // The same with the way in through the jump in the middle of a block:
 // case 2 lands on the tbnz, after the instructions that give w8 = 0 to the
 // other cases (w1 * ~w1 is even; written so that angr does not fold it).
-// The jump is given up, and nothing in the function is proven.
+// The jump is listed with its three targets, and the graph built again
+// with a block at case 2's. The jump of case 0 goes past the tbnz to the
+// return of 10, and the block of case 1, which falls into it, becomes a
+// jump to the return of 20 (rewrite_fork); a later pass then proves the
+// tbnz, which only case 2 reaches (checked by hand in
+// tests/test_native.py, THREADS and LATER_BRANCHES).
 func keep_jump_mid_block
         sub     w9, w0, #1
         cmp     w9, #2

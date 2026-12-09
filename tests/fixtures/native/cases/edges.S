@@ -47,7 +47,9 @@ endfunc opaque_edges_loop
 // 1 on the way in), but 2f, which the branch on w0 enters, comes back with
 // w0 + 2, which is 2 there: the block runs again, and the exit may be
 // taken then. Only an exit whose guard is false is left out: the ones on
-// w0 may go either way (mutation edges-unsure).
+// w0 may go either way (mutation edges-unsure). (The entry falls into
+// the block at 1 and forks on w0, as the code does: cbz w0 to the return
+// of 4, b to that of 3; checked by hand in tests/test_native.py, THREADS.)
 func keep_edges_late
         mov     w8, #1
         mov     w9, w0

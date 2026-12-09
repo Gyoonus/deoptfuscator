@@ -63,7 +63,11 @@ endfunc keep_jump_table_split
 // The same with the way in through the jump in the middle of a block:
 // case 2 lands on the test, after the instructions that give r8d = 0 to
 // the other cases (esi * ~esi is even; written so that angr does not fold
-// it).
+// it). The jump of case 0 goes past the test to the return of 10,
+// and the block of case 1, which falls into it, becomes a jump to the
+// return of 20 (rewrite_fork); a later pass then proves the jnz, which
+// only case 2 reaches (checked by hand in tests/test_native.py, THREADS
+// and LATER_BRANCHES).
 func keep_jump_mid_block
         lea     r9d, [rdi - 1]
         cmp     r9d, 2

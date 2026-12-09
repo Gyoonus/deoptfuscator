@@ -358,9 +358,14 @@ branch on the select's condition and a jump (`b.cond` and `b`, `jcc` and
 blocks that end alike into one tail, the jump of each block into it and
 the instructions before the jump become such a branch and jump, if their
 writes are dead too and the solver shows that the branch, which tests the
-flags where it is put, goes the way the select would. The dispatcher's
-code stays in place; a disassembler then shows each block going to the
-next one.
+flags where it is put, goes the way the select would. Built at `-O2`,
+flattened code keeps the state in a register and the compiler merges the
+ends of the blocks, so the code at a jump's target may meet a branch of
+the program before it reaches the next block: where each side of that
+one branch leads to one block, the jump becomes a conditional branch on
+the same test and a jump, which the solver checks the same way. The
+dispatcher's code stays in place; a disassembler then shows each block
+going to the next one.
 
 Not threaded (TODO): a shared tail whose block has no instruction to give
 up for the branch and the jump (on x86-64 they take up to 11 bytes), as
@@ -522,22 +527,30 @@ statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 
 | ARM64                   | plain build | with bogus control flow | after `deobfuscate-so` |
 |-------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches    |         694 |                   1,901 |                **555** |
-| instructions            |       4,406 |                  11,863 |                  7,855 |
+| conditional branches    |         694 |                   1,901 |                **559** |
+| instructions            |       4,406 |                  11,863 |                  7,841 |
 | junk self-loops (`b .`) |           0 |                     210 |                  **0** |
 
 | x86-64                    | plain build | with bogus control flow | after `deobfuscate-so` |
 |---------------------------|------------:|------------------------:|-----------------------:|
-| conditional branches      |         577 |                   1,841 |                **650** |
-| instructions              |       4,123 |                  12,424 |                  8,056 |
+| conditional branches      |         577 |                   1,841 |                **653** |
+| instructions              |       4,123 |                  12,424 |                  8,100 |
 | junk self-loops (`jmp .`) |           0 |                     208 |                  **5** |
 
 On ARM64 it patched 1,291 branches and selects: 660 proven by propagation
 (the selects among them), 107 by paths, 266 branches with the same
 destination on both sides and 258 with a dead computation on one side.
 On x86-64 it patched 1,155: 606 by propagation, 60 by paths and 489 with
-a dead computation. It took 507 s (ARM64) and 731 s (x86-64),
-measured with up to four runs sharing four cores.
+a dead computation. It took 1,480 s (ARM64) and 1,450 s (x86-64),
+measured with up to four runs sharing four cores (779 s and 1,151 s at
+`775ea17`, with two; on ARM64 the forks take one more pass).
+It also threaded 160 jumps (ARM64) and 125 (x86-64) past branches that
+the values at the jump decide. 15 and 6 of them fork on a test of the
+program: the jump becomes a copy of that test, and the test stays where
+other code reaches it, so 4 and 3 more conditional branches are
+reachable than at `775ea17`, before forks; the taint analysis labels
+each of them the program's. On x86-64 the nops before the jump of a
+patched branch now run, and are counted: 49 more than at `775ea17`.
 
 How many of the obfuscator's branches are left? The pass reads two global
 variables in every predicate it inserts, and the program never reads them.
@@ -578,8 +591,9 @@ predicates spilled to the stack, from the few examined; following stack
 slots removed 4 of them (in `cJSON_ParseWithLengthOpts`), so most are
 kept by something else (TODO: find what).
 
-The tool patched 15 (ARM64 O-LLVM), 6 (Pluto) and 15 (x86-64) branches
-that the taint analysis labels the program's own; they are constant on
+The tool patched 17 (ARM64 O-LLVM), 6 (Pluto) and 11 (x86-64) branches
+that the taint analysis labels the program's own (Pluto's counted at
+`44ca3d3`, the others at `775ea17` and the same since); they are constant on
 every path, like those of the plain builds (the x86-64 ones are mostly
 copies of the check after cJSON's whitespace loop, inlined, which never
 holds when the loop stops on a byte that is not whitespace). One of the Pluto ones is the
@@ -631,8 +645,9 @@ changing the pass, re-running the script only recompiles the pass.
   (password `123456`) and is meant for analysis.
 * Native libraries (research prototype): ARM64 and x86-64 ELF only. Bogus
   control flow is undone; control-flow flattening only where a jump or a
-  select of the next state is proven to lead to one block (see [Flattened
-  code](#flattened-code)): the dispatcher stays in place. Indirect
+  select of the next state is proven to lead to one block, or to one of
+  two by a test of the program (see [Flattened code](#flattened-code)):
+  the dispatcher stays in place. Indirect
   branches through a table of addresses in writable data (Hikari's,
   Arkari's) are followed only with `--assume-private-tables`, and
   predicates on private globals that the compiler did not fold (Hikari's

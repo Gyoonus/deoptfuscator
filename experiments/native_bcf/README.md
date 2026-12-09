@@ -932,7 +932,13 @@ CHANGELOG). Measured again once the path prover read what the file fixes
 about memory (CHANGELOG), with `-j 2` while other runs of the prover
 shared the four cores: every cell is the same, and so is the number of
 patches of each file (every file in less than 376 s but
-`pluto-all.O0.aarch64.so`, 1297 s).
+`pluto-all.O0.aarch64.so`, 1297 s). Measured again once a jump could be
+rewritten where its walk forks (CHANGELOG), with `-j 2` while mutation
+tests ran two at a time on the four cores: the flattening of O-LLVM and
+Pluto at `-O2` goes from 7 → 7 to 7 → 3 on both instruction sets, and
+`pluto-all` at `-O2` from 39 → 41 to 39 → 2 on ARM64 and from 39 → 39 to
+39 → 41 on x86-64 (below); every other cell is the same (every file in
+less than 528 s but `pluto-all.O0.aarch64.so`, 2024 s).
 
 | Variant | ARM64 -O0 | ARM64 -O2 | x86-64 -O0 | x86-64 -O2 |
 |---|---|---|---|---|
@@ -950,16 +956,16 @@ patches of each file (every file in less than 376 s but
 | hikari-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ❌ 3 → 3 |
 | ollvm-all | ❌ 80 → 81 | ✅ 115 → 2 | ❌ 80 → 81 | ❌ 159 → 117 |
 | ollvm-bcf | ✅ 30 → 2 | ✅ 3 → 2 | ✅ 16 → 2 | ✅ 4 → 2 |
-| ollvm-fla | ✅ 6 → 2 | ❌ 7 → 7 | ✅ 6 → 2 | ❌ 7 → 7 |
+| ollvm-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | ollvm-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | ollvm-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
-| pluto-all | ❌ 28 → 30 | ❌ 39 → 41 | ❌ 28 → 30 | ❌ 39 → 39 |
+| pluto-all | ❌ 28 → 30 | ✅ 39 → 2 | ❌ 28 → 30 | ❌ 39 → 41 |
 | pluto-bcf | ✅ 30 → 2 | ✅ 18 → 2 | ✅ 16 → 2 | ❌ 17 → 3 |
-| pluto-fla | ✅ 6 → 2 | ❌ 7 → 7 | ✅ 6 → 2 | ❌ 7 → 7 |
+| pluto-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | pluto-mba | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | pluto-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 
-52 of the 88 have the source's 2 branches left, the 4 plain builds
+53 of the 88 have the source's 2 branches left, the 4 plain builds
 included. Substitution, split, mixed boolean-arithmetic and constant
 encryption add no branch to this function, and nothing is patched in
 them. Bogus control flow is removed in O-LLVM's 4 builds and in 3 of
@@ -969,8 +975,16 @@ for every family on both
 instruction sets, and at `-O2` for Hikari's on both and Arkari's on
 ARM64: there the flattened loop keeps its state in a register, and the
 dispatcher is proven once the infeasible edges are left out of the
-propagation (CHANGELOG). O-LLVM's four passes together at `-O2` on ARM64
-go from 115 branches to 2.
+propagation (CHANGELOG). O-LLVM's and Pluto's at `-O2` (7 → 3 on both
+instruction sets) are undone too: the compiler merges the ends of their
+cases, so a case's jump meets the source's test before the next case,
+and it becomes a branch on that test and a jump, where the walk forks
+(CHANGELOG). The dispatcher is then no longer reached; the 3 branches
+left are the source's: the loop's test, which the compiler rotated so
+that it is there twice, and the `if` (read by hand; built without
+obfuscation, the compiler makes the `if` a select). O-LLVM's four passes
+together at `-O2` on ARM64 go from 115 branches to 2, and Pluto's from
+39 to 2.
 
 What is left:
 
@@ -985,21 +999,26 @@ What is left:
   are unknown for the same reason (at `-O2` the compiler sees that
   nothing writes them and folds them), but with `--assume-private-data`
   (below).
-- Flattening at `-O2` by O-LLVM and Pluto (both instruction sets) and
-  Arkari (x86-64): the compiler hoists the selects of the next state
-  above the dispatcher, whose compares then overwrite their flags, and a
-  case does `mov w16, w18` (`mov esi, r9d`) and jumps into the
-  dispatcher, which nothing decides. Testing the select's condition
-  again where the case jumps needs a compare, a branch and a jump where
-  the case has two instructions (TODO). On ARM64 the O-LLVM build keeps
-  a select in x18, which the tool takes as read by the caller (the
-  platform register: Android keeps the shadow call stack there), so a
-  write to it is never skipped.
+- Arkari's flattening at `-O2` on x86-64 (9 → 11): the compiler merged
+  the case that adds 1 to the step count with the switch's default into
+  one block, which reads the flags of the dispatcher's last compare
+  (`cmp r11, rdx; jae` to `sete bl`, `cmove r11, rsi`): a jump with the
+  state of that case is threaded only up to that compare, and the block's
+  own jump back to the dispatcher carries a state that depends on which
+  case it came from (TODO: the set of states a register may hold,
+  propagated).
 - Hikari's substitution at `-O2` on x86-64 (3 → 3): nothing obfuscated
   is left; the compiler rotated the loop, so its test is there twice
   (read by hand).
 - Pluto's bogus control flow at `-O2` on x86-64 (17 → 3), and the `-all`
-  builds of O-LLVM (but `-O2` on ARM64) and Pluto: not read yet (TODO).
+  builds of O-LLVM (but `-O2` on ARM64) and Pluto (but `-O2` on ARM64):
+  not read yet (TODO), but for one thing: in `pluto-all.O2.x86_64` two
+  jumps fork, which adds their two branches (39 → 41), and the
+  dispatcher is still reached through a jump (`0x217a`) to the block
+  before it, which compares a global of the bogus control flow, read
+  through the GOT (`cmpl $0xa, (%rdi)`), then selects the next state:
+  the same one either way (read by hand). The walk passes no load from
+  memory outside the frame (it may fault), so that jump stays.
 
 ### With `--assume-private-tables`
 
@@ -1289,6 +1308,46 @@ instruction sets, but:
   in `c9e92d0`, the commit that added it (a run stopped with "the code to
   mutate is not there"). Updated, it has no effect on any of the 44
   files: a rule of precision that no case file shows yet (TODO).
+
+Once jumps could be rewritten where their walk forks (CHANGELOG), the
+mutations of the threading were run again on `libdeflat.so` (34 on
+both instruction sets: the `thread-*`, `fork-*` and `rel-*` ones and
+`platform-free`; `red-zone` and `red-zone-edge` on x86-64), with an
+unmutated control, the 4
+`ind-*` ones on `libindirect.so`, `thread-slot-freed-*` on
+`libdeflat.so`, `edges-*` on `libedges.so`, `thread-slot-passed` on
+`libassume.so` (with its assumption), the liveness mutations whose code
+changed (`no-ret-reads`, `no-call-reads`, `callee-*`, `plt-*`,
+`kill-at-call`) on `libfold.so`, and those of `arch.py` (flags and
+prototypes) on the x86-64 `libfold.so`. The controls patch no `keep_*`
+function. Each mutation gets a `keep_*` case patched, or a jump of one
+threaded beyond those the test checks by hand, on both instruction
+sets, but those the header of `mutate.py` expects to have no effect on
+one of them (`fork-padding-entered` on ARM64, `platform-free` on
+x86-64, `thread-slot-trap` and
+`thread-slot-freed-red-zone` on ARM64) and `thread-slot-edges`, which
+has none on either, as before. Two had no effect at first:
+`fork-dead-known`, as the forks of a function wait for a pass that
+threads nothing else in it, so `keep_fork_dead` no longer had a jump
+threaded and a fork in the same pass (it now has two forks, which
+still share a pass), and `fork-padding-entered` on x86-64, as
+`rewrite_fork` checks all of its room for ways in again (the mutation
+now takes the padding out of both checks). `red-zone-edge` is caught by
+`libstack.so` (x86-64), not by `libdeflat.so`.
+
+On x86-64 a branch proven constant is nops and then a jump, and the
+threading first looked for that jump at the branch's address, where the
+nops now are: it was threaded only by the next pass, where the branch it
+passes is a jump and decides nothing. cJSON's x86-64 build showed it (7
+of its jumps went less far, 3 of them to a block of a compare and a
+jump that is no longer reached with the fix), and
+`opaque_patched_jump` in `cases/deflat_x86_64.S` fails without the fix.
+The x86-64 runs of the mutations above on `libdeflat.so`,
+`libindirect.so` and `libedges.so` (with their controls) were then run
+again: each of the 43 gets the same `keep_*` functions as before, and the
+x86-64 builds of `cases/flat.c` have the same conditional branches (two
+have fewer instructions: Arkari's and Hikari's flattening at `-O0`, 81 to
+71 and 66 to 63).
 
 ## Reproduce
 
