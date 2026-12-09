@@ -83,6 +83,15 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
 * `config/aggressive.json` additionally runs the Redex optimizations the v1
   pipeline used (inlining, CSE, peephole, ...), for smaller, easier-to-read
   code that is further from the original structure.
+* Dex 035 to 039 are read; d8 writes 037 to 039 for apps with a higher
+  `minSdkVersion` (039 from 28). On code that uses those formats' features
+  (interface methods with code, call sites, method handles), Redex runs
+  only some of its passes, so for such input the driver runs, with either
+  config, `DeoptfuscatorPass`, constant and copy propagation, register
+  allocation and `ClassReorderingPass`, and says which passes it left out.
+  The predicates' branches still go, but without dead code elimination
+  their constant loads stay behind: 4 per predicate in the dex 039
+  fixture.
 
 > **v2** is a re-implementation on top of [Redex](https://github.com/facebook/redex).
 > It needs no AOSP checkout, no prebuilt ART libraries and no Git LFS, and it
