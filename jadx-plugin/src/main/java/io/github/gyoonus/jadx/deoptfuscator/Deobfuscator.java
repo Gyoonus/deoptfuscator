@@ -167,6 +167,46 @@ final class Deobfuscator {
 		}
 	}
 
+	Path cacheDir() {
+		return cacheDir;
+	}
+
+	/**
+	 * Runs {@code deoptfuscator ARGS} (a command that prints its result as one
+	 * JSON object) and returns that object; throws an IOException with the
+	 * command's error if it failed.
+	 */
+	JsonObject runJson(List<String> args) throws IOException, InterruptedException {
+		Path cmd = command();
+		if (cmd == null) {
+			throw new IOException("the deoptfuscator command was not found; install it or set option "
+					+ DeoptfuscatorPlugin.PLUGIN_ID + ".path");
+		}
+		Path out = Files.createTempFile("deoptfuscator-", ".json");
+		Path err = Files.createTempFile("deoptfuscator-", ".log");
+		try {
+			List<String> argv = new ArrayList<>();
+			argv.add(cmd.toString());
+			argv.addAll(args);
+			Integer exit = exec(argv, cmd, out, err);
+			if (exit == null) {
+				throw new IOException("no result after " + timeout + " s (option "
+						+ DeoptfuscatorPlugin.PLUGIN_ID + ".timeout)");
+			}
+			JsonObject json = lastJsonLine(read(out));
+			if (json != null && json.has("error")) {
+				throw new IOException(json.get("error").getAsString());
+			}
+			if (exit != 0 || json == null) {
+				throw new IOException("deoptfuscator failed (exit status " + exit + "): " + lastLine(read(err)));
+			}
+			return json;
+		} finally {
+			Files.deleteIfExists(out);
+			Files.deleteIfExists(err);
+		}
+	}
+
 	private String version(Path cmd) throws IOException, InterruptedException {
 		if (version == null) {
 			Path out = Files.createTempFile("deoptfuscator-version", ".txt");

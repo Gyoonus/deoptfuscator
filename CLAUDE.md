@@ -27,7 +27,7 @@ ART libraries, Git LFS).
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store, name suggestions from the Claude API (`suggest-names`, in `suggest.py`; on Deoptfuscator's output only) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx deoptfuscator mcp`, from PyPI) and the `analyze-apk` skill |
-| `jadx-plugin/` | jadx plugin (Java 11, Gradle): runs the `deoptfuscator` command on each APK before jadx loads it; its jar is attached to releases (`release.yml`) |
+| `jadx-plugin/` | jadx plugin (Java 11, Gradle): runs the `deoptfuscator` command on each APK before jadx loads it, and in jadx-gui adds "Suggest names with Claude" (`deoptfuscator suggest-names`) to the code's context menu; its jar is attached to releases (`release.yml`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `logo.png` (400 × 400 logo, for directories that list the MCP server), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball; the Windows zip in MSYS2), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output) |
@@ -131,6 +131,11 @@ python3 tests/test_golden.py
   over stdio. It tests `suggest-names` with a stand-in for the Claude API,
   and the request the `anthropic` package builds over a mock transport
   (`pip install -e '.[llm]'`; skipped without it): nothing is sent.
+- `suggest-names` accuracy: `python3 tests/eval_suggest.py --model MODEL`
+  scores its suggestions against `tests/fixtures/2buntu/expected-names.json`
+  (178 library identifiers). It sends requests to the Claude API and costs
+  money: run it with `--dry-run` first, and only with the maintainer's
+  go-ahead. Never in CI.
 - Plugin: `claude plugin validate .` (the missing `version` is deliberate:
   the plugin and its skill follow the default branch's commits; the MCP
   server it starts is the `deoptfuscator` package from PyPI).

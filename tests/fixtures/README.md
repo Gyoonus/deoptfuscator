@@ -9,6 +9,7 @@ Deoptfuscator and disassembled with `dexdump`, never executed.
 |---|---|
 | `obfuscated.apk` | The 2buntu Android app (`com.nsr.story`, version 1.1.7), protected with counter-based control-flow obfuscation |
 | `v1-deobfuscated.apk` | Output of Deoptfuscator v1 (ART-based) for that APK, 2020-04-06 |
+| `expected-names.json` | Original names of 178 Universal Image Loader classes, methods and fields in the app (36, 73, 69), keyed by their descriptors in Deoptfuscator v2's output |
 
 - Source: provided by the maintainer from the 2020 Deoptfuscator
   experiments. The app is
@@ -22,6 +23,20 @@ Deoptfuscator and disassembled with `dexdump`, never executed.
   the APK and from which commit, the Commons IO version, the font licence
   text).
 - Used by `GoldenTest` in [../test_golden.py](../test_golden.py).
+- `expected-names.json` comes from the research branch's symbol recovery
+  experiment: `experiments/symbol_recovery/libnames.py` matched the app's
+  copy of Universal Image Loader with the library's source
+  (`results/libnames_v2.pairs.json` on
+  [research/experiments](https://github.com/Gyoonus/deoptfuscator/tree/research/experiments/experiments/symbol_recovery)).
+  It keeps the identifiers `llmnames.py` scores: no merged class, no
+  anonymous class, no constructor, no `access$` method, no name with a
+  `$`, no name the obfuscator left unchanged, and method names without
+  the library build's `$xxxxxxxx` suffix. Used by
+  [../eval_suggest.py](../eval_suggest.py), which measures
+  `suggest-names`. The matching was not checked by hand. One entry looks
+  doubtful: `Lo/ˎ;->ˋ()I`, expected to be `getMaxFileCount`, is a static
+  synthetic method that returns the constant 1 (TODO: check the
+  matching). It is kept, so that the set is the experiment's.
 
 ## `obfuscapk/`: Obfuscapk control-flow obfuscation
 

@@ -73,10 +73,14 @@ SCHEMA = {
 }
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+# The model line asked when none is given. On the 178 library identifiers of
+# the 2buntu fixture (tests/eval_suggest.py, 2026-12-09), opus gave 94.4% of
+# the original names exactly and sonnet 81.5%, at about twice the cost.
+DEFAULT_MODEL = "opus"
 # USD per million input and output tokens: the list prices of the newest
 # model of each line on 2026-12-09, for estimates only (price_in and
-# price_out override them).
-PRICES = {"sonnet": (2.0, 10.0), "opus": (4.0, 20.0)}
+# price_out override them). The default line comes first.
+PRICES = {"opus": (4.0, 20.0), "sonnet": (2.0, 10.0)}
 # The research run measured 1.7 to 1.9 characters per input token for
 # prompts like these (obfuscated names take several tokens each) and about
 # 530 output tokens per request, thinking included, without reasons; the
@@ -89,6 +93,18 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 RESULT_KEYS = ("counter_fields_removed", "opaque_predicates_resolved",
                "candidates_kept")
 ACC_SYNTHETIC, ACC_ABSTRACT, ACC_NATIVE = 0x1000, 0x0400, 0x0100
+# Keywords and literals: obfuscators use them because Java source cannot.
+JAVA_RESERVED = frozenset((
+    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char",
+    "class", "const", "continue", "default", "do", "double", "else", "enum",
+    "extends", "false", "final", "finally", "float", "for", "goto", "if",
+    "implements", "import", "instanceof", "int", "interface", "long",
+    "native", "new", "null", "package", "private", "protected", "public",
+    "return", "short", "static", "strictfp", "super", "switch",
+    "synchronized", "this", "throw", "throws", "transient", "true", "try",
+    "void", "volatile", "while"))
+WINDOWS_DEVICE = re.compile(r"con|prn|aux|nul|com[1-9]|lpt[1-9]",
+                            re.IGNORECASE)
 
 NO_CREDENTIALS = (
     "no Claude API credentials: set ANTHROPIC_API_KEY, or sign in with "
@@ -131,9 +147,13 @@ def ensure_deobfuscated(ws, apk, cache_dir=None):
     holds result.json (the pass's counts) and, if the pass removed counter
     fields, the deobfuscated copy under the APK's file name. Returns (the
     APK whose code to read, the counts, that directory): the copy if the
-    pass removed counter fields, else `apk` itself.
+    pass removed counter fields, else `apk` itself. `apk` may be such a copy
+    (jadx loads it in place of the APK): it is read as it is.
     """
     src = os.path.abspath(os.path.expanduser(apk))
+    copy = _cached_copy(src)
+    if copy:
+        return src, copy, os.path.dirname(src)
     try:
         digest = sha256_file(src)
     except OSError as e:
@@ -171,6 +191,23 @@ def ensure_deobfuscated(ws, apk, cache_dir=None):
     return code, counts, workdir
 
 
+def _cached_copy(path):
+    """The counts of the result `path` is the deobfuscated copy of (in a
+    SHA256-VERSION directory), or None if it is not such a copy."""
+    folder = os.path.dirname(path)
+    result = os.path.join(folder, "result.json")
+    if not (re.fullmatch(r"[0-9a-f]{64}-[A-Za-z0-9._-]+",
+                         os.path.basename(folder))
+            and os.path.isfile(result)):
+        return None
+    try:
+        with open(result, encoding="utf-8") as f:
+            counts = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return counts if counts.get("counter_fields_removed", 0) > 0 else None
+
+
 # ---- what to ask -----------------------------------------------------------
 
 
@@ -183,10 +220,13 @@ def outer(desc):
     return desc.split("$", 1)[0].rstrip(";") + ";"
 
 
-def obfuscated(name):
-    """Whether a name looks like an obfuscator's: non-ASCII, or one or two
-    characters long (ProGuard's a, b, ..., aa, ab, ...)."""
-    return len(name) <= 2 or not name.isascii()
+def obfuscated(name, cls=False):
+    """Whether a name looks like an obfuscator's: non-ASCII, one or two
+    characters long (ProGuard's a, b, ..., aa, ab, ...), a word Java source
+    cannot declare, or for a class (`cls`) a Windows device name in any
+    letter case (Con, aUX: their class files cannot be extracted there)."""
+    return (len(name) <= 2 or not name.isascii() or name in JAVA_RESERVED
+            or (cls and WINDOWS_DEVICE.fullmatch(name) is not None))
 
 
 def families(program):
@@ -222,8 +262,10 @@ def unnameable(p, n, x):
 def wanted(p, n, x, all_names=False):
     """Whether to ask for a name for `x` without being told to: it can be
     named, and its name looks obfuscated (any name with `all_names`)."""
-    name = simple_name(x.name) if isinstance(x, Klass) else x.name
-    return unnameable(p, n, x) is None and (all_names or obfuscated(name))
+    cls = isinstance(x, Klass)
+    name = simple_name(x.name) if cls else x.name
+    return unnameable(p, n, x) is None and (all_names
+                                            or obfuscated(name, cls))
 
 
 def _members(k):
@@ -463,16 +505,16 @@ def suggest_names(ws, apk, targets=(), model=None, effort="medium",
                   price=None, client=None, log=None):
     """Suggest names for `targets` (ids, descriptors or Java names) or for
     every identifier whose name looks obfuscated; returns a dict (see
-    format_result). `confirm(text)` -> bool is asked before requests
-    estimated above CONFIRM_USD (or at an unknown price) are sent; without
-    it they need `yes`."""
+    format_result). `model` is a line ("opus", "sonnet") or a model id,
+    DEFAULT_MODEL if none; a dry run without one estimates each line.
+    `confirm(text)` -> bool is asked before requests estimated above
+    CONFIRM_USD (or at an unknown price) are sent; without it they need
+    `yes`."""
     log = log or (lambda *_: None)
     if effort not in EFFORTS:
         raise ToolError(f"effort must be one of {', '.join(EFFORTS)}")
     if not dry_run and not model:
-        # TODO: choose a default model once suggest-names is measured.
-        raise ToolError("choose a model: --model sonnet, --model opus or a "
-                        "model id (or set DEOPTFUSCATOR_MODEL)")
+        model = DEFAULT_MODEL
     src = os.path.abspath(os.path.expanduser(apk))
     code, counts, workdir = ensure_deobfuscated(ws, src, cache_dir)
     n = Names(names_path(src))
@@ -518,6 +560,8 @@ def suggest_names(ws, apk, targets=(), model=None, effort="medium",
                 f.write(f"# family {q.family}\n# system\n{SYSTEM}\n\n# user"
                         f"\n{q.text}\n{q.question()}\n")
         result["estimate"] = estimate(requests, model_line(model), price)
+        if not model:
+            result["default_model"] = DEFAULT_MODEL
         result["prompts"] = folder
         return result
     if not requests:
@@ -561,17 +605,21 @@ def suggest_names(ws, apk, targets=(), model=None, effort="medium",
         _send(client, model_id, effort, requests, records, todo, workers,
               log)
 
-    usage = {}
+    usage, answered_by = {}, {}
     for q, rec in zip(requests, records):
         rec = rec or {}
         for k, v in rec.get("usage", {}).items():
             usage[k] = usage.get(k, 0) + v
+        if "names" in rec:  # another model, when a fallback answered
+            who = rec.get("model") or model_id
+            answered_by[who] = answered_by.get(who, 0) + 1
         if "names" not in rec:
             result["problems"].append({
                 "family": q.family,
                 **({"refusal": rec["refusal"]} if rec.get("refusal") else
                    {"error": rec.get("error", "no answer")})})
     result["usage"] = usage
+    result["answered_by"] = answered_by
     result["written"] = _apply(p, src, requests, records, labels, write,
                                result["suggestions"])
     return result
@@ -612,7 +660,8 @@ def _apply(p, src, requests, records, labels, write, out):
         for x in q.targets:
             entry = {"id": labels[x.id][0],
                      "kind": "class" if isinstance(x, Klass) else x.kind,
-                     "target": labels[x.id][1]}
+                     "target": labels[x.id][1],
+                     "descriptor": x.name if isinstance(x, Klass) else x.key}
             out.append(entry)
             a = answers.get(x.id)
             if not a or not str(a.get("name", "")).strip():
@@ -665,7 +714,8 @@ def format_result(res):
         lines.append(f"estimate (rough): about {est['input_tokens']} input "
                      f"and {est['output_tokens']} output tokens")
         for line, cost in est["cost_usd"].items():
-            lines.append(f"  about ${cost:.2f} with {line}")
+            mark = " (the default)" if line == res.get("default_model") else ""
+            lines.append(f"  about ${cost:.2f} with {line}{mark}")
         return "\n".join(lines)
     if not res["requests"]:
         lines.append("nothing to name: every identifier that looks "

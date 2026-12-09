@@ -8,6 +8,7 @@ import jadx.api.plugins.JadxPlugin;
 import jadx.api.plugins.JadxPluginContext;
 import jadx.api.plugins.JadxPluginInfo;
 import jadx.api.plugins.JadxPluginInfoBuilder;
+import jadx.api.plugins.gui.JadxGuiContext;
 
 /**
  * Runs the deoptfuscator command on each APK before jadx loads it.
@@ -17,6 +18,9 @@ import jadx.api.plugins.JadxPluginInfoBuilder;
  * dex input loads that copy (classes and resources) in its place. The copy is
  * used only when the DeoptfuscatorPass removed at least one counter field: an
  * app without this obfuscation is loaded as it is.
+ *
+ * <p>In jadx-gui it also adds "Suggest names with Claude" to the code's
+ * context menu ({@link SuggestAction}).
  */
 public class DeoptfuscatorPlugin implements JadxPlugin {
 	public static final String PLUGIN_ID = "deoptfuscator";
@@ -48,6 +52,11 @@ public class DeoptfuscatorPlugin implements JadxPlugin {
 		}
 		Deobfuscator deobfuscator = new Deobfuscator(context.files().getPluginCacheDir(),
 				options.getPath(), options.getTimeout());
+		JadxGuiContext gui = context.getGuiContext();
+		if (gui != null) {
+			SuggestAction suggest = new SuggestAction(context, new NameSuggester(deobfuscator), options);
+			gui.addPopupMenuAction(SuggestAction.TITLE, suggest, null, suggest);
+		}
 		List<File> replaced = deobfuscator.replaceInputs(inputs);
 		if (replaced != inputs) {
 			args.setInputFiles(replaced);

@@ -128,7 +128,7 @@ says.
   log says why.
 - Options (`-P<name>=<value>` with jadx-cli): `deoptfuscator.enable`
   (default `yes`), `deoptfuscator.path`, `deoptfuscator.timeout` (seconds,
-  default 600).
+  default 600), and two for name suggestions (below).
 
 On the 2buntu fixture, decompiled with jadx 1.5.6 (`jadx --no-res`), with
 the plugin's own source in [jadx-plugin/](jadx-plugin/):
@@ -144,6 +144,32 @@ The lines of Java leave out the stack traces jadx writes into the error
 comments of methods it fails on. Without the plugin, a `StackOverflowError`
 in jadx's region maker adds 2,000 to 3,100 more, depending on the run; with
 the plugin there are none.
+
+### Name suggestions in jadx-gui
+
+Right-click a class, method or field in jadx-gui's code view and choose
+**Suggest names with Claude**. The plugin runs
+[`deoptfuscator suggest-names`](#name-suggestions-without-an-agent) on the
+code jadx shows, which is Deoptfuscator's output:
+
+1. A dry run estimates the cost; nothing is sent yet.
+2. A dialog shows the estimate for each model: pick Opus (the default,
+   preselected) or Sonnet, or cancel. A class asks for itself and its
+   obfuscated members, a method or field for itself.
+3. The code of that class family is sent to the Claude API with your own
+   credentials: `ANTHROPIC_API_KEY` in jadx's environment, or a sign-in
+   with `ant auth login` (jadx-gui started from the macOS Finder does not
+   see variables set in a shell profile; the sign-in is read from a file).
+4. The suggestions are listed with Claude's reasons, and can be edited.
+   Checked rows are renamed in jadx as a rename of your own is, and kept
+   in the jadx project's renames.
+
+It needs the `deoptfuscator` command with the `anthropic` package
+(`pip install 'deoptfuscator[llm]'`). Options: `deoptfuscator.model`
+(`opus`, `sonnet` or a model id, to skip the choice) and
+`deoptfuscator.effort` (default `medium`). On the 2buntu fixture's
+library code, Opus gave 94.4% of the original names exactly and Sonnet
+81.5% ([measurements](#name-suggestions-without-an-agent)).
 
 ## Use with agents (MCP)
 
@@ -311,9 +337,9 @@ credentials and the `anthropic` package:
 ```sh
 pip install 'deoptfuscator[llm]'
 export ANTHROPIC_API_KEY=...                           # or: ant auth login
-deoptfuscator suggest-names app.apk --dry-run          # prompts and a cost estimate; sends nothing
-deoptfuscator suggest-names app.apk --model sonnet     # every identifier whose name looks obfuscated
-deoptfuscator suggest-names app.apk m252 --model opus  # one method; a class stands for itself and its members
+deoptfuscator suggest-names app.apk --dry-run            # prompts and a cost estimate; sends nothing
+deoptfuscator suggest-names app.apk                      # every identifier whose name looks obfuscated
+deoptfuscator suggest-names app.apk m252 --model sonnet  # one method; a class stands for itself and its members
 ```
 
 - It always reads Deoptfuscator's output. The APK is deobfuscated first,
@@ -326,18 +352,41 @@ deoptfuscator suggest-names app.apk m252 --model opus  # one method; a class sta
 - One request per class family (a class and the classes nested in it)
   shows the family's declarations and bytecode, and the answer is JSON.
   Names already recorded are shown in the code and never replaced.
+- The model is `opus` (the newest Opus model) by default, the more
+  accurate in the measurements below; `--model sonnet` costs about half
+  as much, and `--model` also takes a model id. `DEOPTFUSCATOR_MODEL`
+  sets another default.
 - Suggestions are written to `app.names.json`, marked with the model that
   made them (`show` prints `// suggested by ...`), and are exported like
   any other names. A later `rename` replaces a suggestion. `--no-write`
   only prints them.
 - The families' code is sent to the Claude API. Requests estimated above
   $0.50 are sent only after you confirm, or with `--yes`. For the 2buntu
-  fixture, `--dry-run` estimates 59 requests and about 244K input tokens:
-  about $0.90 with `--model sonnet` or $1.80 with `--model opus`, at list
+  fixture, `--dry-run` estimates 61 requests and about 246K input tokens:
+  about $0.92 with `--model sonnet` or $1.84 with `--model opus`, at list
   prices.
-- TODO: this command's accuracy and actual cost are not measured yet.
-  The research numbers above come from a prototype whose prompts differ
-  in detail.
+- Measured on the same 178 library identifiers of the 2buntu fixture
+  (`tests/eval_suggest.py`: 29 requests, the families that hold them;
+  effort `medium`; one run each, 2026-12-09):
+
+  | | `--model opus` | `--model sonnet` |
+  |---|---:|---:|
+  | Exact names (case ignored) | 168 (94.4%) | 145 (81.5%) |
+  | Classes / methods / fields exact | 30/36, 72/73, 66/69 | 23/36, 62/73, 60/69 |
+  | Sub-token F1 (mean) | 0.966 | 0.884 |
+  | Input tokens (169,784 of them written to the prompt cache) | 171,281 | 171,281 |
+  | Output tokens | 22,815 | 16,382 |
+  | Cost, from the API's token counts at list prices | $1.31 | $0.59 |
+
+  Most of Opus's misses are near: `BaseDiskCache` for the library's
+  `BaseDiscCache`, `Logger` for its logger class `L`, `Size` for
+  `ImageSize`. One expected method was not asked: suggest-names skips it
+  as synthetic, and its expected name looks doubtful
+  ([tests/fixtures/README.md](tests/fixtures/README.md)). For comparison,
+  the research prototype, whose prompts differ in detail, gave 89.3% with
+  Opus on the same identifiers. The dry run's estimates were close on
+  tokens but low on cost (Opus $1.12 against $1.31), because they leave
+  out the premium for writing to the prompt cache.
 
 ## How it works
 

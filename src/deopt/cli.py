@@ -37,7 +37,7 @@ Android apps and read their code. Nothing is installed or run.
   deoptfuscator export APK [--format proguard|json] [-o OUT]
       Run one tool and print its text. TARGET is an id printed by the tools
       (c12, m345, f6), a descriptor or a Java name.
-  deoptfuscator suggest-names APK [TARGET ...] --model sonnet|opus|ID
+  deoptfuscator suggest-names APK [TARGET ...] [--model opus|sonnet|ID]
                               [--dry-run] [--yes] [--no-write] [--json] ...
       Ask Claude for the original names of obfuscated classes, methods and
       fields (deoptfuscator suggest-names --help for the options). The code
@@ -126,9 +126,13 @@ def main(argv=None):
                    help="a class (itself and its obfuscated members), method "
                         "or field to name; default: every identifier whose "
                         "name looks obfuscated")
+    s.add_argument("--targets-file", metavar="FILE",
+                   help="more targets, one per line (UTF-8): for callers "
+                        "whose arguments cannot carry non-ASCII names")
     s.add_argument("--model", default=os.environ.get("DEOPTFUSCATOR_MODEL"),
-                   help="sonnet or opus (the newest model of that line), or a "
-                        "model id; default: $DEOPTFUSCATOR_MODEL")
+                   help="opus or sonnet (the newest model of that line), or a "
+                        "model id; default: $DEOPTFUSCATOR_MODEL, else opus "
+                        "(a dry run without one estimates both lines)")
     s.add_argument("--effort", default="medium",
                    choices=("low", "medium", "high", "xhigh", "max"))
     s.add_argument("--dry-run", action="store_true",
@@ -205,6 +209,10 @@ written to the names file next to APK, marked with the model, and appear in
 the other commands and in the ProGuard export; names recorded before are
 never replaced.
 
+The model is opus by default, which named more identifiers correctly than
+sonnet in the README's measurements; --model sonnet costs about half as
+much.
+
 The code of the families is sent to the Claude API. Credentials: the
 ANTHROPIC_API_KEY variable, or an `ant auth login` profile. Requests
 estimated above $0.50 are sent only after you confirm (or with --yes).
@@ -213,6 +221,7 @@ Needs the anthropic package: pip install 'deoptfuscator[llm]'."""
 
 def suggest(ws, args):
     from .suggest import format_result, suggest_names
+    from .tools import ToolError
 
     def ask(text):
         print(text, "[y/N] ", end="", file=sys.stderr, flush=True)
@@ -222,8 +231,16 @@ def suggest(ws, args):
     # for requests that would ask.
     interactive = sys.stdin.isatty() and sys.stderr.isatty() and not args.json
     confirm = ask if interactive else None
+    targets = list(args.targets)
+    if args.targets_file:
+        try:
+            with open(args.targets_file, encoding="utf-8-sig") as f:
+                targets += [line.strip() for line in f if line.strip()]
+        except (OSError, UnicodeDecodeError) as e:
+            raise ToolError(f"cannot read {args.targets_file}: "
+                            f"{getattr(e, 'strerror', None) or e}") from None
     r = suggest_names(
-        ws, args.apk, args.targets, model=args.model, effort=args.effort,
+        ws, args.apk, targets, model=args.model, effort=args.effort,
         dry_run=args.dry_run, yes=args.yes, confirm=confirm,
         all_names=args.all_names, write=not args.no_write,
         cache_dir=args.cache_dir, prompts_dir=args.prompts_dir,

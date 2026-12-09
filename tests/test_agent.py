@@ -427,10 +427,91 @@ class SuggestTest(unittest.TestCase):
         self.assertNotIn(by_name["<init>"], asked)
         self.assertNotIn("  # m", text)  # no reference comments
         est = r["estimate"]
-        self.assertEqual(set(est["cost_usd"]), {"sonnet", "opus"})
+        # No model given: both lines, the default first.
+        self.assertEqual(list(est["cost_usd"]), ["opus", "sonnet"])
+        self.assertEqual(r["default_model"], "opus")
         self.assertGreater(est["cost_usd"]["opus"], est["cost_usd"]["sonnet"])
         self.assertFalse(os.path.exists(names_path(self.apk)))
         self.assertIn("nothing was sent", self.s.format_result(r))
+        self.assertIn("with opus (the default)", self.s.format_result(r))
+        r = self.suggest(dry_run=True, prompts_dir=prompts, model="sonnet")
+        self.assertEqual(list(r["estimate"]["cost_usd"]), ["sonnet"])
+        self.assertNotIn("default_model", r)
+        # The fixture's classes named after Windows devices are asked about.
+        self.assertIn(self.p.classes["Lo/AUX;"].id, asked)
+
+    def test_eval_script(self):
+        # tests/eval_suggest.py, with the stand-in: it answers every class
+        # with its expected name and every member wrongly.
+        import collections
+        import contextlib
+        import io
+        from unittest import mock
+
+        sys.path.insert(0, HERE)
+        import eval_suggest as ev
+
+        expected = ev.load_expected()
+        self.assertEqual(collections.Counter(k for k, _ in expected),
+                         {"class": 36, "method": 73, "field": 69})
+        truth = {}
+        for (kind, key), name in expected.items():
+            x = (self.p.classes[key] if kind == "class"
+                 else ev._member(self.p, kind, key))
+            truth[x.id] = name
+        self.fake_result()
+        api = FakeClaude(answer=lambda i: truth.get(i, "Other").upper()
+                         if i[0] == "c" else "wrongName")
+        out = os.path.join(self.tmp, "eval.json")
+        argv = ["--model", "sonnet", "--yes", "--cache-dir", self.cache,
+                "--out", out]
+        with mock.patch.object(self.s, "make_client", return_value=api), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ev.main(argv), 0)
+        with open(out, encoding="utf-8") as f:
+            res = json.load(f)
+        s = res["summary"]
+        self.assertEqual(s["all"]["n"], 178)
+        self.assertEqual(s["class"]["asked"], 36)  # Lo/AUX; included
+        self.assertEqual(s["class"]["exact"], 36)  # case is ignored
+        self.assertEqual(s["method"]["asked"], 72)  # one is synthetic
+        self.assertEqual(s["method"]["exact"], 0)
+        self.assertEqual(res["answered_by"], {"test-sonnet-new":
+                                              res["requests"]})
+        self.assertEqual(res["requests"], len(api.calls))
+        self.assertIsNotNone(res["cost_usd"])
+        self.assertFalse(os.path.exists(names_path(self.apk)))
+
+    def test_reads_a_cached_copy_as_it_is(self):
+        # jadx loads the plugin's copy in place of the APK: suggest-names on
+        # that copy must not deobfuscate it again.
+        from unittest import mock
+
+        work = self.fake_result(removed=3)
+        copy = os.path.join(work, "app.apk")
+        shutil.copyfile(self.apk, copy)
+        with mock.patch.object(self.ws, "run_deobfuscate",
+                               side_effect=AssertionError("ran redex-all")):
+            r = self.s.suggest_names(self.ws, copy, [PROVIDER], dry_run=True,
+                                     cache_dir=os.path.join(self.tmp, "x"))
+        self.assertEqual(r["code"], copy)
+        self.assertEqual(r["counter_fields_removed"], 3)
+        self.assertTrue(r["prompts"].startswith(work))
+        # A file that only looks like one is deobfuscated as usual.
+        with open(os.path.join(work, "result.json"), "w") as f:
+            json.dump({"counter_fields_removed": 0}, f)
+        self.assertIsNone(self.s._cached_copy(copy))
+
+    def test_obfuscated_names(self):
+        ob = self.s.obfuscated
+        for name in ("a", "ab", "ˏ", "ॱॱ", "new", "int", "while"):
+            self.assertTrue(ob(name), name)
+        for name in ("Con", "aUX", "nul", "COM1", "lpt9"):
+            self.assertTrue(ob(name, cls=True), name)
+            self.assertFalse(ob(name), name)  # a field may be called con
+        for name in ("abc", "query", "Console", "COM0", "News", "Integer"):
+            self.assertFalse(ob(name, cls=True), name)
 
     def test_writes_names_with_their_source(self):
         self.fake_result()
@@ -456,6 +537,9 @@ class SuggestTest(unittest.TestCase):
             f"Name these ids: {field_id}"]))
         self.assertEqual(r["written"], 3)
         self.assertEqual({s["status"] for s in r["suggestions"]}, {"written"})
+        self.assertEqual(sorted(s["descriptor"] for s in r["suggestions"]),
+                         sorted([LISTENER, method.key, field]))
+        self.assertEqual(r["answered_by"], {"test-sonnet-new": 2})
         n = Names(names_path(self.apk))
         self.assertEqual(n.data["classes"][LISTENER]["name"],
                          "Recovered" + listener.id.upper())
@@ -524,11 +608,12 @@ class SuggestTest(unittest.TestCase):
         # An unknown price asks too; a cheap request does not.
         with self.assertRaises(ToolError):
             self.suggest([PROVIDER], model="claude-unknown-x", client=api)
-        self.suggest([PROVIDER], model="opus", client=api)
+        self.suggest([PROVIDER], model="opus", client=api, write=False)
         self.assertEqual(len(api.calls), 1)
-        with self.assertRaises(ToolError) as cm:
-            self.suggest([PROVIDER], client=api)  # no model chosen
-        self.assertIn("--model", str(cm.exception))
+        # No model chosen: the newest opus, whose answer is cached by now.
+        r = self.suggest([PROVIDER], client=api)
+        self.assertEqual((r["model"], r["cached"]), ("test-opus", 1))
+        self.assertEqual(len(api.calls), 1)
 
     def test_refusals_and_bad_names(self):
         self.fake_result()
@@ -588,14 +673,37 @@ class SuggestTest(unittest.TestCase):
         r = json.loads(out)
         self.assertEqual(r["requests"], 1)
         self.assertIn("estimate", r)
+        # Targets in a file (the jadx plugin's way), with the arguments'.
+        listing = os.path.join(self.tmp, "targets.txt")
+        field = f"{PROVIDER}->ˏ:{HELPER}"
+        with open(listing, "w", encoding="utf-8") as f:
+            f.write(f"{field}\n\n{LISTENER}\n")
+        code, out, err = run_cli(["suggest-names", self.apk, PROVIDER,
+                                  "--targets-file", listing, "--dry-run",
+                                  "--cache-dir", self.cache, "--json"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["requests"], 2)  # two families
+        code, out, err = run_cli(["suggest-names", self.apk, "--targets-file",
+                                  listing + ".missing", "--dry-run",
+                                  "--cache-dir", self.cache, "--json"])
+        self.assertEqual(code, 1)
+        self.assertIn("cannot read", json.loads(out)["error"])
         from unittest import mock
         env = {k: v for k, v in os.environ.items()
                if k != "DEOPTFUSCATOR_MODEL"}
+        dry = ["suggest-names", self.apk, PROVIDER, "--dry-run",
+               "--cache-dir", self.cache, "--json"]
         with mock.patch.dict(os.environ, env, clear=True):
-            code, out, err = run_cli(["suggest-names", self.apk, PROVIDER,
-                                      "--cache-dir", self.cache])
-        self.assertEqual(code, 1)
-        self.assertIn("--model", err)
+            code, out, err = run_cli(dry)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["default_model"], "opus")
+        with mock.patch.dict(os.environ, {**env,
+                                          "DEOPTFUSCATOR_MODEL": "sonnet"},
+                             clear=True):
+            code, out, err = run_cli(dry)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(list(json.loads(out)["estimate"]["cost_usd"]),
+                         ["sonnet"])
 
     def test_real_sdk_request(self):
         # The request the anthropic package builds from suggest-names'
