@@ -12,13 +12,22 @@ All notable changes to this project are documented here. The format follows
   one request per class family, with its declarations and bytecode,
   answered as JSON. It always reads Deoptfuscator's output: the APK is
   deobfuscated first (needs `redex-all`; cached by the APK's SHA-256 in the
-  jadx plugin's layout). The names go to the names file, marked with the
-  model, and never replace names recorded before. `--dry-run` writes the
+  jadx plugin's layout). A name looks obfuscated when it is non-ASCII,
+  one or two characters long or a Java keyword, or for a class a Windows
+  device name in any letter case (`Con`, `aUX`: the 2buntu fixture has
+  16). The names go to the names file, marked with the model, and never
+  replace names recorded before. `--dry-run` writes the
   prompts and estimates the cost without sending anything; requests
   estimated above $0.50 need a confirmation or `--yes`. Needs the
   `anthropic` package: `pip install 'deoptfuscator[llm]'`. Its accuracy
   is not measured yet.
 - CI: an `agent-tools` job runs `tests/test_agent.py` on Linux.
+- `tests/eval_suggest.py` measures `suggest-names` on 178 Universal Image
+  Loader identifiers in the 2buntu fixture
+  (`tests/fixtures/2buntu/expected-names.json`, from the research
+  branch's symbol recovery experiment): exact matches and sub-token F1,
+  tokens and cost. `suggest-names`' JSON result says which model answered
+  (`answered_by`), since another model can answer when one declines.
 
 ### Changed
 - Project page: shows the jadx plugin. The hero names it, the results

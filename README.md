@@ -332,12 +332,13 @@ deoptfuscator suggest-names app.apk m252 --model opus  # one method; a class sta
   only prints them.
 - The families' code is sent to the Claude API. Requests estimated above
   $0.50 are sent only after you confirm, or with `--yes`. For the 2buntu
-  fixture, `--dry-run` estimates 59 requests and about 244K input tokens:
-  about $0.90 with `--model sonnet` or $1.80 with `--model opus`, at list
+  fixture, `--dry-run` estimates 61 requests and about 246K input tokens:
+  about $0.92 with `--model sonnet` or $1.84 with `--model opus`, at list
   prices.
 - TODO: this command's accuracy and actual cost are not measured yet.
   The research numbers above come from a prototype whose prompts differ
-  in detail.
+  in detail. `tests/eval_suggest.py` measures both on the same 178
+  identifiers; it has not been run with a model yet.
 
 ## How it works
 

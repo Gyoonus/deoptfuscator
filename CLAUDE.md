@@ -131,6 +131,11 @@ python3 tests/test_golden.py
   over stdio. It tests `suggest-names` with a stand-in for the Claude API,
   and the request the `anthropic` package builds over a mock transport
   (`pip install -e '.[llm]'`; skipped without it): nothing is sent.
+- `suggest-names` accuracy: `python3 tests/eval_suggest.py --model MODEL`
+  scores its suggestions against `tests/fixtures/2buntu/expected-names.json`
+  (178 library identifiers). It sends requests to the Claude API and costs
+  money: run it with `--dry-run` first, and only with the maintainer's
+  go-ahead. Never in CI.
 - Plugin: `claude plugin validate .` (the missing `version` is deliberate:
   the plugin and its skill follow the default branch's commits; the MCP
   server it starts is the `deoptfuscator` package from PyPI).

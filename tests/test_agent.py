@@ -431,6 +431,61 @@ class SuggestTest(unittest.TestCase):
         self.assertGreater(est["cost_usd"]["opus"], est["cost_usd"]["sonnet"])
         self.assertFalse(os.path.exists(names_path(self.apk)))
         self.assertIn("nothing was sent", self.s.format_result(r))
+        # The fixture's classes named after Windows devices are asked about.
+        self.assertIn(self.p.classes["Lo/AUX;"].id, asked)
+
+    def test_eval_script(self):
+        # tests/eval_suggest.py, with the stand-in: it answers every class
+        # with its expected name and every member wrongly.
+        import collections
+        import contextlib
+        import io
+        from unittest import mock
+
+        sys.path.insert(0, HERE)
+        import eval_suggest as ev
+
+        expected = ev.load_expected()
+        self.assertEqual(collections.Counter(k for k, _ in expected),
+                         {"class": 36, "method": 73, "field": 69})
+        truth = {}
+        for (kind, key), name in expected.items():
+            x = (self.p.classes[key] if kind == "class"
+                 else ev._member(self.p, kind, key))
+            truth[x.id] = name
+        self.fake_result()
+        api = FakeClaude(answer=lambda i: truth.get(i, "Other").upper()
+                         if i[0] == "c" else "wrongName")
+        out = os.path.join(self.tmp, "eval.json")
+        argv = ["--model", "sonnet", "--yes", "--cache-dir", self.cache,
+                "--out", out]
+        with mock.patch.object(self.s, "make_client", return_value=api), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ev.main(argv), 0)
+        with open(out, encoding="utf-8") as f:
+            res = json.load(f)
+        s = res["summary"]
+        self.assertEqual(s["all"]["n"], 178)
+        self.assertEqual(s["class"]["asked"], 36)  # Lo/AUX; included
+        self.assertEqual(s["class"]["exact"], 36)  # case is ignored
+        self.assertEqual(s["method"]["asked"], 72)  # one is synthetic
+        self.assertEqual(s["method"]["exact"], 0)
+        self.assertEqual(res["answered_by"], {"test-sonnet-new":
+                                              res["requests"]})
+        self.assertEqual(res["requests"], len(api.calls))
+        self.assertIsNotNone(res["cost_usd"])
+        self.assertFalse(os.path.exists(names_path(self.apk)))
+
+    def test_obfuscated_names(self):
+        ob = self.s.obfuscated
+        for name in ("a", "ab", "ˏ", "ॱॱ", "new", "int", "while"):
+            self.assertTrue(ob(name), name)
+        for name in ("Con", "aUX", "nul", "COM1", "lpt9"):
+            self.assertTrue(ob(name, cls=True), name)
+            self.assertFalse(ob(name), name)  # a field may be called con
+        for name in ("abc", "query", "Console", "COM0", "News", "Integer"):
+            self.assertFalse(ob(name, cls=True), name)
 
     def test_writes_names_with_their_source(self):
         self.fake_result()

@@ -89,6 +89,18 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 RESULT_KEYS = ("counter_fields_removed", "opaque_predicates_resolved",
                "candidates_kept")
 ACC_SYNTHETIC, ACC_ABSTRACT, ACC_NATIVE = 0x1000, 0x0400, 0x0100
+# Keywords and literals: obfuscators use them because Java source cannot.
+JAVA_RESERVED = frozenset((
+    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char",
+    "class", "const", "continue", "default", "do", "double", "else", "enum",
+    "extends", "false", "final", "finally", "float", "for", "goto", "if",
+    "implements", "import", "instanceof", "int", "interface", "long",
+    "native", "new", "null", "package", "private", "protected", "public",
+    "return", "short", "static", "strictfp", "super", "switch",
+    "synchronized", "this", "throw", "throws", "transient", "true", "try",
+    "void", "volatile", "while"))
+WINDOWS_DEVICE = re.compile(r"con|prn|aux|nul|com[1-9]|lpt[1-9]",
+                            re.IGNORECASE)
 
 NO_CREDENTIALS = (
     "no Claude API credentials: set ANTHROPIC_API_KEY, or sign in with "
@@ -183,10 +195,13 @@ def outer(desc):
     return desc.split("$", 1)[0].rstrip(";") + ";"
 
 
-def obfuscated(name):
-    """Whether a name looks like an obfuscator's: non-ASCII, or one or two
-    characters long (ProGuard's a, b, ..., aa, ab, ...)."""
-    return len(name) <= 2 or not name.isascii()
+def obfuscated(name, cls=False):
+    """Whether a name looks like an obfuscator's: non-ASCII, one or two
+    characters long (ProGuard's a, b, ..., aa, ab, ...), a word Java source
+    cannot declare, or for a class (`cls`) a Windows device name in any
+    letter case (Con, aUX: their class files cannot be extracted there)."""
+    return (len(name) <= 2 or not name.isascii() or name in JAVA_RESERVED
+            or (cls and WINDOWS_DEVICE.fullmatch(name) is not None))
 
 
 def families(program):
@@ -222,8 +237,10 @@ def unnameable(p, n, x):
 def wanted(p, n, x, all_names=False):
     """Whether to ask for a name for `x` without being told to: it can be
     named, and its name looks obfuscated (any name with `all_names`)."""
-    name = simple_name(x.name) if isinstance(x, Klass) else x.name
-    return unnameable(p, n, x) is None and (all_names or obfuscated(name))
+    cls = isinstance(x, Klass)
+    name = simple_name(x.name) if cls else x.name
+    return unnameable(p, n, x) is None and (all_names
+                                            or obfuscated(name, cls))
 
 
 def _members(k):
@@ -561,17 +578,21 @@ def suggest_names(ws, apk, targets=(), model=None, effort="medium",
         _send(client, model_id, effort, requests, records, todo, workers,
               log)
 
-    usage = {}
+    usage, answered_by = {}, {}
     for q, rec in zip(requests, records):
         rec = rec or {}
         for k, v in rec.get("usage", {}).items():
             usage[k] = usage.get(k, 0) + v
+        if "names" in rec:  # another model, when a fallback answered
+            who = rec.get("model") or model_id
+            answered_by[who] = answered_by.get(who, 0) + 1
         if "names" not in rec:
             result["problems"].append({
                 "family": q.family,
                 **({"refusal": rec["refusal"]} if rec.get("refusal") else
                    {"error": rec.get("error", "no answer")})})
     result["usage"] = usage
+    result["answered_by"] = answered_by
     result["written"] = _apply(p, src, requests, records, labels, write,
                                result["suggestions"])
     return result
