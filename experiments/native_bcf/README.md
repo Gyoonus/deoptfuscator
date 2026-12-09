@@ -922,10 +922,11 @@ file counts as solved (✅) when 2 are left and no indirect jump. Cells:
 conditional branches before → after (`+ 1 ind.`: an indirect jump). A
 count can grow: where a jump is threaded past a select of the next state,
 the select becomes a conditional branch and a jump (two such in each
-`pluto-all` build at `-O0`, so 28 → 30). Measured with `variants.py -j 2`
-while the full test and, for the last file, the mutation tests shared
-the machine's four cores: every file takes less than 144 s, most a few
-seconds, but `pluto-all.O0.aarch64.so`, 1173 s (before solver queries had
+`pluto-all` build at `-O0`, so 28 → 30). Measured with `variants.py -j 1`
+(Pluto's variants with `-j 2`), while the run with private tables
+(below), runs on cJSON and mutation tests shared the machine's four
+cores: every file takes less than 174 s, most a few seconds, but
+`pluto-all.O0.aarch64.so`, 1116 s (before solver queries had
 a time limit it ran for more than an hour, when it was stopped, one query
 on Pluto's mixed boolean-arithmetic alone for more than six minutes;
 CHANGELOG).
@@ -974,8 +975,8 @@ What is left:
   `-all` builds of both): the function jumps through a table of
   addresses in writable data (Arkari's are stored minus a key). The tool
   takes writable memory as unknown, so the jump's targets are not listed
-  and nothing near it is proven (TODO: show that nothing writes the
-  table, and patch an indirect jump into a direct one).
+  and nothing near it is proven, but with `--assume-private-tables`
+  (below).
 - Hikari's bogus control flow at `-O0` (16 → 6 on ARM64, 16 → 4 on
   x86-64): its predicates read private globals in writable data, which
   are unknown for the same reason (at `-O2` the compiler sees that
@@ -995,6 +996,68 @@ What is left:
   (read by hand).
 - Pluto's bogus control flow at `-O2` on x86-64 (17 → 3), and the `-all`
   builds of O-LLVM (but `-O2` on ARM64) and Pluto: not read yet (TODO).
+
+### With `--assume-private-tables`
+
+The same run with the assumption on private tables (`variants.py
+--assume-private-tables`, which writes to `results-tables/`), on the
+five variants whose function jumps through a table: Hikari's indirect
+branches with and without encrypted targets, Arkari's, and the `-all`
+builds of both (20 files; the others have no such table). Measured with
+`variants.py -j 2` (`hikari-all.O0.aarch64.so` alone, run again after a
+restart), while the run without it, runs on cJSON and mutation tests
+shared the four cores: every file takes less than 81 s, but
+`hikari-all.O0.aarch64.so`, 374 s.
+
+| Variant | ARM64 -O0 | ARM64 -O2 | x86-64 -O0 | x86-64 -O2 |
+|---|---|---|---|---|
+| arkari-indbr | ✅ 0 + 1 ind. → 2 | ❌ 0 + 1 ind. → 3 | ✅ 0 + 1 ind. → 2 | ❌ 0 + 1 ind. → 3 |
+| hikari-indibran | ✅ 0 + 1 ind. → 2 | ❌ 0 + 1 ind. → 3 | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 3 |
+| hikari-indibran-enc | ✅ 0 + 1 ind. → 2 | ❌ 0 + 1 ind. → 3 | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 3 |
+| arkari-all | ❌ 0 + 1 ind. → 11 | ❌ 0 + 1 ind. → 11 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
+| hikari-all | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
+
+Without the assumption every one of these keeps its indirect jump (the
+table above). With it, no indirect jump is left in 10 of the 12 builds of
+the first three variants, and 4 are solved:
+
+- At `-O2` (6 builds) 3 conditional branches are left and no indirect
+  jump. In the three ARM64 builds (read by hand) they are the source's
+  tests: the compiler rotated the loop, so the test of `n != 1` is there
+  twice (at the entry and after the even step; after `3n + 1` the jump
+  back is direct), and the parity test is a `tbz` or `tbnz`, where the
+  plain build has a `csinc`. The table's address is still computed
+  (`adrp`, `add`), its result unused. The three x86-64 builds were not
+  read (TODO).
+- Hikari's at `-O0` on x86-64 (both): the table is dropped, as "its
+  address is stored at 0x16cb", which is `mov [rbp-0x8], rcx` in the
+  function's first block. With the table assumed, each build of the CFG
+  lists the targets of the next jumps, where angr's graph has no block
+  (the bytes after an indirect jump), so it is built again with them.
+  In the fourth build, the last (`BUILDS` in `bcf.py`), two jumps get a
+  target where no block starts yet (0x1725; 0x1744 with encrypted
+  targets), so they are given up, and with them the function's three others (the code the
+  first two may jump to is unprovable). The function's start may then be
+  jumped to, its frame is not known there, and the store is to an
+  address not known. The ARM64 builds, where angr's first graph has
+  these blocks, are listed in one build. With `BUILDS` at 8 (a trial),
+  every jump of both is listed, and the table is dropped all the same,
+  as "returned at 0x1784" (0x1743 with encrypted targets): rdx holds
+  0x3a10, in the same run of slots, from the first block's `lea`, and
+  a caller may read rdx after a return (the second half of a 16-byte
+  result), as the function's prototype is not known. So these two need
+  the CFG built more times and the prototype (TODO).
+- The `-all` builds: only in Arkari's on ARM64 is the function's jump
+  listed; 11 conditional branches are left, with another indirect jump
+  at `-O2` (0x109bc), not read yet (TODO). In the other six nothing
+  changes. Each of the eight drops a run of slots that a relocation
+  points into, and the six drop another: Hikari's at `-O0` as its
+  address is stored (at 0x1447c on ARM64, 0x53aa on x86-64; TODO), the
+  other four as it is live at an indirect jump whose targets are not
+  listed. In Arkari's at `-O0` on x86-64 that jump (0x19fc) reads the
+  same table as the function's first jump (0x1833): the table is dropped
+  as the second is not listed, and then the first is not listed either
+  (TODO: why the second is not).
 
 ## Mutation tests
 
@@ -1091,6 +1154,46 @@ on all eight:
   were not run again with the passes (TODO). `mutate.py` leaves out the
   branches of `LATER_BRANCHES` (`tests/test_native.py`), which a later
   pass proves in every run.
+- The entries of private tables and the code addresses that relocations
+  write (`--assume-private-tables`), on the `libtables.so`,
+  `libtables_pads.so` and `libjumps.so` of both instruction sets:
+  `tab-entries` gets `keep_table_entry_call` patched,
+  `tab-target-reloc` `keep_table_entry_reloc`, `tab-target-xref`
+  `keep_table_entry_adr`, `tab-target-made`
+  `keep_table_entry_unanalysed`, `tab-target-jump`
+  `keep_table_entry_branch`, `tab-target-pads` `keep_table_entry_pad`,
+  and `jump-reloc-roots` `keep_table_entry_branch`, `_call`, `_reloc`
+  and `_unanalysed` (`libtables.so`) and `keep_jump_reloc_target`
+  (`libjumps.so`), on both. `tab-scan-arm` gets `keep_table_hidden`
+  patched and threaded on ARM64 and `tab-scan-x86` on x86-64; neither
+  has an effect on the other. `tab-quiet-ignored` is a rule of
+  precision: without it the `opaque_*` patches of `libtables.so` go from
+  7 to 6 on ARM64 and to 5 on x86-64, and no `keep_*` is patched.
+- The cases of listed jumps, and the targets kept when only roots go
+  away, on the `libjumps.so`, `libindirect.so` and `libtables.so` of
+  both instruction sets: `jump-cases-stale-roots` and
+  `jump-roots-clear-cache` have no effect on any of them. Both rules are
+  of precision, and no case file shows them yet (TODO): without the
+  first, Arkari's indirect branches at `-O2` on x86-64 keep their jump
+  (measured on that build); computing every target again, in place of
+  the second, lost 115 of the 1,155 patches of cJSON's x86-64 build in a
+  trial.
+
+The full chain (`mutate.py`: 194 mutations then, without the two
+above; 22 case files on each instruction set, `libpaths.so`,
+`libdeflat.so`, `libedges.so`, `libindirect.so`, `libbase.so`,
+`libtimeout.so`, `libassume.so` and the 11 `libtables*.so` with the four
+above) was started again with the current code but its last change (the
+cases of listed jumps and the targets kept) and stopped for lack of
+time: the unmutated control
+patched no `keep_*` function in any of the 44 files; the 17 mutations
+that finished on both instruction sets (the `plt-*`, `fold-*` and
+`callee-*` ones, `no-call-reads`, `no-ret-reads`, `any-load`,
+`kill-at-call`, `store-allowed`, `flags-ignored`) each got a `keep_*`
+case patched on both, but `fold-abs-pic` and `fold-abs-imm` on ARM64 (no
+effect on any of the 22 files, as before), and `fold-abs-disp`, which
+finished on x86-64 only, did there. The other mutations were not run
+again with that code, nor any with the current code (TODO).
 
 ## Reproduce
 

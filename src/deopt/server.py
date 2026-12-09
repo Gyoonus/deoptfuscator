@@ -127,7 +127,16 @@ def build(workspace=None):
                 "pointer it is given after it returns, so a buffer of the "
                 "frame passed to memset, scanf or strlen does not end what "
                 "is known about the frame. Off by default; the report "
-                "lists it"))] = False) -> str:
+                "lists it"))] = False,
+            assume_private_tables: Annotated[bool, Field(description=(
+                "Also assume that a table of addresses the dynamic linker "
+                "fills (as Hikari's and Arkari's indirect branches use), "
+                "which no exported symbol names, keeps what it wrote, when "
+                "a check finds that no code of the file writes it and no "
+                "address in it leaves the code; then the jumps through it "
+                "are listed, and one with two targets becomes a branch. "
+                "Off by default; the report lists the tables kept and why "
+                "the others were not"))] = False) -> str:
         """Remove bogus control flow (opaque predicates such as O-LLVM's
         `y < 10 || x * (x - 1) % 2 == 0`) from native code, statically.
         Each conditional branch that symbolic execution proves goes one
@@ -143,7 +152,7 @@ def build(workspace=None):
         extra (angr). Takes minutes for a library of a few thousand
         branches."""
         return _call(ws.deobfuscate_so, path, output, depth,
-                     assume_libc_pointers)
+                     assume_libc_pointers, assume_private_tables)
 
     @tool(READ)
     def check_branch(

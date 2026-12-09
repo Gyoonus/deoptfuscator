@@ -1,31 +1,45 @@
 #!/usr/bin/env python3
 """Mutation tests of the rules of the dead-computation fold, of the stack
-slots, of the indirect jumps, of the returns, of the conditional selects,
-of the threading of jumps past a flattening dispatcher, of the rewrite of
-an indirect jump with one or two targets, of the exits the propagation
-leaves out (no execution takes them), of where a file loaded anywhere
-runs, and of the assumption on standard C functions.
+slots (in the propagation and on the path prover's paths), of the
+indirect jumps and of where code is entered from, of the returns, of the
+conditional selects, of the threading of jumps past a flattening
+dispatcher, of the rewrite of an indirect jump with one or two targets,
+of the exits the propagation leaves out (no execution takes them), of
+where a file loaded anywhere runs, of the assumption on standard C
+functions, and of the check of tables of addresses and of their entries
+(private.py).
 
 Each mutation removes one rule from src/deopt/native (by editing the source
 text of a module in memory) and runs deobfuscate-so on the folding cases
-(libfold.so), the stack cases (libstack.so), the jump cases (libjumps.so),
+(libfold.so), the stack cases (libstack.so), the path prover's cases
+(libpaths.so), the jump cases (libjumps.so),
 the select cases (libselect.so), the flattened cases (libdeflat.so), the
 cases of exits no execution takes (libedges.so), the indirect jumps to
-rewrite (libindirect.so), the load address cases (libbase.so) and,
-with the assumption on standard C functions (libc_pointers), its cases
-(libassume.so). A rule is covered when some keep_* branch or select gets
-patched without it, or a jump or select of a keep_* function threaded
-or rewritten beyond those tests/test_native.py checks by hand (a fold
-mutation may also be caught by a stack case, as the stack cases have
+rewrite (libindirect.so), the load address cases (libbase.so), with the
+assumption on standard C functions (libc_pointers), its cases
+(libassume.so), and with the assumption on tables of addresses
+(private_tables), the table cases (libtables.so and the ten
+libtables_NAME.so of tables_apart.S, each a file of its own as its case
+drops more tables than its own). A rule is covered when some keep_* branch
+or select gets patched without it, or a jump or select of a keep_* function
+threaded or rewritten beyond those tests/test_native.py checks by hand (a
+fold mutation may also be caught by a stack case, as the stack cases have
 branches whose sides differ by a store; libc-keep-derived patches
 keep_libc_pointer_slot the right way, as p does point to x there, and is
-caught by keep_libc_pointer_written). Three rules are of precision, not
+caught by keep_libc_pointer_written). Five rules are of precision, not
 of soundness: what they take away only makes the prover keep more, so no
 keep_* branch is patched without them, and the mutation shows as a lost
-opaque_* patch (libstack.so, both instruction sets):
-stack-slotphi-no-bound loses opaque_stack_ptr_slot_loop and
-opaque_stack_ptr_slot_plain_way, stack-slotphi-plain-way loses the second
-and stack-load-no-bound loses opaque_stack_ptr_slot_load. Some rules have
+opaque_* patch (both instruction sets): stack-slotphi-no-bound loses
+opaque_stack_ptr_slot_loop and opaque_stack_ptr_slot_plain_way,
+stack-slotphi-plain-way loses the second and stack-load-no-bound loses
+opaque_stack_ptr_slot_load (libstack.so); paths-no-frames loses
+opaque_paths_frame_slot (libpaths.so); tab-quiet-ignored loses both
+branches of opaque_table_entries (libtables.so). Two more are of
+precision but no case file shows them yet (TODO): jump-cases-stale-roots
+(Arkari's indirect branches at -O2 on x86-64, build_variants.sh, keep
+their jump without it) and jump-roots-clear-cache (computing every
+target again lost 115 patches of cJSON's x86-64 build in a trial).
+Some rules have
 no effect on one instruction set, or on any case, and their mutations are
 expected to patch nothing:
 
@@ -97,8 +111,9 @@ expected to patch nothing:
   boundaries on x86-64).
 
 Usage: mutate.py [LIB.so ...]   (default: the libfold.so, libstack.so,
-libjumps.so, libselect.so, libdeflat.so, libedges.so, libindirect.so,
-libbase.so and libassume.so fixtures)
+libpaths.so, libjumps.so, libselect.so, libdeflat.so, libedges.so,
+libindirect.so, libbase.so, libtimeout.so, libassume.so and table
+fixtures)
 """
 
 import os
@@ -109,14 +124,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CASES = os.path.join(ROOT, "tests", "fixtures", "native", "cases")
 LIBS = [os.path.join(CASES, d, f"lib{n}.so")
-        for n in ("fold", "stack", "jumps", "select", "deflat", "edges",
-                  "indirect", "base", "timeout", "assume")
+        for n in ("fold", "stack", "paths", "jumps", "select", "deflat",
+                  "edges", "indirect", "base", "timeout", "assume", "tables",
+                  "tables_pads", "tables_below", "tables_uninit",
+                  "tables_one_way", "tables_any_slot", "tables_past_caller",
+                  "tables_loose", "tables_loose_out", "tables_stale_arg",
+                  "tables_call_pointer")
         for d in ("", "x86_64")]
 # Run with the assumption on standard C functions (libc_pointers).
 ASSUME = "libassume.so"
+# Run with the assumption on tables of addresses (private_tables).
+TABLES = ("libtables.so", *(f"libtables_{c}.so" for c in (
+    "pads", "below", "uninit", "one_way", "any_slot", "past_caller", "loose",
+    "loose_out", "stale_arg", "call_pointer")))
 # Executed in this order: a module takes names from the ones before it.
 MODULES = ("libc", "arch", "common", "jumps", "stack", "liveness",
-           "propagate", "paths", "bcf", "deflat")
+           "propagate", "paths", "bcf", "deflat", "private")
 
 # name -> [(module, old source text, new)] or [("attr", class, name, added)]
 MUTATIONS = {
@@ -851,18 +874,447 @@ MUTATIONS = {
                         ("    except claripy.errors."
                          "ClaripySolverInterruptError:\n"
                          "        return False\n"))],
+    # Precision, not soundness (each shows as an opaque_* patch lost): the edges
+    # of the jumps listed after a propagation not added before any jump is given
+    # up.
+    "jump-resolve-early": [("bcf",
+                            "        if graph.resolve(paths.targets, "
+                            "final=False):\n"
+                            "            paths.cache.clear()\n"
+                            '            log("indirect jumps listed; '
+                            'propagating again")\n'
+                            "            continue\n",
+                            "")],
+    # Targets that grow with no new edge (a CFG built again has them) not looked
+    # at again: a start that only listed jumps lead to stays a root.
+    "jump-targets-grow": [("bcf",
+                           "            ts = self.targets.get(a, frozenset()) "
+                           "| found\n"
+                           "            if ts != self.targets.get(a):\n"
+                           "                # Even with no new edge (a CFG "
+                           "built again has them): a\n"
+                           "                # start that only listed jumps "
+                           "lead to is a case, not a\n"
+                           "                # root (_cases).\n"
+                           "                self.targets[a] = ts\n"
+                           "                changed = True\n",
+                           "            self.targets[a] = self.targets.get(a, "
+                           "frozenset()) | found\n")],
+    # Private tables: a run that an exported symbol covers taken as a candidate
+    # (keep_table_exported).
+    "tab-exported": [("private",
+                      "        if not exported:\n",
+                      "        if True:\n")],
+    # Private tables: a run's object only the run, not the symbols that cover it
+    # (keep_table_struct).
+    "tab-symbol-cover": [("private",
+                          "                lo, hi = min(lo, s.rebased_addr), "
+                          "max(hi, end)\n",
+                          "                pass\n")],
+    # Private tables: a relocation that points into a candidate ignored
+    # (keep_table_reloc).
+    "tab-reloc": [("private",
+                   "    for at, v in relocation_values(proj):\n",
+                   "    for at, v in ():\n")],
+    # Private tables: no address just past an object taken to reach it
+    # (keep_table_store_end).
+    "tab-one-past-end": [("private",
+                          "                         if lo <= c < hi or (c == "
+                          "hi and not (\n",
+                          "                         if lo <= c < hi or (False "
+                          "and not (\n")],
+    # Private tables: a store at a constant address into a slot ignored
+    # (keep_table_store).
+    "tab-store-exact": [("private",
+                         '                self.drop(hit, f"stored into at '
+                         '{insn:#x}")\n',
+                         "                pass\n")],
+    # Private tables: a store through an address that may be in a table ignored
+    # (keep_table_store_index, keep_table_struct and the stale cases).
+    "tab-store-tainted": [("private",
+                           '                self.drop(self.tables_of(a), '
+                           'f"may be stored into at "\n'
+                           '                                             '
+                           'f"{insn:#x}")\n',
+                           "                pass\n")],
+    # Private tables: a table's address stored outside a frame slot ignored
+    # (keep_table_stored).
+    "tab-stored-elsewhere": [("private",
+                              '                self.drop(dt, f"its address is '
+                              'stored at {insn:#x}")\n',
+                              "                pass\n")],
+    # Private tables: a frame byte not written read as no address
+    # (keep_table_uninit).
+    "tab-stale-read": [("private",
+                        "        got = [slots.get((frame, off + k), (STALE, "
+                        "None, None))\n",
+                        "        got = [slots.get((frame, off + k), (CLEAN, "
+                        "None, None))\n")],
+    # Private tables: a frame byte written on one way into a block only read as
+    # what that way wrote (keep_table_one_way).
+    "tab-stale-merge": [("private",
+                         "                    va = a[0] if a else STALE\n"
+                         "                    vb = b[0] if b else STALE\n",
+                         "                    va = a[0] if a else CLEAN\n"
+                         "                    vb = b[0] if b else CLEAN\n")],
+    # Private tables: a store under a condition taken as made.
+    "tab-store-sure": [("private",
+                        "                    if not sure:\n"
+                        "                        new = (self.join(d, old[0]), "
+                        "None, None)\n",
+                        "")],
+    # Private tables: the slots below the stack pointer kept past a call
+    # (keep_table_below).
+    "tab-below-call": [("private",
+                        "                sl = {k: v for k, v in sl.items()\n"
+                        '                      if sp[0] == "sp" and not (k[0] '
+                        '== sp[1]\n'
+                        "                                                and "
+                        "k[1] < sp[2])}\n",
+                        "")],
+    # Private tables: a load from a frame at an offset not known read as no
+    # address (keep_table_any_slot).
+    "tab-load-any-slot": [("private",
+                           '                v = self.all_slots(s.globals["slots"])\n',
+                           "                v = CLEAN\n")],
+    # Private tables: a function's stack arguments read as no address
+    # (keep_table_stack_arg).
+    "tab-outgoing": [("private",
+                      "                t |= self.outgoing.get((c, j), NONE)\n",
+                      "                pass\n")],
+    # Private tables: a stack argument past the caller's frame read as its slots
+    # only (keep_table_past_caller).
+    "tab-past-caller": [("private",
+                         "                if k + n > depth:  # past the "
+                         "caller's frame\n",
+                         "                if False:\n")],
+    # Private tables: a stack argument the caller did not write read as no
+    # address (keep_table_stale_arg).
+    "tab-stale-arg": [("private",
+                       "                if any(j not in written for j in "
+                       "range(k, min(k + n, depth))):\n",
+                       "                if False:\n")],
+    # Private tables: a callee of a call with the stack pointer not known taken
+    # to read only what callers with a known one pass (keep_table_loose).
+    "tab-loose-callee": [("private",
+                          "            if c in self.loose_callees:\n",
+                          "            if False:\n")],
+    # Private tables: the slots of a frame at a call whose stack pointer is not
+    # known left out of its stack arguments (keep_table_loose_out).
+    "tab-loose-slots": [("private",
+                         "        return frozenset(self.at_calls).union(*[\n"
+                         "            self.tables_of(v) for v, _, _ in "
+                         "slots.values()])\n",
+                         "        return frozenset(self.at_calls)\n")],
+    # Private tables: the callers of a function that jumps to a callee not taken
+    # as the callee's.
+    "tab-tail-callers": [("private",
+                          "            for g in self.tails.get(todo.pop(), "
+                          "()):\n",
+                          "            for g in ():\n")],
+    # Private tables: registers a call may read ignored (keep_table_call).
+    "tab-call-reads": [("private",
+                        '                    args, what = self.reads, "a '
+                        'call"\n',
+                        '                    args, what = set(), "a call"\n')],
+    # Private tables: registers a system call reads ignored (keep_table_syscall).
+    "tab-syscall-reads": [("private",
+                           '                    args, what = '
+                           'self.syscall_args, "a system call"\n',
+                           '                    args, what = set(), "a system '
+                           'call"\n')],
+    # Private tables: registers x86-64's int 0x80 reads ignored
+    # (keep_table_int80).
+    "tab-int80-reads": [("private",
+                         '                    args, what = set(r) - '
+                         '{self.sp}, "a system call"\n',
+                         '                    args, what = set(), "a system '
+                         'call"\n')],
+    # Private tables: a frame's address passed to a call not taken to get out
+    # (keep_table_frame).
+    "tab-call-escape": [("private",
+                         "                for a in args:\n"
+                         "                    if self.stack_of(r.get(a, "
+                         "CLEAN)):\n"
+                         "                        self.escape_frame(r[a])\n",
+                         "")],
+    # Private tables: a table's address in the stack pointer at a call ignored
+    # (keep_table_sp).
+    "tab-sp-at-call": [("private",
+                        "                self.drop(self.tables_of(r[self.sp]),\n",
+                        "                self.drop(NONE,\n")],
+    # Private tables: what a call passes on the stack to a callee not analysed
+    # ignored (keep_table_stack_out).
+    "tab-stack-out": [("private",
+                       '            self.drop(area, f"passed on the stack to '
+                       'a call at {last:#x} "\n',
+                       '            self.drop(NONE, f"passed on the stack to '
+                       'a call at {last:#x} "\n')],
+    # Private tables: registers at a call whose target is not known ignored
+    # (keep_table_call_pointer).
+    "tab-call-pointer": [("private",
+                          "                    self.drop(self.tainted(r, "
+                          "{}),\n"
+                          '                              f"live at a call at '
+                          '{last:#x} whose target is "\n'
+                          '                              "not known")\n',
+                          "")],
+    # Private tables: landing pads ignored (keep_table_saved,
+    # keep_table_pad_frame).
+    "tab-landing-pads": [("private",
+                          '        with open(proj.loader.main_object.binary, '
+                          '"rb") as f:\n',
+                          "        return False\n"
+                          '        with open(proj.loader.main_object.binary, '
+                          '"rb") as f:\n')],
+    # Private tables: callee-saved registers live at a call that may throw
+    # ignored (keep_table_saved).
+    "tab-pad-registers": [("private",
+                           "                    self.drop(self.tainted(\n"
+                           "                        after, {}, "
+                           "set(self.arch.callee_saved) - {self.sp}),\n"
+                           "                        why)\n",
+                           "")],
+    # Private tables: the frame at a call that may throw ignored
+    # (keep_table_pad_frame).
+    "tab-pad-frame": [("private",
+                       "                    self.drop(self.area(r, sl), why)\n",
+                       "")],
+    # Private tables: a call to code not analysed followed as if analysed
+    # (keep_table_call_undecoded).
+    "tab-call-not-analysed": [("private",
+                               '                        self.leave(r, sl, '
+                               'f"live at a call at {last:#x} to "\n',
+                               '                        (lambda *a: None)(r, '
+                               'sl, f"live at a call at {last:#x} to "\n')],
+    # Private tables: a call whose callee returns elsewhere taken to return after
+    # it (keep_table_moved).
+    "tab-moved": [("private",
+                   "                if last in moved_calls:\n",
+                   "                if False:\n")],
+    # Private tables: a call whose return is not analysed ignored.
+    "tab-return-not-analysed": [("private",
+                                 '                    self.leave(after, sl, '
+                                 'f"live at a call at {last:#x} "\n',
+                                 '                    (lambda *a: '
+                                 'None)(after, sl, f"live at a call at '
+                                 '{last:#x} "\n')],
+    # Private tables: registers a caller may read after a return ignored
+    # (keep_table_returned).
+    "tab-results": [("private",
+                     "                self.drop(self.tainted(r, sl, "
+                     "set(self.results)),\n",
+                     "                self.drop(NONE,\n")],
+    # Private tables: traps ignored (keep_table_trap, keep_table_undecoded and
+    # the inherited cases).
+    "tab-trap": [("private",
+                  '                self.leave(r, sl, f"live at a trap at '
+                  '{last:#x} ({kind})")\n',
+                  '                (lambda *a: None)(r, sl, f"live at a trap '
+                  'at {last:#x} ({kind})")\n')],
+    # Private tables: a jump whose targets are not listed ignored
+    # (keep_table_jumped).
+    "tab-unlisted": [("private",
+                      '                self.leave(r, sl, f"live at a jump at '
+                      '{last:#x} whose "\n',
+                      '                (lambda *a: None)(r, sl, f"live at a '
+                      'jump at {last:#x} whose "\n')],
+    # Private tables: registers a tail call may read ignored
+    # (keep_table_tail_call).
+    "tab-tail-call": [("private",
+                       "                    self.drop(self.tainted(r, sl, "
+                       "set(self.reads)),\n"
+                       '                              f"passed to a tail call '
+                       'at {last:#x}")\n',
+                       "")],
+    # Private tables: a jump to code not analysed ignored
+    # (keep_table_to_undecoded).
+    "tab-jump-not-analysed": [("private",
+                               '                    self.leave(r, sl, f"live '
+                               'at a jump at {last:#x} to code "\n',
+                               '                    (lambda *a: None)(r, sl, '
+                               'f"live at a jump at {last:#x} to code "\n')],
+    # Private tables: a frame left at a way out not taken to get out
+    # (keep_table_trap_frame).
+    "tab-leave-escape": [("private",
+                          "            if self.stack_of(v):\n"
+                          "                self.escape_frame(v)\n",
+                          "            pass\n")],
+    # Private tables: what a frame whose addresses get out held kept
+    # (keep_table_frame, keep_table_trap_frame).
+    "tab-frame-escape": [("private",
+                          "        for f in self.escaped:\n",
+                          "        for f in ():\n")],
+    # Private tables: tables callers leave in a function's registers not there at
+    # its start (keep_table_trap_callee, keep_table_trap_tail,
+    # keep_table_trap_later).
+    "tab-inherited": [("private",
+                       '                    regs[INHERITED] = ("t", '
+                       'self.inherited.get(n.addr, NONE),\n'
+                       "                                       False)\n",
+                       "")],
+    # Private tables: what a call leaves in the callee's registers ignored
+    # (keep_table_trap_callee, keep_table_trap_later).
+    "tab-inherit-call": [("private",
+                          "                    self.inherit(s.regs.pc.concrete_value, r)\n",
+                          "                    pass\n")],
+    # Private tables: what a tail call leaves in the callee's registers ignored
+    # (keep_table_trap_tail).
+    "tab-inherit-tail": [("private",
+                          "                        self.inherit(d, r)\n",
+                          "")],
+    # Private tables: what callers left in a function's registers dropped at a
+    # call it makes (keep_table_trap_later).
+    "tab-inherited-call": [("private",
+                            "                             or k == INHERITED "
+                            "else CLEAN)\n",
+                            "                             else CLEAN)\n")],
+    # Private tables: a block angr cannot run ignored.
+    "tab-not-run": [("private",
+                     "                    self.drop(self.tainted(regs, "
+                     "slots),\n"
+                     '                              f"in a block angr cannot '
+                     'run, {addr:#x}")\n',
+                     "")],
+    # Private tables: a function's frame pointer at its start taken as no frame's
+    # address.
+    "tab-root-fp": [("private",
+                     '                    regs[self.fp] = ("t", NONE, True)  '
+                     '# the caller\'s\n',
+                     "")],
+    # Private tables: callee-saved registers at code entered in a way the graph
+    # does not show taken as no frame's address.
+    "tab-root-saved": [("private",
+                        '                    regs = {r.name: (("t", NONE, '
+                        'True)\n',
+                        "                    regs = {r.name: (CLEAN\n")],
+    # Private tables: ARM64: adrp and adr in code not analysed ignored
+    # (keep_table_hidden).
+    "tab-scan-arm": [("private",
+                      "                for i in hit:\n",
+                      "                for i in ():\n")],
+    # Private tables: x86-64: offsets from an instruction's end in code not
+    # analysed ignored (keep_table_hidden).
+    "tab-scan-x86": [("private",
+                      "                        if t.lo <= t_addr <= t.hi:\n",
+                      "                        if False:\n")],
+    # Private tables: a load from a table returns no entries, so none
+    # leaves the code (keep_table_entry_call).
+    "tab-entries": [("private",
+                     "                v = (\"t\", self.tables_of(v) | "
+                     "{-1 - i for i in read},\n",
+                     "                v = (\"t\", self.tables_of(v),\n")],
+    # Private tables: targets of a quiet table that code outside may enter
+    # taken as entered by its jumps only, where another relocation points
+    # to them (keep_table_entry_reloc), angr saw code refer to them
+    # (keep_table_entry_adr), code not analysed may make their address
+    # (keep_table_entry_unanalysed) or jump to them
+    # (keep_table_entry_branch), or the unwinder may resume at a landing
+    # pad (keep_table_entry_pad in libtables_pads.so).
+    "tab-target-reloc": [("private",
+                          "        if v in quiet and at not in slots:\n",
+                          "        if False:\n")],
+    "tab-target-xref": [("private",
+                         "            if x.ins_addr is not None and "
+                         "x.ins_addr not in loads:\n",
+                         "            if False:\n")],
+    "tab-target-made": [("private",
+                         "    def hit(t, a):\n"
+                         "        if t in targets and t not in out:\n",
+                         "    def hit(t, a):\n"
+                         "        if False:\n")],
+    "tab-target-jump": [("private",
+                         "    def go(t, a):\n"
+                         "        if t in targets and t not in out:\n",
+                         "    def go(t, a):\n"
+                         "        if False:\n")],
+    "tab-target-pads": [("private",
+                         "    if quiet and landing_pads(proj):\n",
+                         "    if False:\n")],
+    # Every relocation that writes a code address not a reference
+    # (Graph.referenced): angr misses some, into the middle of a function
+    # (keep_jump_reloc_target).
+    # Precision: the cases of jumps listed on a CFG built again with
+    # their edges stay roots (so the propagation knows nothing there),
+    # and, once they are no longer roots, the targets listed before are
+    # computed again from paths that may stop earlier (cJSON's x86-64
+    # build then lists the targets of several tables for one jump).
+    "jump-cases-stale-roots": [("bcf",
+                                "        if changed or listed:\n"
+                                "            self._set_roots()\n",
+                                "        if changed:\n"
+                                "            self._set_roots()\n")],
+    "jump-roots-clear-cache": [("bcf",
+                                "            paths.forget_unproven()\n"
+                                "            log(\"cases of listed jumps found; "
+                                "propagating again\")\n",
+                                "            paths.cache.clear()\n"
+                                "            log(\"cases of listed jumps found; "
+                                "propagating again\")\n")],
+    "jump-reloc-roots": [("bcf",
+                          "                           | set(cfg.kb.xrefs."
+                          "xrefs_by_dst) | relocated)\n",
+                          "                           | set(cfg.kb.xrefs."
+                          "xrefs_by_dst))\n")],
+    # Paths read the frame's slots (paths.py): stores on the path ignored,
+    # slots below the stack pointer kept, slots kept past a call, the
+    # frame not escaped at a call that is passed an address in it.
+    "paths-frame-store": [("paths",
+                           ("            st = blank_state(self.proj, "
+                            "path[0].addr, values, load,\n"
+                            "                             frames.store, "
+                            "frames.below_sp)\n"),
+                           ("            st = blank_state(self.proj, "
+                            "path[0].addr, values, load,\n"
+                            "                             None, "
+                            "frames.below_sp)\n"))],
+    "paths-frame-below-sp": [("paths",
+                              ("                             frames.store, "
+                               "frames.below_sp)\n"),
+                              ("                             "
+                               "frames.store)\n"))],
+    "paths-call-slots": [("paths",
+                          "            s.globals[\"slots\"] = {}\n", "")],
+    "paths-call-escape": [("paths",
+                           ("            s.globals[\"escaped\"] = (\n"
+                            "                s.globals[\"escaped\"]\n"
+                            "                or self.frames.call_escapes("
+                            "values, s.globals[\"slots\"]))\n"), "")],
+    # Precision: paths without the frame (opaque_paths_frame_slot lost).
+    "paths-no-frames": [("paths",
+                         ("        self.frames = copy.copy(prop.frames)\n"
+                          "        self.frames.moved, self.frames.readers = "
+                          "set(), {}\n"
+                          "        self.frames.reading, self.frames.stale = "
+                          "None, set()\n"),
+                         "        self.frames = None\n")],
+    # Precision, not soundness: the targets of quiet tables still taken as
+    # entered from anywhere (opaque_table_entries is not patched).
+    "tab-quiet-ignored": [("bcf",
+                           "        self.referenced -= set(quiet)\n",
+                           "")],
 }
 
 
 # keep_* functions with a branch that a pass after the first proves.
 LATER = {"keep_stack_two_ways", "keep_stack_one_way_address"}
+# keep_* functions with selects that are constant (their branch is kept):
+# not counted.
+CONSTANT_SELECTS = {"keep_paths_guard_on_one_way"}
 # Jumps of keep_* functions threaded or rewritten, checked by hand
 # (tests/test_native.py, THREADS).
 _THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1,
             "keep_stack_sp_late_way": 2, "keep_stack_one_way_address": 1,
             "keep_jump_table_chain": 1}
-THREADS = {"AArch64": _THREADS,
-           "x86-64": {**_THREADS, "keep_jump_table_deep": 1}}
+# Jumps through kept tables of two entries, rewritten into a branch and a
+# jump, and on ARM64 the cset that picks the entry (tests/test_native.py,
+# ENTRY_THREADS).
+_ENTRIES = ("keep_table_entry_adr", "keep_table_entry_branch",
+            "keep_table_entry_call", "keep_table_entry_reloc",
+            "keep_table_entry_unanalysed", "keep_table_entry_pad")
+THREADS = {"AArch64": {**_THREADS, **{f: 2 for f in _ENTRIES}},
+           "x86-64": {**_THREADS, "keep_jump_table_deep": 1,
+                      **{f: 1 for f in _ENTRIES}}}
 
 
 def run_one(name, lib, out):
@@ -876,6 +1328,7 @@ def run_one(name, lib, out):
         libc,
         liveness,
         paths,
+        private,
         propagate,
         stack,
     )
@@ -883,7 +1336,7 @@ def run_one(name, lib, out):
     modules = {"libc": libc, "arch": arch, "common": common, "jumps": jumps,
                "liveness": liveness,
                "stack": stack, "propagate": propagate, "paths": paths,
-               "bcf": bcf, "deflat": deflat}
+               "bcf": bcf, "deflat": deflat, "private": private}
     srcs = {}
     for m in MUTATIONS[name]:
         if m[0] == "attr":
@@ -910,14 +1363,17 @@ def run_one(name, lib, out):
             cls = getattr(arch, m[1])
             setattr(cls, m[2], getattr(cls, m[2]) | m[3])
     r = bcf.deobfuscate_so(lib, out,
-                           libc_pointers=os.path.basename(lib) == ASSUME)
+                           libc_pointers=os.path.basename(lib) == ASSUME,
+                           private_tables=os.path.basename(lib) in TABLES)
     # A branch of a keep_* function patched (but those a later pass
     # proves past a jump of the first, checked by hand in
     # tests/test_native.py, LATER_BRANCHES).
     keep = sorted({p["function"] for p in r["patched"]
                    if (p["function"] or "").startswith("keep_")
                    and not (p["function"] in LATER and p["pass"] > 1
-                            and p["kind"] == "branch")})
+                            and p["kind"] == "branch")
+                   and not (p["function"] in CONSTANT_SELECTS
+                            and p["kind"] == "select")})
     # Jumps of a keep_* function threaded or rewritten beyond those checked
     # by hand in tests/test_native.py (THREADS).
     threads = {}

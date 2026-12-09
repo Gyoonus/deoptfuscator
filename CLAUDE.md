@@ -27,8 +27,8 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
-| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps, of the selects and of the threading (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), tables of addresses the file only reads (`private.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
+| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps, of the selects, of the threading and of the check of tables (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
@@ -166,11 +166,18 @@ and kept candidates must have a reason.
   indirect jump outside the PLT (`jumps.py`, `PathProver.targets`), again
   on the graph that has all the edges found so far, until nothing is
   added, and the graph is built again when a target is not the start of a
-  block. Code that a jump whose targets cannot be listed may reach is
+  block. Once a jump is listed, code that only its targets lead to is a
+  case, not a root (`Graph._cases`); taking roots away adds no way in, so
+  the targets listed before are kept (computing them again from paths
+  that stop earlier lost patches on cJSON's x86-64 build).
+  Code that a jump whose targets cannot be listed may reach is
   found by address (`Graph.anywhere` in `bcf.py`), between the entries
   that are surely functions (function symbols, `.eh_frame`, targets of
   direct calls), not by angr's function, and no branch or select in it is
-  proven. A call is not taken to return after it when the function it
+  proven. Code outside the file may enter at a function entry and at
+  every address that data or code refers to: angr's references, and
+  every code address a relocation writes (angr misses some, into the
+  middle of a function; `Graph.referenced`). A call is not taken to return after it when the function it
   calls stores into its return address (x86-64) or returns to an address
   other than the x30 it started with (ARM64), or jumps to one that does,
   through the PLT or a tail call (`Graph.move_returns`): the callers' code
@@ -207,7 +214,10 @@ and kept candidates must have a reason.
   `cases/fold_x86_64.S` that fails when the rule is removed, and a mutation
   in `experiments/native_bcf/mutate.py` that shows it. The same holds for
   each rule of `stack.py`, with its cases in `cases/stack.S` and
-  `cases/stack_x86_64.S`, for each rule of the indirect jumps
+  `cases/stack_x86_64.S` (the path prover starts each path from the
+  propagation's slots at its first block and keeps the frame with the
+  same rules, `PathProver.seed`: cases in `cases/paths.S` and
+  `cases/paths_x86_64.S`), for each rule of the indirect jumps
   (`cases/jumps.S`, `cases/jumps_x86_64.S`) and for the selects
   (`cases/select.S`, `cases/select_x86_64.S`). A select is patched only
   into the instruction it always is, between registers; the test checks
@@ -266,3 +276,26 @@ and kept candidates must have a reason.
   only through the pointers passed to it and keeps none. Each rule of it
   needs a case (`cases/assume.S`, `cases/assume_x86_64.S`, run with and
   without the assumption) and a mutation too.
+  The assumption on tables of addresses (`--assume-private-tables`,
+  `TABLES` in `private.py`) reads a run of slots that the dynamic linker
+  fills with the load address plus an offset as those values, but only
+  for the runs that a taint analysis over the settled graph clears: no
+  store may write into one, and no address in one may leave the code
+  (stored outside a frame slot, passed to a call, a tail call or a system
+  call, returned, live at a trap, at a jump not listed or at code not
+  analysed); the graph is then settled again without the others. Each
+  rule of that check needs a case (`cases/tables.S`,
+  `cases/tables_x86_64.S`, or `cases/tables_apart.S` and
+  `cases/tables_apart_x86_64.S` for those that need a file of their own;
+  run with and without the assumption, `TABLE_CASES` in the test) and a
+  mutation too. A load from a kept table gives its entries, the code
+  addresses in it: an entry at one of those ways out lets code outside
+  the file enter there (`Check.leaving`). The slots of the other kept
+  tables are not a reference to their targets, which are then entered
+  only by the jumps that list them, unless another relocation points to
+  one, angr saw code other than a load from a table refer to it, code not
+  analysed may make its address or jump to it (`scan_targets`), or the
+  unwinder may resume at a landing pad (`entered`); the graph is then
+  settled again with those as references. A word that no relocation
+  writes is a number, not an address (the file is loaded at a base the
+  code does not know).

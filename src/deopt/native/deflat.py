@@ -832,17 +832,16 @@ class Threader:
         if address is None:
             return None
         if not address.symbolic:
-            v = mem.constant(address.concrete_value, n)
-            return None if v is None else claripy.BVV(v, n * 8)
+            return mem.value(address.concrete_value, n)
         solver = new_solver(s.solver.constraints)
         addrs = (PathProver._few(solver, address, LIMIT * 8)
                  if may_hold(solver) else None)
-        vals = [mem.constant(a, n) for a in addrs or ()]
+        vals = [mem.value(a, n) for a in addrs or ()]
         if not vals or any(v is None for v in vals):
             return None
-        e = claripy.BVV(vals[-1], n * 8)
+        e = vals[-1]
         for a, v in zip(addrs[-2::-1], vals[-2::-1]):
-            e = claripy.If(address == a, claripy.BVV(v, n * 8), e)
+            e = claripy.If(address == a, v, e)
         return e
 
     def _indirect_hooks(self):

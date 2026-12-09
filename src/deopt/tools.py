@@ -413,9 +413,11 @@ class Workspace:
         return "\n".join(lines)
 
     def deobfuscate_so(self, path, output=None, depth=3,
-                       assume_libc_pointers=False):
+                       assume_libc_pointers=False,
+                       assume_private_tables=False):
         """Patch the provably constant branches of an ARM64 or x86-64 ELF
-        file (assume_libc_pointers: the assumption LIBC of bcf.py too)."""
+        file (assume_libc_pointers: the assumption LIBC of bcf.py too;
+        assume_private_tables: TABLES of private.py)."""
         from .native import NativeError, deobfuscate_so
 
         src = self._elf(path)
@@ -428,7 +430,8 @@ class Workspace:
             raise ToolError("the output must not overwrite the input")
         try:
             report = deobfuscate_so(src, output, depth=depth,
-                                    libc_pointers=assume_libc_pointers)
+                                    libc_pointers=assume_libc_pointers,
+                                    private_tables=assume_private_tables)
         except NativeError as e:
             raise ToolError(str(e)) from None
         report_path = os.path.splitext(output)[0] + ".report.json"
@@ -469,6 +472,12 @@ class Workspace:
         if assume_libc_pointers:
             lines.append("assumed (asked): the standard C functions keep no "
                          "pointer to the caller's frame after they return")
+        if assume_private_tables:
+            t = report["private_tables"]
+            lines.append(f"assumed (asked): {len(t['kept'])} tables of "
+                         "addresses that only this file's code reads keep "
+                         "what the dynamic linker wrote; "
+                         f"{len(t['dropped'])} not (the report says why)")
         lines.append(f"full report (every branch, proofs' assumptions): "
                      f"{report_path}")
         lines.append("The code computing the predicates stays in place, "

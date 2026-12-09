@@ -14,12 +14,21 @@ with the guards along it, which neither prover has alone: an `or` that
 substitution turned into `(a & b) | (a ^ b)` needs the guard of the first
 test to prove the second.
 
+Each path also starts from the stack slots the propagation carried to its
+first block (stack.py), and its loads and stores in the frame follow the
+same rules as there (Frames): a value the code keeps in its frame (an -O0
+build keeps every variable there, the address of a table of jump targets
+too) is the one it stored, as far as the propagation knows it at the
+path's start, then along the path. At a call on the path every slot is
+dropped, and the frame escapes if the call may read an address in it.
+
 The same paths answer two other questions: whether the condition of a
 conditional select (`csel`, `cmov`) is constant, and where an indirect
 jump that angr left open can go (jumps.py).
 """
 
 import collections
+import copy
 
 from angr import claripy
 
@@ -39,6 +48,7 @@ from .common import (
     successors,
 )
 from .jumps import LIMIT
+from .stack import Frames
 
 SOME = 32  # targets listed before looking at how the target is computed
 
@@ -62,6 +72,9 @@ class PathProver:
         self.g = graph
         self.cache = {}
         self.entry = {}  # block address -> {register: value}, from propagate
+        # Its stack slots and whether the frame escaped, on entry to each
+        # block, and its stack.Frames (a copy: walks record nothing in it).
+        self.slots, self.escaped, self.frames = {}, {}, None
         self.loads = {}  # its load symbols -> (constant address, bytes)
         self.memory = None  # jumps.StaticMemory, for targets()
         # Facts assumed at the start of the last block of every path: a
@@ -70,8 +83,36 @@ class PathProver:
         self.steps = 0
         self.errors = collections.Counter()  # paths angr could not run
 
+    def seed(self, prop):
+        """Start the paths from what the propagation prop carried to each
+        block: its registers, its stack slots, and where its loads from
+        constant addresses read."""
+        self.entry, self.loads = prop.entry, prop.load_address
+        self.slots, self.escaped = prop.slots, prop.escaped
+        self.frames = copy.copy(prop.frames)
+        self.frames.moved, self.frames.readers = set(), {}
+        self.frames.reading, self.frames.stale = None, set()
+
     def _load(self, s, n, _address):
         return claripy.BVS("mem", n * 8)
+
+    def _frame_load(self, other, unknown):
+        """A load_symbol that reads the frame's slots (stack.Frames.load),
+        and memory elsewhere with other. A value nothing fixes is a fresh
+        symbol, whose name is added to unknown if it is a set."""
+        frames = self.frames
+
+        def load(s, n, address):
+            if frames is None or not frames.reads_frame(address):
+                return other(s, n, address)
+
+            def symbol(prefix):
+                v = claripy.BVS(f"{prefix}mem", n * 8)
+                if unknown is not None:
+                    unknown.add(v.args[0])
+                return v
+            return frames.load(s, n, address, symbol)
+        return load
 
     def entries(self, node):
         """The live blocks that jump or fall into node; Unknown if node
@@ -98,8 +139,18 @@ class PathProver:
 
     def _after_call(self, st, ret_addr):
         """The state at the return of the call whose successor is st: the
-        callee-saved registers as they were, every other one unknown."""
+        callee-saved registers as they were, every other one unknown; no
+        stack slot (the callee may write its stack arguments, which are in
+        the caller's frame), and the frame escaped if the call may read an
+        address in it (stack.Frames.call_escapes)."""
         s = st.copy()
+        if self.frames is not None:
+            values = {r.name: st.registers.load(r.name)
+                      for r in registers(self.proj.arch)}
+            s.globals["escaped"] = (
+                s.globals["escaped"]
+                or self.frames.call_escapes(values, s.globals["slots"]))
+            s.globals["slots"] = {}
         for r in registers(self.proj.arch):
             if r.name in self.arch.callee_saved:
                 continue
@@ -119,13 +170,23 @@ class PathProver:
         last = node.block.capstone.insns[-1].insn
         return self.arch.is_call(last) and self.arch.fall(last) == nxt.addr
 
-    def _walk(self, path, load=None):
+    def _walk(self, path, load=None, unknown=None):
         """The state at the start of the last block of path, and the
-        guards of the edges taken along it."""
+        guards of the edges taken along it. load reads memory outside the
+        frame; unknown, if a set, gets the names of the fresh symbols
+        loads from the frame return."""
         values = (self.entry.get(path[0].addr)
                   or havoc_values(self.proj.arch, "in"))
-        st = blank_state(self.proj, path[0].addr, values,
-                         load or self._load)
+        load = self._frame_load(load or self._load, unknown)
+        frames = self.frames
+        if frames is None:
+            st = blank_state(self.proj, path[0].addr, values, load)
+        else:
+            # A block the propagation did not reach starts escaped.
+            st = blank_state(self.proj, path[0].addr, values, load,
+                             frames.store, frames.below_sp)
+            Frames.start(st, self.slots.get(path[0].addr, {}),
+                         self.escaped.get(path[0].addr, True))
         guards = []
         for node, nxt in zip(path, path[1:]):
             self.steps += 1
@@ -265,9 +326,9 @@ class PathProver:
             return fresh
         if not address.symbolic:
             a = address.concrete_value
-            v = mem.constant(a, n)
+            v = mem.value(a, n)
             if v is not None:
-                return claripy.BVV(v, n * 8)
+                return v
             if mem.pointer(a, n):
                 return claripy.BVS(f"got_{a:x}", 64, explicit_name=True)
             unknown.add(fresh.args[0])
@@ -275,13 +336,13 @@ class PathProver:
         solver = new_solver(s.solver.constraints)
         addrs = (self._few(solver, address, LIMIT * 8)
                  if may_hold(solver) else None)
-        vals = [mem.constant(a, n) for a in addrs or ()]
+        vals = [mem.value(a, n) for a in addrs or ()]
         if not vals or any(v is None for v in vals):
             unknown.add(fresh.args[0])
             return fresh
-        e = claripy.BVV(vals[-1], n * 8)
+        e = vals[-1]
         for a, v in zip(addrs[-2::-1], vals[-2::-1]):
-            e = claripy.If(address == a, claripy.BVV(v, n * 8), e)
+            e = claripy.If(address == a, v, e)
         return e
 
     def _static(self, e):
@@ -291,9 +352,9 @@ class PathProver:
             if name not in self.loads:
                 continue
             a, n = self.loads[name]
-            v = self.memory.constant(a, n)
+            v = self.memory.value(a, n)
             if v is not None:
-                new = claripy.BVV(v, n * 8)
+                new = v
             elif self.memory.pointer(a, n):
                 new = claripy.BVS(f"got_{a:x}", 64, explicit_name=True)
             else:
@@ -307,7 +368,8 @@ class PathProver:
         this file). Unknown if they cannot be listed."""
         unknown = set()
         st, guards = self._walk(
-            path, lambda s, n, a: self._static_load(s, n, a, unknown))
+            path, lambda s, n, a: self._static_load(s, n, a, unknown),
+            unknown)
         self.steps += 1
         succs = successors(self.proj, st, num_inst=len(
             path[-1].instruction_addrs)).all_successors

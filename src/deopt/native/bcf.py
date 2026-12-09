@@ -34,6 +34,7 @@ import os
 import time
 import types
 
+from .private import relocation_values
 from .jumps import (
     StaticMemory,
     around,
@@ -44,7 +45,8 @@ from .jumps import (
 
 ENTRY = (
     "Code is entered only at the starts of the functions angr finds, at "
-    "addresses that data or code refer to, at blocks with no known "
+    "addresses that data or code refer to (angr's references, and the "
+    "code addresses that relocations write), at blocks with no known "
     "predecessor (such as exception landing pads), and by indirect jumps "
     "to the targets that the path prover lists (angr's own targets are "
     "only a hint). A function angr finds whose start is neither a "
@@ -139,13 +141,29 @@ class Graph:
     edges never taken (dead: the other side of proven branches), and where
     the indirect jumps go (see jumps.py)."""
 
-    def __init__(self, cfg, arch, moved=()):
+    def __init__(self, cfg, arch, moved=(), assumed=None, quiet=()):
+        """assumed: slots taken to keep the value the dynamic linker
+        writes (StaticMemory, private.py); quiet: code addresses that
+        only such slots refer to, for code outside the file."""
         self.cfg = cfg
         # Functions whose return may not go to the instruction after their
         # call (move_returns), from an earlier look if moved is given.
         self.moved_returns = set(moved)
         self.func_starts = set(cfg.kb.functions)
-        self.referenced = set(cfg.memory_data) | set(cfg.kb.xrefs.xrefs_by_dst)
+        # What data or code refers to: angr's references, and every code
+        # address a relocation writes (angr misses some, such as those
+        # into the middle of a function). Under TABLES, the code addresses
+        # in the slots of tables whose entries do not leave the code
+        # (private.py) are not a reference.
+        obj = cfg.project.loader.main_object
+        relocated = set()
+        for _at, v in relocation_values(cfg.project):
+            seg = obj.find_segment_containing(v)
+            if seg is not None and seg.is_executable:
+                relocated.add(v)
+        self.referenced = (set(cfg.memory_data)
+                           | set(cfg.kb.xrefs.xrefs_by_dst) | relocated)
+        self.referenced -= set(quiet)
         self.conflicted = conflicting_blocks(cfg)
         g = cfg.model.graph
         self.after_conflict = {m.addr for n in g.nodes
@@ -163,7 +181,8 @@ class Graph:
         # to be built again with these targets (see jumps.py).
         self.missing = {}
         self.settled = False
-        self.memory = StaticMemory(cfg.project)
+        self.fewer_roots = False  # see resolve
+        self.memory = StaticMemory(cfg.project, assumed)
         self.dead = set()
         self.live = set()
         self._set_roots()
@@ -345,9 +364,12 @@ class Graph:
         where no block starts is kept in missing; if last (the CFG will
         not be built again), it is given up too. Returns whether the
         graph changed; what was proven on it before assumed fewer ways
-        into some block."""
+        into some block. fewer_roots is then whether only the roots
+        changed, to fewer: what was proven before still holds, but the
+        propagation may now know more."""
         g = self.cfg.model.graph
-        changed = False
+        changed = listed = False
+        roots = set(self.roots)
         self.missing = {}
         for a, node in sorted(self.sites.items()):
             if a in self.unresolved or node.addr not in self.live:
@@ -361,15 +383,26 @@ class Graph:
                     self.unresolved.add(a)
                     changed = True
                 continue
-            self.targets[a] = self.targets.get(a, frozenset()) | found
+            ts = self.targets.get(a, frozenset()) | found
+            if ts != self.targets.get(a):
+                # Even with no new edge (a CFG built again has them): a
+                # start that only listed jumps lead to is a case, not a
+                # root (_cases).
+                self.targets[a] = ts
+                listed = True
             for m in blocks:
                 if not g.has_edge(node, m):
                     g.add_edge(node, m, jumpkind="Ijk_Boring", ins_addr=a,
                                stmt_idx=-2)
                     changed = True
-        if changed:
+        if changed or listed:
             self._set_roots()
             self.update_live()
+        # Targets listed with no new edge only take roots away (cases):
+        # no way into a block is added, so what was proven still holds.
+        if not changed and not self.roots <= roots:
+            changed = True  # a root added: not expected, but then redo all
+        self.fewer_roots = not changed and self.roots < roots
         return changed
 
     def listed(self):
@@ -509,10 +542,15 @@ def _cfg(proj, arch, known):
     kw = {}
     if known:
         kw["indirect_jump_resolvers"] = listed_resolvers(proj, known)
-    return proj.analyses.CFGFast(normalize=True, data_references=True,
-                                 cross_references=True,
-                                 force_complete_scan=arch.complete_scan,
-                                 force_smart_scan=arch.complete_scan, **kw)
+    # A knowledge base of its own: CFGFast starts from what the project's
+    # holds, so a build after another would depend on the builds before
+    # it (on Hikari's encrypted jumps at -O2 the second build leaves an
+    # instruction out of every block).
+    import angr
+    return proj.analyses.CFGFast.prep(kb=angr.KnowledgeBase(proj))(
+        normalize=True, data_references=True, cross_references=True,
+        force_complete_scan=arch.complete_scan,
+        force_smart_scan=arch.complete_scan, **kw)
 
 
 def _settle(proj, graph, paths, last, log, libc=None):
@@ -532,12 +570,28 @@ def _settle(proj, graph, paths, last, log, libc=None):
         prop = Propagator(proj, graph, libc)
         prop.solve()
         props.append(prop)
-        paths.entry, paths.loads = prop.entry, prop.load_address
+        paths.seed(prop)
         paths.forget_unproven()
         moved = graph.move_returns(prop.moved_returns)
         if moved:
             log(f"{len(graph.moved_returns)} functions change their return "
                 "address; their callers' code is not proven")
+        # The edges of the jumps listed now first: a jump whose base
+        # register only the ways in through other jumps carry (a loop of
+        # jumps) is listed once they are in the graph. Nothing is given up
+        # while edges are still being added.
+        if graph.resolve(paths.targets, final=False):
+            paths.cache.clear()
+            log("indirect jumps listed; propagating again")
+            continue
+        if graph.fewer_roots:
+            # Cases that are no longer roots: the propagation knows more
+            # at them. The targets listed so far still hold (a path from
+            # fewer ways in has no more executions); a jump not listed is
+            # looked at again.
+            paths.forget_unproven()
+            log("cases of listed jumps found; propagating again")
+            continue
         if not graph.resolve(paths.targets, last=last) and not moved:
             graph.settled = not graph.missing
             break
@@ -546,12 +600,16 @@ def _settle(proj, graph, paths, last, log, libc=None):
     return props
 
 
-def _prepare(path, depth, log, moved=(), libc_pointers=False):
+def _prepare(path, depth, log, moved=(), libc_pointers=False,
+             private_tables=False):
     """Load the ELF file at path and settle its graph (the CFG, built again
     until every indirect jump is checked, and the propagation on it):
     what deobfuscate_so and check_branch (query.py) both start from.
     moved: functions already known to move their return (Graph.
     move_returns). libc_pointers: make the assumption LIBC (libc.py).
+    private_tables: make the assumption TABLES (private.py), for the
+    tables that pass its check on the settled graph; the graph is settled
+    again without those that do not.
     Returns a namespace of the project, the architecture, the graph, the
     path prover, the last propagation, the standard functions under LIBC
     ({PLT stub: name}, empty without it) and the branches and selects."""
@@ -561,6 +619,7 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False):
     from .arch import arch_of
     from .libc import plt_names
     from .paths import PathProver
+    from .private import candidates, check, targets
 
     try:
         proj = angr.Project(path, auto_load_libs=False,
@@ -574,30 +633,65 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False):
     obj = proj.loader.main_object
     psteps, perrors, pathsteps = 0, collections.Counter(), 0
     patherrors = collections.Counter()
-    known, builds = {}, 0
+    tables = candidates(proj) if private_tables else []
+    dropped = {}
+    # Tables whose entries may leave the code, and targets of the others
+    # that something else refers to: {table or target: why}. Their
+    # targets are entered from anywhere (Graph.referenced).
+    leaving, entered = {}, {}
+    total = 0
     while True:
-        builds += 1
-        log("building the CFG" if not known else
-            f"building the CFG again with the targets of {len(known)} "
-            "indirect jumps")
-        cfg = _cfg(proj, arch, known)
-        graph = Graph(cfg, arch, moved)
-        paths = PathProver(proj, graph, depth)
-        paths.memory = graph.memory
-        libc = plt_names(cfg.kb.functions) if libc_pointers else {}
-        props = _settle(proj, graph, paths, builds >= BUILDS, log, libc)
-        psteps += sum(p.steps for p in props)
-        for p in props:
-            perrors += p.errors
-        if graph.settled:
+        assumed = {a: off for t in tables for a, off in t.slots.items()}
+        quiet_tables = [i for i, t in enumerate(tables)
+                        if f"{t.lo:#x}" not in leaving]
+        quiet = set(targets(proj, tables, quiet_tables).values())
+        quiet = {t for t in quiet if f"{t:#x}" not in entered}
+        known, builds = {}, 0
+        while True:
+            builds += 1
+            log("building the CFG" if not known else
+                f"building the CFG again with the targets of {len(known)} "
+                "indirect jumps")
+            cfg = _cfg(proj, arch, known)
+            graph = Graph(cfg, arch, moved, assumed, quiet)
+            paths = PathProver(proj, graph, depth)
+            paths.memory = graph.memory
+            libc = plt_names(cfg.kb.functions) if libc_pointers else {}
+            props = _settle(proj, graph, paths, builds >= BUILDS, log, libc)
+            psteps += sum(p.steps for p in props)
+            for p in props:
+                perrors += p.errors
+            if graph.settled:
+                break
+            pathsteps += paths.steps
+            patherrors += paths.errors
+            known = graph.listed()
+            moved = graph.moved_returns
+        total += builds
+        if not tables:
             break
-        pathsteps += paths.steps
-        patherrors += paths.errors
-        known = graph.listed()
+        bad, out, refs = check(proj, graph, arch, tables, quiet_tables)
+        out = {f"{tables[i].lo:#x}": why for i, why in out.items()
+               if i not in bad and i in quiet_tables}
+        refs = {f"{t:#x}": why for t, why in refs.items() if t in quiet}
+        if not bad and not out and not refs:
+            break
+        for i, why in sorted(bad.items()):
+            dropped[f"{tables[i].lo:#x}"] = why
+        leaving.update(out)
+        entered.update(refs)
+        tables = [t for i, t in enumerate(tables) if i not in bad]
         moved = graph.moved_returns
+        log(f"{len(bad)} tables not kept constant, {len(out)} whose "
+            f"entries leave the code, {len(refs)} of their targets "
+            "referred to otherwise; settling the graph again")
     return types.SimpleNamespace(
+        tables=[f"{t.lo:#x}" for t in tables], dropped_tables=dropped,
+        leaving_tables={k: v for k, v in leaving.items()
+                        if k in {f"{t.lo:#x}" for t in tables}},
+        entered_targets=entered,
         proj=proj, arch=arch, obj=obj, cfg=cfg, graph=graph, paths=paths,
-        prop=props[-1], libc=libc, builds=builds, psteps=psteps,
+        prop=props[-1], libc=libc, builds=total, psteps=psteps,
         perrors=perrors,
         pathsteps=pathsteps, patherrors=patherrors,
         branches=_branches(cfg, obj, arch, graph),
@@ -613,7 +707,8 @@ class _Moved(Exception):
         self.moved = moved
 
 
-def _analyse(path, depth, log, thread=True, libc_pointers=False):
+def _analyse(path, depth, log, thread=True, libc_pointers=False,
+             private_tables=False):
     """_prepare, then the rounds that prove branches and selects constant:
     what deobfuscate_so patches. Returns the namespace of _prepare with
     patches (instruction address -> patch), rnd (the rounds run), and the
@@ -625,20 +720,21 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False):
     while True:
         try:
             return _analyse_once(path, depth, log, moved, thread,
-                                 libc_pointers)
+                                 libc_pointers, private_tables)
         except _Moved as e:
             moved = e.moved
             log(f"{len(moved)} functions change their return address; "
                 "starting again")
 
 
-def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False):
+def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False,
+                  private_tables=False):
     from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
     from .propagate import Propagator
 
-    front = _prepare(path, depth, log, moved, libc_pointers)
+    front = _prepare(path, depth, log, moved, libc_pointers, private_tables)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths, prop = front.graph, front.paths, front.prop
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -677,7 +773,7 @@ def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False):
             prop.solve()
             if prop.moved_returns - graph.moved_returns:
                 raise _Moved(graph.moved_returns | prop.moved_returns)
-            paths.entry, paths.loads = prop.entry, prop.load_address
+            paths.seed(prop)
             psteps += prop.steps
             perrors += prop.errors
         new = 0
@@ -735,12 +831,14 @@ def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False):
 
 
 def deobfuscate_so(path, output, depth=3, log=None, thread=True,
-                   libc_pointers=False, passes=PASSES):
+                   libc_pointers=False, passes=PASSES, private_tables=False):
     """Patch the constant branches and selects of the ARM64 or x86-64 ELF
     file at path into output, and, if thread, retarget the jumps whose
     target only leads to one place (deflat.py). libc_pointers: also make
-    the assumption LIBC (libc.py), which the report then lists. Returns
-    the report (a dict).
+    the assumption LIBC (libc.py), which the report then lists;
+    private_tables: the assumption TABLES (private.py), for the tables
+    that pass its check (the report lists both). Returns the report (a
+    dict).
 
     A pass that threads a jump is followed by another on its output, up
     to passes in all: a dispatcher that only the function's entry still
@@ -749,7 +847,8 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
     reads, so the last keeps that of the first."""
     log = log or (lambda *_: None)
     t0 = time.time()
-    report = _one_pass(path, output, depth, log, thread, libc_pointers)
+    report = _one_pass(path, output, depth, log, thread, libc_pointers,
+                       private_tables)
     for p in [*report["patched"], *report["threaded"]]:
         p["pass"] = 1
     n = 1
@@ -757,7 +856,8 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
         n += 1
         log(f"pass {n}: the output again")
         tmp = output + ".pass"
-        nxt = _one_pass(output, tmp, depth, log, thread, libc_pointers)
+        nxt = _one_pass(output, tmp, depth, log, thread, libc_pointers,
+                        private_tables)
         if not nxt["patched"] and not nxt["threaded"]:
             os.remove(tmp)
             n -= 1
@@ -822,12 +922,15 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
     return report
 
 
-def _one_pass(path, output, depth, log, thread, libc_pointers):
+def _one_pass(path, output, depth, log, thread, libc_pointers,
+              private_tables=False):
     """One pass of deobfuscate_so."""
     from .common import BOTH
+    from .private import TABLES
 
     t0 = time.time()
-    front = _analyse(path, depth, log, thread, libc_pointers)
+    front = _analyse(path, depth, log, thread, libc_pointers,
+                     private_tables)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths = front.graph, front.paths
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -909,7 +1012,7 @@ def _one_pass(path, output, depth, log, thread, libc_pointers):
         else:
             continue  # never reached
         jumps.append(entry)
-    return {
+    report = {
         "input": os.path.abspath(path),
         "output": os.path.abspath(output),
         "arch": arch.name,
@@ -951,5 +1054,16 @@ def _one_pass(path, output, depth, log, thread, libc_pointers):
                    "threading": dict(getattr(front.threader, "errors", {}))},
         "seconds": round(time.time() - t0, 1),
         "assumptions": (assumptions(type(arch))
-                        + ([LIBC] if libc_pointers else [])),
+                        + ([LIBC] if libc_pointers else [])
+                        + ([TABLES] if private_tables else [])),
     }
+    if private_tables:
+        # Tables of addresses (private.py), by their first byte: those
+        # taken to keep what the dynamic linker wrote, and those not, why.
+        # Of the kept ones, those whose entries may leave the code, and
+        # targets that something else refers to: entered from anywhere.
+        report["private_tables"] = {"kept": front.tables,
+                                    "dropped": front.dropped_tables,
+                                    "entries_leave": front.leaving_tables,
+                                    "targets_referred": front.entered_targets}
+    return report

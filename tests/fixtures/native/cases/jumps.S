@@ -395,6 +395,21 @@ func keep_moved_return
         ret
 endfunc keep_moved_return
 
+// A word of data (jump_refs, exported) holds the address of the code at
+// .Lrt, in the middle of the function: code outside the file may jump
+// there with anything in w8. angr does not take it for a reference;
+// the relocation that writes the word is one (Graph.referenced).
+func keep_jump_reloc_target
+        mov     w8, #9
+        cbz     w0, .Lrt
+        add     w0, w0, #1
+.Lrt:   cmp     w8, #9
+        b.ne    1f
+        ret
+1:      mov     w0, #-1
+        ret
+endfunc keep_jump_reloc_target
+
         .weak   jumps_elsewhere
 
         .section .rodata
@@ -434,5 +449,10 @@ jtabw:  .hword  (.Lwcase0 - .Lwcase0) / 4
         .hword  (.Lwcase0 - .Lwcase0) / 4
 jtabb:  .hword  (.Lbcase0 - .Lbcase0) / 4
         .hword  (.Lbcase0 - .Lbcase0) / 4
+
+        .globl  jump_refs
+        .p2align 3
+jump_refs:
+        .quad   .Lrt
 
         .section .note.GNU-stack, "", %progbits

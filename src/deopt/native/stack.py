@@ -205,6 +205,11 @@ class Frames:
             s.globals["slots"] = {k: v for k, v in slots.items()
                                   if k not in keys}
 
+    def reads_frame(self, address):
+        """Whether a load at address may read a frame: load() answers
+        it (for any other address it returns a fresh symbol)."""
+        return self._locate(address) is not None or self.derived(address)
+
     def _locate(self, address):
         """(base, offset) if address is at a known offset from the stack
         pointer at a function start."""

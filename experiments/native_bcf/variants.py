@@ -10,12 +10,16 @@ if's), so a build counts as solved when 2 are left and no indirect jump:
 every way through the function that is left is the source's. Nothing is
 executed: the disassembly is static (capstone).
 
-    experiments/native_bcf/variants.py [-j 3] [--timeout S] [DIR]
+    experiments/native_bcf/variants.py [-j 3] [--timeout S]
+        [--assume-private-tables] [--only NAME...] [DIR]
     experiments/native_bcf/variants.py --table [DIR]   # from the results
 
 DIR defaults to build/native-variants. Writes DIR/results/FILE.json (the
 metrics, and the report as FILE.report.json) and prints a Markdown table;
 a file that takes more than --timeout seconds (default 3600) is given up.
+With --assume-private-tables, the run makes that assumption (private.py)
+and writes to DIR/results-tables; --only runs the variants named (plain,
+hikari-indibran, ...).
 """
 
 import argparse
@@ -83,7 +87,7 @@ def reach(path, name=FUNCTION):
             "indirect_jumps": indirect}
 
 
-def run_one(path, out):
+def run_one(path, out, private_tables=False):
     """Metrics before and after deobfuscate-so on path (a subprocess)."""
     sys.path.insert(0, os.path.join(ROOT, "src"))
     from deopt.native.bcf import deobfuscate_so
@@ -91,7 +95,7 @@ def run_one(path, out):
     res = {"file": os.path.basename(path), "before": reach(path)}
     t = time.time()
     try:
-        r = deobfuscate_so(path, out)
+        r = deobfuscate_so(path, out, private_tables=private_tables)
     except Exception as e:  # noqa: BLE001  reported in the table
         res["error"] = f"{type(e).__name__}: {e}"
     else:
@@ -99,6 +103,8 @@ def run_one(path, out):
         res["passes"] = r["passes"]
         res["patched"] = r["patched_kinds"]
         res["threaded"] = len(r["threaded"])
+        if private_tables:
+            res["private_tables"] = r["private_tables"]
         with open(out + ".report.json", "w") as f:
             json.dump(r, f, indent=1, default=str)
     res["seconds"] = round(time.time() - t, 1)
@@ -127,21 +133,26 @@ def main():
     ap.add_argument("--timeout", type=float, default=3600)
     ap.add_argument("--table", action="store_true",
                     help="print the table of the results already there")
+    ap.add_argument("--assume-private-tables", action="store_true")
+    ap.add_argument("--only", nargs="+", metavar="NAME")
     ap.add_argument("--one", nargs=2, metavar=("SO", "OUT"),
                     help=argparse.SUPPRESS)
     args = ap.parse_args()
     if args.one:
-        print(json.dumps(run_one(*args.one)))
+        print(json.dumps(run_one(*args.one, args.assume_private_tables)))
         return
-    results = os.path.join(args.dir, "results")
+    results = os.path.join(args.dir, "results-tables"
+                           if args.assume_private_tables else "results")
     os.makedirs(results, exist_ok=True)
-    files = sorted(f for f in os.listdir(args.dir) if f.endswith(".so"))
+    files = sorted(f for f in os.listdir(args.dir) if f.endswith(".so")
+                   and (not args.only or f.split(".")[0] in args.only))
+    flag = ["--assume-private-tables"] if args.assume_private_tables else []
 
     def one(f):
         out = os.path.join(results, f)
         try:
             p = subprocess.run([sys.executable, __file__, "--one",
-                                os.path.join(args.dir, f), out],
+                                os.path.join(args.dir, f), out, *flag],
                                capture_output=True, text=True, check=False,
                                timeout=args.timeout)
         except subprocess.TimeoutExpired:

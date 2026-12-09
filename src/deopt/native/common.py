@@ -96,6 +96,11 @@ def _rebase(e, base):
         for y in e.args[1:]:
             r = r - y
         return r
+    if e.op == "If":  # an entry of a table of addresses in the file
+        a, b = _rebase(e.args[1], base), _rebase(e.args[2], base)
+        if a is None or b is None:
+            return None
+        return claripy.If(e.args[0], a, b)
     return None
 
 

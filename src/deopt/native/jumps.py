@@ -41,6 +41,10 @@ again on the new graph, like any other.
 import bisect
 import collections
 
+from angr import claripy
+
+from .common import load_base
+
 LIMIT = 1024  # targets of one jump, or table entries one load may read
 
 # Relocations that store the address of a symbol, as the dynamic linker
@@ -51,13 +55,17 @@ SYMBOL_SLOTS = ("_GLOB_DAT", "_JUMP_SLOT")
 class StaticMemory:
     """What the file fixes about memory, whatever the program does."""
 
-    def __init__(self, proj):
+    def __init__(self, proj, assumed=None):
+        """assumed: {address of a slot: its offset in the file}, for the
+        slots that the dynamic linker fills with the load address plus an
+        offset and that are taken to keep that value (private.py)."""
         self.proj = proj
         self.obj = proj.loader.main_object
         self.relocs = collections.defaultdict(list)
         for r in self.obj.relocs:
             self.relocs[r.rebased_addr].append(r)
         self.reloc_addrs = sorted(self.relocs)
+        self.assumed = dict(assumed or {})
 
     def _relocated(self, a, n):
         """Whether a relocation may write one of the n bytes at a (a
@@ -81,6 +89,17 @@ class StaticMemory:
         if len(data) != n:
             return None
         return int.from_bytes(data, "little")
+
+    def value(self, a, n):
+        """The n bytes at a as an expression where the code runs: a
+        constant (see constant), or the load address plus the offset of a
+        slot in assumed; else None."""
+        v = self.constant(a, n)
+        if v is not None:
+            return claripy.BVV(v, n * 8)
+        if n == 8 and a in self.assumed:
+            return load_base(self.proj) + self.assumed[a]
+        return None
 
     def pointer(self, a, n):
         """If the n bytes at a are a slot where the dynamic linker stores

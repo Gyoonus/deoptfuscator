@@ -304,7 +304,8 @@ All notable changes to this project are documented here. The format follows
   target holds the same value; nothing dropped stores, leaves the block or
   may fault. Hikari and Arkari hide a branch this way, with a table and a
   flag, but their tables are in writable data, which the tool takes as
-  unknown: their jumps are not listed yet (TODO). New cases
+  unknown: their jumps are listed only with `--assume-private-tables`
+  (below). New cases
   `cases/indirect.S` and `cases/indirect_x86_64.S` (`libindirect.so`;
   `test_rewritten_indirect_jumps`) and mutations `ind-any-branch`,
   `ind-live-ignored`, `ind-stores-ignored` and `ind-drop-faulting`. The
@@ -327,6 +328,71 @@ All notable changes to this project are documented here. The format follows
   branch and a select on whether the product of two arguments is that of
   two primes, which only factoring shows may hold. Mutation
   `timeout-proves`.
+- `deoptfuscator deobfuscate-so --assume-private-tables` (the MCP tool's
+  `assume_private_tables`) adds an assumption that is off by default and
+  listed in the report when made, with the tables it kept and why it
+  dropped the others (`src/deopt/native/private.py`). Hikari's and
+  Arkari's indirect branches jump through a private table of code
+  addresses in writable data, which the dynamic linker fills
+  (`R_*_RELATIVE`) and only the function that jumps reads; the provers
+  take writable memory as unknown, so those jumps were never listed. As
+  LLVM's GlobalOpt does for a private global that nothing writes, the
+  assumption takes such a table as constant, where a check over the whole
+  graph finds that no store may write into it and no address in it
+  leaves the code (stored outside a frame, passed to a call or a system
+  call, returned, live at a jump or call the tool cannot follow, at a
+  trap, or where the unwinder may resume); a table that an exported
+  symbol covers is no candidate. The addresses in a kept table are
+  followed the same way: one that may leave the code lets code outside
+  enter where it points. The slots of a kept table whose entries do not
+  leave are no longer a reference to the code they point to (angr took
+  each as a way in from anywhere), unless something else refers to that
+  code: another relocation, an instruction other than a load from the
+  table, code not analysed that may make the address or jump there, or
+  a landing pad the unwinder may resume at. New cases
+  `cases/tables.S`, `cases/tables_x86_64.S`, `cases/tables_apart.S` and
+  `cases/tables_apart_x86_64.S` (`libtables*.so`, one build of the
+  second pair for each case that needs a file of its own;
+  `test_private_tables`, run with and without the assumption) and the
+  `tab-*` mutations. On `cases/flat.c` (`build_variants.sh`, below),
+  with the assumption, Hikari's indirect branches (with and without
+  encrypted targets) and Arkari's, 12 builds: no indirect jump is left
+  from the function's entry in 10, and in 4 of them (`-O0`, but Hikari's
+  on x86-64) the source's 2 conditional branches are all that is left;
+  without it, every one keeps its indirect jump.
+- The path prover starts each path from the stack slots that the
+  propagation carried to its first block, and follows loads and stores in
+  the frame by the same rules (`PathProver.seed`, `stack.Frames`): at a
+  call on the path every slot is dropped, and the frame escapes if the
+  call may read an address in it. An `-O0` build keeps the address of a
+  table of jump targets in its frame, so the jump through it was not
+  listed. New cases in `cases/paths.S` and `cases/paths_x86_64.S` and
+  mutations `paths-frame-store`, `paths-frame-below-sp`,
+  `paths-call-slots`, `paths-call-escape` and `paths-no-frames`.
+- Soundness: a code address that a relocation writes into data (a table
+  of addresses, a function pointer) is a way in from anywhere, even where
+  angr has no block starting there (the middle of a function); angr's
+  graph left such an address out, and the code after it was proven from
+  the way in that angr saw only. New case `keep_jump_reloc_target`
+  (`cases/jumps.S`, `cases/jumps_x86_64.S`) and mutation
+  `jump-reloc-roots`.
+- Each build of angr's graph has a knowledge base of its own. CFGFast
+  starts from what the project's knowledge base holds, so a build after
+  another depended on the builds before it: on a build of Hikari's
+  encrypted indirect branches at `-O2`, the second build left an
+  instruction out of every block, and the jump through it was not listed.
+- Once an indirect jump is listed, the code that only its targets lead
+  to, and that angr took for a function's start, is a case of the jump
+  and no longer a root (`Graph._cases`), also when a CFG built again
+  already has the jump's edges; the propagation then carries values
+  there. The jumps of Arkari's indirect branches at `-O2` on x86-64 lead
+  to each other, and one is listed only so. Taking roots away adds no
+  way into a block, so the targets listed before are kept and only the
+  jumps not listed are looked at again (computing every target again,
+  from paths that stop earlier, lost 115 of the 1,155 patches of cJSON's
+  x86-64 build in a trial: one jump got the targets of several tables,
+  and was given up after four builds of the CFG). Mutations `jump-cases-stale-roots` and `jump-roots-clear-cache`,
+  of precision; no case file shows either yet (TODO).
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

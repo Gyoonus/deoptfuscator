@@ -4,9 +4,9 @@
 // Paths that start from the propagated values (src/deopt/native/paths.py):
 // a branch decided by a value computed before a loop (which only the
 // propagation prover carries) together with the guard of an earlier branch
-// (which only a path keeps). The opaque_* function has one branch that
-// must be patched (never taken). The keep_* functions must keep every
-// branch (tests/test_native.py).
+// (which only a path keeps); and the frame's slots on a path. The opaque_*
+// functions have one branch each that must be patched (never taken). The
+// keep_* functions must keep every branch (tests/test_native.py).
 
         .intel_syntax noprefix
         .text
@@ -101,6 +101,87 @@ func keep_paths_guard_on_one_way
 3:      mov     eax, 2
         ret
 endfunc keep_paths_guard_on_one_way
+
+// The flag is kept in the red zone.
+func opaque_paths_frame_slot
+        cmp     edi, 10
+        setl    al
+        movzx   eax, al
+        mov     dword ptr [rsp - 8], eax
+        jge     1f
+        mov     ecx, dword ptr [rsp - 8]
+        test    ecx, ecx
+        jz      2f                  // never taken: edi < 10 here
+1:      mov     eax, 1
+        ret
+2:      mov     eax, 2              // never
+        ret
+endfunc opaque_paths_frame_slot
+
+func keep_paths_slot_stored
+        mov     dword ptr [rsp - 8], 0
+        test    esi, esi
+        jz      1f
+1:      mov     dword ptr [rsp - 8], edi
+        mov     eax, dword ptr [rsp - 8]
+        test    eax, eax
+        jnz     2f                  // taken if edi is not 0
+        mov     eax, 1
+        ret
+2:      mov     eax, 2
+        ret
+endfunc keep_paths_slot_stored
+
+// The callee's stack arguments start at the caller's stack pointer.
+func keep_paths_call_slot
+        sub     rsp, 24
+        mov     dword ptr [rsp], 0
+        call    paths_sink
+        mov     eax, dword ptr [rsp]
+        test    eax, eax
+        jnz     2f                  // taken if the callee wrote it
+        mov     eax, 1
+        add     rsp, 24
+        ret
+2:      mov     eax, 2
+        add     rsp, 24
+        ret
+endfunc keep_paths_call_slot
+
+func keep_paths_call_escape
+        sub     rsp, 24
+        lea     rdi, [rsp + 8]
+        call    paths_sink
+        mov     eax, dword ptr [rsp + 8]
+        mov     ecx, dword ptr [rsp + 8]
+        cmp     eax, ecx
+        jne     2f                  // taken if it changed in between
+        mov     eax, 1
+        add     rsp, 24
+        ret
+2:      mov     eax, 2
+        add     rsp, 24
+        ret
+endfunc keep_paths_call_escape
+
+// Below the red zone (128 bytes) a signal handler may write at any time.
+func keep_paths_below_sp
+        mov     eax, 7
+        test    esi, esi
+        jz      1f
+1:      mov     dword ptr [rsp - 136], eax
+        mov     ecx, dword ptr [rsp - 136]
+        cmp     ecx, 7
+        jne     2f                  // taken if a handler wrote it
+        mov     eax, 1
+        ret
+2:      mov     eax, 2
+        ret
+endfunc keep_paths_below_sp
+
+func paths_sink
+        ret
+endfunc paths_sink
 
         .bss
 // Not exported, so their addresses are constant offsets from the code.

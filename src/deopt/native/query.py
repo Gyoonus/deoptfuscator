@@ -215,7 +215,7 @@ def check_branch(path, address, assume=(), claim=None, depth=3, log=None,
                     "execution reaches the block")
     if facts:
         with_facts = PathProver(proj, graph, depth)
-        with_facts.entry, with_facts.loads = prop.entry, prop.load_address
+        with_facts.seed(prop)
         with_facts.memory = graph.memory
         with_facts.facts = _constraints(facts)
         res, _ = sides(with_facts, False)

@@ -24,14 +24,19 @@
 #                            cases/timeout.S
 #   cases/libassume.so        the cases of the assumption on standard C
 #                            functions (libc_pointers) in cases/assume.S
+#   cases/libtables.so        the cases of the assumption on tables of
+#                            addresses (private_tables) in cases/tables.S
+#   cases/libtables_NAME.so   those that need a file of their own, one
+#                            for each CASE_NAME of cases/tables_apart.S
 #   cases/libflat.O0.so       cases/flat.c, flattened at -O0
 #   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the assembly cases
 #                            in cases/fold_x86_64.S, stack_x86_64.S,
 #                            paths_x86_64.S, jumps_x86_64.S,
 #                            select_x86_64.S, deflat_x86_64.S,
 #                            edges_x86_64.S, indirect_x86_64.S,
-#                            base_x86_64.S, timeout_x86_64.S and
-#                            assume_x86_64.S)
+#                            base_x86_64.S, timeout_x86_64.S,
+#                            assume_x86_64.S, tables_x86_64.S and
+#                            tables_apart_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
@@ -173,5 +178,15 @@ ABS=(-Wl,--section-start=abs_code=0x20000)
 "${CC[@]}" -nostdlib "$OUT/cases/assume.S" -o "$OUT/cases/libassume.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/assume_x86_64.S" \
     -o "$OUT/cases/x86_64/libassume.so"
+"${CC[@]}" -nostdlib "$OUT/cases/tables.S" -o "$OUT/cases/libtables.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/tables_x86_64.S" \
+    -o "$OUT/cases/x86_64/libtables.so"
+for c in pads below uninit one_way any_slot past_caller loose loose_out \
+         stale_arg call_pointer; do
+    "${CC[@]}" -nostdlib -DCASE_"${c^^}" "$OUT/cases/tables_apart.S" \
+        -o "$OUT/cases/libtables_$c.so"
+    "${CC64[@]}" -nostdlib -DCASE_"${c^^}" "$OUT/cases/tables_apart_x86_64.S" \
+        -o "$OUT/cases/x86_64/libtables_$c.so"
+done
 ls -l "$OUT"/cjson/*.so "$OUT"/cjson/x86_64/*.so "$OUT"/cases/*.so \
     "$OUT"/cases/x86_64/*.so

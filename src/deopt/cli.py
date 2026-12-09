@@ -28,6 +28,7 @@ Android apps and read their code. Nothing is installed or run.
       report next to APK, and prints a summary.
   deoptfuscator deobfuscate-so LIB.so [-o OUT] [--depth N]
                                 [--assume-libc-pointers]
+                                [--assume-private-tables]
       Native code (ARM64 or x86-64 ELF, research prototype; needs
       deoptfuscator[native]):
       patches the conditional branches it proves constant (O-LLVM-style
@@ -35,7 +36,10 @@ Android apps and read their code. Nothing is installed or run.
       sends jumps into a flattening dispatcher to the block it picks,
       where that is the same for every input. --assume-libc-pointers also
       assumes that the standard C functions keep no pointer to the
-      caller's frame (listed in the report's assumptions).
+      caller's frame; --assume-private-tables, that a table of addresses
+      the dynamic linker fills, which only this file's code reads (as
+      Hikari's and Arkari's indirect branches use), keeps those addresses
+      (both listed in the report's assumptions).
   deoptfuscator check-branch LIB.so ADDRESS [--assume FACT]... [--claim C]
       Is the branch or select at ADDRESS constant: proven, assumed (if the
       facts hold at the start of its block: "x8 = 5", "w9 in 1, 2, 3"),
@@ -89,6 +93,11 @@ def main(argv=None):
                    help="assume that a standard C function keeps no pointer "
                    "it is given after it returns (not strtok, qsort, "
                    "bsearch, atexit, strto*); the report lists it")
+    s.add_argument("--assume-private-tables", action="store_true",
+                   help="assume that a table of addresses the dynamic "
+                   "linker fills keeps them, where a check finds that no "
+                   "code writes it and no address in it leaves the code; "
+                   "the report lists the tables")
     s = sub.add_parser("check-branch")
     s.add_argument("lib")
     s.add_argument("address", help="of the branch or select instruction")
@@ -152,7 +161,8 @@ def main(argv=None):
         "deobfuscate": lambda: ws.deobfuscate(args.apk, args.output,
                                               args.config),
         "deobfuscate-so": lambda: ws.deobfuscate_so(
-            args.lib, args.output, args.depth, args.assume_libc_pointers),
+            args.lib, args.output, args.depth, args.assume_libc_pointers,
+            args.assume_private_tables),
         "check-branch": lambda: ws.check_branch(args.lib, args.address,
                                                 args.assume, args.claim,
                                                 args.depth),

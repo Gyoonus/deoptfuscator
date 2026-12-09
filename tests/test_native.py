@@ -34,7 +34,12 @@ subdirectories).
   they always are, which is checked against the select with VEX. The
   assumption cases (assume.S, assume_x86_64.S) run with and without the
   assumption on standard C functions (libc_pointers): their opaque_*
-  branch and jump change only with it, and no keep_* one with it.
+  branch and jump change only with it, and no keep_* one with it. The
+  table cases (tables.S, tables_apart.S and their x86-64 versions) run
+  with and without the assumption on tables of addresses
+  (private_tables): with it, the jumps of the opaque_* functions through
+  a table the file only reads are threaded and their branch patched,
+  and each other table is dropped for its own reason (TABLE_CASES).
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
@@ -180,8 +185,20 @@ _THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1,
 # The same holds for the last jump of keep_jump_table_deep on x86-64 (je
 # .Ldd0, jmp .Ldd1); on ARM64 it is left. The branches the cases keep are
 # not touched.
-THREADS = {"AArch64": _THREADS,
-           "x86-64": {**_THREADS, "keep_jump_table_deep": 1}}
+# The jumps of the keep_table_entry_* cases (tables.S, tables_apart.S),
+# through kept tables of two entries: rewritten into a branch and a jump,
+# and on ARM64, in the second pass, the cset that picks the entry
+# threaded too: on the jump's own way in w8 is 9 at the entry, so the
+# cset becomes a branch past the entry's test, which stays for code
+# outside the file.
+ENTRY_THREADS = {"AArch64": 2, "x86-64": 1}
+ENTRY_CASES = ("keep_table_entry_adr", "keep_table_entry_branch",
+               "keep_table_entry_call", "keep_table_entry_reloc",
+               "keep_table_entry_unanalysed", "keep_table_entry_pad")
+THREADS = {arch: {**_THREADS, **extra,
+                  **{f: ENTRY_THREADS[arch] for f in ENTRY_CASES}}
+           for arch, extra in (("AArch64", {}),
+                               ("x86-64", {"keep_jump_table_deep": 1}))}
 # The jumps of the indirect cases that are rewritten: the instructions
 # the new code ends with (on x86-64 nops may follow).
 INDIRECT = {
@@ -257,6 +274,135 @@ def disassemble(arch, addr, code):
     if sum(i.size for i in insns) != len(code):
         return None
     return [f"{i.mnemonic} {i.op_str}".strip() for i in insns]
+
+
+# The table cases (tables.S, tables_apart.S and their x86-64 versions),
+# run with the assumption TABLES (private_tables): the functions whose
+# branches are patched (how many), those whose jump is threaded (how
+# often: a jump through a kept table, rewritten into a branch and a jump
+# where it has two targets; ENTRY, see ENTRY_THREADS), the kept tables
+# whose entries may leave the code ("leave", why), the functions with
+# targets of a table that code outside may enter ("referred", why, the
+# same for both), and for each table that is a candidate the reason it
+# is dropped (a regular expression), or None where it is taken to keep
+# its value. reloc_slot holds the relocation that points into tab_reloc:
+# nothing reads or writes it.
+TRAP = r"^live at a trap at 0x[0-9a-f]+ \(Ijk_SigTRAP\)$"
+ENTRY = None
+PAD = ("^the unwinder may resume the code at a landing pad that angr "
+       "need not know$")
+TABLE_KEYS = ("functions", "threaded", "leave", "referred")
+TABLE_CASES = {
+    "libtables.so": {
+        "functions": {"opaque_table_private": 1, "opaque_table_saved": 1,
+                      "opaque_table_entries": 2},
+        "threaded": {"keep_table_entry_adr": ENTRY,
+                     "keep_table_entry_branch": ENTRY,
+                     "keep_table_entry_call": ENTRY,
+                     "keep_table_entry_reloc": ENTRY,
+                     "keep_table_entry_unanalysed": ENTRY,
+                     "opaque_table_entries": 1, "opaque_table_private": 1,
+                     "opaque_table_saved": 1},
+        "leave": {"tab_entry_call": "^passed to a call at 0x[0-9a-f]+$"},
+        "referred": {
+            "keep_table_entry_reloc": "^the relocation at 0x[0-9a-f]+ "
+                                      "points to it$",
+            "keep_table_entry_adr": "^the code at 0x[0-9a-f]+ refers to it$",
+            "keep_table_entry_unanalysed": "^its address may be made at "
+                                           "0x[0-9a-f]+, in code not "
+                                           "analysed$",
+            "keep_table_entry_branch": "^code not analysed may jump to it "
+                                       "at 0x[0-9a-f]+$"},
+        "tab_entries": None,
+        "tab_entry_call": None,
+        "tab_entry_reloc": None,
+        "tab_entry_adr": None,
+        "tab_entry_unanalysed": None,
+        "tab_entry_branch": None,
+        "tab_private": None,
+        "tab_saved": None,
+        "reloc_slot": None,
+        "tab_store": "^stored into at ",
+        "tab_index": "^may be stored into at ",
+        "tab_end": "^may be stored into at ",
+        "tab_stored": "^its address is stored at ",
+        "tab_call": "^passed to a call at ",
+        "tab_tail": "^passed to a tail call at ",
+        "tab_returned": "^returned at ",
+        "tab_reloc": "^the relocation at 0x[0-9a-f]+ points into it$",
+        "tab_frame": "^held in a frame whose addresses leave its function$",
+        "tab_stack": "^may be stored into at ",
+        "tab_out": "^passed on the stack to a call at 0x[0-9a-f]+ not "
+                   "analysed$",
+        "tab_moved": "^live at a call at 0x[0-9a-f]+ whose callee returns "
+                     "elsewhere$",
+        "tab_jumped": "^live at a jump at 0x[0-9a-f]+ whose targets are not "
+                      "listed$",
+        "tab_syscall": "^passed to a system call at ",
+        "tab_trap": TRAP,
+        "tab_hidden": "^an address in it (is|may be) made at 0x[0-9a-f]+, "
+                      "in code not analysed$",
+        "tab_sp": "^the stack pointer may point into it at a call at ",
+        "tab_undecoded": r"^live at a trap at 0x[0-9a-f]+ \(Ijk_NoDecode\)$",
+        "tab_to_undecoded": "^live at a jump at 0x[0-9a-f]+ to code not "
+                            "analysed$",
+        "table_struct": "^may be stored into at ",
+        "tab_trap_callee": TRAP,
+        "tab_trap_tail": TRAP,
+        "tab_trap_later": TRAP,
+        "tab_trap_frame": "^held in a frame whose addresses leave its "
+                          "function$",
+        "tab_call_undecoded": "^live at a call at 0x[0-9a-f]+ to code not "
+                              "analysed$",
+    },
+}
+# x86-64 only.
+TABLE_CASES_X86 = {"libtables.so": {
+    "tab_int80": "^passed to a system call at "}}
+# tables_apart.S: one file for each case (CASE_NAME), with
+# opaque_table_unspilled.
+STORED = "^may be stored into at "
+for _name, _tables in {
+        "pads": {
+            "threaded": {"keep_table_entry_pad": ENTRY,
+                         "opaque_table_unspilled": 1},
+            "referred": {"keep_table_entry_pad": PAD,
+                         "opaque_table_unspilled": PAD},
+            "tab_entry_pad": None,
+            "tab_saved": "^live at a call at 0x[0-9a-f]+ that may throw to a "
+                         "landing pad$",
+            "tab_pad_frame": "^live at a call at 0x[0-9a-f]+ that may throw "
+                             "to a landing pad$"},
+        "below": {"tab_below": STORED},
+        "uninit": {"tab_uninit": STORED},
+        "one_way": {"tab_one_way": STORED},
+        "any_slot": {"tab_any_slot": STORED},
+        "past_caller": {"tab_past_caller": STORED},
+        "loose": {"tab_loose": STORED},
+        "loose_out": {"tab_loose_out": "^passed on the stack to a call at "
+                                       "0x[0-9a-f]+ not analysed$"},
+        "stale_arg": {"tab_stale_arg": STORED},
+        "call_pointer": {"tab_call_pointer": "^live at a call at 0x[0-9a-f]+ "
+                                             "whose target is not known$"},
+        }.items():
+    TABLE_CASES[f"libtables_{_name}.so"] = {
+        "functions": {"opaque_table_unspilled": 1},
+        "threaded": {"opaque_table_unspilled": 1}, "leave": {},
+        "referred": {}, "tab_unspilled": None, **_tables}
+
+
+def symbol_names(path):
+    """A function from an address (int or hex text) in the ELF file at
+    path to the name of the last symbol at or below it."""
+    import cle
+    obj = cle.Loader(path, auto_load_libs=False).main_object
+    syms = sorted((s.relative_addr, s.name) for s in obj.symbols
+                  if s.name and s.relative_addr)
+
+    def name(addr):
+        addr = int(addr, 16) if isinstance(addr, str) else addr
+        return max((s for s in syms if s[0] <= addr), default=(0, None))[1]
+    return name
 
 
 def becomes(arch, patch):
@@ -398,10 +544,11 @@ class NativeTestCase(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    def run_on(self, *parts, libc_pointers=False):
+    def run_on(self, *parts, libc_pointers=False, private_tables=False):
         src = os.path.join(FIXTURES, *parts)
         out = os.path.join(self.tmp, os.path.basename(src))
-        report = deobfuscate_so(src, out, libc_pointers=libc_pointers)
+        report = deobfuscate_so(src, out, libc_pointers=libc_pointers,
+                                private_tables=private_tables)
         check_errors(self, report)
         # Every conditional select is patched or listed as kept.
         self.assertEqual(
@@ -415,9 +562,10 @@ class NativeTestCase(unittest.TestCase):
 
 
 class CasesTest(NativeTestCase):
-    def check(self, arch, lib, libc_pointers=False):
+    def check(self, arch, lib, libc_pointers=False, private_tables=False):
         src, out, report = self.run_on("cases", ARCHS[arch], lib,
-                                       libc_pointers=libc_pointers)
+                                       libc_pointers=libc_pointers,
+                                       private_tables=private_tables)
         self.assertEqual(report["arch"], arch)
         proj = __import__("angr").Project(
             src, auto_load_libs=False, main_opts={"base_addr": 0})
@@ -482,6 +630,10 @@ class CasesTest(NativeTestCase):
                 # to "else", or a jump to "to"; then nops.
                 real = [i for i in insns if i.partition(" ")[0] != "nop"]
                 ends = [p["to"]] + ([p["else"]] if p.get("else") else [])
+                # A jump of the new code that a later pass threaded on.
+                moved = {q["insn"].split()[-1].lstrip("#"): q["to"]
+                         for q in p.get("then", [])}
+                ends = [moved.get(e, e) for e in ends]
                 self.assertEqual([i.split()[-1].lstrip("#")
                                   for i in real[-len(ends):]], ends, p)
                 self.assertTrue(real[-1].startswith(("b ", "jmp ")), p)
@@ -594,10 +746,17 @@ class CasesTest(NativeTestCase):
                 patched, _ = self.check(arch, "libpaths.so")
                 self.assertEqual({f for f in patched
                                   if not f.startswith("keep_")},
-                                 {"opaque_paths_sub_or"})
+                                 {"opaque_paths_sub_or",
+                                  "opaque_paths_frame_slot"})
                 self.assertIn(("not-taken", "paths"),
                               [(p["verdict"], p["by"])
                                for p in patched["opaque_paths_sub_or"]])
+                # The flag kept in the frame, read on the path that
+                # stored it.
+                self.assertEqual(
+                    [(p["verdict"], p["by"])
+                     for p in patched["opaque_paths_frame_slot"]],
+                    [("not-taken", "paths")])
 
     def test_exits_no_execution_takes(self):
         # The opaque_* branch is proven by the propagation alone, in the
@@ -716,6 +875,73 @@ class CasesTest(NativeTestCase):
                          for p in patched["opaque_libc_passed"]],
                         [("not-taken", "propagation")])
                     self.assertEqual(threaded, ["opaque_libc_deflat"])
+
+    def test_private_tables(self):
+        from deopt.native.private import TABLES
+
+        for arch in ARCHS:
+            for lib, tables in TABLE_CASES.items():
+                if arch == "x86-64":
+                    tables = {**tables, **TABLE_CASES_X86.get(lib, {})}
+                # Without the assumption no table is a candidate: once is
+                # enough.
+                for assume in ((False, True) if lib == "libtables.so"
+                               else (True,)):
+                    with self.subTest(arch=arch, lib=lib,
+                                      private_tables=assume):
+                        patched, report = self.check(
+                            arch, lib, private_tables=assume)
+                        self.assertEqual(TABLES in report["assumptions"],
+                                         assume)
+                        threaded = sorted(p["function"]
+                                          for p in report["threaded"])
+                        if not assume:
+                            self.assertEqual((patched, threaded), ({}, []))
+                            self.assertNotIn("private_tables", report)
+                            continue
+                        opaque = sorted(t for t in tables
+                                        if t not in TABLE_KEYS
+                                        and tables[t] is None)
+                        self.assertEqual(
+                            {f: [p["by"] for p in ps]
+                             for f, ps in patched.items()},
+                            {f: ["propagation"] * n
+                             for f, n in tables["functions"].items()})
+                        self.assertEqual(threaded, sorted(
+                            f for f, n in tables["threaded"].items()
+                            for _ in range(ENTRY_THREADS[arch]
+                                           if n is ENTRY else n)))
+                        src = os.path.join(FIXTURES, "cases", ARCHS[arch],
+                                           lib)
+                        name = symbol_names(src)
+                        found = report["private_tables"]
+                        for key, field in (("leave", "entries_leave"),
+                                           ("referred", "targets_referred")):
+                            by = {}
+                            for addr, why in found[field].items():
+                                by.setdefault(name(addr), []).append(why)
+                            self.assertEqual(sorted(by),
+                                             sorted(tables[key]), key)
+                            for t, whys in by.items():
+                                for why in whys:
+                                    self.assertRegex(why, tables[key][t], t)
+                        # Each table is kept, or dropped by its own rule.
+                        got = {}
+                        for addr in found["kept"]:
+                            got[name(addr)] = None
+                        for addr, why in found["dropped"].items():
+                            got[name(addr)] = why
+                        self.assertEqual(sorted(got), sorted(
+                            t for t in tables if t not in TABLE_KEYS))
+                        for t, why in got.items():
+                            want = tables[t]
+                            if want is None or why is None:
+                                self.assertEqual(why, want, t)
+                            else:
+                                self.assertRegex(why, want, t)
+                        self.assertEqual(
+                            sorted(t for t, w in got.items() if w is None),
+                            opaque)
 
     def test_constant_selects(self):
         for arch in ARCHS:
@@ -1028,17 +1254,17 @@ class QueryToolTest(unittest.TestCase):
                 args = {"path": self.LIB, "address": address}
                 out = []
                 for extra in ({}, {"assume": ["w1 = 0"], "claim": "taken"},
-                              {"address": "0x10415"}):
+                              {"address": "0x10561"}):
                     out.append(await s.call_tool("check_branch",
                                                  {**args, **extra}))
-                for block in ("0x10374", "0x1036c"):
+                for block in ("0x104c0", "0x104b8"):
                     out.append(await s.call_tool(
                         "check_block", {"path": self.LIB, "address": block}))
                 return out
 
         open_, assumed, bad, junk, runs = asyncio.run(session())
         self.assertIn("unreachable", junk.content[0].text)
-        self.assertIn("0x10368 is proven never taken", junk.content[0].text)
+        self.assertIn("0x104b4 is proven never taken", junk.content[0].text)
         self.assertIn("may-run", runs.content[0].text)
         self.assertIn("function entry", runs.content[0].text)
         self.assertIn("open", open_.content[0].text)
@@ -1061,14 +1287,14 @@ class QueryToolTest(unittest.TestCase):
         self.assertEqual(code, 0, err.getvalue())
         self.assertIn("refuted, taken side only", out.getvalue())
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = main(["check-branch", self.LIB, "0x10415"])
+            code = main(["check-branch", self.LIB, "0x10561"])
         self.assertEqual(code, 1)
         self.assertIn("no conditional branch", err.getvalue())
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = main(["check-block", self.LIB, "0x10375"])
+            code = main(["check-block", self.LIB, "0x104c1"])
         self.assertEqual(code, 0, err.getvalue())
-        self.assertIn("(the block starts at 0x10374)", out.getvalue())
+        self.assertIn("(the block starts at 0x104c0)", out.getvalue())
         self.assertIn("unreachable", out.getvalue())
 
 

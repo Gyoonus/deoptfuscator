@@ -388,6 +388,24 @@ more of Vanguard-ezre are threaded; `polyre` gains none, as its frame
 then escapes at a store through a pointer to a local array at a computed
 index, which may overwrite the slot that holds that pointer.
 
+`--assume-private-tables` (the MCP tool's `assume_private_tables`) adds
+another assumption that is off by default and listed in the report when
+made ([private.py](src/deopt/native/private.py)). Hikari's and Arkari's
+indirect branches jump through a private table of code addresses in
+writable data, which the dynamic linker fills and only the obfuscated
+function reads; without the assumption the tool takes writable memory as
+unknown, and cannot list where such a jump goes. With it, a table that
+the dynamic linker fills with addresses in the file (`R_*_RELATIVE`), and
+that no exported symbol covers, keeps what the linker wrote, if a check
+over the whole program finds that no store may write into it and no
+address in it leaves the code, as LLVM's GlobalOpt does for a private
+global that nothing writes. The report lists the tables it kept, and why
+it dropped the others. On one small function built with Hikari's and
+Arkari's indirect branches (12 builds,
+[experiments/native_bcf/](experiments/native_bcf/README.md#one-function-many-obfuscations)),
+no indirect jump is left in 10, and 4 are back to the source's branches;
+without the assumption, all 12 keep their indirect jump.
+
 The report (`lib_deobfuscated.report.json`) lists every branch: how each
 patched branch was proven, and why each kept branch was kept; and each
 threaded jump or select (`threaded`).
@@ -599,7 +617,9 @@ changing the pass, re-running the script only recompiles the pass.
 * Native libraries (research prototype): ARM64 and x86-64 ELF only. Bogus
   control flow is undone; control-flow flattening only where a jump or a
   select of the next state is proven to lead to one block (see [Flattened
-  code](#flattened-code)): the dispatcher stays in place. Instruction
+  code](#flattened-code)): the dispatcher stays in place. Indirect
+  branches through a table of addresses in writable data (Hikari's,
+  Arkari's) are followed only with `--assume-private-tables`. Instruction
   substitution and string encryption are not undone. In flattened CTF
   binaries the tool patches the predicates as selects of the next state
   (3 binaries with predicates, 105 of their 106 predicate selects:
