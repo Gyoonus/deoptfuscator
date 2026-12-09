@@ -11,15 +11,17 @@ every way through the function that is left is the source's. Nothing is
 executed: the disassembly is static (capstone).
 
     experiments/native_bcf/variants.py [-j 3] [--timeout S]
-        [--assume-private-tables] [--only NAME...] [DIR]
+        [--assume-private-tables] [--assume-private-data]
+        [--only NAME...] [DIR]
     experiments/native_bcf/variants.py --table [DIR]   # from the results
 
 DIR defaults to build/native-variants. Writes DIR/results/FILE.json (the
 metrics, and the report as FILE.report.json) and prints a Markdown table;
 a file that takes more than --timeout seconds (default 3600) is given up.
 With --assume-private-tables, the run makes that assumption (private.py)
-and writes to DIR/results-tables; --only runs the variants named (plain,
-hikari-indibran, ...).
+and writes to DIR/results-tables; with --assume-private-data, to
+DIR/results-data; with both, to DIR/results-tables-data. --only runs the
+variants named (plain, hikari-indibran, ...).
 """
 
 import argparse
@@ -87,7 +89,7 @@ def reach(path, name=FUNCTION):
             "indirect_jumps": indirect}
 
 
-def run_one(path, out, private_tables=False):
+def run_one(path, out, private_tables=False, private_data=False):
     """Metrics before and after deobfuscate-so on path (a subprocess)."""
     sys.path.insert(0, os.path.join(ROOT, "src"))
     from deopt.native.bcf import deobfuscate_so
@@ -95,7 +97,8 @@ def run_one(path, out, private_tables=False):
     res = {"file": os.path.basename(path), "before": reach(path)}
     t = time.time()
     try:
-        r = deobfuscate_so(path, out, private_tables=private_tables)
+        r = deobfuscate_so(path, out, private_tables=private_tables,
+                           private_data=private_data)
     except Exception as e:  # noqa: BLE001  reported in the table
         res["error"] = f"{type(e).__name__}: {e}"
     else:
@@ -105,6 +108,8 @@ def run_one(path, out, private_tables=False):
         res["threaded"] = len(r["threaded"])
         if private_tables:
             res["private_tables"] = r["private_tables"]
+        if private_data:
+            res["private_data"] = r["private_data"]
         with open(out + ".report.json", "w") as f:
             json.dump(r, f, indent=1, default=str)
     res["seconds"] = round(time.time() - t, 1)
@@ -134,19 +139,25 @@ def main():
     ap.add_argument("--table", action="store_true",
                     help="print the table of the results already there")
     ap.add_argument("--assume-private-tables", action="store_true")
+    ap.add_argument("--assume-private-data", action="store_true")
     ap.add_argument("--only", nargs="+", metavar="NAME")
     ap.add_argument("--one", nargs=2, metavar=("SO", "OUT"),
                     help=argparse.SUPPRESS)
     args = ap.parse_args()
     if args.one:
-        print(json.dumps(run_one(*args.one, args.assume_private_tables)))
+        print(json.dumps(run_one(*args.one, args.assume_private_tables,
+                                 args.assume_private_data)))
         return
-    results = os.path.join(args.dir, "results-tables"
-                           if args.assume_private_tables else "results")
+    results = os.path.join(args.dir, "results" + "".join(
+        f"-{k}" for k, on in (("tables", args.assume_private_tables),
+                              ("data", args.assume_private_data)) if on))
     os.makedirs(results, exist_ok=True)
     files = sorted(f for f in os.listdir(args.dir) if f.endswith(".so")
                    and (not args.only or f.split(".")[0] in args.only))
-    flag = ["--assume-private-tables"] if args.assume_private_tables else []
+    flag = ((["--assume-private-tables"] if args.assume_private_tables
+             else [])
+            + (["--assume-private-data"] if args.assume_private_data
+               else []))
 
     def one(f):
         out = os.path.join(results, f)

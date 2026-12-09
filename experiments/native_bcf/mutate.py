@@ -5,9 +5,10 @@ indirect jumps and of where code is entered from, of the returns, of the
 conditional selects, of the threading of jumps past a flattening
 dispatcher, of the rewrite of an indirect jump with one or two targets,
 of the exits the propagation leaves out (no execution takes them), of
-where a file loaded anywhere runs, of the assumption on standard C
-functions, and of the check of tables of addresses and of their entries
-(private.py).
+where a file loaded anywhere runs, of what the file fixes about memory
+(jumps.StaticMemory), of the assumption on standard C functions, and of
+the check of tables of addresses and of their entries, and of private
+data (private.py).
 
 Each mutation removes one rule from src/deopt/native (by editing the source
 text of a module in memory) and runs deobfuscate-so on the folding cases
@@ -20,7 +21,10 @@ assumption on standard C functions (libc_pointers), its cases
 (libassume.so), and with the assumption on tables of addresses
 (private_tables), the table cases (libtables.so and the ten
 libtables_NAME.so of tables_apart.S, each a file of its own as its case
-drops more tables than its own). A rule is covered when some keep_* branch
+drops more tables than its own), and with the assumption on private data
+(private_data), the data cases (libdata.so, and data_exec: data.S built
+as an executable linked where it runs, which copies an object of
+libdata_lib.so). A rule is covered when some keep_* branch
 or select gets patched without it, or a jump or select of a keep_* function
 threaded or rewritten beyond those tests/test_native.py checks by hand (a
 fold mutation may also be caught by a stack case, as the stack cases have
@@ -112,8 +116,8 @@ expected to patch nothing:
 
 Usage: mutate.py [LIB.so ...]   (default: the libfold.so, libstack.so,
 libpaths.so, libjumps.so, libselect.so, libdeflat.so, libedges.so,
-libindirect.so, libbase.so, libtimeout.so, libassume.so and table
-fixtures)
+libindirect.so, libbase.so, libtimeout.so, libassume.so, table and
+data fixtures)
 """
 
 import os
@@ -129,14 +133,17 @@ LIBS = [os.path.join(CASES, d, f"lib{n}.so")
                   "tables_pads", "tables_below", "tables_uninit",
                   "tables_one_way", "tables_any_slot", "tables_past_caller",
                   "tables_loose", "tables_loose_out", "tables_stale_arg",
-                  "tables_call_pointer")
-        for d in ("", "x86_64")]
+                  "tables_call_pointer", "data")
+        for d in ("", "x86_64")] + [os.path.join(CASES, d, "data_exec")
+                                    for d in ("", "x86_64")]
 # Run with the assumption on standard C functions (libc_pointers).
 ASSUME = "libassume.so"
 # Run with the assumption on tables of addresses (private_tables).
 TABLES = ("libtables.so", *(f"libtables_{c}.so" for c in (
     "pads", "below", "uninit", "one_way", "any_slot", "past_caller", "loose",
     "loose_out", "stale_arg", "call_pointer")))
+# Run with the assumption on private data (private_data).
+DATA = ("libdata.so", "data_exec")
 # Executed in this order: a module takes names from the ones before it.
 MODULES = ("libc", "arch", "common", "jumps", "stack", "liveness",
            "propagate", "paths", "bcf", "deflat", "private")
@@ -525,8 +532,9 @@ MUTATIONS = {
     # code around it provable; a target where no block starts dropped, at
     # once or when the CFG is not built again; the jumps checked once.
     "jump-table-writable": [("jumps",
-                             "        if (seg is None or seg.is_writable\n",
-                             "        if (seg is None\n")],
+                             "                seg is None or "
+                             "seg.is_writable\n",
+                             "                seg is None\n")],
     "jump-trust-angr": [("jumps",
                          ("    return {a: n for a, n in sites.items() if "
                           "not in_plt(a, n)}\n"),
@@ -1215,6 +1223,43 @@ MUTATIONS = {
                      "                v = (\"t\", self.tables_of(v) | "
                      "{-1 - i for i in read},\n",
                      "                v = (\"t\", self.tables_of(v),\n")],
+    # What the file fixes (jumps.StaticMemory, written): bytes the
+    # dynamic linker writes with no relocation taken as the file has them
+    # (keep_data_dynamic, keep_data_pltgot), a copy relocation taken to
+    # write 8 bytes (keep_data_copy in data_exec), and any bytes read as
+    # the file has them (keep_data_store, keep_data_dynamic).
+    "written-runtime": [("jumps",
+                         "    runtime = runtime_written(obj.binary)\n",
+                         "    runtime = []\n")],
+    "written-copy": [("jumps",
+                      "            n = max(n, r.symbol.size or 0)\n",
+                      "            pass\n")],
+    "memory-any": [("jumps",
+                    "        if not self._private(a, n) and (\n",
+                    "        if False and (\n")],
+    # Private data: a store at a constant address into the object seen
+    # only where it writes a slot, as for a table (keep_data_store); an
+    # object that a relocation writes (keep_data_reloc) or that an
+    # exported symbol names (keep_data_exported) taken as a candidate;
+    # candidates in a file linked where it runs (keep_data_store and
+    # keep_data_index in data_exec).
+    "data-store-slots": [("private",
+                          "                       if (a[1] < t.hi and t.lo "
+                          "< a[1] + n if t.data\n",
+                          "                       if (False if t.data\n")],
+    "data-relocated": [("private",
+                        "        return not any(a < hi and lo < b for a, b "
+                        "in written + exported)\n",
+                        "        return not any(a < hi and lo < b for a, b "
+                        "in exported)\n")],
+    "data-exported": [("private",
+                       "        return not any(a < hi and lo < b for a, b "
+                       "in written + exported)\n",
+                       "        return not any(a < hi and lo < b for a, b "
+                       "in written)\n")],
+    "data-pic": [("private",
+                  "    if not getattr(obj, \"pic\", False):\n"
+                  "        return []\n", "")],
     # Private tables: targets of a quiet table that code outside may enter
     # taken as entered by its jumps only, where another relocation points
     # to them (keep_table_entry_reloc), angr saw code refer to them
@@ -1374,7 +1419,8 @@ def run_one(name, lib, out):
             setattr(cls, m[2], getattr(cls, m[2]) | m[3])
     r = bcf.deobfuscate_so(lib, out,
                            libc_pointers=os.path.basename(lib) == ASSUME,
-                           private_tables=os.path.basename(lib) in TABLES)
+                           private_tables=os.path.basename(lib) in TABLES,
+                           private_data=os.path.basename(lib) in DATA)
     # A branch of a keep_* function patched (but those a later pass
     # proves past a jump of the first, checked by hand in
     # tests/test_native.py, LATER_BRANCHES).

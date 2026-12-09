@@ -28,6 +28,11 @@
 #                            addresses (private_tables) in cases/tables.S
 #   cases/libtables_NAME.so   those that need a file of their own, one
 #                            for each CASE_NAME of cases/tables_apart.S
+#   cases/libdata.so          the cases of the assumption on private data
+#                            (private_data) in cases/data.S
+#   cases/data_exec           the same built as an executable linked where
+#                            it runs (-DEXEC), with cases/libdata_lib.so
+#                            (cases/data_lib.S), whose object it copies
 #   cases/libflat.O0.so       cases/flat.c, flattened at -O0
 #   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the assembly cases
 #                            in cases/fold_x86_64.S, stack_x86_64.S,
@@ -35,8 +40,9 @@
 #                            select_x86_64.S, deflat_x86_64.S,
 #                            edges_x86_64.S, indirect_x86_64.S,
 #                            base_x86_64.S, timeout_x86_64.S,
-#                            assume_x86_64.S, tables_x86_64.S and
-#                            tables_apart_x86_64.S)
+#                            assume_x86_64.S, tables_x86_64.S,
+#                            tables_apart_x86_64.S, data_x86_64.S and
+#                            data_lib_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
@@ -188,5 +194,21 @@ for c in pads below uninit one_way any_slot past_caller loose loose_out \
     "${CC64[@]}" -nostdlib -DCASE_"${c^^}" "$OUT/cases/tables_apart_x86_64.S" \
         -o "$OUT/cases/x86_64/libtables_$c.so"
 done
+"${CC[@]}" -nostdlib "$OUT/cases/data.S" -o "$OUT/cases/libdata.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/data_x86_64.S" \
+    -o "$OUT/cases/x86_64/libdata.so"
+"${CC[@]}" -nostdlib -Wl,-soname,libdata_lib.so "$OUT/cases/data_lib.S" \
+    -o "$OUT/cases/libdata_lib.so"
+"${CC64[@]}" -nostdlib -Wl,-soname,libdata_lib.so \
+    "$OUT/cases/data_lib_x86_64.S" -o "$OUT/cases/x86_64/libdata_lib.so"
+# An executable linked where it runs, which copies an object of
+# libdata_lib.so (R_*_COPY).
+EXEC=(-fuse-ld=lld -g0 -nostdlib -no-pie -DEXEC -Wl,--entry=opaque_data_rodata
+      -ldata_lib)
+clang-18 --target=aarch64-linux-gnu "$OUT/cases/data.S" -L"$OUT/cases" \
+    "${EXEC[@]}" -o "$OUT/cases/data_exec"
+clang-18 --target=x86_64-linux-gnu "$OUT/cases/data_x86_64.S" \
+    -L"$OUT/cases/x86_64" "${EXEC[@]}" -o "$OUT/cases/x86_64/data_exec"
 ls -l "$OUT"/cjson/*.so "$OUT"/cjson/x86_64/*.so "$OUT"/cases/*.so \
-    "$OUT"/cases/x86_64/*.so
+    "$OUT"/cases/x86_64/*.so "$OUT"/cases/data_exec \
+    "$OUT"/cases/x86_64/data_exec

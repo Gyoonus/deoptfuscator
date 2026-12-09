@@ -17,8 +17,9 @@ that end at the jump with loads that return what the file fixes
 (StaticMemory), and lists the values the target can take:
 
 - a constant;
-- an entry of a table in read-only memory, when the guards along every
-  path bound the index;
+- an entry of a table in read-only memory (or in private data, or a slot
+  of a private table, under those assumptions: private.py), when the
+  guards along every path bound the index;
 - a pointer the dynamic linker stores in the GOT: the address of a symbol,
   which is a function's start, here or in another file.
 
@@ -53,33 +54,106 @@ LIMIT = 1024  # targets of one jump, or table entries one load may read
 SYMBOL_SLOTS = ("_GLOB_DAT", "_JUMP_SLOT")
 
 
-class StaticMemory:
-    """What the file fixes about memory, whatever the program does."""
+def runtime_written(path):
+    """[lo, hi) of the bytes of the ELF file at path that the dynamic
+    linker may write without a relocation: the dynamic section (glibc adds
+    the load address to its pointers in place, and writes DT_DEBUG's), and
+    the three words at DT_PLTGOT (lazy binding). cle shows the dynamic
+    section read-only when it is in the part made read-only after
+    relocation (PT_GNU_RELRO), but it is written before. None if the file
+    cannot be read."""
+    from elftools.elf.elffile import ELFFile
 
-    def __init__(self, proj, assumed=None):
+    out = []
+    try:
+        with open(path, "rb") as f:
+            for seg in ELFFile(f).iter_segments():
+                if seg["p_type"] != "PT_DYNAMIC":
+                    continue
+                out.append((seg["p_vaddr"],
+                            seg["p_vaddr"] + max(seg["p_memsz"], 1)))
+                for tag in seg.iter_tags():
+                    if tag.entry.d_tag == "DT_PLTGOT":
+                        out.append((tag.entry.d_val, tag.entry.d_val + 24))
+    except Exception:  # noqa: BLE001  a file pyelftools cannot read
+        return None
+    return out
+
+
+def written(proj):
+    """[lo, hi) of the bytes of the file that something but its code may
+    write as it is loaded, sorted: each relocation's (8 bytes, or the
+    copied symbol's size for R_*_COPY) and the dynamic linker's
+    (runtime_written); None if the file cannot be read."""
+    obj = proj.loader.main_object
+    runtime = runtime_written(obj.binary)
+    if runtime is None:
+        return None
+    out = []
+    for r in obj.relocs:
+        n = 8
+        if type(r).__name__.endswith("_COPY") and r.symbol is not None:
+            n = max(n, r.symbol.size or 0)
+        out.append((r.rebased_addr, r.rebased_addr + n))
+    return sorted(out + runtime)
+
+
+class StaticMemory:
+    """What the file fixes about memory, whatever the program does: bytes
+    in a segment the program cannot write that nothing else writes either
+    (written), and under the assumptions of private.py, the slots of the
+    tables and the objects of data taken as constant. cle shows the part
+    of a segment made read-only after relocation (PT_GNU_RELRO) as
+    read-only; what the dynamic linker writes there (the dynamic section,
+    a copy relocation's object) is in written. Like the code, which the
+    provers read as the file holds it, a segment that is not writable is
+    taken to stay so: a program that makes one writable (mprotect) and
+    writes into it is not handled (TODO: find the files that may)."""
+
+    def __init__(self, proj, assumed=None, data=()):
         """assumed: {address of a slot: its offset in the file}, for the
         slots that the dynamic linker fills with the load address plus an
-        offset and that are taken to keep that value (private.py)."""
+        offset and that are taken to keep that value (private.py, TABLES);
+        data: [lo, hi) of the objects of private data taken to keep the
+        bytes of the file (DATA)."""
         self.proj = proj
         self.obj = proj.loader.main_object
         self.relocs = collections.defaultdict(list)
         for r in self.obj.relocs:
             self.relocs[r.rebased_addr].append(r)
-        self.reloc_addrs = sorted(self.relocs)
+        # What the dynamic linker writes; all of the file if that cannot
+        # be read.
+        self.written = written(proj)
+        if self.written is None:
+            self.written = [(0, 1 << 64)]
+        self.longest = max((b - a for a, b in self.written), default=0)
+        self.starts = [a for a, _ in self.written]
         self.assumed = dict(assumed or {})
+        self.data = sorted(data)
+
+    def _private(self, a, n):
+        """Whether the n bytes at a are all in one object of data."""
+        i = bisect.bisect_right(self.data, (a, float("inf"))) - 1
+        return i >= 0 and self.data[i][0] <= a and a + n <= self.data[i][1]
 
     def _relocated(self, a, n):
-        """Whether a relocation may write one of the n bytes at a (a
-        relocation writes at most 8 bytes)."""
-        i = bisect.bisect_left(self.reloc_addrs, a - 7)
-        return i < len(self.reloc_addrs) and self.reloc_addrs[i] < a + n
+        """Whether the dynamic linker may write one of the n bytes at a
+        (written)."""
+        i = bisect.bisect_left(self.starts, a - self.longest)
+        for lo, hi in self.written[i:]:
+            if lo >= a + n:
+                return False
+            if a < hi:
+                return True
+        return False
 
     def constant(self, a, n):
         """The n bytes at a as an integer (little-endian), if they are in a
-        segment the program cannot write and no relocation changes them;
-        else None."""
+        segment the program cannot write and no relocation changes them,
+        or in one object of data; else None."""
         seg = self.obj.find_segment_containing(a)
-        if (seg is None or seg.is_writable
+        if not self._private(a, n) and (
+                seg is None or seg.is_writable
                 or self.obj.find_segment_containing(a + n - 1) is not seg
                 or self._relocated(a, n)):
             return None

@@ -22,6 +22,12 @@ too) is the one it stored, as far as the propagation knows it at the
 path's start, then along the path. At a call on the path every slot is
 dropped, and the frame escapes if the call may read an address in it.
 
+A load from a constant address in the file returns what the file fixes
+there (jumps.StaticMemory): bytes that no one may write (read-only, and
+neither a relocation nor the dynamic linker writes them), and under the
+assumptions asked for, the slots of private tables and the objects of
+private data (private.py). Any other load returns a fresh symbol.
+
 The same paths answer two other questions: whether the condition of a
 conditional select (`csel`, `cmov`) is constant, and where an indirect
 jump that angr left open can go (jumps.py).
@@ -76,7 +82,7 @@ class PathProver:
         # block, and its stack.Frames (a copy: walks record nothing in it).
         self.slots, self.escaped, self.frames = {}, {}, None
         self.loads = {}  # its load symbols -> (constant address, bytes)
-        self.memory = None  # jumps.StaticMemory, for targets()
+        self.memory = None  # jumps.StaticMemory
         # Facts assumed at the start of the last block of every path: a
         # function of the state there, returning constraints (query.py).
         self.facts = None
@@ -93,7 +99,16 @@ class PathProver:
         self.frames.moved, self.frames.readers = set(), {}
         self.frames.reading, self.frames.stale = None, set()
 
-    def _load(self, s, n, _address):
+    def _load(self, s, n, address):
+        """What the file fixes about the n bytes at address
+        (jumps.StaticMemory), if it is a constant address in the file;
+        else a fresh symbol."""
+        if self.memory is not None:
+            a = rebase(self.proj, address)
+            if a is not None and not a.symbolic:
+                v = self.memory.value(a.concrete_value, n)
+                if v is not None:
+                    return v
         return claripy.BVS("mem", n * 8)
 
     def _frame_load(self, other, unknown):

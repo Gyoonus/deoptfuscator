@@ -29,6 +29,7 @@ Android apps and read their code. Nothing is installed or run.
   deoptfuscator deobfuscate-so LIB.so [-o OUT] [--depth N]
                                 [--assume-libc-pointers]
                                 [--assume-private-tables]
+                                [--assume-private-data]
       Native code (ARM64 or x86-64 ELF, research prototype; needs
       deoptfuscator[native]):
       patches the conditional branches it proves constant (O-LLVM-style
@@ -38,8 +39,11 @@ Android apps and read their code. Nothing is installed or run.
       assumes that the standard C functions keep no pointer to the
       caller's frame; --assume-private-tables, that a table of addresses
       the dynamic linker fills, which only this file's code reads (as
-      Hikari's and Arkari's indirect branches use), keeps those addresses
-      (both listed in the report's assumptions).
+      Hikari's and Arkari's indirect branches use), keeps those addresses;
+      --assume-private-data, that data with no exported symbol and no
+      relocation, which no code of the file writes and whose address does
+      not leave it (as Hikari's opaque predicates read), keeps the file's
+      bytes (each listed in the report's assumptions).
   deoptfuscator check-branch LIB.so ADDRESS [--assume FACT]... [--claim C]
       Is the branch or select at ADDRESS constant: proven, assumed (if the
       facts hold at the start of its block: "x8 = 5", "w9 in 1, 2, 3"),
@@ -98,6 +102,12 @@ def main(argv=None):
                    "linker fills keeps them, where a check finds that no "
                    "code writes it and no address in it leaves the code; "
                    "the report lists the tables")
+    s.add_argument("--assume-private-data", action="store_true",
+                   help="assume that data with no exported symbol and no "
+                   "relocation (in a shared library or PIE) keeps the "
+                   "file's bytes, where the same check finds that no code "
+                   "writes it and no address in it leaves the code; the "
+                   "report lists the objects")
     s = sub.add_parser("check-branch")
     s.add_argument("lib")
     s.add_argument("address", help="of the branch or select instruction")
@@ -162,7 +172,7 @@ def main(argv=None):
                                               args.config),
         "deobfuscate-so": lambda: ws.deobfuscate_so(
             args.lib, args.output, args.depth, args.assume_libc_pointers,
-            args.assume_private_tables),
+            args.assume_private_tables, args.assume_private_data),
         "check-branch": lambda: ws.check_branch(args.lib, args.address,
                                                 args.assume, args.claim,
                                                 args.depth),

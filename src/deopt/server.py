@@ -136,7 +136,16 @@ def build(workspace=None):
                 "address in it leaves the code; then the jumps through it "
                 "are listed, and one with two targets becomes a branch. "
                 "Off by default; the report lists the tables kept and why "
-                "the others were not"))] = False) -> str:
+                "the others were not"))] = False,
+            assume_private_data: Annotated[bool, Field(description=(
+                "Also assume that data in a shared library or PIE with no "
+                "exported symbol and no relocation (such as the globals "
+                "Hikari's opaque predicates read) keeps the bytes of the "
+                "file, when the same check finds that no code of the file "
+                "writes it and no address in it leaves the code; then a "
+                "branch on it is proven. Off by default; the report lists "
+                "the objects kept and why the others were not"))] = False
+            ) -> str:
         """Remove bogus control flow (opaque predicates such as O-LLVM's
         `y < 10 || x * (x - 1) % 2 == 0`) from native code, statically.
         Each conditional branch that symbolic execution proves goes one
@@ -152,7 +161,8 @@ def build(workspace=None):
         extra (angr). Takes minutes for a library of a few thousand
         branches."""
         return _call(ws.deobfuscate_so, path, output, depth,
-                     assume_libc_pointers, assume_private_tables)
+                     assume_libc_pointers, assume_private_tables,
+                     assume_private_data)
 
     @tool(READ)
     def check_branch(

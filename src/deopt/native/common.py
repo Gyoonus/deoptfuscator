@@ -2,9 +2,10 @@
 
 Both provers run angr's VEX engine on states where nothing is assumed:
 registers start as fresh symbols, every memory load returns a fresh symbol
-and stores are dropped. Every real execution is one assignment of those
-symbols, so a branch side that is infeasible here is infeasible in every
-real execution.
+(but what the file fixes, for the path prover: paths.py) and stores are
+dropped. Every real execution is one assignment of those symbols, so a
+branch side that is infeasible here is infeasible in every real
+execution.
 
 A shared library or PIE runs where the loader puts it, but angr loads it
 at address 0. So that no proof holds only there, an address the code

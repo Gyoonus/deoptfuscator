@@ -141,10 +141,12 @@ class Graph:
     edges never taken (dead: the other side of proven branches), and where
     the indirect jumps go (see jumps.py)."""
 
-    def __init__(self, cfg, arch, moved=(), assumed=None, quiet=()):
+    def __init__(self, cfg, arch, moved=(), assumed=None, quiet=(),
+                 data=()):
         """assumed: slots taken to keep the value the dynamic linker
         writes (StaticMemory, private.py); quiet: code addresses that
-        only such slots refer to, for code outside the file."""
+        only such slots refer to, for code outside the file; data:
+        objects of private data taken to keep the file's bytes."""
         self.cfg = cfg
         # Functions whose return may not go to the instruction after their
         # call (move_returns), from an earlier look if moved is given.
@@ -182,7 +184,7 @@ class Graph:
         self.missing = {}
         self.settled = False
         self.fewer_roots = False  # see resolve
-        self.memory = StaticMemory(cfg.project, assumed)
+        self.memory = StaticMemory(cfg.project, assumed, data)
         self.dead = set()
         self.live = set()
         self._set_roots()
@@ -613,7 +615,7 @@ def _settle(proj, graph, paths, last, log, libc=None, given=frozenset()):
 
 
 def _prepare(path, depth, log, moved=(), libc_pointers=False,
-             private_tables=False):
+             private_tables=False, private_data=False):
     """Load the ELF file at path and settle its graph (the CFG, built again
     until every indirect jump is checked, and the propagation on it):
     what deobfuscate_so and check_branch (query.py) both start from.
@@ -621,7 +623,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
     move_returns). libc_pointers: make the assumption LIBC (libc.py).
     private_tables: make the assumption TABLES (private.py), for the
     tables that pass its check on the settled graph; the graph is settled
-    again without those that do not.
+    again without those that do not. private_data: the same for DATA
+    (private.py) and its objects of private data.
     Returns a namespace of the project, the architecture, the graph, the
     path prover, the last propagation, the standard functions under LIBC
     ({PLT stub: name}, empty without it) and the branches and selects."""
@@ -645,7 +648,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
     obj = proj.loader.main_object
     psteps, perrors, pathsteps = 0, collections.Counter(), 0
     patherrors = collections.Counter()
-    tables = candidates(proj) if private_tables else []
+    tables = (candidates(proj, private_tables, private_data)
+              if private_tables or private_data else [])
     dropped = {}
     # Tables whose entries may leave the code, and targets of the others
     # that something else refers to: {table or target: why}. Their
@@ -665,7 +669,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
                 f"building the CFG again with the targets of {len(known)} "
                 "indirect jumps")
             cfg = _cfg(proj, arch, known)
-            graph = Graph(cfg, arch, moved, assumed, quiet)
+            graph = Graph(cfg, arch, moved, assumed, quiet,
+                          [(t.lo, t.hi) for t in tables if t.data])
             paths = PathProver(proj, graph, depth)
             paths.memory = graph.memory
             libc = plt_names(cfg.kb.functions) if libc_pointers else {}
@@ -701,16 +706,20 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
         if not bad and not out and not refs:
             break
         for i, why in sorted(bad.items()):
-            dropped[f"{tables[i].lo:#x}"] = why
+            dropped[_object_name(tables[i])] = why
         leaving.update(out)
         entered.update(refs)
         tables = [t for i, t in enumerate(tables) if i not in bad]
         moved = graph.moved_returns
-        log(f"{len(bad)} tables not kept constant, {len(out)} whose "
+        log(f"{len(bad)} tables or objects of data not kept constant, "
+            f"{len(out)} tables whose "
             f"entries leave the code, {len(refs)} of their targets "
             "referred to otherwise; settling the graph again")
     return types.SimpleNamespace(
-        tables=[f"{t.lo:#x}" for t in tables], dropped_tables=dropped,
+        tables=[f"{t.lo:#x}" for t in tables if not t.data],
+        dropped_tables={k: v for k, v in dropped.items() if "-" not in k},
+        data=[_object_name(t) for t in tables if t.data],
+        dropped_data={k: v for k, v in dropped.items() if "-" in k},
         leaving_tables={k: v for k, v in leaving.items()
                         if k in {f"{t.lo:#x}" for t in tables}},
         entered_targets=entered,
@@ -720,6 +729,12 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
         pathsteps=pathsteps, patherrors=patherrors,
         branches=_branches(cfg, obj, arch, graph),
         selects=_selects(cfg, obj, arch, graph))
+
+
+def _object_name(t):
+    """How the report names a table (its first byte) or an object of
+    private data (its first and last byte)."""
+    return f"{t.lo:#x}-{t.hi - 1:#x}" if t.data else f"{t.lo:#x}"
 
 
 class _Moved(Exception):
@@ -732,7 +747,7 @@ class _Moved(Exception):
 
 
 def _analyse(path, depth, log, thread=True, libc_pointers=False,
-             private_tables=False):
+             private_tables=False, private_data=False):
     """_prepare, then the rounds that prove branches and selects constant:
     what deobfuscate_so patches. Returns the namespace of _prepare with
     patches (instruction address -> patch), rnd (the rounds run), and the
@@ -744,7 +759,8 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False,
     while True:
         try:
             return _analyse_once(path, depth, log, moved, thread,
-                                 libc_pointers, private_tables)
+                                 libc_pointers, private_tables,
+                                 private_data)
         except _Moved as e:
             moved = e.moved
             log(f"{len(moved)} functions change their return address; "
@@ -752,13 +768,14 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False,
 
 
 def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False,
-                  private_tables=False):
+                  private_tables=False, private_data=False):
     from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
     from .propagate import Propagator
 
-    front = _prepare(path, depth, log, moved, libc_pointers, private_tables)
+    front = _prepare(path, depth, log, moved, libc_pointers, private_tables,
+                     private_data)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths, prop = front.graph, front.paths, front.prop
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -855,14 +872,16 @@ def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False,
 
 
 def deobfuscate_so(path, output, depth=3, log=None, thread=True,
-                   libc_pointers=False, passes=PASSES, private_tables=False):
+                   libc_pointers=False, passes=PASSES, private_tables=False,
+                   private_data=False):
     """Patch the constant branches and selects of the ARM64 or x86-64 ELF
     file at path into output, and, if thread, retarget the jumps whose
     target only leads to one place (deflat.py). libc_pointers: also make
     the assumption LIBC (libc.py), which the report then lists;
     private_tables: the assumption TABLES (private.py), for the tables
-    that pass its check (the report lists both). Returns the report (a
-    dict).
+    that pass its check (the report lists both); private_data: DATA, for
+    the objects of private data that pass the same check. Returns the
+    report (a dict).
 
     A pass that threads a jump is followed by another on its output, up
     to passes in all: a dispatcher that only the function's entry still
@@ -872,7 +891,7 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
     log = log or (lambda *_: None)
     t0 = time.time()
     report = _one_pass(path, output, depth, log, thread, libc_pointers,
-                       private_tables)
+                       private_tables, private_data)
     for p in [*report["patched"], *report["threaded"]]:
         p["pass"] = 1
     n = 1
@@ -881,7 +900,7 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
         log(f"pass {n}: the output again")
         tmp = output + ".pass"
         nxt = _one_pass(output, tmp, depth, log, thread, libc_pointers,
-                        private_tables)
+                        private_tables, private_data)
         if not nxt["patched"] and not nxt["threaded"]:
             os.remove(tmp)
             n -= 1
@@ -947,14 +966,14 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
 
 
 def _one_pass(path, output, depth, log, thread, libc_pointers,
-              private_tables=False):
+              private_tables=False, private_data=False):
     """One pass of deobfuscate_so."""
     from .common import BOTH
-    from .private import TABLES
+    from .private import DATA, TABLES
 
     t0 = time.time()
     front = _analyse(path, depth, log, thread, libc_pointers,
-                     private_tables)
+                     private_tables, private_data)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths = front.graph, front.paths
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -1079,7 +1098,8 @@ def _one_pass(path, output, depth, log, thread, libc_pointers,
         "seconds": round(time.time() - t0, 1),
         "assumptions": (assumptions(type(arch))
                         + ([LIBC] if libc_pointers else [])
-                        + ([TABLES] if private_tables else [])),
+                        + ([TABLES] if private_tables else [])
+                        + ([DATA] if private_data else [])),
     }
     if private_tables:
         # Tables of addresses (private.py), by their first byte: those
@@ -1090,4 +1110,9 @@ def _one_pass(path, output, depth, log, thread, libc_pointers,
                                     "dropped": front.dropped_tables,
                                     "entries_leave": front.leaving_tables,
                                     "targets_referred": front.entered_targets}
+    if private_data:
+        # Objects of private data (private.py), as first-last byte: those
+        # taken to keep the file's bytes, and those not, why.
+        report["private_data"] = {"kept": front.data,
+                                  "dropped": front.dropped_data}
     return report

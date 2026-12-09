@@ -414,10 +414,12 @@ class Workspace:
 
     def deobfuscate_so(self, path, output=None, depth=3,
                        assume_libc_pointers=False,
-                       assume_private_tables=False):
+                       assume_private_tables=False,
+                       assume_private_data=False):
         """Patch the provably constant branches of an ARM64 or x86-64 ELF
         file (assume_libc_pointers: the assumption LIBC of bcf.py too;
-        assume_private_tables: TABLES of private.py)."""
+        assume_private_tables: TABLES of private.py; assume_private_data:
+        DATA of private.py)."""
         from .native import NativeError, deobfuscate_so
 
         src = self._elf(path)
@@ -431,7 +433,8 @@ class Workspace:
         try:
             report = deobfuscate_so(src, output, depth=depth,
                                     libc_pointers=assume_libc_pointers,
-                                    private_tables=assume_private_tables)
+                                    private_tables=assume_private_tables,
+                                    private_data=assume_private_data)
         except NativeError as e:
             raise ToolError(str(e)) from None
         report_path = os.path.splitext(output)[0] + ".report.json"
@@ -478,6 +481,12 @@ class Workspace:
                          "addresses that only this file's code reads keep "
                          "what the dynamic linker wrote; "
                          f"{len(t['dropped'])} not (the report says why)")
+        if assume_private_data:
+            t = report["private_data"]
+            lines.append(f"assumed (asked): {len(t['kept'])} objects of "
+                         "data that only this file's code reads keep the "
+                         f"file's bytes; {len(t['dropped'])} not (the "
+                         "report says why)")
         lines.append(f"full report (every branch, proofs' assumptions): "
                      f"{report_path}")
         lines.append("The code computing the predicates stays in place, "

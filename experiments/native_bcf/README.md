@@ -928,7 +928,11 @@ less than 186 s, most a few seconds, but `pluto-all.O0.aarch64.so`,
 1174 s (before solver queries had
 a time limit it ran for more than an hour, when it was stopped, one query
 on Pluto's mixed boolean-arithmetic alone for more than six minutes;
-CHANGELOG).
+CHANGELOG). Measured again once the path prover read what the file fixes
+about memory (CHANGELOG), with `-j 2` while other runs of the prover
+shared the four cores: every cell is the same, and so is the number of
+patches of each file (every file in less than 376 s but
+`pluto-all.O0.aarch64.so`, 1297 s).
 
 | Variant | ARM64 -O0 | ARM64 -O2 | x86-64 -O0 | x86-64 -O2 |
 |---|---|---|---|---|
@@ -979,7 +983,8 @@ What is left:
 - Hikari's bogus control flow at `-O0` (16 → 6 on ARM64, 16 → 4 on
   x86-64): its predicates read private globals in writable data, which
   are unknown for the same reason (at `-O2` the compiler sees that
-  nothing writes them and folds them).
+  nothing writes them and folds them), but with `--assume-private-data`
+  (below).
 - Flattening at `-O2` by O-LLVM and Pluto (both instruction sets) and
   Arkari (x86-64): the compiler hoists the selects of the next state
   above the dispatcher, whose compares then overwrite their flags, and a
@@ -1050,6 +1055,50 @@ the first three variants, and 4 are solved:
   indirect jump whose targets are not listed (0x15a94 on ARM64, 0x62be
   on x86-64). Each of the eight drops a run of slots that a relocation
   points into.
+
+Measured again once the path prover read what the file fixes about
+memory (CHANGELOG): every cell is the same.
+
+### With `--assume-private-data`
+
+The same run with the assumption on private data (`variants.py
+--assume-private-data`, which writes to `results-data/`), on the 88
+files, `-j 1` while other runs of the prover shared the four cores. Two
+cells change:
+
+| Variant | ARM64 -O0 | ARM64 -O2 | x86-64 -O0 | x86-64 -O2 |
+|---|---|---|---|---|
+| hikari-bcf | ✅ 16 → 2 | ✅ 2 → 2 | ✅ 16 → 2 | ✅ 2 → 2 |
+
+Hikari's bogus control flow at `-O0` compares private globals (no
+symbol; 112 bytes of `.data` that look random), which the code never
+writes: the run of `.data` after `__dso_handle` (whose word a
+relocation writes) is kept (0x30e88 to 0x30ef7 on ARM64, 0x3b58 to
+0x3bc7 on x86-64), and the 16 conditional branches go to the source's
+2. All 16 are patched, 6 by the path prover on ARM64 and 3 on x86-64
+(10 and 13 by the propagation); without the assumption 12 and 14 are
+patched, none by the path prover. The other object kept
+is lld's padding after the part made read-only (`.relro_padding`,
+which nothing reads), and the one-byte `.bss` object of the C runtime
+(`completed.0`) is dropped, as `__do_global_dtors_aux` stores into it.
+In one other file the tool patches more: in `pluto-all.O0.aarch64.so`
+the path prover proves 6 more selects of the next state (three `cset`
+that are never set and three `csel` that always take their first
+operand, at 0x12128 to 0x13234), and 2 more jumps are threaded past the
+dispatcher, as the run of `.data` that holds Pluto's globals is kept;
+the count from the entry is the same (28 → 30; TODO: read why). Every
+other file has the same patches as without the assumption.
+With both assumptions (`--assume-private-tables
+--assume-private-data`, `results-tables-data/`), on the five variants
+with a table and on Hikari's bogus control flow: Hikari's is solved as
+above, and every other cell is the one of the table with
+`--assume-private-tables` alone; in particular each `hikari-all` build
+keeps its indirect jump, as its table is dropped, for the reason given
+above, but at `-O0` on ARM64, where the first one found is now that an
+address in it is returned at 0x1707c (TODO: read). In `hikari-all` at
+`-O0` the run of `.data` between the word at its start, which a
+relocation writes, and the table is dropped, as its address is stored
+(at 0x13b50 on ARM64, 0x4a68 on x86-64; TODO: read which global).
 
 ## Mutation tests
 
@@ -1170,6 +1219,23 @@ on all eight:
   (measured on that build); computing every target again, in place of
   the second, lost 115 of the 1,155 patches of cJSON's x86-64 build in a
   trial.
+- Private data (`--assume-private-data`) and what the file fixes about
+  memory, on the `libdata.so` and `data_exec` of both instruction sets,
+  with the assumption: the unmutated run patches no `keep_*` branch (4
+  `opaque_*` branches in each `libdata.so`, 1 in each `data_exec`).
+  `data-store-slots` gets `keep_data_store` patched in both
+  `libdata.so`, `data-exported` `keep_data_exported`, `data-relocated`
+  `keep_data_reloc` and `keep_data_dynamic` (and `keep_data_pltgot` on
+  ARM64), `written-runtime` `keep_data_dynamic` (and `keep_data_pltgot`
+  on ARM64: on x86-64 the words at DT_PLTGOT are in writable memory),
+  and `data-pic` `keep_data_index`, `keep_data_reloc` and
+  `keep_data_store` in both `data_exec`, and `written-copy`
+  `keep_data_copy`; `memory-any` gets every `keep_data_*` case of each
+  file patched. `jump-table-writable`, whose text changed, gets
+  `keep_data_exported`, `keep_data_index` and `keep_data_store` patched
+  in all four, with `keep_data_passed` in `libdata.so` and
+  `keep_data_reloc` in `data_exec`. None of these was run on the other
+  case files (TODO).
 
 The full chain (`mutate.py`: 194 mutations then, without the two
 above; 22 case files on each instruction set, `libpaths.so`,
@@ -1252,7 +1318,10 @@ The builds of one function under every obfuscation (above):
 `build_variants.sh` (after `scripts/make_native_fixtures.sh --fetch`,
 which fetches the plugins' source; it builds the Pluto, Hikari and Arkari
 plugins it needs), then `variants.py -j 3`, or `variants.py --table` to
-print the table again from `build/native-variants/results/`.
+print the table again from `build/native-variants/results/`. With
+`--assume-private-tables`, `--assume-private-data` or both, the results
+go to `results-tables/`, `results-data/` or `results-tables-data/`; put
+the directory before `--only`, which takes every word after it.
 
 The Pluto and Hikari builds are not fixtures yet. Build the plugins from
 the same checkout as `scripts/make_native_fixtures.sh` does, add

@@ -39,7 +39,13 @@ subdirectories).
   with and without the assumption on tables of addresses
   (private_tables): with it, the jumps of the opaque_* functions through
   a table the file only reads are threaded and their branch patched,
-  and each other table is dropped for its own reason (TABLE_CASES).
+  and each other table is dropped for its own reason (TABLE_CASES). The
+  data cases (data.S, data_x86_64.S; libdata.so, and data_exec built as
+  an executable linked where it runs) run with and without the
+  assumption on private data (private_data): the opaque_* branches on an
+  object of data the file only reads are patched with it, the one on
+  read-only data without it too, no keep_* one, and each object is kept
+  or dropped for its own reason (DATA_CASES).
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
@@ -389,6 +395,32 @@ for _name, _tables in {
         "referred": {}, "tab_unspilled": None, **_tables}
 
 
+# The data cases (data.S, data_x86_64.S): the functions whose branch is
+# patched (by the path prover), without and with the assumption DATA
+# (private_data), and with it, by the name of their first byte (a
+# symbol's, or the last one before it plus the offset), the objects of
+# data that are kept (None) or dropped (why); objects of other names
+# (the sections the linker makes) are not checked.
+DATA_CASES = {
+    "libdata.so": {
+        False: {"opaque_data_rodata"},
+        True: {"opaque_data_rodata", "opaque_data_private",
+               "opaque_data_local", "opaque_data_bss"},
+        "objects": {
+            "reloc_before+8": None, "dat_local": None, "dat_bss": None,
+            "dat_passed+4": None,
+            "dat_store": "^stored into at ",
+            "dat_passed": "^passed to a call at ",
+            "dat_pad": "^may be stored into at ",
+            "dat_index": "^may be stored into at "}},
+    # Linked where it runs: no object of data is a candidate.
+    "data_exec": {False: {"opaque_data_rodata"},
+                  True: {"opaque_data_rodata"}, "objects": {}},
+}
+# Where data.S and data_x86_64.S read the dynamic section (DYN_INIT_ARRAY).
+DYN_INIT_ARRAY = 13
+
+
 def symbol_names(path):
     """A function from an address (int or hex text) in the ELF file at
     path to the name of the last symbol at or below it."""
@@ -542,11 +574,13 @@ class NativeTestCase(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    def run_on(self, *parts, libc_pointers=False, private_tables=False):
+    def run_on(self, *parts, libc_pointers=False, private_tables=False,
+               private_data=False):
         src = os.path.join(FIXTURES, *parts)
         out = os.path.join(self.tmp, os.path.basename(src))
         report = deobfuscate_so(src, out, libc_pointers=libc_pointers,
-                                private_tables=private_tables)
+                                private_tables=private_tables,
+                                private_data=private_data)
         check_errors(self, report)
         # Every conditional select is patched or listed as kept.
         self.assertEqual(
@@ -560,10 +594,12 @@ class NativeTestCase(unittest.TestCase):
 
 
 class CasesTest(NativeTestCase):
-    def check(self, arch, lib, libc_pointers=False, private_tables=False):
+    def check(self, arch, lib, libc_pointers=False, private_tables=False,
+              private_data=False):
         src, out, report = self.run_on("cases", ARCHS[arch], lib,
                                        libc_pointers=libc_pointers,
-                                       private_tables=private_tables)
+                                       private_tables=private_tables,
+                                       private_data=private_data)
         self.assertEqual(report["arch"], arch)
         proj = __import__("angr").Project(
             src, auto_load_libs=False, main_opts={"base_addr": 0})
@@ -939,6 +975,67 @@ class CasesTest(NativeTestCase):
                         self.assertEqual(
                             sorted(t for t, w in got.items() if w is None),
                             opaque)
+
+    def test_private_data(self):
+        from elftools.elf.elffile import ELFFile
+
+        from deopt.native.private import DATA
+
+        for arch in ARCHS:
+            # What the keep_data_dynamic and keep_data_pltgot cases read.
+            with open(os.path.join(FIXTURES, "cases", ARCHS[arch],
+                                   "libdata.so"), "rb") as f:
+                elf = ELFFile(f)
+                tags = list(elf.get_section_by_name(".dynamic").iter_tags())
+                self.assertEqual(tags[DYN_INIT_ARRAY].entry.d_tag,
+                                 "DT_INIT_ARRAY")
+                if arch == "AArch64":
+                    end = [sym["st_value"] for sym in
+                           elf.get_section_by_name(".symtab").iter_symbols()
+                           if sym.name == "data_end"]
+                    self.assertEqual(end, [t.entry.d_val for t in tags
+                                           if t.entry.d_tag == "DT_PLTGOT"])
+            for lib, want in DATA_CASES.items():
+                for assume in (False, True):
+                    with self.subTest(arch=arch, lib=lib,
+                                      private_data=assume):
+                        patched, report = self.check(
+                            arch, lib, private_data=assume)
+                        self.assertEqual(DATA in report["assumptions"],
+                                         assume)
+                        self.assertEqual(
+                            {f: [p["by"] for p in ps]
+                             for f, ps in patched.items()},
+                            {f: ["paths"] for f in want[assume]})
+                        if not assume:
+                            self.assertNotIn("private_data", report)
+                            continue
+                        src = os.path.join(FIXTURES, "cases", ARCHS[arch],
+                                           lib)
+                        syms = sorted(
+                            (sym.relative_addr, sym.name) for sym in
+                            __import__("cle").Loader(
+                                src, auto_load_libs=False)
+                            .main_object.symbols
+                            if sym.name and sym.relative_addr)
+
+                        def name(lo):
+                            a, n = max(x for x in syms if x[0] <= lo)
+                            return n if a == lo else f"{n}+{lo - a}"
+                        found = report["private_data"]
+                        got = {name(int(k.split("-")[0], 16)): None
+                               for k in found["kept"]}
+                        for k, why in found["dropped"].items():
+                            got[name(int(k.split("-")[0], 16))] = why
+                        got = {k: v for k, v in got.items()
+                               if k.startswith(("dat_", "reloc_"))}
+                        self.assertEqual(sorted(got),
+                                         sorted(want["objects"]))
+                        for k, why in got.items():
+                            if want["objects"][k] is None:
+                                self.assertIsNone(why, k)
+                            else:
+                                self.assertRegex(why, want["objects"][k], k)
 
     def test_constant_selects(self):
         for arch in ARCHS:

@@ -406,6 +406,21 @@ Arkari's indirect branches (12 builds,
 no indirect jump is left in 10, and 4 are back to the source's branches;
 without the assumption, all 12 keep their indirect jump.
 
+`--assume-private-data` (the MCP tool's `assume_private_data`) is the same
+for data: Hikari's bogus control flow compares private globals whose
+values are in the file and that the code never writes, which the
+compiler folds at `-O2` but not at `-O0`. With it, an object of writable
+data in a shared library or PIE (what a symbol with a size covers, or a
+run of bytes between symbols), with no exported symbol and no byte that
+a relocation or the dynamic linker writes, keeps the bytes of the file if
+the same check finds that no store may write any of its bytes and no
+address in it leaves the code. On the same function built with Hikari's
+bogus control flow at `-O0`, the 16 conditional branches go to the
+source's 2 on both instruction sets (without it 6 are left on ARM64
+and 4 on x86-64).
+Without either assumption, the tool reads as constant only bytes in
+read-only memory that no relocation and not the dynamic linker writes.
+
 The report (`lib_deobfuscated.report.json`) lists every branch: how each
 patched branch was proven, and why each kept branch was kept; and each
 threaded jump or select (`threaded`).
@@ -619,7 +634,10 @@ changing the pass, re-running the script only recompiles the pass.
   select of the next state is proven to lead to one block (see [Flattened
   code](#flattened-code)): the dispatcher stays in place. Indirect
   branches through a table of addresses in writable data (Hikari's,
-  Arkari's) are followed only with `--assume-private-tables`. Instruction
+  Arkari's) are followed only with `--assume-private-tables`, and
+  predicates on private globals that the compiler did not fold (Hikari's
+  bogus control flow at `-O0`) are proven only with
+  `--assume-private-data`. Instruction
   substitution and string encryption are not undone. In flattened CTF
   binaries the tool patches the predicates as selects of the next state
   (3 binaries with predicates, 105 of their 106 predicate selects:
@@ -631,7 +649,8 @@ changing the pass, re-running the script only recompiles the pass.
   the calling convention passes or returns, and more values are spilled to
   the stack (see [Results on cJSON](#results-on-cjson)). Tested on O-LLVM's
   bogus control flow on both, and Pluto's on ARM64; Hikari's, as ported for
-  LLVM 18, is already folded by the compiler at `-O2`. Predicates of other
+  LLVM 18, is already folded by the compiler at `-O2`, and at `-O0` is
+  undone on one small function with `--assume-private-data`. Predicates of other
   obfuscators may not be proven. A library of a few thousand branches takes
   minutes.
 

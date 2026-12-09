@@ -27,8 +27,8 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), tables of addresses the file only reads (`private.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
-| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps, of the selects, of the threading and of the check of tables (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), tables of addresses and private data the file only reads (`private.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
+| `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps, of the selects, of the threading, of what the file fixes about memory and of the check of tables and of private data (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
@@ -305,3 +305,21 @@ and kept candidates must have a reason.
   settled again with those as references. A word that no relocation
   writes is a number, not an address (the file is loaded at a base the
   code does not know).
+  The provers read memory only where the file fixes it
+  (`jumps.StaticMemory`, also in the path prover's branch proofs): bytes
+  in a segment the program cannot write that nothing else writes either
+  (`jumps.written`: each relocation's, a copy relocation's whole object,
+  the dynamic section, which glibc's dynamic linker changes in place
+  although cle shows it read-only under PT_GNU_RELRO, and the words at
+  DT_PLTGOT). The assumption on private data (`--assume-private-data`,
+  `DATA` in `private.py`, only in a shared library or PIE) also reads, as
+  the file holds them, the objects of writable data with no exported
+  symbol and no byte that something but the code writes (a symbol's
+  object, or a run of bytes between where a symbol starts, a section
+  starts or ends, and where something writes), for those that the same
+  check clears (a store at a constant address counts where it writes
+  any of the object's bytes). Each rule needs a case (`cases/data.S`,
+  `cases/data_x86_64.S`; `data_exec`, the same built as an executable
+  linked where it runs, copies an object of `libdata_lib.so`; run with
+  and without the assumption, `DATA_CASES` in the test) and a mutation
+  too.

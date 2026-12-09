@@ -431,6 +431,58 @@ All notable changes to this project are documented here. The format follows
   instruction sets, and so are those of the 88 builds of
   `build_variants.sh` without the assumption; with it, only Arkari's
   `-all` build at `-O0` on x86-64 changes.
+- Soundness: what the file fixes about memory (`jumps.StaticMemory`,
+  which jump targets read) took as constant the dynamic section when it
+  is in the part made read-only after relocation (PT_GNU_RELRO): cle
+  shows that part read-only, but glibc adds the load address to the
+  section's pointers in place, before it protects it. It also took a
+  copy relocation (`R_*_COPY`) as writing 8 bytes, where it writes the
+  copied object (lld puts such objects in `.bss.rel.ro`), and the three
+  words at DT_PLTGOT, which the dynamic linker writes for lazy binding
+  without a relocation, as unwritten when they are read-only. Bytes that
+  the dynamic linker may write so (`jumps.written`) are no longer
+  constant. New cases `keep_data_dynamic`, `keep_data_pltgot`
+  (`cases/data.S`, `cases/data_x86_64.S`) and `keep_data_copy` (the same
+  files built into an executable, `data_exec`) and mutations
+  `written-runtime` and `written-copy`.
+- The path prover reads, at a constant address in the file, what the
+  file fixes there (`jumps.StaticMemory`) when it proves a branch or a
+  select, as it did only for the targets of a jump: a
+  comparison with a constant in `.rodata` is proven. Any other load is
+  still a fresh symbol. Case `opaque_data_rodata` and mutation
+  `memory-any` (which reads every byte of the file as constant, and gets
+  `keep_data_*` cases patched).
+- `deoptfuscator deobfuscate-so --assume-private-data` (the MCP tool's
+  `assume_private_data`) adds an assumption that is off by default and
+  listed in the report when made, with the objects it kept and why it
+  dropped the others (`src/deopt/native/private.py`). Hikari's bogus
+  control flow compares private globals (LLVM's private linkage, no
+  symbol) whose values are in the file and that the code never writes;
+  at `-O0` the compiler does not fold them, and the provers take
+  writable memory as unknown. As LLVM's GlobalOpt does for a private
+  global that nothing writes, the assumption takes as constant an object
+  of writable data, in a shared library or PIE, with no exported symbol
+  and no byte that a relocation or the dynamic linker writes, where the
+  check of private tables over the whole graph finds that no store may
+  write any of its bytes and no address in it leaves the code. An object
+  is what a symbol with a size covers, or else a run of bytes between
+  where a symbol starts, a section starts or ends and something but the
+  code writes. New cases in `cases/data.S` and `cases/data_x86_64.S`
+  (`libdata.so`, and `data_exec`, an executable, which has no candidate:
+  its code can make an address in an object from any number;
+  `test_private_data`, run with and without the assumption) and
+  mutations `data-store-slots`, `data-relocated`, `data-exported` and
+  `data-pic`. On `cases/flat.c` (`build_variants.sh`, below), Hikari's
+  bogus control flow at `-O0` goes from 16 conditional branches to the
+  source's 2 on both instruction sets with the assumption (6 left on
+  ARM64 and 4 on x86-64 without it); one other build, with all of
+  Pluto's obfuscations at `-O0` on ARM64, gets 6 more selects patched
+  and 2 more jumps threaded, with the same branches left; the others
+  have the same patches. With both assumptions, the 24 builds with a
+  table or with Hikari's bogus control flow have the results of
+  `--assume-private-tables` alone, but Hikari's bogus control flow,
+  solved as above (experiments README). Without it, the 88 builds and
+  cJSON's have the same patches as before.
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

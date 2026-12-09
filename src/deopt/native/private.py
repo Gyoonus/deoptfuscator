@@ -1,5 +1,6 @@
-"""Private tables: an assumption made only when asked (private_tables,
-TABLES below), and the check that lets it hold.
+"""Private tables and private data: two assumptions made only when asked
+(private_tables, TABLES below; private_data, DATA), and the check that
+lets them hold.
 
 Obfuscators that hide branches behind indirect jumps (Hikari's
 `indibran`, Arkari's `indbr`) keep the targets in a table of their own: a
@@ -86,18 +87,41 @@ it (scan_targets); and all of them where the unwinder may resume at a
 landing pad. (A word that no relocation writes is a number, not an
 address: the file is loaded at a base the code does not know.)
 
+Private data (DATA) is the same for the globals that Hikari's bogus
+control flow compares: private (LLVM's private linkage: no symbol),
+written once by the obfuscator in the file and never by the code, which
+an -O0 build does not fold. The candidates (data_candidates), in a shared
+library or PIE only, are in each writable section that is loaded (but the
+thread-local ones, which are templates): the object that a symbol with a
+size names (symbols that overlap make one), and outside those, each run
+of bytes between where a symbol starts, a section starts or ends, and
+where something but the code writes (jumps.written: a relocation, or the
+dynamic linker without one, in the dynamic section and the words at
+DT_PLTGOT). One with a byte so written, or an exported symbol, is no
+candidate. The same check drops one where it drops a table: a store into
+it (at a constant address, where it writes any of its bytes, not only a
+slot), an address in it that leaves the code, a relocation that points
+into it, code not analysed that may make an address in it. A load from
+one returns no entry: no relocation writes its bytes, so they hold no
+address. The provers read a kept one as the file holds it
+(StaticMemory). A file linked where it runs has none: its code can make
+an address in an object from any number, which the check does not
+follow (TODO).
+
 Why this is sound: take an execution and the first time it writes into a
 candidate kept, or lets an address in it out. Until then the candidates
-held what the dynamic linker wrote, so every jump went to a target the
-provers listed (they read the candidates as constants): the execution
-followed the graph, which the analysis covers, and the analysis would
-have seen the store or the escape. A store into an object needs an
-address in it, which (TABLES) only one computed from an address in it
-can be. The same holds for the first time code outside the file enters a
-target of a kept table that the graph takes as entered only by its
-jumps: until then the execution followed the graph, and code outside
-can only have got that address from a reference, which entered checks,
-or from the file's code, which the analysis would have seen let it out.
+held what the dynamic linker wrote, or the file holds, so every jump
+went to a target the provers listed (they read the candidates as
+constants): the execution followed the graph, which the analysis covers,
+and the analysis would have seen the store or the escape. A store into
+an object needs an address in it, which (TABLES, DATA) only one computed
+from an address in it can be. So no execution writes a kept candidate,
+and a branch proven with its bytes is proven for every execution. The
+same holds for the first time code outside the file enters a target of
+a kept table that the graph takes as entered only by its jumps: until
+then the execution followed the graph, and code outside can only have
+got that address from a reference, which entered checks, or from the
+file's code, which the analysis would have seen let it out.
 """
 
 import bisect
@@ -105,8 +129,19 @@ import collections
 
 from angr import claripy
 
+from . import jumps
 from .common import load_base, rebase, registers, successors, blank_state
 from .stack import split
+
+# What TABLES and DATA both assume of the code.
+_CODE = (
+    "a function reads at its start, as addresses, only the registers and "
+    "the stack arguments that the calling convention passes it (not its "
+    "callee-saved registers); code runs only from the file's executable "
+    "segments; a signal handler reads the registers and the frame of the "
+    "code it interrupts only where that code traps; and code outside the "
+    "file enters its code only where data or code refers to it (ENTRY), or "
+    "at an address the file's code let out.")
 
 TABLES = (
     "Made only when asked (private_tables): a run of 8-byte slots that the "
@@ -118,22 +153,32 @@ TABLES = (
     "a section or another symbol starts, names that one once it leaves "
     "the code; no code outside the file, nor the dynamic linker after it "
     "relocated the file, writes it unless the file gave it an address in "
-    "it; a function reads at its start, as addresses, only the registers "
-    "and the stack arguments that the calling convention passes it (not "
-    "its callee-saved registers); code runs only from the file's "
-    "executable segments; a signal handler reads the registers and "
-    "the frame of the code it interrupts only where that code traps; "
-    "and code outside the file enters its code only where data or code "
-    "refers to it (ENTRY), or at an address the file's code let out.")
+    "it; " + _CODE)
+
+DATA = (
+    "Made only when asked (private_data), in a shared library or a PIE: in "
+    "a writable section, a run of bytes that no relocation writes, between "
+    "where a symbol starts, a section starts or ends and a relocation "
+    "writes, is one object or several, and so is what a symbol with a "
+    "size covers; one with no exported symbol is reached by the program "
+    "only through addresses computed from an address in it, as C's "
+    "pointer arithmetic stays in its object, and the address just past "
+    "it, where a section or another symbol starts, names that one once it "
+    "leaves the code; no code outside the file, nor the dynamic linker "
+    "after it relocated the file (but in the dynamic section, the "
+    "thread-local data and the three words at DT_PLTGOT), writes it "
+    "unless the file gave it an address in it; " + _CODE)
 
 # By angr's name of the architecture (arch.Arch.angr_name).
 FRAME_POINTERS = {"AARCH64": "x29", "AMD64": "rbp"}
 SYSCALL_ARGS = {"AARCH64": ("x0", "x1", "x2", "x3", "x4", "x5"),
                 "AMD64": ("rdi", "rsi", "rdx", "r10", "r8", "r9")}
 
-Table = collections.namedtuple("Table", "lo hi slots")
+Table = collections.namedtuple("Table", "lo hi slots data",
+                               defaults=(False,))
 # lo, hi: the object, [lo, hi); slots: {address: offset the linker adds
-# the load address to}.
+# the load address to}; data: an object of private data (DATA), with no
+# slots, taken to keep the bytes of the file.
 
 NONE = frozenset()
 CLEAN = ("t", NONE, False)
@@ -162,8 +207,15 @@ def _symbols(obj):
             yield s
 
 
-def candidates(proj):
-    """The candidate tables of the file (see the module's doc), sorted."""
+def candidates(proj, tables=True, data=False):
+    """The candidate tables of the file (see the module's doc), and with
+    data the candidate objects of private data (data_candidates), sorted."""
+    out = _tables(proj) if tables else []
+    return sorted(out + (data_candidates(proj) if data else []))
+
+
+def _tables(proj):
+    """The candidate tables of the file, sorted."""
     obj = proj.loader.main_object
     by = collections.defaultdict(list)
     for r in obj.relocs:
@@ -198,6 +250,62 @@ def candidates(proj):
                 lo, hi = min(lo, s.rebased_addr), max(hi, end)
         if not exported:
             out.append(Table(lo, hi, {a: by[a][0].addend for a in run}))
+    return sorted(out)
+
+
+def data_candidates(proj):
+    """The candidate objects of private data (DATA) of the file, sorted:
+    in a writable section that is loaded (but the thread-local ones, which
+    are templates), a symbol's object (symbols with a size that overlap
+    make one) or, outside those, a run of bytes between where a symbol
+    starts, a section starts or ends, and where something writes
+    (jumps.written); with no byte that a relocation or the dynamic linker
+    writes and no exported symbol. None in a file linked where it runs,
+    whose code may make an address in it from any number (TODO), or
+    whose dynamic section cannot be read."""
+    obj = proj.loader.main_object
+    if not getattr(obj, "pic", False):
+        return []
+    written = jumps.written(proj)
+    if written is None:
+        return []
+    syms = list(_symbols(obj))
+    exported = [(s.rebased_addr, s.rebased_addr + max(s.size, 1))
+                for s in syms if s.is_export]
+    spans = sorted((s.rebased_addr, s.rebased_addr + s.size)
+                   for s in syms if s.size)
+
+    def clean(lo, hi):
+        return not any(a < hi and lo < b for a, b in written + exported)
+
+    out = []
+    for sec in obj.sections:
+        if (not sec.is_writable or not sec.occupies_memory
+                or sec.flags & 0x400):  # SHF_TLS: not where it runs
+            continue
+        lo, hi = sec.vaddr, sec.vaddr + sec.memsize
+        merged = []
+        for a, b in spans:
+            if not (a < hi and lo < b):
+                continue
+            if merged and a < merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        cuts = {lo, hi}
+        cuts.update(s.rebased_addr for s in syms
+                    if lo < s.rebased_addr < hi)
+        for a, b in written:
+            cuts.update(x for x in (a, b) if lo < x < hi)
+        for a, b in merged:
+            cuts.update(x for x in (a, b) if lo < x < hi)
+            if lo <= a and b <= hi and clean(a, b):
+                out.append(Table(a, b, {}, True))
+        cuts = sorted(cuts)
+        for a, b in zip(cuts, cuts[1:]):
+            if (not any(x < b and a < y for x, y in merged)
+                    and clean(a, b)):
+                out.append(Table(a, b, {}, True))
     return sorted(out)
 
 
@@ -543,8 +651,9 @@ class Check:
                 v = self.all_slots(s.globals["slots"])
             else:
                 v = CLEAN
-            # From a table: its entries.
-            read = [i for i in self.tables_of(a) if i >= 0]
+            # From a table: its entries (private data holds no address).
+            read = [i for i in self.tables_of(a)
+                    if i >= 0 and not self.tables[i].data]
             if read:
                 self.table_loads.add(s.scratch.ins_addr)
                 v = ("t", self.tables_of(v) | {-1 - i for i in read},
@@ -559,9 +668,12 @@ class Check:
             d = self.value(data, names)
             insn = s.scratch.ins_addr
             if a[0] == "base":
+                # A table changes where a slot is written; private data,
+                # where any of its bytes is.
                 hit = [i for i, t in enumerate(self.tables)
-                       if any(a[1] < slot + 8 and slot < a[1] + n
-                              for slot in t.slots)]
+                       if (a[1] < t.hi and t.lo < a[1] + n if t.data
+                           else any(a[1] < slot + 8 and slot < a[1] + n
+                                    for slot in t.slots))]
                 self.drop(hit, f"stored into at {insn:#x}")
             else:
                 self.drop(self.tables_of(a), f"may be stored into at "
