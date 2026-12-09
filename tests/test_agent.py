@@ -427,10 +427,16 @@ class SuggestTest(unittest.TestCase):
         self.assertNotIn(by_name["<init>"], asked)
         self.assertNotIn("  # m", text)  # no reference comments
         est = r["estimate"]
-        self.assertEqual(set(est["cost_usd"]), {"sonnet", "opus"})
+        # No model given: both lines, the default first.
+        self.assertEqual(list(est["cost_usd"]), ["opus", "sonnet"])
+        self.assertEqual(r["default_model"], "opus")
         self.assertGreater(est["cost_usd"]["opus"], est["cost_usd"]["sonnet"])
         self.assertFalse(os.path.exists(names_path(self.apk)))
         self.assertIn("nothing was sent", self.s.format_result(r))
+        self.assertIn("with opus (the default)", self.s.format_result(r))
+        r = self.suggest(dry_run=True, prompts_dir=prompts, model="sonnet")
+        self.assertEqual(list(r["estimate"]["cost_usd"]), ["sonnet"])
+        self.assertNotIn("default_model", r)
         # The fixture's classes named after Windows devices are asked about.
         self.assertIn(self.p.classes["Lo/AUX;"].id, asked)
 
@@ -602,11 +608,12 @@ class SuggestTest(unittest.TestCase):
         # An unknown price asks too; a cheap request does not.
         with self.assertRaises(ToolError):
             self.suggest([PROVIDER], model="claude-unknown-x", client=api)
-        self.suggest([PROVIDER], model="opus", client=api)
+        self.suggest([PROVIDER], model="opus", client=api, write=False)
         self.assertEqual(len(api.calls), 1)
-        with self.assertRaises(ToolError) as cm:
-            self.suggest([PROVIDER], client=api)  # no model chosen
-        self.assertIn("--model", str(cm.exception))
+        # No model chosen: the newest opus, whose answer is cached by now.
+        r = self.suggest([PROVIDER], client=api)
+        self.assertEqual((r["model"], r["cached"]), ("test-opus", 1))
+        self.assertEqual(len(api.calls), 1)
 
     def test_refusals_and_bad_names(self):
         self.fake_result()
@@ -684,11 +691,19 @@ class SuggestTest(unittest.TestCase):
         from unittest import mock
         env = {k: v for k, v in os.environ.items()
                if k != "DEOPTFUSCATOR_MODEL"}
+        dry = ["suggest-names", self.apk, PROVIDER, "--dry-run",
+               "--cache-dir", self.cache, "--json"]
         with mock.patch.dict(os.environ, env, clear=True):
-            code, out, err = run_cli(["suggest-names", self.apk, PROVIDER,
-                                      "--cache-dir", self.cache])
-        self.assertEqual(code, 1)
-        self.assertIn("--model", err)
+            code, out, err = run_cli(dry)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["default_model"], "opus")
+        with mock.patch.dict(os.environ, {**env,
+                                          "DEOPTFUSCATOR_MODEL": "sonnet"},
+                             clear=True):
+            code, out, err = run_cli(dry)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(list(json.loads(out)["estimate"]["cost_usd"]),
+                         ["sonnet"])
 
     def test_real_sdk_request(self):
         # The request the anthropic package builds from suggest-names'

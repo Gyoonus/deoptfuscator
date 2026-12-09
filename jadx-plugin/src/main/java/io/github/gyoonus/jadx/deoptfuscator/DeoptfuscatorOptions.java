@@ -25,8 +25,8 @@ public class DeoptfuscatorOptions extends BasePluginOptionsBuilder {
 				.defaultValue(600)
 				.setter(v -> timeout = v);
 		strOption(DeoptfuscatorPlugin.PLUGIN_ID + ".model")
-				.description("Claude model for name suggestions: sonnet, opus or a model id"
-						+ " (default: choose one each time)")
+				.description("Claude model for name suggestions: opus, sonnet or a model id"
+						+ " (default: choose one each time, opus preselected)")
 				.defaultValue("")
 				.setter(v -> model = v == null ? "" : v.trim());
 		strOption(DeoptfuscatorPlugin.PLUGIN_ID + ".effort")

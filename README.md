@@ -153,9 +153,9 @@ Right-click a class, method or field in jadx-gui's code view and choose
 code jadx shows, which is Deoptfuscator's output:
 
 1. A dry run estimates the cost; nothing is sent yet.
-2. A dialog shows the estimate for each model: pick Sonnet or Opus, or
-   cancel. A class asks for itself and its obfuscated members, a method or
-   field for itself.
+2. A dialog shows the estimate for each model: pick Opus (the default,
+   preselected) or Sonnet, or cancel. A class asks for itself and its
+   obfuscated members, a method or field for itself.
 3. The code of that class family is sent to the Claude API with your own
    credentials: `ANTHROPIC_API_KEY` in jadx's environment, or a sign-in
    with `ant auth login` (jadx-gui started from the macOS Finder does not
@@ -166,7 +166,7 @@ code jadx shows, which is Deoptfuscator's output:
 
 It needs the `deoptfuscator` command with the `anthropic` package
 (`pip install 'deoptfuscator[llm]'`). Options: `deoptfuscator.model`
-(`sonnet`, `opus` or a model id, to skip the choice) and
+(`opus`, `sonnet` or a model id, to skip the choice) and
 `deoptfuscator.effort` (default `medium`). On the 2buntu fixture's
 library code, Opus gave 94.4% of the original names exactly and Sonnet
 81.5% ([measurements](#name-suggestions-without-an-agent)).
@@ -337,9 +337,9 @@ credentials and the `anthropic` package:
 ```sh
 pip install 'deoptfuscator[llm]'
 export ANTHROPIC_API_KEY=...                           # or: ant auth login
-deoptfuscator suggest-names app.apk --dry-run          # prompts and a cost estimate; sends nothing
-deoptfuscator suggest-names app.apk --model sonnet     # every identifier whose name looks obfuscated
-deoptfuscator suggest-names app.apk m252 --model opus  # one method; a class stands for itself and its members
+deoptfuscator suggest-names app.apk --dry-run            # prompts and a cost estimate; sends nothing
+deoptfuscator suggest-names app.apk                      # every identifier whose name looks obfuscated
+deoptfuscator suggest-names app.apk m252 --model sonnet  # one method; a class stands for itself and its members
 ```
 
 - It always reads Deoptfuscator's output. The APK is deobfuscated first,
@@ -352,6 +352,10 @@ deoptfuscator suggest-names app.apk m252 --model opus  # one method; a class sta
 - One request per class family (a class and the classes nested in it)
   shows the family's declarations and bytecode, and the answer is JSON.
   Names already recorded are shown in the code and never replaced.
+- The model is `opus` (the newest Opus model) by default, the more
+  accurate in the measurements below; `--model sonnet` costs about half
+  as much, and `--model` also takes a model id. `DEOPTFUSCATOR_MODEL`
+  sets another default.
 - Suggestions are written to `app.names.json`, marked with the model that
   made them (`show` prints `// suggested by ...`), and are exported like
   any other names. A later `rename` replaces a suggestion. `--no-write`

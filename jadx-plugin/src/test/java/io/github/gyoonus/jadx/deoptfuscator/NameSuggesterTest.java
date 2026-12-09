@@ -141,7 +141,8 @@ class NameSuggesterTest {
 	void estimates() throws Exception {
 		NameSuggester s = new NameSuggester(fake("{\"requests\": 1, \"estimate\": {\"requests\": 1,"
 				+ " \"identifiers\": 7, \"input_tokens\": 5400, \"output_tokens\": 670,"
-				+ " \"cost_usd\": {\"sonnet\": 0.02, \"opus\": 0.04}}, \"prompts\": \"/x\"}", 0));
+				+ " \"cost_usd\": {\"sonnet\": 0.02, \"opus\": 0.04}}, \"default_model\": \"opus\","
+				+ " \"prompts\": \"/x\"}", 0));
 		File apk = tmp.resolve("app.apk").toFile();
 		long start = System.currentTimeMillis() - 1000;
 		NameSuggester.Estimate est = s.estimate(apk, "Lo/ˏˏ;", "");
@@ -149,6 +150,11 @@ class NameSuggesterTest {
 		assertEquals(7, est.identifiers);
 		assertEquals(5400, est.inputTokens);
 		assertEquals(Map.of("sonnet", 0.02, "opus", 0.04), est.costUsd);
+		assertEquals("opus", est.defaultModel);
+		assertEquals(List.of("opus", "sonnet"), est.models()); // the default first
+		// An older command names no default: its order stays.
+		NameSuggester.Estimate old = new NameSuggester.Estimate(1, 7, 5400, est.costUsd, null);
+		assertEquals(List.of("sonnet", "opus"), old.models());
 		assertEquals(List.of("suggest-names", apk.getPath(), "--targets-file", "TARGETS", "--cache-dir",
 				tmp.resolve("cache").toAbsolutePath().normalize().toString(), "--json", "--dry-run"), args());
 		assertEquals(List.of("Lo/ˏˏ;"), targets()); // not in the arguments: see NameSuggester.run

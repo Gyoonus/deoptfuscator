@@ -37,7 +37,7 @@ Android apps and read their code. Nothing is installed or run.
   deoptfuscator export APK [--format proguard|json] [-o OUT]
       Run one tool and print its text. TARGET is an id printed by the tools
       (c12, m345, f6), a descriptor or a Java name.
-  deoptfuscator suggest-names APK [TARGET ...] --model sonnet|opus|ID
+  deoptfuscator suggest-names APK [TARGET ...] [--model opus|sonnet|ID]
                               [--dry-run] [--yes] [--no-write] [--json] ...
       Ask Claude for the original names of obfuscated classes, methods and
       fields (deoptfuscator suggest-names --help for the options). The code
@@ -130,8 +130,9 @@ def main(argv=None):
                    help="more targets, one per line (UTF-8): for callers "
                         "whose arguments cannot carry non-ASCII names")
     s.add_argument("--model", default=os.environ.get("DEOPTFUSCATOR_MODEL"),
-                   help="sonnet or opus (the newest model of that line), or a "
-                        "model id; default: $DEOPTFUSCATOR_MODEL")
+                   help="opus or sonnet (the newest model of that line), or a "
+                        "model id; default: $DEOPTFUSCATOR_MODEL, else opus "
+                        "(a dry run without one estimates both lines)")
     s.add_argument("--effort", default="medium",
                    choices=("low", "medium", "high", "xhigh", "max"))
     s.add_argument("--dry-run", action="store_true",
@@ -207,6 +208,10 @@ deobfuscated copy whenever counter fields were removed. The suggestions are
 written to the names file next to APK, marked with the model, and appear in
 the other commands and in the ProGuard export; names recorded before are
 never replaced.
+
+The model is opus by default, which named more identifiers correctly than
+sonnet in the README's measurements; --model sonnet costs about half as
+much.
 
 The code of the families is sent to the Claude API. Credentials: the
 ANTHROPIC_API_KEY variable, or an `ant auth login` profile. Requests

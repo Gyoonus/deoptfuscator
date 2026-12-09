@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- `deoptfuscator suggest-names APK [TARGET ...] --model sonnet|opus|ID`
+- `deoptfuscator suggest-names APK [TARGET ...] [--model opus|sonnet|ID]`
   asks Claude, without an agent, for the original names of obfuscated
   classes, methods and fields (DeGuard's idea, with Claude as the model):
   one request per class family, with its declarations and bytecode,
@@ -22,13 +22,13 @@ All notable changes to this project are documented here. The format follows
   `anthropic` package: `pip install 'deoptfuscator[llm]'`. On 178
   library identifiers of the 2buntu fixture, `--model opus` gave 94.4% of
   the original names exactly ($1.31 at list prices) and `--model sonnet`
-  81.5% ($0.59), one run each.
+  81.5% ($0.59), one run each, so `opus` is the default.
 - jadx plugin: **Suggest names with Claude** in jadx-gui's context menu
   for a class, method or field. It runs `deoptfuscator suggest-names` on
   the code jadx shows (Deoptfuscator's output): a dry run first, then a
-  dialog with the estimated cost per model (choose Sonnet, Opus or
-  cancel), then the suggestions with their reasons; checked ones become
-  jadx renames. Options `deoptfuscator.model` and `deoptfuscator.effort`.
+  dialog with the estimated cost per model (choose Opus, the default, or
+  Sonnet, or cancel), then the suggestions with their reasons; checked
+  ones become jadx renames. Options `deoptfuscator.model` and `deoptfuscator.effort`.
   `suggest-names` reads a copy the plugin made as it is, takes targets from
   a UTF-8 file (`--targets-file`, since a JVM whose system encoding is not
   UTF-8 cannot pass non-ASCII names as arguments), and gives each

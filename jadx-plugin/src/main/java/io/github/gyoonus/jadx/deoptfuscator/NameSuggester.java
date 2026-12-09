@@ -42,14 +42,27 @@ final class NameSuggester {
 		final int requests;
 		final int identifiers;
 		final long inputTokens;
-		/** Model line (sonnet, opus) to USD, at list prices. */
+		/** Model line (opus, sonnet) to USD, at list prices. */
 		final Map<String, Double> costUsd;
+		/** The line the command asks when given none; null if it did not say. */
+		final String defaultModel;
 
-		Estimate(int requests, int identifiers, long inputTokens, Map<String, Double> costUsd) {
+		Estimate(int requests, int identifiers, long inputTokens, Map<String, Double> costUsd,
+				String defaultModel) {
 			this.requests = requests;
 			this.identifiers = identifiers;
 			this.inputTokens = inputTokens;
 			this.costUsd = costUsd;
+			this.defaultModel = defaultModel;
+		}
+
+		/** The estimated lines, the default first. */
+		List<String> models() {
+			List<String> out = new ArrayList<>(costUsd.keySet());
+			if (out.remove(defaultModel)) {
+				out.add(0, defaultModel);
+			}
+			return out;
 		}
 	}
 
@@ -83,13 +96,16 @@ final class NameSuggester {
 
 	/** Estimates the cost of naming {@code target}; sends nothing. */
 	Estimate estimate(File apk, String target, String model) throws IOException, InterruptedException {
-		JsonObject est = run(apk, target, model, null, "--dry-run").getAsJsonObject("estimate");
+		JsonObject json = run(apk, target, model, null, "--dry-run");
+		JsonObject est = json.getAsJsonObject("estimate");
 		Map<String, Double> cost = new LinkedHashMap<>();
 		for (Map.Entry<String, JsonElement> e : est.getAsJsonObject("cost_usd").entrySet()) {
 			cost.put(e.getKey(), e.getValue().getAsDouble());
 		}
+		JsonElement def = json.get("default_model");
 		return new Estimate(est.get("requests").getAsInt(), est.get("identifiers").getAsInt(),
-				est.get("input_tokens").getAsLong(), cost);
+				est.get("input_tokens").getAsLong(), cost,
+				def == null || def.isJsonNull() ? null : def.getAsString());
 	}
 
 	/** Asks Claude for names; the names file is left alone. */

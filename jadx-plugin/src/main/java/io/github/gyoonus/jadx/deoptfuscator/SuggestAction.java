@@ -95,9 +95,10 @@ final class SuggestAction implements Function<ICodeNodeRef, Boolean>, Consumer<I
 		List<String> models = new ArrayList<>();
 		String fixed = options.getModel();
 		if (fixed.isEmpty()) {
-			for (Map.Entry<String, Double> e : est.costUsd.entrySet()) {
-				labels.add(capitalize(e.getKey()) + String.format(Locale.ROOT, ", about $%.2f", e.getValue()));
-				models.add(e.getKey());
+			for (String line : est.models()) {
+				labels.add(capitalize(line) + (line.equals(est.defaultModel) ? " (default)" : "")
+						+ String.format(Locale.ROOT, ", about $%.2f", est.costUsd.get(line)));
+				models.add(line);
 			}
 		} else {
 			Double cost = est.costUsd.isEmpty() ? null : est.costUsd.values().iterator().next();
@@ -113,8 +114,11 @@ final class SuggestAction implements Function<ICodeNodeRef, Boolean>, Consumer<I
 						+ "The code is Deoptfuscator's output. Costs are rough list-price estimates.%n%n"
 						+ "Choose a model:",
 				est.identifiers, node.getFullName(), est.requests, est.requests == 1 ? "y" : "ies", est.inputTokens);
+		// The default model's button has the focus when the command named one
+		// (a fixed model's is the only one); otherwise Cancel has it.
+		boolean preselect = !fixed.isEmpty() || est.defaultModel != null && est.costUsd.containsKey(est.defaultModel);
 		int choice = JOptionPane.showOptionDialog(gui.getMainFrame(), text, TITLE, JOptionPane.DEFAULT_OPTION,
-				JOptionPane.QUESTION_MESSAGE, null, labels.toArray(), labels.get(labels.size() - 1));
+				JOptionPane.QUESTION_MESSAGE, null, labels.toArray(), labels.get(preselect ? 0 : labels.size() - 1));
 		if (choice < 0 || choice >= models.size()) {
 			return;
 		}

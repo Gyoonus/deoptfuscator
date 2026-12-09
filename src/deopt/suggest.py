@@ -73,10 +73,14 @@ SCHEMA = {
 }
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+# The model line asked when none is given. On the 178 library identifiers of
+# the 2buntu fixture (tests/eval_suggest.py, 2026-12-09), opus gave 94.4% of
+# the original names exactly and sonnet 81.5%, at about twice the cost.
+DEFAULT_MODEL = "opus"
 # USD per million input and output tokens: the list prices of the newest
 # model of each line on 2026-12-09, for estimates only (price_in and
-# price_out override them).
-PRICES = {"sonnet": (2.0, 10.0), "opus": (4.0, 20.0)}
+# price_out override them). The default line comes first.
+PRICES = {"opus": (4.0, 20.0), "sonnet": (2.0, 10.0)}
 # The research run measured 1.7 to 1.9 characters per input token for
 # prompts like these (obfuscated names take several tokens each) and about
 # 530 output tokens per request, thinking included, without reasons; the
@@ -501,16 +505,16 @@ def suggest_names(ws, apk, targets=(), model=None, effort="medium",
                   price=None, client=None, log=None):
     """Suggest names for `targets` (ids, descriptors or Java names) or for
     every identifier whose name looks obfuscated; returns a dict (see
-    format_result). `confirm(text)` -> bool is asked before requests
-    estimated above CONFIRM_USD (or at an unknown price) are sent; without
-    it they need `yes`."""
+    format_result). `model` is a line ("opus", "sonnet") or a model id,
+    DEFAULT_MODEL if none; a dry run without one estimates each line.
+    `confirm(text)` -> bool is asked before requests estimated above
+    CONFIRM_USD (or at an unknown price) are sent; without it they need
+    `yes`."""
     log = log or (lambda *_: None)
     if effort not in EFFORTS:
         raise ToolError(f"effort must be one of {', '.join(EFFORTS)}")
     if not dry_run and not model:
-        # TODO: choose a default model once suggest-names is measured.
-        raise ToolError("choose a model: --model sonnet, --model opus or a "
-                        "model id (or set DEOPTFUSCATOR_MODEL)")
+        model = DEFAULT_MODEL
     src = os.path.abspath(os.path.expanduser(apk))
     code, counts, workdir = ensure_deobfuscated(ws, src, cache_dir)
     n = Names(names_path(src))
@@ -556,6 +560,8 @@ def suggest_names(ws, apk, targets=(), model=None, effort="medium",
                 f.write(f"# family {q.family}\n# system\n{SYSTEM}\n\n# user"
                         f"\n{q.text}\n{q.question()}\n")
         result["estimate"] = estimate(requests, model_line(model), price)
+        if not model:
+            result["default_model"] = DEFAULT_MODEL
         result["prompts"] = folder
         return result
     if not requests:
@@ -708,7 +714,8 @@ def format_result(res):
         lines.append(f"estimate (rough): about {est['input_tokens']} input "
                      f"and {est['output_tokens']} output tokens")
         for line, cost in est["cost_usd"].items():
-            lines.append(f"  about ${cost:.2f} with {line}")
+            mark = " (the default)" if line == res.get("default_model") else ""
+            lines.append(f"  about ${cost:.2f} with {line}{mark}")
         return "\n".join(lines)
     if not res["requests"]:
         lines.append("nothing to name: every identifier that looks "
