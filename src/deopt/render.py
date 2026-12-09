@@ -69,7 +69,7 @@ class Renderer:
         lines, offset = [], 0
         for ins in m.encoded.get_instructions():
             op = ins.get_name()
-            out = ins.get_output()
+            out = self.p.output(m, ins)
             if op.startswith(("if-", "goto")):
                 b = BRANCH.search(out)
                 if b:  # relative branch offset -> absolute label
