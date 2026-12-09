@@ -167,8 +167,9 @@ code jadx shows, which is Deoptfuscator's output:
 It needs the `deoptfuscator` command with the `anthropic` package
 (`pip install 'deoptfuscator[llm]'`). Options: `deoptfuscator.model`
 (`sonnet`, `opus` or a model id, to skip the choice) and
-`deoptfuscator.effort` (default `medium`). TODO: the suggestions' accuracy
-is not measured yet (see below).
+`deoptfuscator.effort` (default `medium`). On the 2buntu fixture's
+library code, Opus gave 94.4% of the original names exactly and Sonnet
+81.5% ([measurements](#name-suggestions-without-an-agent)).
 
 ## Use with agents (MCP)
 
@@ -360,10 +361,28 @@ deoptfuscator suggest-names app.apk m252 --model opus  # one method; a class sta
   fixture, `--dry-run` estimates 61 requests and about 246K input tokens:
   about $0.92 with `--model sonnet` or $1.84 with `--model opus`, at list
   prices.
-- TODO: this command's accuracy and actual cost are not measured yet.
-  The research numbers above come from a prototype whose prompts differ
-  in detail. `tests/eval_suggest.py` measures both on the same 178
-  identifiers; it has not been run with a model yet.
+- Measured on the same 178 library identifiers of the 2buntu fixture
+  (`tests/eval_suggest.py`: 29 requests, the families that hold them;
+  effort `medium`; one run each, 2026-12-09):
+
+  | | `--model opus` | `--model sonnet` |
+  |---|---:|---:|
+  | Exact names (case ignored) | 168 (94.4%) | 145 (81.5%) |
+  | Classes / methods / fields exact | 30/36, 72/73, 66/69 | 23/36, 62/73, 60/69 |
+  | Sub-token F1 (mean) | 0.966 | 0.884 |
+  | Input tokens (169,784 of them written to the prompt cache) | 171,281 | 171,281 |
+  | Output tokens | 22,815 | 16,382 |
+  | Cost, from the API's token counts at list prices | $1.31 | $0.59 |
+
+  Most of Opus's misses are near: `BaseDiskCache` for the library's
+  `BaseDiscCache`, `Logger` for its logger class `L`, `Size` for
+  `ImageSize`. One expected method was not asked: suggest-names skips it
+  as synthetic, and its expected name looks doubtful
+  ([tests/fixtures/README.md](tests/fixtures/README.md)). For comparison,
+  the research prototype, whose prompts differ in detail, gave 89.3% with
+  Opus on the same identifiers. The dry run's estimates were close on
+  tokens but low on cost (Opus $1.12 against $1.31), because they leave
+  out the premium for writing to the prompt cache.
 
 ## How it works
 
