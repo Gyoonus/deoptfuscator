@@ -126,6 +126,9 @@ def main(argv=None):
                    help="a class (itself and its obfuscated members), method "
                         "or field to name; default: every identifier whose "
                         "name looks obfuscated")
+    s.add_argument("--targets-file", metavar="FILE",
+                   help="more targets, one per line (UTF-8): for callers "
+                        "whose arguments cannot carry non-ASCII names")
     s.add_argument("--model", default=os.environ.get("DEOPTFUSCATOR_MODEL"),
                    help="sonnet or opus (the newest model of that line), or a "
                         "model id; default: $DEOPTFUSCATOR_MODEL")
@@ -213,6 +216,7 @@ Needs the anthropic package: pip install 'deoptfuscator[llm]'."""
 
 def suggest(ws, args):
     from .suggest import format_result, suggest_names
+    from .tools import ToolError
 
     def ask(text):
         print(text, "[y/N] ", end="", file=sys.stderr, flush=True)
@@ -222,8 +226,16 @@ def suggest(ws, args):
     # for requests that would ask.
     interactive = sys.stdin.isatty() and sys.stderr.isatty() and not args.json
     confirm = ask if interactive else None
+    targets = list(args.targets)
+    if args.targets_file:
+        try:
+            with open(args.targets_file, encoding="utf-8-sig") as f:
+                targets += [line.strip() for line in f if line.strip()]
+        except (OSError, UnicodeDecodeError) as e:
+            raise ToolError(f"cannot read {args.targets_file}: "
+                            f"{getattr(e, 'strerror', None) or e}") from None
     r = suggest_names(
-        ws, args.apk, args.targets, model=args.model, effort=args.effort,
+        ws, args.apk, targets, model=args.model, effort=args.effort,
         dry_run=args.dry_run, yes=args.yes, confirm=confirm,
         all_names=args.all_names, write=not args.no_write,
         cache_dir=args.cache_dir, prompts_dir=args.prompts_dir,

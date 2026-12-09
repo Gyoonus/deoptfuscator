@@ -128,7 +128,7 @@ says.
   log says why.
 - Options (`-P<name>=<value>` with jadx-cli): `deoptfuscator.enable`
   (default `yes`), `deoptfuscator.path`, `deoptfuscator.timeout` (seconds,
-  default 600).
+  default 600), and two for name suggestions (below).
 
 On the 2buntu fixture, decompiled with jadx 1.5.6 (`jadx --no-res`), with
 the plugin's own source in [jadx-plugin/](jadx-plugin/):
@@ -144,6 +144,31 @@ The lines of Java leave out the stack traces jadx writes into the error
 comments of methods it fails on. Without the plugin, a `StackOverflowError`
 in jadx's region maker adds 2,000 to 3,100 more, depending on the run; with
 the plugin there are none.
+
+### Name suggestions in jadx-gui
+
+Right-click a class, method or field in jadx-gui's code view and choose
+**Suggest names with Claude**. The plugin runs
+[`deoptfuscator suggest-names`](#name-suggestions-without-an-agent) on the
+code jadx shows, which is Deoptfuscator's output:
+
+1. A dry run estimates the cost; nothing is sent yet.
+2. A dialog shows the estimate for each model: pick Sonnet or Opus, or
+   cancel. A class asks for itself and its obfuscated members, a method or
+   field for itself.
+3. The code of that class family is sent to the Claude API with your own
+   credentials: `ANTHROPIC_API_KEY` in jadx's environment, or a sign-in
+   with `ant auth login` (jadx-gui started from the macOS Finder does not
+   see variables set in a shell profile; the sign-in is read from a file).
+4. The suggestions are listed with Claude's reasons, and can be edited.
+   Checked rows are renamed in jadx as a rename of your own is, and kept
+   in the jadx project's renames.
+
+It needs the `deoptfuscator` command with the `anthropic` package
+(`pip install 'deoptfuscator[llm]'`). Options: `deoptfuscator.model`
+(`sonnet`, `opus` or a model id, to skip the choice) and
+`deoptfuscator.effort` (default `medium`). TODO: the suggestions' accuracy
+is not measured yet (see below).
 
 ## Use with agents (MCP)
 

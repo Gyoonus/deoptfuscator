@@ -143,9 +143,13 @@ def ensure_deobfuscated(ws, apk, cache_dir=None):
     holds result.json (the pass's counts) and, if the pass removed counter
     fields, the deobfuscated copy under the APK's file name. Returns (the
     APK whose code to read, the counts, that directory): the copy if the
-    pass removed counter fields, else `apk` itself.
+    pass removed counter fields, else `apk` itself. `apk` may be such a copy
+    (jadx loads it in place of the APK): it is read as it is.
     """
     src = os.path.abspath(os.path.expanduser(apk))
+    copy = _cached_copy(src)
+    if copy:
+        return src, copy, os.path.dirname(src)
     try:
         digest = sha256_file(src)
     except OSError as e:
@@ -181,6 +185,23 @@ def ensure_deobfuscated(ws, apk, cache_dir=None):
                     os.remove(path)
     code = output if counts["counter_fields_removed"] > 0 else src
     return code, counts, workdir
+
+
+def _cached_copy(path):
+    """The counts of the result `path` is the deobfuscated copy of (in a
+    SHA256-VERSION directory), or None if it is not such a copy."""
+    folder = os.path.dirname(path)
+    result = os.path.join(folder, "result.json")
+    if not (re.fullmatch(r"[0-9a-f]{64}-[A-Za-z0-9._-]+",
+                         os.path.basename(folder))
+            and os.path.isfile(result)):
+        return None
+    try:
+        with open(result, encoding="utf-8") as f:
+            counts = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return counts if counts.get("counter_fields_removed", 0) > 0 else None
 
 
 # ---- what to ask -----------------------------------------------------------
@@ -633,7 +654,8 @@ def _apply(p, src, requests, records, labels, write, out):
         for x in q.targets:
             entry = {"id": labels[x.id][0],
                      "kind": "class" if isinstance(x, Klass) else x.kind,
-                     "target": labels[x.id][1]}
+                     "target": labels[x.id][1],
+                     "descriptor": x.name if isinstance(x, Klass) else x.key}
             out.append(entry)
             a = answers.get(x.id)
             if not a or not str(a.get("name", "")).strip():

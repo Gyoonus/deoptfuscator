@@ -21,6 +21,16 @@ All notable changes to this project are documented here. The format follows
   estimated above $0.50 need a confirmation or `--yes`. Needs the
   `anthropic` package: `pip install 'deoptfuscator[llm]'`. Its accuracy
   is not measured yet.
+- jadx plugin: **Suggest names with Claude** in jadx-gui's context menu
+  for a class, method or field. It runs `deoptfuscator suggest-names` on
+  the code jadx shows (Deoptfuscator's output): a dry run first, then a
+  dialog with the estimated cost per model (choose Sonnet, Opus or
+  cancel), then the suggestions with their reasons; checked ones become
+  jadx renames. Options `deoptfuscator.model` and `deoptfuscator.effort`.
+  `suggest-names` reads a copy the plugin made as it is, takes targets from
+  a UTF-8 file (`--targets-file`, since a JVM whose system encoding is not
+  UTF-8 cannot pass non-ASCII names as arguments), and gives each
+  suggestion's `descriptor` in its JSON result.
 - CI: an `agent-tools` job runs `tests/test_agent.py` on Linux.
 - `tests/eval_suggest.py` measures `suggest-names` on 178 Universal Image
   Loader identifiers in the 2buntu fixture

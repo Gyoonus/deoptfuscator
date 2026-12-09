@@ -36,7 +36,6 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from deopt import suggest  # noqa: E402
 from deopt.names import Names, names_path  # noqa: E402
-from deopt.program import Klass  # noqa: E402
 from deopt.tools import ToolError, Workspace  # noqa: E402
 
 APK = os.path.join(ROOT, "tests", "fixtures", "2buntu", "obfuscated.apk")
@@ -89,13 +88,9 @@ def targets_for(p, n, expected):
     return out
 
 
-def score(result, mine, expected):
+def score(result, expected):
     """Summary per kind and overall, and one item per expected name."""
-    by_key = {}
-    for s in result["suggestions"]:
-        x = mine.by_id[s["id"]]
-        key = x.name if isinstance(x, Klass) else x.key
-        by_key[(s["kind"], key)] = s
+    by_key = {(s["kind"], s["descriptor"]): s for s in result["suggestions"]}
     rows = {k: {"n": 0, "asked": 0, "answered": 0, "exact": 0, "f1": 0.0}
             for k in (*KINDS, "all")}
     items = []
@@ -204,8 +199,7 @@ def main(argv=None):
                               "estimate": result["estimate"],
                               "prompts": result["prompts"]}, indent=1))
             return 0
-        mine = ws.open(apk)[0]
-        summary, items = score(result, mine, expected)
+        summary, items = score(result, expected)
         usage = result.get("usage", {})
         out = {
             "model": result["model"], "effort": args.effort,
