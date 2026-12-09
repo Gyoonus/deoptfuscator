@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v2.4] - 2026-12-09
+
 ### Added
 - `deoptfuscator suggest-names APK [TARGET ...] [--model opus|sonnet|ID]`
   asks Claude, without an agent, for the original names of obfuscated
@@ -30,7 +32,8 @@ All notable changes to this project are documented here. The format follows
   the code jadx shows (Deoptfuscator's output): a dry run first, then a
   dialog with the estimated cost per model (choose Opus, the default, or
   Sonnet, or cancel), then the suggestions with their reasons; checked
-  ones become jadx renames. Options `deoptfuscator.model` and `deoptfuscator.effort`.
+  ones become jadx renames. Options `deoptfuscator.model` and
+  `deoptfuscator.effort`.
   `suggest-names` reads a copy the plugin made as it is, takes targets from
   a UTF-8 file (`--targets-file`, since a JVM whose system encoding is not
   UTF-8 cannot pass non-ASCII names as arguments), and gives each
@@ -47,7 +50,9 @@ All notable changes to this project are documented here. The format follows
 - Project page: shows the jadx plugin. The hero names it, the results
   have the README's jadx table for the 2buntu fixture, the install
   section starts with it (from jadx's plugin list, or `jadx plugins
-  --install`), and the footer links jadx's plugin list.
+  --install`), and the footer links jadx's plugin list. Its agents
+  section introduces `suggest-names` and the jadx action with the
+  measured accuracy.
 
 ### Fixed
 - Deobfuscating an APK that does not exist reports the missing file, not
@@ -261,7 +266,8 @@ Control-flow Obfuscation Using Android Runtime (ART)", IEEE Access 10 (2022),
 and shown at BlackHat Arsenal USA 2020. Kept at tag `v1`; its Git LFS
 objects are no longer downloadable.
 
-[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.3...HEAD
+[Unreleased]: https://github.com/Gyoonus/deoptfuscator/compare/v2.4...HEAD
+[v2.4]: https://github.com/Gyoonus/deoptfuscator/compare/v2.3...v2.4
 [v2.3]: https://github.com/Gyoonus/deoptfuscator/compare/v2.2...v2.3
 [v2.2]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1.1...v2.2
 [v2.1.1]: https://github.com/Gyoonus/deoptfuscator/compare/v2.1...v2.1.1

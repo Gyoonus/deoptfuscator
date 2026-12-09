@@ -459,6 +459,8 @@ footer{border-top:1px solid var(--line)}
         <dt>rename</dt><dd>Records a name with its evidence; clashes are refused</dd>
         <dt>export_names</dt><dd>Writes the names as a ProGuard mapping</dd>
       </dl>
+      <h3 style="margin-top:26px">Or ask Claude for names directly</h3>
+      <p class="soft"><code>deoptfuscator suggest-names app.apk</code> sends Deoptfuscator's output to the Claude API with your own credentials, one class family per request, and records the names Claude suggests from how the code uses them. In jadx-gui, right-click a class, method or field and choose <b>Suggest names with Claude</b>. On the same 178 image-loader identifiers, Opus, the default, got 94.4% of the names exactly and Sonnet 81.5%, one run each; the same caveat applies. <a href="https://github.com/Gyoonus/deoptfuscator#name-suggestions-without-an-agent">Costs and details</a>.</p>
     </div>
     <div>
       <div class="term"><img src="demo.gif" width="832" height="702" alt="The deoptfuscator command on the obfuscated 2buntu fixture: a method full of opaque predicates, the same method after deobfuscate, and a recorded class name" loading="lazy"></div>
