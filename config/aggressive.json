@@ -1,4 +1,5 @@
 {
+  "support_dex_version": 39,
   "redex": {
     "passes": [
       "DeoptfuscatorPass",
@@ -18,7 +19,8 @@
       "RegAllocPass",
       "CopyPropagationPass",
       "LocalDcePass",
-      "ReduceGotosPass"
+      "ReduceGotosPass",
+      "ClassReorderingPass"
     ]
   },
   "inliner": {

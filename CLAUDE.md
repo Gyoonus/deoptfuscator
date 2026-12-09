@@ -30,7 +30,7 @@ ART libraries, Git LFS).
 | `jadx-plugin/` | jadx plugin (Java 11, Gradle): runs the `deoptfuscator` command on each APK before jadx loads it, and in jadx-gui adds "Suggest names with Claude" (`deoptfuscator suggest-names`) to the code's context menu; its jar is attached to releases (`release.yml`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
 | `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `logo.png` (400 × 400 logo, for directories that list the MCP server), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
-| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball; the Windows zip in MSYS2), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output) |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball; the Windows zip in MSYS2), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output), `make_dex039_fixture.py` (the dex 039 fixture, with smali) |
 | `tests/` | `dexmetrics.py`, `test_golden.py`, `test_agent.py`, `smoke_package.py` (installed wheel), `jadx_e2e.py` (the jadx plugin in a real jadx-cli), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
 
@@ -118,6 +118,10 @@ python3 tests/test_golden.py
   `tests/dexmetrics.py` (static `dexdump` disassembly; nothing is executed).
 - Expected: all opaque branches and counter updates removed, no methods lost
   with the default config, outputs signed.
+- Also runs v2 on `tests/fixtures/dex039/obfuscated.apk`: counter
+  predicates in our own smali, assembled as dex 039 next to default
+  methods, call sites and a method handle that names a counter (which must
+  be kept). Regenerate it with `scripts/make_dex039_fixture.py`.
 - Also runs v2 on the Obfuscapk fixtures in `tests/fixtures/obfuscapk/`
   (open-source apps; see `tests/fixtures/README.md`). It checks them against
   the metrics recorded in each `expected.json`.

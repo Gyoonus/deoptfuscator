@@ -267,8 +267,9 @@ class Workspace:
                         sign=False):
         """Deobfuscate `apk`; write the pass's report next to the output.
 
-        Returns a dict: "output", "signed", "dex_files", "report" (path of
-        the JSON report), "summary" (its counts, see driver.summarize) and
+        Returns a dict: "output", "signed", "dex_files", "dex_version",
+        "skipped_passes" (see driver.deobfuscate), "report" (path of the
+        JSON report), "summary" (its counts, see driver.summarize) and
         "removed_fields" (the report's entries).
         """
         driver = load_driver()
@@ -299,6 +300,8 @@ class Workspace:
             "output": output,
             "signed": sign,
             "dex_files": result.get("dex_files"),
+            "dex_version": result.get("dex_version"),
+            "skipped_passes": result.get("skipped_passes", []),
             "report": report_path,
             "summary": driver.summarize(report),
             "removed_fields": report.get("removed_fields", []),
@@ -310,7 +313,9 @@ class Workspace:
         removed = r["removed_fields"]
         lines = [
             (f"wrote {r['output']} ({'signed' if sign else 'unsigned'}, "
-             f"{r['dex_files'] or '?'} dex file(s))"),
+             f"{r['dex_files'] or '?'} dex file(s)"
+             + (f", dex {r['dex_version']:03d}" if r["dex_version"] else "")
+             + ")"),
             (f"counter fields removed: {s['counter_fields_removed']}; "
              f"opaque predicates resolved: "
              f"{s['opaque_predicates_resolved']}; reads replaced: "
@@ -318,6 +323,10 @@ class Workspace:
             ("candidates kept (not proven safe to remove): "
              f"{s['candidates_kept']}"),
         ]
+        if r["skipped_passes"]:
+            lines.insert(1, "passes left out (redex-all runs them only on "
+                         "dex 035, so dead code may remain): "
+                         + ", ".join(r["skipped_passes"]))
         lines += [f"  {count} x {reason}" for reason, count
                   in list(s["kept_reasons"].items())[:10]]
         lines.append(f"full report: {r['report']}")

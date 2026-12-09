@@ -11,6 +11,11 @@ ObfuscapkFixturesTest covers the fixtures made by scripts/make_fixtures.sh
 Obfuscapk's control-flow obfuscators. v2 must not do worse than the metrics
 recorded in each expected.json when the fixture was made.
 
+Dex039FixtureTest runs v2 on tests/fixtures/dex039 (made by
+scripts/make_dex039_fixture.py): counter-based predicates in a dex 039 file
+next to an interface default method, invoke-super of it, call sites and a
+method handle that names a counter.
+
 Needs redex-all (on PATH or $REDEX), zipalign, apksigner and dexdump.
 Run: python3 tests/test_golden.py
 """
@@ -23,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -35,6 +41,8 @@ OBFUSCAPK_FIXTURES = sorted(
     os.path.dirname(p) for p in
     glob.glob(os.path.join(HERE, "fixtures", "obfuscapk", "*", "expected.json")))
 OBFUSCATED = os.path.join(FIXTURES, "obfuscated.apk")
+DEX039 = os.path.join(HERE, "fixtures", "dex039", "obfuscated.apk")
+DEX039_CLASS = "Lorg/deoptfuscator/fixture/{};"
 V1_OUTPUT = os.path.join(FIXTURES, "v1-deobfuscated.apk")
 # On Windows, apksigner is apksigner.bat, which only a PATH search with
 # PATHEXT finds.
@@ -167,6 +175,85 @@ class ObfuscapkFixturesTest(unittest.TestCase):
             with self.subTest(app=name):
                 self.assertEqual(measured["v2-obfuscated"]["methods"],
                                  measured["obfuscated"]["methods"])
+
+
+class Dex039FixtureTest(unittest.TestCase):
+    """Dex 039 input: redex-all must read it, and DeoptfuscatorPass must
+    keep a counter that a method handle names."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmpdir = tempfile.mkdtemp(prefix="deoptfuscator-test-")
+        cls.obfuscated = dexmetrics.measure(DEX039)
+        cls.runs = {}
+        for config in ("default", "aggressive"):
+            out = os.path.join(cls.tmpdir, f"v2-{config}.apk")
+            report = os.path.join(cls.tmpdir, f"v2-{config}.report.json")
+            proc = subprocess.run(
+                [sys.executable, os.path.join(ROOT, "deoptfuscator.py"),
+                 DEX039, "-o", out, "--json", "--report", report, "--config",
+                 os.path.join(ROOT, "config", f"{config}.json")],
+                check=True, capture_output=True, text=True)
+            with open(report, encoding="utf-8") as f:
+                cls.runs[config] = (json.loads(proc.stdout), json.load(f),
+                                    dexmetrics.measure(out), out)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmpdir, ignore_errors=True)
+
+    def test_reads_and_writes_dex_039(self):
+        for config, (result, _, _, out) in self.runs.items():
+            with self.subTest(config=config):
+                self.assertEqual(result["dex_version"], 39)
+                with zipfile.ZipFile(out) as apk:
+                    self.assertEqual(apk.read("classes.dex")[:8],
+                                     b"dex\n039\0")
+                subprocess.run([APKSIGNER, "verify", out], check=True)
+
+    def test_leaves_out_the_passes_redex_runs_only_on_dex_035(self):
+        self.assertEqual(self.runs["default"][0]["skipped_passes"],
+                         ["LocalDcePass", "DedupBlocksPass",
+                          "ReduceGotosPass"])
+
+    def test_removes_the_counters_no_handle_names(self):
+        square = DEX039_CLASS.format("Square")
+        for config, (_, report, metrics, _) in self.runs.items():
+            with self.subTest(config=config):
+                self.assertEqual(
+                    sorted(f["field"] for f in report["removed_fields"]),
+                    [f"{square}.a:I", f"{square}.b:I"])
+                self.assertEqual(report["parity_tests_resolved"], 2)
+                # Handles' predicate stays.
+                self.assertEqual(self.obfuscated["opaque_branches"], 3)
+                self.assertEqual(metrics["opaque_branches"], 1)
+                self.assertEqual(self.obfuscated["counter_updates"], 3)
+                self.assertEqual(metrics["counter_updates"], 1)
+
+    def test_keeps_the_counter_a_method_handle_names(self):
+        handles = DEX039_CLASS.format("Handles")
+        for config, (_, report, _, _) in self.runs.items():
+            kept = {f["field"]: f["reason"]
+                    for f in report["kept_candidates"]}
+            with self.subTest(config=config):
+                self.assertEqual(kept[f"{handles}.c:I"],
+                                 "named by a method handle")
+                self.assertIn(f"{handles}.d:I", kept)
+
+    def test_keeps_the_newer_dex_features(self):
+        for config, (_, _, metrics, out) in self.runs.items():
+            with self.subTest(config=config):
+                self.assertEqual(metrics["methods"],
+                                 self.obfuscated["methods"])
+                with tempfile.TemporaryDirectory() as tmp:
+                    dex = os.path.join(tmp, "classes.dex")
+                    with zipfile.ZipFile(out) as apk, open(dex, "wb") as f:
+                        f.write(apk.read("classes.dex"))
+                    ops = {op for _, body in dexmetrics.method_bodies(dex)
+                           for op, _ in body}
+                self.assertLessEqual(
+                    {"invoke-super", "invoke-custom", "invoke-polymorphic",
+                     "const-method-handle", "const-method-type"}, ops)
 
 
 if __name__ == "__main__":

@@ -83,6 +83,15 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
 * `config/aggressive.json` additionally runs the Redex optimizations the v1
   pipeline used (inlining, CSE, peephole, ...), for smaller, easier-to-read
   code that is further from the original structure.
+* Dex 035 to 039 are read; d8 writes 037 to 039 for apps with a higher
+  `minSdkVersion` (039 from 28). On code that uses those formats' features
+  (interface methods with code, call sites, method handles), Redex runs
+  only some of its passes, so for such input the driver runs, with either
+  config, `DeoptfuscatorPass`, constant and copy propagation, register
+  allocation and `ClassReorderingPass`, and says which passes it left out.
+  The predicates' branches still go, but without dead code elimination
+  their constant loads stay behind: 4 per predicate in the dex 039
+  fixture.
 
 > **v2** is a re-implementation on top of [Redex](https://github.com/facebook/redex).
 > It needs no AOSP checkout, no prebuilt ART libraries and no Git LFS, and it
@@ -422,7 +431,9 @@ optimizing compiler for this and assumed the rewrite was safe. v2 does it in
 one Redex pass, `DeoptfuscatorPass` ([redex-pass/](redex-pass/)), and only
 rewrites a counter when it can prove that this preserves the app's behaviour:
 
-1. Candidates are non-final, non-volatile `private static int` fields.
+1. Candidates are non-final, non-volatile `private static int` fields that
+   no method handle names (a field handle, from dex 038 on, reads or writes
+   its field without a field instruction).
 2. Values read from a candidate may only flow through parity-preserving
    integer arithmetic into `if-eqz` / `if-nez` tests of `x % 2` or `x & 1`, or
    into writes to other candidates. Values written to it may only be computed
@@ -457,7 +468,7 @@ On the obfuscated 2buntu app in
 | opaque branches |        585 |        56 |      **0** |         **0** |
 | counter updates |        585 |       577 |      **0** |         **0** |
 | switches        |        434 |        11 |          9 |             9 |
-| instructions    |     19,940 |    13,406 |      7,345 |         7,010 |
+| instructions    |     19,940 |    13,406 |      7,345 |         7,019 |
 | methods         |        437 |       437 |        437 |           380 |
 
 `opaque branches` counts `rem-int ..., 2` results that decide an `if-eqz` /
@@ -512,7 +523,8 @@ changing the pass, re-running the script only recompiles the pass.
   encryption and layout obfuscation are not undone. The agent tools help
   recover names, but they do not undo renaming in the APK.
 * The safety argument covers bytecode only: code that reads the counter fields
-  through reflection or JNI would see them gone.
+  through reflection or JNI would see them gone. (Counters that a method
+  handle names are kept.)
 * The output is signed with the debug key in `deoptfuscator.keystore`
   (password `123456`) and is meant for analysis.
 
