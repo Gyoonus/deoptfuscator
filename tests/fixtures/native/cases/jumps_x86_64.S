@@ -276,7 +276,7 @@ endfunc keep_jump_table_chain
 // The same with four jumps whose entry 1 is in the middle of a block of
 // the CFG (entry 0 falls into it). Each one found makes the CFG be built
 // again. angr lists the last jump itself here, so three more builds are
-// enough, and the first jump is listed, not given up as on ARM64. The
+// enough (on ARM64, four). The
 // branch is in a block of its own: in the block of .Lda0, VEX would fold
 // it when it lifts the block (r8d is 0 there), and no prover would see
 // it. The first branch is a way into .Lda0 that angr sees from the
@@ -489,6 +489,27 @@ func keep_jump_reloc_target
         ret
 endfunc keep_jump_reloc_target
 
+// A jump whose entry 1 is inside the movabs at entry 0: the immediate's
+// bytes are mov r8d, 1 and jmp .Lm2. angr starts no block there even when
+// it is given the target (it overlaps the movabs), so the CFG built again
+// gives no new target; it is built once more, the last time, and the
+// jump is given up (not taken to go to .Lm0 only, where r8d is 0).
+func keep_jump_mid_insn
+        mov     r8d, 0
+        and     edi, 1
+        lea     rcx, [rip + jtabm]
+        movsxd  rax, dword ptr [rcx + 4 * rdi]
+        add     rax, rcx
+        jmp     rax
+.Lm0:   movabs  r9, 0x00eb00000001b841
+.Lm2:   test    r8d, 1
+        jne     5f                  // taken through entry 1
+        xor     eax, eax
+        ret
+5:      mov     eax, -1
+        ret
+endfunc keep_jump_mid_insn
+
         .weak   jumps_elsewhere
 
         .section .rodata
@@ -515,6 +536,10 @@ jtabdc: .short  .Ldc0 - .Ldc0
         .short  .Ldc1 - .Ldc0
 jtabdd: .short  .Ldd0 - .Ldd0
         .short  .Ldd1 - .Ldd0
+        .p2align 2
+jtabm:  .long   .Lm0 - jtabm
+        .long   .Lm0 + 2 - jtabm
+        .p2align 1
 jtabo:  .short  .Locase0 - .Locase0
         .short  .Locase1 - .Locase0
         .short  .Locase2 - .Locase0

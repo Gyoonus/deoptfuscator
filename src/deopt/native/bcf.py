@@ -531,10 +531,13 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
             return total
 
 
-# How many times the CFG is built to have a block start at every listed
-# target of an indirect jump; after that, a jump that still goes
-# elsewhere is given up.
-BUILDS = 4
+# The CFG is built again while it lacks a block at a listed target of an
+# indirect jump, as long as each build lists a target the one before was
+# not given (each level of jumps that only lead to each other, the bytes
+# after a jump where angr starts no block, needs one more), and at most
+# this many times; after that, a jump that still goes elsewhere is given
+# up.
+BUILDS = 16
 PASSES = 3  # passes of deobfuscate_so, while each threads a jump
 
 
@@ -553,20 +556,29 @@ def _cfg(proj, arch, known):
         force_smart_scan=arch.complete_scan, **kw)
 
 
-def _settle(proj, graph, paths, last, log, libc=None):
+def _settle(proj, graph, paths, last, log, libc=None, given=frozenset()):
     """Check every indirect jump on the graph that has the edges of all
     of them, until none adds any (see jumps.py); nothing is proven before.
     Returns the propagations run, the last one on the settled graph; with
     graph.settled false if a jump goes where no block starts and the CFG
-    is to be built again."""
+    is to be built again. given: the targets the CFG was built with."""
     from .propagate import Propagator
+
+    def again():
+        # Build the CFG again before propagating: a jump goes where no
+        # block starts, at a target it was not given. One it was given
+        # waits for no build (angr makes no block there: in a literal, in
+        # the middle of an instruction), or the jumps that only the
+        # propagation lists would never be listed before the last build.
+        return not last and any(t not in given and graph.memory.executable(t)
+                                for ts in graph.missing.values() for t in ts)
 
     props = []
     # A first look from paths alone: the edges found now save a round of
     # propagation. Nothing is given up yet.
     if graph.resolve(paths.targets, final=False):
         paths.cache.clear()
-    while not (graph.missing and not last):
+    while not again():
         prop = Propagator(proj, graph, libc)
         prop.solve()
         props.append(prop)
@@ -646,7 +658,7 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
                         if f"{t.lo:#x}" not in leaving]
         quiet = set(targets(proj, tables, quiet_tables).values())
         quiet = {t for t in quiet if f"{t:#x}" not in entered}
-        known, builds = {}, 0
+        known, builds, last = {}, 0, False
         while True:
             builds += 1
             log("building the CFG" if not known else
@@ -657,7 +669,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
             paths = PathProver(proj, graph, depth)
             paths.memory = graph.memory
             libc = plt_names(cfg.kb.functions) if libc_pointers else {}
-            props = _settle(proj, graph, paths, builds >= BUILDS, log, libc)
+            props = _settle(proj, graph, paths, last or builds >= BUILDS,
+                            log, libc, frozenset().union(*known.values()))
             psteps += sum(p.steps for p in props)
             for p in props:
                 perrors += p.errors
@@ -665,7 +678,18 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
                 break
             pathsteps += paths.steps
             patherrors += paths.errors
-            known = graph.listed()
+            listed = graph.listed()
+            # No target the builds before were not given, and no function
+            # found to move its return: the next one would be the same
+            # graph, so it is the last. What was given before is given
+            # again: where angr merges the block of a jump with its fall
+            # through (one of the targets), the jump is named after the
+            # block's last instruction, and the names would alternate.
+            last = (all(ts <= known.get(a, frozenset())
+                        for a, ts in listed.items())
+                    and set(graph.moved_returns) <= set(moved))
+            known = {a: known.get(a, frozenset()) | listed.get(a, frozenset())
+                     for a in set(known) | set(listed)}
             moved = graph.moved_returns
         total += builds
         if not tables:

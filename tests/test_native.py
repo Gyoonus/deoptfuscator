@@ -92,13 +92,13 @@ STACK = {"AArch64": _STACK, "x86-64": _STACK | {"opaque_stack_red_zone"}}
 
 
 # The functions of the jump cases with a branch to patch, and those with
-# a jump that is given up (angr resolves the chain of
-# keep_jump_table_deep by itself on x86-64).
+# a jump that is given up (a target where angr makes no block: in a
+# literal on ARM64, in the middle of an instruction on x86-64).
 GIVEN_UP = {
     "AArch64": {"keep_jump_table_writable", "keep_jump_into_block",
-                "keep_jump_table_deep", "keep_jump_stale_load"},
+                "keep_jump_stale_load", "keep_jump_into_literal"},
     "x86-64": {"keep_jump_table_writable", "keep_jump_into_block",
-               "keep_jump_stale_load"},
+               "keep_jump_stale_load", "keep_jump_mid_insn"},
 }
 # Functions that change their return address (jumps.S, jumps_x86_64.S),
 # and on x86-64 the one that jumps to one; their PLT stubs have the same
@@ -175,16 +175,16 @@ DEFLAT = {"AArch64": _DEFLAT | {"opaque_flat_o0_freed"},
 # into memory below the stack pointer: stack.py, below_sp.)
 _THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1,
             "keep_stack_sp_late_way": 2, "keep_stack_one_way_address": 1,
-            "keep_jump_table_chain": 1}
+            "keep_jump_table_chain": 1, "keep_jump_table_deep": 1}
 # The last jump of keep_jump_table_chain goes to entry 0 or 1 of its
 # table by bit 0 of the second argument. On ARM64 it becomes tbz w1, #0 to
 # .Lxc0 and b to .Lxc1, after the mov w8, #1 that both read (x10 is dead at
 # both). On x86-64 the and r9d, 1 before it leaves ZF set for entry 0: the
 # add r10, rax, mov r8d, 1 and jmp r10 become mov r8d, 1, je .Lxc0 and jmp
 # .Lxc1 (r10 and the flags are written again at both before any read).
-# The same holds for the last jump of keep_jump_table_deep on x86-64 (je
-# .Ldd0, jmp .Ldd1); on ARM64 it is left. The branches the cases keep are
-# not touched.
+# The same holds for the last jump of keep_jump_table_deep (on ARM64,
+# tbz w1, #0 to .Ldd0 and b to .Ldd1; on x86-64, je .Ldd0 and jmp .Ldd1).
+# The branches the cases keep are not touched.
 # The jumps of the keep_table_entry_* cases (tables.S, tables_apart.S),
 # through kept tables of two entries: rewritten into a branch and a jump,
 # and on ARM64, in the second pass, the cset that picks the entry
@@ -195,10 +195,8 @@ ENTRY_THREADS = {"AArch64": 2, "x86-64": 1}
 ENTRY_CASES = ("keep_table_entry_adr", "keep_table_entry_branch",
                "keep_table_entry_call", "keep_table_entry_reloc",
                "keep_table_entry_unanalysed", "keep_table_entry_pad")
-THREADS = {arch: {**_THREADS, **extra,
-                  **{f: ENTRY_THREADS[arch] for f in ENTRY_CASES}}
-           for arch, extra in (("AArch64", {}),
-                               ("x86-64", {"keep_jump_table_deep": 1}))}
+THREADS = {arch: {**_THREADS, **{f: ENTRY_THREADS[arch] for f in ENTRY_CASES}}
+           for arch in ("AArch64", "x86-64")}
 # The jumps of the indirect cases that are rewritten: the instructions
 # the new code ends with (on x86-64 nops may follow).
 INDIRECT = {
@@ -717,10 +715,10 @@ class CasesTest(NativeTestCase):
                 for j in report["indirect_jumps"]:
                     jumps.setdefault(j["function"], []).append(j["targets"])
                 # Listed: the three cases, both entries of each jump of
-                # the chain, no target in this file for the pointer of
-                # the GOT. Given up: the table that can change, the chain
-                # that needs the CFG built too many times, and the offset
-                # loaded from an argument on one way in.
+                # the chains, no target in this file for the pointer of
+                # the GOT. Given up: the table that can change, the
+                # target where angr makes no block, and the offset loaded
+                # from an argument on one way in.
                 for func in ("keep_jump_table_split", "keep_jump_mid_block",
                              "opaque_in_jump_case"):
                     self.assertEqual([len(t) for t in jumps[func]], [3])
@@ -731,10 +729,9 @@ class CasesTest(NativeTestCase):
                 self.assertEqual(jumps["opaque_after_got_jump"], [[]])
                 self.assertEqual({f for f, ts in jumps.items()
                                   if None in ts}, GIVEN_UP[arch])
-                if "keep_jump_table_deep" not in GIVEN_UP[arch]:
-                    self.assertEqual(
-                        [len(t) for t in jumps["keep_jump_table_deep"]],
-                        [2, 2, 2, 2])
+                self.assertEqual([len(t) for t in
+                                  jumps["keep_jump_table_deep"]],
+                                 [2, 2, 2, 2])
                 moved = {m["function"] for m in report["moved_returns"]}
                 self.assertLessEqual(MOVED[arch], moved)
                 self.assertFalse({f for f in moved if f and f.startswith(

@@ -72,8 +72,9 @@ All notable changes to this project are documented here. The format follows
   program cannot write when the guards on every path bound the index, or a
   GOT slot's symbol), the jumps are checked again on the graph that has all
   the edges found so far until nothing is added, and the CFG is built again
-  (at most 4 times) with the targets of a jump that lands where angr starts
-  no block. Code that a jump with no list may reach is found by address,
+  with the targets of a jump that lands where angr starts no block (while
+  each build lists a target the builds before were not given, at most 16
+  times). Code that a jump with no list may reach is found by address,
   between the entries that are surely functions, and no branch or select in
   it is proven. This fixes two patches on libyaml, built without
   obfuscation, that were not constant (a table of 16-bit offsets that angr
@@ -391,8 +392,45 @@ All notable changes to this project are documented here. The format follows
   jumps not listed are looked at again (computing every target again,
   from paths that stop earlier, lost 115 of the 1,155 patches of cJSON's
   x86-64 build in a trial: one jump got the targets of several tables,
-  and was given up after four builds of the CFG). Mutations `jump-cases-stale-roots` and `jump-roots-clear-cache`,
-  of precision; no case file shows either yet (TODO).
+  and was given up after four builds of the CFG). Mutations
+  `jump-cases-stale-roots` and `jump-roots-clear-cache`, of precision; no
+  case file shows either yet (TODO).
+- The CFG is built again as long as each build lists a target of an
+  indirect jump that the builds before were not given, at most 16 times
+  (it was 4 times at most): on x86-64 angr starts no block after an
+  indirect jump, so each level of jumps that only lead to each other
+  takes a build. The targets given are those of every build before (angr
+  names a jump after the last instruction of its block, which changes
+  when it merges the block with a target, so a jump's name may alternate
+  between builds). A target a build was given that still starts no block
+  no longer makes the build skip its propagation: angr makes no block in
+  a literal or inside an instruction, and the jumps that only the
+  propagation lists then waited for the last build, which gives up those
+  with a target where no block starts. Cases `keep_jump_into_literal`
+  (`jumps.S`, a target on a word that `ldr` reads) and
+  `keep_jump_mid_insn` (`jumps_x86_64.S`, a target inside a `movabs`):
+  each jump is given up after a build that lists nothing new, and the
+  branch it leads to is kept; without the rule that the last build gives
+  up a jump with a target where no block starts
+  (`jump-last-build-drops`), the branch is patched.
+  `keep_jump_table_deep` is now listed on ARM64 too (five builds), and
+  its last jump rewritten into a branch. The mutation
+  `jump-one-pass` also takes out the check, in the loop, of the jumps
+  the propagation listed before (since `c9e92d0` it replaced only the
+  final one and changed nothing). `jump-targets-grow` had never run (the
+  code it replaces had changed before it was committed), and
+  `jump-resolve-early` did not end on x86-64's `libindirect.so` (a flag
+  set by an earlier check stayed set); both are fixed, and have no effect
+  on any case file (rules of precision; TODO). With
+  `--assume-private-tables`, the jumps of Arkari's `-all` build at `-O0`
+  on x86-64 are listed (11 conditional branches left, as on ARM64), and
+  so are those of Hikari's indirect branches at `-O0` on x86-64 (five
+  builds), whose table is then dropped as an address in it is in rdx at
+  the return, which a caller may read (the function's prototype is not
+  known; experiments README). cJSON's results are unchanged on both
+  instruction sets, and so are those of the 88 builds of
+  `build_variants.sh` without the assumption; with it, only Arkari's
+  `-all` build at `-O0` on x86-64 changes.
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

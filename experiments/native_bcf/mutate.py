@@ -67,9 +67,10 @@ expected to patch nothing:
   on the way in from the other function). The limit on how often a bound
   rises (RAISES in stack.py) has no mutation: it is not a soundness rule,
   and without it keep_stack_sp_rises would not end.
-- ARM64, jumps: angr resolves none of the jumps of the cases, so relying
-  on what it resolves changes nothing (jump-trust-angr; on x86-64 it
-  reads a table in .data as the file has it).
+- ARM64, jumps: angr resolves none of the jumps of the cases but some of
+  libtables.so, so relying on what it resolves changes nothing in the
+  other files (jump-trust-angr; on x86-64 it reads a table in .data as
+  the file has it).
 - ARM64, returns: the return address is in x30, so no store moves it
   (return-store-ignored); no case jumps to a function that moves its
   return, or has a branch to fold after a call to one (return-tail-ignored,
@@ -83,13 +84,12 @@ expected to patch nothing:
   analysis starts again when a later round finds such a function (_Moved
   in bcf.py); no case needs that, as the first propagation finds every
   one of them.
-- x86-64, jumps: angr lists the last jump of keep_jump_table_deep by
-  itself, so the CFG is not built too many times (jump-last-build-drops);
-  it decodes no code after a jump it does not resolve, so with one build
-  the jumps of keep_jump_table_chain have targets where no block starts
-  and are given up (jump-one-pass); it does not decode the code after a
-  return that nothing leads to, so it makes no function of it
-  (tail-at-angr-function).
+- x86-64, jumps: angr decodes no code after a jump it does not resolve,
+  so with one build the jumps of keep_jump_table_chain have targets where
+  no block starts and are given up (jump-one-pass: only opaque_* patches
+  are lost, in libindirect.so and libtables.so); it does not decode the
+  code after a return that nothing leads to, so it makes no function of
+  it (tail-at-angr-function).
 - ARM64, threading: no red zone (red-zone, red-zone-edge,
   thread-slot-freed-red-zone: the cases are in deflat_x86_64.S and
   stack_x86_64.S).
@@ -565,7 +565,9 @@ MUTATIONS = {
                                 "self.cfg.model.get_any_node, found) if m "
                                 "is not None]\n"))],
     # Building the CFG again checks the jumps again too, so that goes
-    # with the second check on one graph.
+    # with the second check on one graph; so does the check, in the loop,
+    # of the jumps listed by the propagation before (the jumps are then
+    # checked twice: before it and after it).
     "jump-one-pass": [("bcf",
                        ("        if not graph.resolve(paths.targets, "
                         "last=last) and not moved:\n"
@@ -573,7 +575,15 @@ MUTATIONS = {
                        ("        graph.resolve(paths.targets, last=last)\n"
                         "        if not moved:\n"
                         "            graph.settled = True\n")),
-                      ("bcf", "BUILDS = 4\n", "BUILDS = 1\n")],
+                      ("bcf", ("        if graph.resolve(paths.targets, "
+                               "final=False):\n"
+                               "            paths.cache.clear()\n"
+                               "            log(\"indirect jumps listed; "
+                               "propagating again\")\n"),
+                       ("        if False:\n"
+                        "            log(\"indirect jumps listed; "
+                        "propagating again\")\n")),
+                      ("bcf", "BUILDS = 16\n", "BUILDS = 1\n")],
     # A function symbol that a jump lists taken for a case of its table.
     "jump-case-any-start": [("bcf",
                              ("                if (n is None or t not in "
@@ -876,7 +886,8 @@ MUTATIONS = {
                          "        return False\n"))],
     # Precision, not soundness (each shows as an opaque_* patch lost): the edges
     # of the jumps listed after a propagation not added before any jump is given
-    # up.
+    # up (and so no roots found fewer before it: without that, the flag of the
+    # check before stays set, and the loop does not end).
     "jump-resolve-early": [("bcf",
                             "        if graph.resolve(paths.targets, "
                             "final=False):\n"
@@ -884,7 +895,7 @@ MUTATIONS = {
                             '            log("indirect jumps listed; '
                             'propagating again")\n'
                             "            continue\n",
-                            "")],
+                            "        graph.fewer_roots = False\n")],
     # Targets that grow with no new edge (a CFG built again has them) not looked
     # at again: a start that only listed jumps lead to stays a root.
     "jump-targets-grow": [("bcf",
@@ -897,7 +908,7 @@ MUTATIONS = {
                            "lead to is a case, not a\n"
                            "                # root (_cases).\n"
                            "                self.targets[a] = ts\n"
-                           "                changed = True\n",
+                           "                listed = True\n",
                            "            self.targets[a] = self.targets.get(a, "
                            "frozenset()) | found\n")],
     # Private tables: a run that an exported symbol covers taken as a candidate
@@ -1305,7 +1316,7 @@ CONSTANT_SELECTS = {"keep_paths_guard_on_one_way"}
 # (tests/test_native.py, THREADS).
 _THREADS = {"keep_stack_two_ways": 1, "keep_jump_mid_block": 1,
             "keep_stack_sp_late_way": 2, "keep_stack_one_way_address": 1,
-            "keep_jump_table_chain": 1}
+            "keep_jump_table_chain": 1, "keep_jump_table_deep": 1}
 # Jumps through kept tables of two entries, rewritten into a branch and a
 # jump, and on ARM64 the cset that picks the entry (tests/test_native.py,
 # ENTRY_THREADS).
@@ -1313,8 +1324,7 @@ _ENTRIES = ("keep_table_entry_adr", "keep_table_entry_branch",
             "keep_table_entry_call", "keep_table_entry_reloc",
             "keep_table_entry_unanalysed", "keep_table_entry_pad")
 THREADS = {"AArch64": {**_THREADS, **{f: 2 for f in _ENTRIES}},
-           "x86-64": {**_THREADS, "keep_jump_table_deep": 1,
-                      **{f: 1 for f in _ENTRIES}}}
+           "x86-64": {**_THREADS, **{f: 1 for f in _ENTRIES}}}
 
 
 def run_one(name, lib, out):

@@ -35,7 +35,8 @@ A target may be an address where angr starts no block (a case that the
 case before it falls into). The CFG is then built again with the targets
 listed so far given to angr (listed_resolvers), which splits the block
 and puts the cases in the function of the jump; the jumps are checked
-again on the new graph, like any other.
+again on the new graph, like any other, and the CFG is built again while
+they list a target the build was not given (bcf.BUILDS).
 """
 
 import bisect

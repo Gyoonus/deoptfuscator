@@ -277,10 +277,10 @@ endfunc keep_jump_table_chain
 
 // The same with four jumps whose entry 1 is in the middle of a block of
 // the CFG (entry 0 falls into it). Each one found makes the CFG be built
-// again, more times than the prover does (BUILDS in bcf.py): the first
-// jump is given up, not taken to go to .Lda0 only. The branch is in a
-// block of its own: in the block of .Lda0, VEX would fold it when it
-// lifts the block (w8 is 0 there), and no prover would see it.
+// again (five builds): the jumps are listed with both entries, and the
+// first is not taken to go to .Lda0 only. The branch is in a block of
+// its own: in the block of .Lda0, VEX would fold it when it lifts the
+// block (w8 is 0 there), and no prover would see it.
 func keep_jump_table_deep
         mov     w9, wzr
         cmp     w0, #1
@@ -410,6 +410,34 @@ func keep_jump_reloc_target
         ret
 endfunc keep_jump_reloc_target
 
+// A jump whose entry 1 is a literal that ldr reads as data: its words are
+// mov w8, #1 and b .Lj2. angr starts no block there even when it is
+// given the target (it is data to angr), so the CFG built again gives no
+// new target; it is built once more, the last time, and the jump is
+// given up (not taken to go to .Lj0 only, where w8 is 0). Given the
+// targets, angr merges the jump's block with the code after it (.Lj0),
+// and names the jump after the block's last instruction.
+func keep_jump_into_literal
+        mov     w8, wzr
+        ldr     x11, .Ljlit
+        and     w9, w0, #1
+        adrp    x12, jtabj
+        add     x12, x12, :lo12:jtabj
+        adr     x10, .Lj0
+        ldrh    w13, [x12, x9, lsl #1]
+        add     x10, x10, x13, lsl #2
+        br      x10
+.Lj0:   mov     x1, x11
+        b       .Lj2
+.Ljlit: .word   0x52800028          // mov w8, #1
+        b       .Lj2
+.Lj2:   tbnz    w8, #0, 5f          // taken through entry 1
+        mov     w0, wzr
+        ret
+5:      mov     w0, #-1
+        ret
+endfunc keep_jump_into_literal
+
         .weak   jumps_elsewhere
 
         .section .rodata
@@ -436,6 +464,8 @@ jtabdc: .hword  (.Ldc0 - .Ldc0) / 4
         .hword  (.Ldc1 - .Ldc0) / 4
 jtabdd: .hword  (.Ldd0 - .Ldd0) / 4
         .hword  (.Ldd1 - .Ldd0) / 4
+jtabj:  .hword  (.Lj0 - .Lj0) / 4
+        .hword  (.Ljlit - .Lj0) / 4
 jtabo:  .hword  (.Locase0 - .Locase0) / 4
         .hword  (.Locase1 - .Locase0) / 4
         .hword  (.Locase2 - .Locase0) / 4

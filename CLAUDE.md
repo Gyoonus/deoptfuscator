@@ -166,7 +166,13 @@ and kept candidates must have a reason.
   indirect jump outside the PLT (`jumps.py`, `PathProver.targets`), again
   on the graph that has all the edges found so far, until nothing is
   added, and the graph is built again when a target is not the start of a
-  block. Once a jump is listed, code that only its targets lead to is a
+  block, while each build lists a target the builds before were not given
+  (on x86-64 angr starts no block after an indirect jump, so each level of
+  jumps that only lead to each other takes a build; at most `BUILDS`). A
+  target a build was given that still starts no block (in a literal,
+  inside an instruction) does not stop its propagation (`_settle`), or
+  jumps that only the propagation lists would wait for the last build.
+  Once a jump is listed, code that only its targets lead to is a
   case, not a root (`Graph._cases`); taking roots away adds no way in, so
   the targets listed before are kept (computing them again from paths
   that stop earlier lost patches on cJSON's x86-64 build).
