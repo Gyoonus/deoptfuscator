@@ -214,8 +214,13 @@ on macOS arm64 runners). Re-running them got runners. From v2.5 on,
 `macos.yml` and `windows.yml` also run when `redex-pass/` changes; before,
 a change to the pass alone was first built on macOS by the release.
 
-- TODO: v2.5 has not been installed with Homebrew on a Mac
-  (`brew upgrade deoptfuscator`, `brew test`).
+v2.5 upgraded on that Mac mini on 2026-12-10, after the release:
+`brew upgrade deoptfuscator` went from 2.4.0 to 2.5.0, `deoptfuscator
+--version` printed 2.5.0 (about 2 seconds on first use), and `redex-all
+--show-passes` listed `DeoptfuscatorDeadValuesPass` and
+`DeoptfuscatorPass`.
+
+- TODO: `brew test` has not been run for v2.5.
 - TODO: `brew audit` and `brew style` have not been run on the formula
   (only its Ruby syntax was checked). `brew test` passed for v2.4.
 - TODO: update the tap from `release.yml`. That needs a token that can
@@ -336,8 +341,9 @@ attached to the older releases:
   predicates, 1 kept), as in CI. `suggest-names --dry-run` on one class
   named opus as the default model and sent nothing.
 - After v2.5 was published (2026-12-10): the release's
-  `jadx-deoptfuscator-2.5.0.jar` matched its digest. TODO: not yet
-  installed with jadx.
+  `jadx-deoptfuscator-2.5.0.jar` matched its digest, and jadx 1.5.7 on the
+  Mac mini of section 3 updated the plugin from 2.4.0 to 2.5.0 with
+  `jadx plugins --update`.
 
 The list pull request,
 [jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28),
