@@ -23,6 +23,19 @@ leaves none. A register whose set has one value is that constant. The
 queries at a block assume its sets (assumptions()): a dispatcher whose
 cases end in one merged block still knows the state there.
 
+Each block entry also lists the bytes read on every way in since the
+last call (read: address expression and size; note_read, read_covers):
+a load that has run did not fault, and the same bytes stay mapped until
+the code calls something or makes a system call, which may unmap them
+(other threads, and a signal handler that resumes past a fault, are not
+modelled, as everywhere in the provers). The list is the intersection of
+its ways' lists, empty at a root and after a call or a system call. So
+it names no symbol of an execution that a later one replaced: the list
+at a block is part of that of the first way in, made before the block
+ever ran, so it names none of the block's own symbols (ld_ of its loads,
+its phis), and a read of the block's last execution is in the list
+after it only if that execution made it.
+
 An exit whose guard is false for the values at its block's
 entry passes nothing on, as in conditional constant propagation: a block
 that only such exits enter gets no values (none of its branches is
@@ -62,6 +75,48 @@ VALUES = 16  # the most values a register's set at a block entry holds
 THUNK = ("cc_op", "cc_dep1", "cc_dep2", "cc_ndep")
 
 
+def _read_key(address, n):
+    """The key of a read of n bytes at address, as same() compares."""
+    return (address.hash(), frozenset(address.variables), address.depth, n)
+
+
+def note_read(s, n, address):
+    """Record in s.globals["read"] (if s keeps one) that the n bytes at
+    address were read: the load ran, so it did not fault. Not a guarded
+    load, which may not run."""
+    read = s.globals.get("read")
+    if read is None:
+        return
+    cond = s.inspect.attrs.mem_read_condition
+    if cond is not None and not (cond.concrete and cond.is_true()):
+        return
+    key = _read_key(address, n)
+    if key not in read:
+        s.globals["read"] = {**read, key: (address, n)}
+
+
+def read_covers(read, address, n):
+    """Whether the n bytes at address are among those read ({key:
+    (address, size)}): at an offset from a read's address that is the
+    same for every value of their symbols (the solver lists one), inside
+    its bytes."""
+    for a, m in read.values():
+        if a.variables != address.variables:
+            continue
+        if same(a, address):
+            off = 0
+        else:
+            got = solutions(new_solver(), address - a, 2)
+            if not got or len(got) != 1:
+                continue  # not one offset, or out of time
+            off = got[0]
+            if off >= 1 << (address.size() - 1):
+                off -= 1 << address.size()
+        if 0 <= off and off + n <= m:
+            return True
+    return False
+
+
 class Propagator:
     def __init__(self, proj, graph, libc=None):
         """libc: {PLT stub: name} of the standard functions under the
@@ -74,6 +129,9 @@ class Propagator:
         self.entry = {}  # block address -> {register: expression}
         # block address -> {register: frozenset of its values, or None}
         self.sets = {}
+        # block address -> {key: (address, size)}: the bytes read on every
+        # way in since the last call (note_read).
+        self.read = {}
         self.steps = 0
         self.consts = {}  # expression hash -> its only value, or None
         self.errors = collections.Counter()  # blocks angr could not run
@@ -152,6 +210,7 @@ class Propagator:
                 if here is not None and not here.symbolic:
                     self.load_address[name] = (here.concrete_value, n)
                 return claripy.BVS(name, n * 8, explicit_name=True)
+            note_read(s, n, address)
             return self.frames.load(s, n, address, symbol)
         return load
 
@@ -178,6 +237,7 @@ class Propagator:
                          self._loads(), self.frames.store,
                          self.frames.below_sp)
         Frames.start(st, self.slots[node.addr], self.escaped[node.addr])
+        st.globals["read"] = self.read.get(node.addr, {})
         if insns == 0:
             return st
         try:
@@ -228,12 +288,15 @@ class Propagator:
                 vals[name] = claripy.BVV(got[0], v.size())
         return sets
 
-    def _merge(self, node, incoming, slots, escaped, sets=None):
+    def _merge(self, node, incoming, slots, escaped, sets=None, read=None):
         """Merge incoming {register: expression or TOP}, their sets
         ({register: frozenset or None}; None: only the constants are
-        known) and stack slots into the entry of node. True if the entry
-        changed."""
+        known), stack slots and the bytes read ({key: (address, size)};
+        None: none) into the entry of node. True if the entry changed."""
         made_here = self._made_at(node)
+        read = read or {}
+        if node.addr in self.entry:  # what every way in read
+            read = {k: v for k, v in self.read[node.addr].items() if k in read}
         derived = self.frames.derived
         cur = self.entry.get(node.addr)
         cur_sets = self.sets.get(node.addr) or {}
@@ -284,6 +347,7 @@ class Propagator:
                 escaped, new_slots = True, {}
         if (cur is not None and all(same(cur[k], new[k]) for k in new)
                 and new_sets == cur_sets
+                and read.keys() == self.read[node.addr].keys()
                 and escaped == self.escaped[node.addr]
                 and new_slots.keys() == self.slots[node.addr].keys()
                 and all(same(self.slots[node.addr][k], v)
@@ -291,6 +355,7 @@ class Propagator:
             return False
         self.entry[node.addr] = new
         self.sets[node.addr] = new_sets
+        self.read[node.addr] = read
         self.slots[node.addr] = new_slots
         self.escaped[node.addr] = escaped
         return True
@@ -349,6 +414,7 @@ class Propagator:
                 self.entry[n.addr] = self._known_op(
                     n.addr, {r.name: self._phi(n.addr, r) for r in self.regs})
                 self.slots[n.addr] = {}
+                self.read[n.addr] = {}
                 # Other roots may be entered with addresses in the frame
                 # anywhere.
                 self.escaped[n.addr] = n.addr not in self.frame_starts
@@ -373,7 +439,7 @@ class Propagator:
             # again and its exits are looked at again.
             # The block's sets: an exit whose guard they make false is
             # not taken either.
-            never, guards = set(), {}
+            never, guards, reads = set(), {}, {}
             assume = self.assumptions(n.addr)
             if succs is not None:
                 exits = succs.all_successors
@@ -393,10 +459,15 @@ class Propagator:
                         else:
                             guards.setdefault(t, []).append(c)
                             out[t] = self._out(s)
+                            # Two exits to one place: what both read.
+                            r = s.globals.get("read", {})
+                            reads[t] = ({k: v for k, v in reads[t].items()
+                                         if k in r} if t in reads else r)
                     elif len(exits) == 1:
                         # An indirect jump: the same values wherever it
                         # goes.
                         out["jump"] = self._out(s)
+                        reads["jump"] = s.globals.get("read", {})
             # The sets on each way out (two exits may go to one place).
             for t, gs in guards.items():
                 vals, slots, escaped = out[t]
@@ -417,6 +488,8 @@ class Propagator:
                     inc, slots, escaped, *sets = (
                         out.get(m.addr) or out.get("jump") or (top, {}, True))
                     sets = sets[0] if sets else None
+                    read = (reads.get(m.addr) if m.addr in out
+                            else reads.get("jump"))
                 elif kind == "Ijk_FakeRet":
                     vals, slots, escaped, target = out.get(
                         "call", (None, {}, True, None))
@@ -426,7 +499,8 @@ class Propagator:
                     if vals and self.arch.ret_sp:  # the return pops it
                         inc[self.sp] = self._fold(
                             vals[self.sp] + self.arch.ret_sp)
-                    sets = None
+                    # The callee may unmap what was read.
+                    sets, read = None, None
                     if vals is None:
                         escaped, slots = True, {}
                     else:
@@ -440,7 +514,7 @@ class Propagator:
                                 explicit_name=True)
                 else:
                     continue
-                if (self._merge(m, inc, slots, escaped, sets)
+                if (self._merge(m, inc, slots, escaped, sets, read)
                         and m.addr not in queued):
                     work.append(m)
                     queued.add(m.addr)

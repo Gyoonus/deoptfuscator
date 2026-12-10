@@ -330,13 +330,14 @@ func keep_thread_barrier
 endfunc keep_thread_barrier
 
 // A load from an argument on the way: it may fault, and r8d is dead
-// after it.
+// after it. The address depends on the state: no way reads the same
+// bytes twice (bytes read before cannot fault, propagate.read).
 func keep_thread_load
         mov     ecx, 1
         jmp     1f
 2:      mov     ecx, 2
         jmp     1f
-1:      mov     r8d, dword ptr [rdi]
+1:      mov     r8d, dword ptr [rdi + rcx*4]
         cmp     ecx, 1
         je      3f
         ret
@@ -359,13 +360,14 @@ func keep_thread_load_constant
 endfunc keep_thread_load_constant
 
 // A load below the stack pointer, past its red zone (128 bytes): nothing
-// need be mapped there.
+// need be mapped there. At an address that depends on the state, as in
+// keep_thread_load.
 func keep_thread_load_below_sp
         mov     ecx, 1
         jmp     1f
 2:      mov     ecx, 2
         jmp     1f
-1:      mov     r8d, dword ptr [rsp - 0x100]
+1:      mov     r8d, dword ptr [rsp + rcx*4 - 0x104]
         cmp     ecx, 1
         je      3f
         ret
@@ -374,19 +376,243 @@ func keep_thread_load_below_sp
 endfunc keep_thread_load_below_sp
 
 // A load far above the stack pointer at the function's start, past what
-// the stack may hold.
+// the stack may hold; at an address that depends on the state, as in
+// keep_thread_load.
 func keep_thread_load_above
         mov     ecx, 1
         jmp     1f
 2:      mov     ecx, 2
         jmp     1f
-1:      mov     r8d, dword ptr [rsp + 0x100000]
+1:      mov     r8d, dword ptr [rsp + rcx*4 + 0x100000]
         cmp     ecx, 1
         je      3f
         ret
 3:      mov     dword ptr [rsi], edi
         jmp     2b
 endfunc keep_thread_load_above
+
+// The dispatcher loads 4 bytes of the argument that the entry read
+// before, among 8: that load did not fault, and nothing on the way (no
+// call) may unmap them, so this one cannot fault either.
+func opaque_thread_read
+        mov     r9, qword ptr [rdi]
+        mov     ecx, 1
+        jmp     1f                  // threaded to 3f
+2:      mov     ecx, 2
+        jmp     1f                  // threaded to the ret
+1:      mov     r8d, dword ptr [rdi + 4]
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc opaque_thread_read
+
+// The argument is read on one way into the entry's jump only: on the
+// other, the dispatcher's load may fault. The case's jump loads 4 bytes
+// further, which nothing read.
+func keep_thread_read_one_way
+        mov     ecx, 1
+        test    edx, edx
+        je      4f
+        mov     r9d, dword ptr [rdi]
+4:      jmp     1f
+2:      add     rdi, 4
+        mov     ecx, 2
+        jmp     1f
+1:      mov     r8d, dword ptr [rdi]
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc keep_thread_read_one_way
+
+// The argument is read, then a function is called, which may unmap it.
+func keep_thread_read_call
+        push    rbx
+        mov     rbx, rdi
+        mov     r9d, dword ptr [rbx]
+        call    ext_call@PLT
+        mov     ecx, 1
+        jmp     1f
+2:      add     rbx, 4
+        mov     ecx, 2
+        jmp     1f
+1:      mov     r8d, dword ptr [rbx]
+        cmp     ecx, 1
+        je      3f
+        pop     rbx
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc keep_thread_read_call
+
+// The entry read 4 bytes of the argument, the dispatcher loads 8; the
+// case's jump loads the 8 after those.
+func keep_thread_read_wider
+        mov     r9d, dword ptr [rdi]
+        mov     ecx, 1
+        jmp     1f
+2:      add     rdi, 8
+        mov     ecx, 2
+        jmp     1f
+1:      mov     r8, qword ptr [rdi]
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc keep_thread_read_wider
+
+// The entry read the argument, the dispatcher loads the 4 bytes before
+// it.
+func keep_thread_read_below
+        mov     r9d, dword ptr [rdi]
+        mov     ecx, 1
+        jmp     1f
+2:      add     rdi, 4
+        mov     ecx, 2
+        jmp     1f
+1:      mov     r8d, dword ptr [rdi - 4]
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc keep_thread_read_below
+
+// The entry read the argument; the dispatcher loads at twice it, an
+// offset from it that is not one for every value.
+func keep_thread_read_scaled
+        mov     r9d, dword ptr [rdi]
+        mov     ecx, 1
+        jmp     1f
+2:      add     rdi, 4
+        mov     ecx, 2
+        jmp     1f
+1:      mov     r8d, dword ptr [rdi + rdi]
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc keep_thread_read_scaled
+
+// The entry's load of the argument is masked by an argument (vmaskmovps
+// reads a lane only where its mask is set): it may not have run, so the
+// dispatcher's load may fault.
+func keep_thread_read_masked
+        vmovd   xmm1, edx
+        vmaskmovps xmm0, xmm1, xmmword ptr [rdi]
+        mov     ecx, 1
+        jmp     1f
+2:      add     rdi, 4
+        mov     ecx, 2
+        jmp     1f
+1:      mov     r8d, dword ptr [rdi]
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc keep_thread_read_masked
+
+// The dispatcher moves eax into edx, which a return reads, where the two
+// hold the same value on every way in: skipping the select leaves edx as
+// it was.
+func opaque_thread_same
+        mov     edx, 5
+        mov     eax, 5
+        mov     ecx, 1
+        jmp     1f                  // threaded to 3f
+2:      mov     ecx, 2
+        jmp     1f                  // threaded to the ret
+1:      cmp     edi, 10
+        cmovl   edx, eax
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc opaque_thread_same
+
+// The same with 6 in eax: the select may change edx.
+func keep_thread_same_other
+        mov     edx, 5
+        mov     eax, 6
+        mov     ecx, 1
+        jmp     1f
+2:      mov     ecx, 2
+        jmp     1f
+1:      cmp     edi, 10
+        cmovl   edx, eax
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc keep_thread_same_other
+
+// The dispatcher writes 7 into eax, which a return reads. The entry's
+// jump is threaded past it, to 3f, where eax is dead: from there on eax
+// need not hold 7, although on every way into 3f before the threading
+// it does. The case's jump must not skip the write too. (A later pass
+// proves the dispatcher's je never taken: only the case's jump still
+// enters it, with state 2.)
+func keep_thread_same_dead
+        mov     ecx, 1
+        jmp     1f                  // threaded to 3f
+1:      mov     eax, 7
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        mov     ecx, 2
+        jmp     1b
+endfunc keep_thread_same_dead
+
+// A select of the state is threaded first: its walks go past the
+// dispatcher, which writes 7 into eax, to 3f and 4f, where eax is dead.
+// From there eax need not hold 7, although on every way into 3f before
+// the threading it does: 3f's jump must not skip the write too. (4f's
+// jump goes to 3f, past the dispatcher; a later pass proves its branches
+// never taken: only 3f's jump still enters it, with state 2.)
+func keep_thread_same_select
+        mov     ecx, 1
+        mov     edx, 3
+        test    edi, edi
+        cmovne  ecx, edx            // threaded: a branch to 4f, a jump to 3f
+        jmp     1f
+1:      mov     eax, 7
+        cmp     ecx, 1
+        je      3f
+        cmp     ecx, 3
+        je      4f
+        ret
+3:      mov     dword ptr [rsi], edi
+        mov     ecx, 2
+        jmp     1b
+4:      mov     dword ptr [rsi + 4], edi
+        mov     ecx, 1
+        jmp     1b                  // threaded to 3f
+endfunc keep_thread_same_select
+
+// The same through a call: ebx, which the dispatcher writes and a return
+// reads, is kept across it (the convention), so what the entry's jump
+// leaves in it still reaches the jump after the call.
+func keep_thread_same_call
+        mov     ecx, 1
+        jmp     1f                  // threaded to 3f
+1:      mov     ebx, 7
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        call    ext_call@PLT
+        mov     ecx, 2
+        jmp     1b
+endfunc keep_thread_same_call
 
 // The dispatcher writes eax, which the case it leads to reads (state 1)
 // and the function returns (state 2).

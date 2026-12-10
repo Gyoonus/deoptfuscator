@@ -234,10 +234,20 @@ and kept candidates must have a reason.
   least one conditional branch decided, each with one feasible side),
   that loads only from the frame above the stack pointer (on x86-64,
   from its 128-byte red zone up; not from a constant address: the file
-  is analysed at base 0, not where it runs), stores only into that same
+  is analysed at base 0, not where it runs) or bytes that every way to
+  the jump read since the last call or system call (`Propagator.read`,
+  the intersection of the ways' lists; not a guarded load, which may not
+  run: a load that ran did not fault; cases `keep_thread_read_*`,
+  mutations `read-*`), stores only into that same
   part of the frame, at an offset known from the frame's start and not
   above it, and whose register,
-  flag and frame byte writes are dead at the new target. A frame byte is
+  flag and frame byte writes are dead at the new target (but a register
+  byte a jump's walk writes that holds there, for every execution, the
+  value it holds at the jump: `_unchanged`; that value is not known for
+  a byte dead where the jump's block starts that an earlier rewrite of
+  the pass may have left changed on a way there, `_taint`, from where it
+  goes on until written, past calls, every byte for a rewrite that is
+  not a jump; cases `keep_thread_same_*`, mutations `same-*`). A frame byte is
   dead where every way from there, on the code before any threading,
   stores it again before it may be read, or returns: escaped frames (but
   for an escape only by freeing the frame: slots that hold addresses in

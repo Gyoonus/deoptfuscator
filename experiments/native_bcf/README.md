@@ -966,6 +966,26 @@ dispatcher's compares stay on the entry's way (without the roots kept
 across passes the third pass does not prove that branch and forks the
 jump; TODO: let a branch proven in the pass of the fork count).
 
+Measured again once a walk could read bytes that every way to the jump
+read since the last call, and a register byte left as it was is no
+change, with up to 8 passes (CHANGELOG), with `-j 2` while the test ran
+on the other cores: O-LLVM's whole set at `-O2` on x86-64 goes from
+159 → 117 to 159 → 2, in 5 passes, and every other cell is the same
+(every file in less than 898 s but `pluto-all.O0.aarch64.so`, 2,753 s),
+and cJSON's two builds with bogus control flow (the test) get the same
+metrics as before.
+In that build each case ends with a jump to a block that compares a
+global of the bogus control flow, read through the GOT (`cmpl $0xa,
+(%rcx)` at `0x1670`), and selects the next state into edx (`cmovl %esi,
+%edx`), before the dispatcher. The function's entry read the same
+bytes (`mov (%rcx), %esi` at `0x1648`), so the walks now go past the
+compare. The cases put the same state in esi and edx, so the select
+leaves edx as it was, which matters on the way to the return, which may
+read rdx. With at most 4 passes it kept 5 branches. The 2 left are the
+source's, each in place of a jump that forked (read by hand): `cmp $0x1,
+%edx` and `je` at `0x1e9c`, the loop's test, and `cmpl $0x0,
+-0x30(%rbp)` and `jne` at `0x1bc5`, the `if`.
+
 | Variant | ARM64 -O0 | ARM64 -O2 | x86-64 -O0 | x86-64 -O2 |
 |---|---|---|---|---|
 | plain | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
@@ -980,7 +1000,7 @@ jump; TODO: let a branch proven in the pass of the fork count).
 | hikari-indibran-enc | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
 | hikari-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | hikari-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ❌ 3 → 3 |
-| ollvm-all | ❌ 80 → 81 | ✅ 115 → 2 | ❌ 80 → 81 | ❌ 159 → 117 |
+| ollvm-all | ❌ 80 → 81 | ✅ 115 → 2 | ❌ 80 → 81 | ✅ 159 → 2 |
 | ollvm-bcf | ✅ 30 → 2 | ✅ 3 → 2 | ✅ 16 → 2 | ✅ 4 → 2 |
 | ollvm-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | ollvm-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
@@ -991,7 +1011,7 @@ jump; TODO: let a branch proven in the pass of the fork count).
 | pluto-mba | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | pluto-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 
-53 of the 88 have the source's 2 branches left, the 4 plain builds
+54 of the 88 have the source's 2 branches left, the 4 plain builds
 included. Substitution, split, mixed boolean-arithmetic and constant
 encryption add no branch to this function, and nothing is patched in
 them. Bogus control flow is removed in O-LLVM's 4 builds and in 3 of
@@ -1019,8 +1039,9 @@ are proven, and the jumps into it from the function's entry and from
 that block fork on the source's loop test; the 3 branches left are the
 same as O-LLVM's and Pluto's (read by hand). The case that falls into
 the dispatcher, with no room for a jump, still runs its compares, now
-followed by jumps. O-LLVM's four passes together at `-O2` on ARM64 go
-from 115 branches to 2, and Pluto's from 39 to 2.
+followed by jumps. O-LLVM's four passes together at `-O2` go
+from 115 branches to 2 on ARM64 and from 159 to 2 on x86-64, and
+Pluto's from 39 to 2 on ARM64.
 
 What is left:
 
@@ -1053,15 +1074,18 @@ What is left:
   folded, as rdx is written again where its sides meet. Pluto's globals
   are exported (in `.dynsym`), so `--assume-private-data` does not read
   them: another module may write them (read by hand).
-- The `-all` builds of O-LLVM (but `-O2` on ARM64) and Pluto (but `-O2`
-  on ARM64): not read yet (TODO), but for one thing: in
+- The `-all` builds of O-LLVM at `-O0` and of Pluto (but `-O2` on
+  ARM64): not read yet (TODO), but for one thing: in
   `pluto-all.O2.x86_64` two jumps fork, which adds their two branches
   (39 → 41), and the
   dispatcher is still reached through a jump (`0x217a`) to the block
   before it, which compares a global of the bogus control flow, read
   through the GOT (`cmpl $0xa, (%rdi)`), then selects the next state:
-  the same one either way (read by hand). The walk passes no load from
-  memory outside the frame (it may fault), so that jump stays.
+  the same one either way (read by hand). The walk passes a load from
+  memory outside the frame (it may fault) only where every way there
+  read those bytes since the last call, and nothing else in the
+  function reads that global (`y.6`, its GOT slot at `0x3618`, loaded
+  just before the jump), so that jump stays.
 
 ### With `--assume-private-tables`
 

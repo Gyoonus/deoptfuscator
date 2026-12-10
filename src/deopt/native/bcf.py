@@ -560,8 +560,10 @@ def _fold_equivalent(proj, branches, patches, graph, record, prop, lv):
 BUILDS = 16
 # Passes of deobfuscate_so, while each threads a jump. A pass that
 # threads other jumps leaves the forks to the next (deflat.py,
-# defer_forks): a dispatcher whose cases fork takes one more.
-PASSES = 4
+# defer_forks): a dispatcher whose cases fork takes one more. A limit of
+# time, not of soundness: O-LLVM's four passes at -O2 on x86-64 take five
+# (experiments/native_bcf/README.md).
+PASSES = 8
 
 
 def _cfg(proj, arch, known):

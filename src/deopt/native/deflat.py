@@ -21,9 +21,20 @@ reaches the jump:
   cannot fault: they access the function's frame, between the stack
   pointer (on x86-64, the 128 bytes of its red zone included) and the
   stack pointer at the function's start, and a store is at an offset
-  known from that start;
+  known from that start; a load may also read bytes that were read on
+  every way to the jump since the last call (the propagation's read,
+  and A's own loads): that load did not fault, and nothing has unmapped
+  them since;
 - the registers and flags it changes are dead at B (liveness.py), and
-  so are the bytes of the frame it stores (slots_dead).
+  so are the bytes of the frame it stores (slots_dead); a register byte
+  it writes that holds at B the value it holds at the jump, for every
+  execution, is no change (a select of the state into the register
+  that already holds it, before a return that reads it: _unchanged).
+  The value at the jump is the propagation's, but a byte dead where A
+  starts, not written in A, and that a rewrite made before in this pass
+  may have left changed (a threaded jump: what its walk changed and did
+  not find the same; any other rewrite: any byte) is unknown (_start):
+  that rewrite may skip its write on a way to A.
 
 The jump then goes where the execution went, minus code that has no
 effect. Each jump is threaded as far as it can go: to the last block of
@@ -162,14 +173,7 @@ that does not reads nothing.
 Nothing else changes: the dispatcher stays, for the jumps not threaded.
 TODO: a shared tail whose block has no instruction to give up for the
 room (on x86-64 a jcc and a jmp to far places take 11 bytes) is not
-threaded. TODO: Arkari's flattening built at -O2 for x86-64
-(arkari-cff.O2.x86_64 in build/native-variants) is not undone: the
-compiler merged one case with the switch's default into a block that
-reads the flags of the dispatcher's last compare (sete, cmove), so a
-jump with that case's state is threaded only up to that compare, and
-the block's own jump back carries a state that depends on the way in: a
-walk from it would need the set of values a register may hold there,
-which the propagation does not keep. In most -O0 functions with a
+threaded. In most -O0 functions with a
 dispatcher in the CTF files
 (experiments/native_bcf/README.md), the frame escapes: an address in it
 is passed to a call or stored outside it (a buffer to read into, an
@@ -193,9 +197,11 @@ from .common import (
     may_hold,
     new_solver,
     rebase,
+    same,
     select_condition,
     successors,
 )
+from .propagate import read_covers
 from .relations import Relations
 from .stack import Frames
 
@@ -219,6 +225,18 @@ class _Stop(Exception):
 
 class _Walked(Exception):
     """The walk from a fork's jump does not fork (rewrite_fork)."""
+
+
+class _End(tuple):
+    """Where a walk may end and the blocks it walked, (place, blocks);
+    changed: the register bytes and flags it wrote that may not hold
+    there what the old code leaves in them (all but those _unchanged
+    finds)."""
+
+    def __new__(cls, pos, blocks, changed):
+        end = super().__new__(cls, (pos, blocks))
+        end.changed = frozenset(changed)
+        return end
 
 
 class Threader:
@@ -248,6 +266,15 @@ class Threader:
         self._starts = sorted(self.nodes)
         self._compare_cache = {}
         self._dead = {}  # (block, address) -> what is unknown (_unknown_dead)
+        # Address -> the register bytes that may not hold there what the
+        # old code leaves in them, after the rewrites made so far; whether
+        # that may be any byte anywhere (_taint, _start).
+        self._dirty, self._poison = {}, False
+        sp = proj.arch.register_names[proj.arch.sp_offset]
+        self._gprs = arch.gpr - {sp, "rsp"}
+        self._gpr_units = frozenset(
+            r.vex_offset + b for r in prop.regs if r.name in self._gprs
+            for b in range(r.size))
         # The platform register, and the blocks some root that reads it
         # reaches (_clobber_only); whether the walk's node is not one.
         self._platform = lv.units(tuple(arch.platform))
@@ -281,24 +308,65 @@ class Threader:
             i += 1
         return bytes(data[:n])
 
-    def _record(self, addr, code):
+    def _record(self, addr, code, places, skips=None):
+        """Put code at addr into the code as patched; it goes to places.
+        skips: the register bytes it may leave there with a value other
+        than the old code's (a threaded jump's: _End.changed); None: any
+        (_taint)."""
         for i in self.proj.arch.capstone.disasm(code, addr):
             if i.address not in self.lv.code:
                 bisect.insort(self.keys, i.address)
             self.lv.code[i.address] = bytes(i.bytes)
+        self._dead.clear()  # what is dead may change with the code
+        units = self._gpr_units if skips is None else skips & self._gpr_units
+        for t in places:
+            self._taint(t, units)
+
+    def _taint(self, start, units):
+        """Note that the register bytes in units may not hold, from start
+        on (until written), what the old code leaves in them (_dirty).
+        They are dead there (a rewrite changes only what is dead where it
+        goes, or what holds the same value), so they are dead wherever
+        they flow before they are written. A return or a jump to a
+        function ends the flow: the caller reads none of them (they would
+        be live), a function's entry is a root (nothing is known there).
+        A call does not: the callee keeps some registers. Where the code
+        goes is not known (an indirect jump), every byte may be changed
+        anywhere (_poison)."""
+        work = [(start, frozenset(units))]
+        while work and not self._poison:
+            a, d = work.pop()
+            have = self._dirty.get(a, frozenset())
+            d = d - have
+            if not d:
+                continue
+            self._dirty[a] = have | d
+            eff = self.lv.effects(a, self.lv.bytes_at(a))
+            kind, nxt = self.lv.successors(a)
+            if eff is None or kind == "unknown":
+                self._poison = True
+                return
+            if kind in ("return", "tail"):
+                continue
+            d = d - eff.writes
+            work.extend((b, d) for b in nxt)
 
     # One execution of a block.
 
     def _safe_load(self, s, n, address):
         """Whether an n-byte load at address cannot fault: in the
         function's frame at or above the stack pointer, or in its red zone
-        (x86-64; the ABI lets a function use it). Not at a constant
+        (x86-64; the ABI lets a function use it), or bytes read on every
+        way here since the last call (s.globals["read"], if s keeps it:
+        propagate.note_read). Not at a constant
         address: the file is loaded at address 0 here, so a constant
         inside its segments may be one the code computed from where it
         runs (adrp, lea rip) or one that is fixed (mov x10, #16), and
         only the first is in the file where it runs."""
         if not address.symbolic:
             return False
+        if read_covers(s.globals.get("read", {}), address, n):
+            return True
         loc = self.frames._locate(address)
         if loc is None or loc[1] + n > 0:
             return False
@@ -366,6 +434,8 @@ class Threader:
                          prop._loads(), self.frames.store,
                          self.frames.below_sp)
         Frames.start(st, prop.slots[node.addr], prop.escaped[node.addr])
+        # What every way to node read, and its own loads (note_read).
+        st.globals["read"] = prop.read.get(node.addr, {})
         # The node's bytes, not its count of instructions: a patch may
         # have made more of them (a cmov into a mov and a nop).
         succs = self._run(st, node.addr, node.size)
@@ -379,9 +449,10 @@ class Threader:
             out.append(s)
         if len(out) != 1:
             raise _Stop("jump not lifted")
-        return (self._restart(out[0], target),
-                claripy.And(self.relations(node.addr),
-                            out[0].history.jump_guard))
+        st = self._restart(out[0], target)
+        st.globals["start"] = self._start(st, node, node.addr + node.size)
+        return st, claripy.And(self.relations(node.addr),
+                               out[0].history.jump_guard)
 
     def _restart(self, s, addr):
         """A state at addr with the registers and slots of s, whose loads
@@ -394,6 +465,7 @@ class Threader:
         Frames.start(st, s.globals["slots"], s.globals["escaped"])
         st.globals["unsafe"] = False
         st.globals["written"] = s.globals.get("written", frozenset())
+        st.globals["read"] = s.globals.get("read", {})
         return st
 
     def _block(self, addr):
@@ -704,11 +776,86 @@ class Threader:
             self._reads_platform = seen
         return node.addr not in self._reads_platform
 
-    def _may_end(self, pos, changed, st):
+    def _may_end(self, pos, changed, st, guards=()):
         """Whether a walk at pos, from st, may end there: what it skipped
-        wrote (changed, and the frame bytes st stored) is dead there."""
-        return (self._dead_at(pos, changed)
-                and self.slots_dead(pos, st.globals["written"]))
+        wrote (changed, and the frame bytes st stored) is dead there, but
+        the register bytes that hold there the value they hold where the
+        new code is (_unchanged). None if not; else the units of changed
+        but those."""
+        if not self._dead_at(pos, changed):
+            kept = self._unchanged(pos, st, changed, guards)
+            changed = changed - kept
+            if not kept or not self._dead_at(pos, changed):
+                return None
+        if not self.slots_dead(pos, st.globals["written"]):
+            return None
+        return changed
+
+    def _start(self, st, node, p):
+        """The general-purpose registers (but the stack pointer) at p in
+        node, st's, as they are where new code at p leaves for the place
+        a walk from there ends (the jump at the end of node, which writes
+        none): a byte dead where node starts, not written in node before
+        p, and that a rewrite made before in this pass may have left
+        changed there (_dirty) is a fresh symbol. (A byte live where node
+        starts holds the old code's value: a rewrite leaves a byte changed
+        only where it is dead.)"""
+        dead, _ = self._dead_units(node, p)
+        dirty = (self._gpr_units if self._poison
+                 else self._dirty.get(node.addr, frozenset()))
+        out = {}
+        for r in self.prop.regs:
+            if r.name not in self._gprs:
+                continue
+            v = st.registers.load(r.name)
+            units = dead.get(r.name, frozenset()) & dirty
+            if units:
+                v = claripy.Concat(*(
+                    claripy.BVS(f"dead_{r.name}_{b}", 8)
+                    if r.vex_offset + b in units else v[8 * b + 7:8 * b]
+                    for b in reversed(range(v.size() // 8))))
+            out[r.name] = v
+        return out
+
+    def _unchanged(self, pos, st, changed, guards):
+        """The register bytes in changed that hold at pos, in st, the value
+        they hold where the walk started (st.globals["start"], _start, if
+        it was put there), for every execution the guards allow: the walk
+        wrote them, but skipping its code leaves them as they would be (a
+        select of the value a register already has)."""
+        start = st.globals.get("start")
+        if not start:
+            return frozenset()
+        out, solver = set(), None
+        for r in self.prop.regs:
+            vo = start.get(r.name)  # (only general-purpose ones: _start)
+            if vo is None:
+                continue
+            units = {r.vex_offset + b for b in range(r.size)} & changed
+            if not units:
+                continue
+            vn = st.registers.load(r.name)
+            if same(vo, vn):
+                out |= units
+                continue
+            live = None
+            for u in sorted(units):
+                b = u - r.vex_offset
+                x, y = vo[8 * b + 7:8 * b], vn[8 * b + 7:8 * b]
+                if same(x, y):
+                    out.add(u)
+                    continue
+                if x.concrete and y.concrete:
+                    continue  # two different numbers
+                if live is None:  # no solver for a dead register
+                    live = self.lv.live(pos, frozenset(units))
+                if not live:
+                    break
+                if solver is None:
+                    solver = new_solver(guards)
+                if not may_hold(solver, x != y):
+                    out.add(u)
+        return frozenset(out)
 
     def _dead_at(self, pos, changed):
         """Whether the units in changed are dead at pos; in the platform
@@ -746,9 +893,10 @@ class Threader:
         guards = list(guards)
         best, seen = None, set()
         for k in range(first, STEPS):
-            if (decided and pos not in avoid
-                    and self._may_end(pos, changed, st)):
-                best = (pos, k)
+            if decided and pos not in avoid:
+                left = self._may_end(pos, changed, st, guards)
+                if left is not None:
+                    best = _End(pos, k, left)
             key = (pos, self._fingerprint(st))
             if key in seen:
                 break  # the dispatcher loops on this state
@@ -1415,9 +1563,10 @@ class Threader:
         best, seen, decided, changed = None, set(), 0, frozenset()
         real, far = 0, None  # those of the decided branches still there
         for k in range(STEPS):
-            if (decided and pos not in avoid
-                    and self._may_end(pos, changed, st)):
-                best = (pos, k)
+            left = (self._may_end(pos, changed, st, guards)
+                    if decided and pos not in avoid else None)
+            if left is not None:
+                best = _End(pos, k, left)
                 if real:
                     far = best
             key = (pos, self._fingerprint(st))
@@ -1583,8 +1732,11 @@ class Threader:
         if (old is None or old.regs.pc.symbolic
                 or old.regs.pc.concrete_value != target):
             return None
-        _, fork, far = self._fork_walk(self._restart(old, target),
-                                       target, guards, range(p, end))
+        # The new code leaves in each unit live where it goes old's value
+        # (_indirect_same): the walk's start.
+        walk = self._restart(old, target)
+        walk.globals["start"] = self._start(walk, node, stop)
+        _, fork, far = self._fork_walk(walk, target, guards, range(p, end))
         if fork is None:
             if jump is not None or far is None:
                 # thread() goes there, or nowhere, or the way only goes
@@ -1630,6 +1782,27 @@ class Threader:
         that reads it is not found the same as the old. (A byte node
         writes before p is made from bytes it reads, live where it
         starts.)"""
+        dead, flags = self._dead_units(node, p)
+        new = st.copy()
+        for name, units in dead.items():
+            v = new.registers.load(name)
+            base = min(self.lv.units((name,)))
+            new.registers.store(name, claripy.Concat(*(
+                claripy.BVS(f"dead_{name}_{b}", 8) if base + b in units
+                else v[8 * b + 7:8 * b]
+                for b in reversed(range(v.size() // 8)))))
+        if flags:
+            # Thunk op COPY (0) with an unknown DEP1: every flag state.
+            new.registers.store("cc_op", claripy.BVV(0, 64))
+            new.registers.store("cc_dep1", claripy.BVS("dead_flags", 64))
+            new.registers.store("cc_dep2", claripy.BVV(0, 64))
+            new.registers.store("cc_ndep", claripy.BVV(0, 64))
+        return new
+
+    def _dead_units(self, node, p):
+        """({register: its bytes dead where node starts, on the code as
+        patched, and not written in node before p}, whether a flag is):
+        _unknown_dead's."""
         lv = self.lv
         key = (node.addr, p)
         if key not in self._dead:
@@ -1654,22 +1827,7 @@ class Threader:
             flags = any(f not in written and not lv.live(at, frozenset({f}))
                         for f in self.arch.flag_units)
             self._dead[key] = (dead, flags)
-        dead, flags = self._dead[key]
-        new = st.copy()
-        for name, units in dead.items():
-            v = new.registers.load(name)
-            base = min(lv.units((name,)))
-            new.registers.store(name, claripy.Concat(*(
-                claripy.BVS(f"dead_{name}_{b}", 8) if base + b in units
-                else v[8 * b + 7:8 * b]
-                for b in reversed(range(v.size() // 8)))))
-        if flags:
-            # Thunk op COPY (0) with an unknown DEP1: every flag state.
-            new.registers.store("cc_op", claripy.BVV(0, 64))
-            new.registers.store("cc_dep1", claripy.BVS("dead_flags", 64))
-            new.registers.store("cc_dep2", claripy.BVV(0, 64))
-            new.registers.store("cc_ndep", claripy.BVV(0, 64))
-        return new
+        return self._dead[key]
 
     def run(self, nodes, function_name, defer_forks=False):
         """Thread every select it can, then every jump it can (but those
@@ -1692,7 +1850,7 @@ class Threader:
                 code = self.arch.branch_on(insn, to, other, room)
             except ValueError:
                 continue  # too far for the bytes there are
-            self._record(insn.address, code)
+            self._record(insn.address, code, (to, other))
             rewritten |= set(range(insn.address, insn.address + room))
             out[insn.address] = {
                 "function": function_name(node),
@@ -1708,7 +1866,7 @@ class Threader:
             if found is None:
                 continue
             p, code, to, other, blocks = found
-            self._record(p, code)
+            self._record(p, code, (to, other))
             rewritten |= set(range(p, jump.address + jump.size))
             out[p] = {
                 "function": function_name(node),
@@ -1749,7 +1907,7 @@ class Threader:
             if found is None:
                 continue
             p, code, to, other = found
-            self._record(p, code)
+            self._record(p, code, (to,) if other is None else (to, other))
             rewritten |= set(range(p, jump.address + jump.size))
             rec = {"function": function_name(node),
                    "addr": f"{p:#x}", "insn_addr": p, "kind": "indirect",
@@ -1798,7 +1956,7 @@ class Threader:
             code = self.arch.taken(slot, to)
         except ValueError:
             return None
-        self._record(slot.address, code)
+        self._record(slot.address, code, (to,), found.changed)
         return {"function": function_name(node),
                 "addr": f"{slot.address:#x}", "insn_addr": slot.address,
                 "insn": f"{insn.mnemonic} {insn.op_str}".strip(),
@@ -1817,7 +1975,7 @@ class Threader:
         p, code, to, other, blocks = found
         if any(a in taken for a in range(p, p + len(code))):
             return None
-        self._record(p, code)
+        self._record(p, code, (to,) if other is None else (to, other))
         last = node.instruction_addrs[-1]
         rec = {"function": function_name(node),
                "addr": f"{p:#x}", "insn_addr": p, "kind": "fork",

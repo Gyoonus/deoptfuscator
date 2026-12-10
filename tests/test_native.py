@@ -162,11 +162,15 @@ SELECTS = {
 # address, which on x86-64 the red zone would keep. In
 # opaque_patched_jump the jump is a branch proven constant, which only
 # x86-64 makes nops and then a jump. In opaque_flat_merged the jumps go
-# past a branch proven in the same pass, now nops, into the case.
+# past a branch proven in the same pass, now nops, into the case. In
+# opaque_thread_read the two jumps go past a load of bytes read before; in
+# opaque_thread_same, past a select that leaves a register the return
+# reads as it was.
 _DEFLAT = {"opaque_flat", "opaque_flat_entry", "opaque_flat_slot",
            "opaque_flat_select", "opaque_flat_cond", "opaque_flat_tail",
            "opaque_flat_o0", "opaque_fork", "opaque_fork_fall",
-           "opaque_flat_relation", "opaque_flat_merged"}
+           "opaque_flat_relation", "opaque_flat_merged",
+           "opaque_thread_read", "opaque_thread_same"}
 DEFLAT = {"AArch64": _DEFLAT | {"opaque_flat_o0_freed", "opaque_flat_x18"},
           "x86-64": _DEFLAT | {"opaque_flat_red_zone", "opaque_flat_o0_div",
                                "opaque_fork_padding",
@@ -201,7 +205,11 @@ DEFLAT = {"AArch64": _DEFLAT | {"opaque_flat_o0_freed", "opaque_flat_x18"},
 # return of 1, and that of keep_stack_sp_two_ways that moves it down (on
 # x86-64 also that of keep_stack_sp_offset, where the slot stays in the
 # red zone). On ARM64 the entry of keep_edges_late (edges.S) forks on w0:
-# cbz w0 to the return of 4, b to that of 3.
+# cbz w0 to the return of 4, b to that of 3. The entry's jump of
+# keep_thread_same_dead and keep_thread_same_call goes to case 3f, past
+# the dispatcher, whose write is dead there; in keep_thread_same_select
+# the select becomes a branch to 4f and a jump to 3f, and 4f's jump goes
+# to 3f (none of them needs a value to be the same).
 _THREADS = {"keep_stack_two_ways": ["jump"],
             "keep_jump_mid_block": ["jump", "fork"],
             "keep_stack_sp_late_way": ["jump", "jump"],
@@ -214,7 +222,10 @@ _THREADS = {"keep_stack_two_ways": ["jump"],
                for k in ("flags", "live", "store", "load")},
             "keep_flat_relation_merge": ["jump"],
             "keep_flat_relation_call": ["jump"],
-            "keep_fork_dead": ["fork"]}
+            "keep_fork_dead": ["fork"],
+            "keep_thread_same_dead": ["jump"],
+            "keep_thread_same_call": ["jump"],
+            "keep_thread_same_select": ["select", "jump"]}
 # The last jump of keep_jump_table_chain goes to entry 0 or 1 of its
 # table by bit 0 of the second argument. On ARM64 it becomes tbz w1, #0 to
 # .Lxc0 and b to .Lxc1, after the mov w8, #1 that both read (x10 is dead at
@@ -264,7 +275,9 @@ TARGETS = {
                 "opaque_fork": [*_ARM[:2], _ARM[1], "ret"],
                 "opaque_fork_fall": [*_ARM[:2], _ARM[1], "ret"],
                 "opaque_flat_relation": [*_ARM[:2], *_ARM[:2], _ARM[1]],
-                "opaque_flat_x18": [_ARM[0], "ret"]},
+                "opaque_flat_x18": [_ARM[0], "ret"],
+                "opaque_thread_read": [_ARM[0], "ret"],
+                "opaque_thread_same": [_ARM[0], "ret"]},
     "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
                "opaque_flat_merged": _X86,
                "opaque_flat_entry": [_X86[1], "xor eax, eax", _X86[0]],
@@ -279,7 +292,9 @@ TARGETS = {
                "opaque_fork_fall": [*_X86[:2], _X86[1], "ret"],
                "opaque_fork_padding": ["mov eax, ecx", _X86[1]],
                "opaque_flat_relation": [*_X86[:2], *_X86[:2]],
-               "opaque_patched_jump": [_X86[0]]},
+               "opaque_patched_jump": [_X86[0]],
+               "opaque_thread_read": [_X86[0], "ret"],
+               "opaque_thread_same": [_X86[0], "ret"]},
 }
 # Branches of keep_* functions that a later pass proves (checked by hand):
 # a jump of the first pass goes past them, from the way where the compare
@@ -294,16 +309,21 @@ TARGETS = {
 # through it writes 5 into the slot. The behaviour is the original's:
 # the first branch of the function decides what the compare did. In
 # keep_jump_mid_block the jump of case 0 and the block of case 1 go past
-# the test that case 2 lands on, which then sees only case 2's 1.
+# the test that case 2 lands on, which then sees only case 2's 1. In
+# keep_thread_same_dead, keep_thread_same_call and keep_thread_same_select
+# only the jump of case 3f still enters the dispatcher, with state 2: its
+# compares of 1 (and 3) are never taken.
+_SAME = {"keep_thread_same_dead": ["nop"], "keep_thread_same_call": ["nop"],
+         "keep_thread_same_select": ["nop", "nop"]}
 LATER_BRANCHES = {
     "AArch64": {"keep_stack_one_way_address": ["nop"],
                 "keep_stack_two_ways": ["b #0x11028"],
                 "keep_stack_sp_store": ["b #0x1121c"],
-                "keep_jump_mid_block": ["b #0x10764"]},
+                "keep_jump_mid_block": ["b #0x10764"], **_SAME},
     "x86-64": {"keep_stack_one_way_address": ["nop"],
                "keep_stack_two_ways": ["jmp 0x1fbb"],
                "keep_stack_sp_store": ["jmp 0x212c"],
-               "keep_jump_mid_block": ["jmp 0x18a1"]},
+               "keep_jump_mid_block": ["jmp 0x18a1"], **_SAME},
 }
 # Selects of keep_* functions that are constant (checked by hand): the
 # halves macro of the path cases selects on x * ~x & 1, which is 0.

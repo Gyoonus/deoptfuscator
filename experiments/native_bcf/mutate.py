@@ -60,6 +60,13 @@ expected to patch nothing:
 - Both: no instruction the fold allows on a skipped side writes a vector
   register (proto-no-vector); keep_libc_vector_argument in fold.S is
   there for when one does.
+- ARM64: no load is guarded (read-guard: deflat_x86_64.S has the case,
+  with vmaskmovps). Both: the exits of a block to one place run the same
+  loads before them, so taking what all of them read (propagate.py,
+  reads) has no mutation.
+- Both: no case has an indirect jump in the flow of what a rewrite may
+  leave changed (deflat.py, _taint), where every byte is then taken as
+  changed everywhere (_poison): that has no mutation.
 - Both, stack slots: no case is a block entered from an unknown state
   with addresses in the frame already out (stack-other-roots,
   stack-unknown-edge: that needs a jump table or code angr cannot run);
@@ -740,10 +747,10 @@ MUTATIONS = {
     # offset not known, read by a call (that may take stack arguments, or
     # is variadic) or by a function jumped to before the frame is freed.
     "thread-slots-dead": [("deflat",
-                           ("        return (self._dead_at(pos, changed)\n"
-                            "                and self.slots_dead(pos, "
-                            "st.globals[\"written\"]))\n"),
-                           "        return self._dead_at(pos, changed)\n")],
+                           ("        if not self.slots_dead(pos, "
+                            "st.globals[\"written\"]):\n"
+                            "            return None\n"),
+                           "")],
     "thread-slot-read": [("deflat",
                           "                return \"read\"\n",
                           "                pass\n")],
@@ -826,6 +833,63 @@ MUTATIONS = {
                         ("            if len(to) > 1:\n"
                          "                raise Unknown(\"two exits to one block\")\n"),
                         "")],
+    # The bytes read on every way since the last call (propagate.read,
+    # libdeflat.so): the union of the ways' lists (keep_thread_read_one_way),
+    # a list kept across a call (keep_thread_read_call), a load of more
+    # bytes than were read (keep_thread_read_wider) or of bytes before them
+    # (keep_thread_read_below), a guarded load taken as run
+    # (keep_thread_read_masked, x86-64: vmaskmovps), and an offset from the
+    # read taken as 0 where the solver does not show it is one
+    # (keep_thread_read_scaled).
+    "read-union": [("propagate",
+                    "read = {k: v for k, v in self.read[node.addr].items() if k in read}",
+                    "read = {**self.read[node.addr], **read}")],
+    "read-call": [("propagate",
+                   "out[\"call\"] = (*self._out(s), self._callee(n, s))",
+                   ("out[\"call\"] = (*self._out(s), self._callee(n, s))\n"
+                    "                        reads[\"call\"] = s.globals.get(\"read\", {})")),
+                  ("propagate", "sets, read = None, None",
+                   "sets, read = None, reads.get(\"call\")")],
+    "read-size": [("propagate", "if 0 <= off and off + n <= m:",
+                   "if 0 <= off:")],
+    "read-below": [("propagate", "if 0 <= off and off + n <= m:",
+                    "if off + n <= m:")],
+    "read-guard": [("propagate",
+                    ("    if cond is not None and not (cond.concrete and cond.is_true()):\n"
+                     "        return\n"),
+                    "")],
+    "read-offset-unproven": [("propagate",
+                              "got = solutions(new_solver(), address - a, 2)",
+                              "got = [0]")],
+    # A register byte the threaded jump's walk writes is no change where it
+    # holds the value it holds at the jump, for every execution
+    # (keep_thread_same_other); a byte that an earlier rewrite of the pass
+    # may have left changed is not known there (keep_thread_same_dead):
+    # one by a jump (keep_thread_same_dead), by any other rewrite (a
+    # select: keep_thread_same_select), and on from where it goes, past a
+    # call (keep_thread_same_call).
+    "same-any": [("deflat", "            vn = st.registers.load(r.name)\n",
+                  "            vn = vo\n")],
+    "same-dead": [("deflat",
+                   "            units = dead.get(r.name, frozenset()) & dirty\n",
+                   "            units = frozenset()\n")],
+    "same-skip-jump": [("deflat",
+                        "        self._record(slot.address, code, (to,), "
+                        "found.changed)\n",
+                        "        self._record(slot.address, code, (to,), "
+                        "frozenset())\n")],
+    "same-skip-other": [("deflat",
+                         "        units = self._gpr_units if skips is None "
+                         "else skips & self._gpr_units\n",
+                         "        units = frozenset() if skips is None "
+                         "else skips & self._gpr_units\n")],
+    "same-taint-flow": [("deflat",
+                         "            work.extend((b, d) for b in nxt)\n",
+                         "")],
+    "same-taint-call": [("deflat",
+                         "            if kind in (\"return\", \"tail\"):\n",
+                         "            if kind in (\"return\", \"tail\", "
+                         "\"call\"):\n")],
     # A later pass keeps the roots of the pass before (keep_root_later):
     # code outside the file still enters a block no edge goes to, though
     # such a block is no new root.
@@ -1469,7 +1533,9 @@ MUTATIONS = {
 
 # keep_* functions with a branch that a pass after the first proves.
 LATER = {"keep_stack_two_ways", "keep_stack_one_way_address",
-         "keep_stack_sp_store", "keep_jump_mid_block"}
+         "keep_stack_sp_store", "keep_jump_mid_block",
+         "keep_thread_same_dead", "keep_thread_same_call",
+         "keep_thread_same_select"}
 # keep_* functions with selects that are constant (their branch is kept):
 # not counted.
 CONSTANT_SELECTS = {"keep_paths_guard_on_one_way"}
@@ -1487,7 +1553,10 @@ _THREADS = {"keep_stack_two_ways": ["jump"],
                for k in ("flags", "live", "store", "load")},
             "keep_flat_relation_merge": ["jump"],
             "keep_flat_relation_call": ["jump"],
-            "keep_fork_dead": ["fork"]}
+            "keep_fork_dead": ["fork"],
+            "keep_thread_same_dead": ["jump"],
+            "keep_thread_same_call": ["jump"],
+            "keep_thread_same_select": ["select", "jump"]}
 # Jumps through kept tables of two entries, rewritten into a branch and a
 # jump, and on ARM64 the cset that picks the entry (tests/test_native.py,
 # ENTRY_THREADS).

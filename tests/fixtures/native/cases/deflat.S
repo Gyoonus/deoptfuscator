@@ -313,13 +313,14 @@ func keep_thread_barrier
 endfunc keep_thread_barrier
 
 // A load from an argument on the way: it may fault, and w10 is dead
-// after it.
+// after it. The address depends on the state: no way reads the same
+// bytes twice (bytes read before cannot fault, propagate.read).
 func keep_thread_load
         mov     w9, #1
         b       1f
 2:      mov     w9, #2
         b       1f
-1:      ldr     w10, [x0]
+1:      ldr     w10, [x0, w9, uxtw #2]
         cmp     w9, #1
         b.eq    3f
         ret
@@ -343,13 +344,15 @@ func keep_thread_load_constant
 endfunc keep_thread_load_constant
 
 // A load below the stack pointer, in memory no function has made its
-// frame (AAPCS64 has no red zone).
+// frame (AAPCS64 has no red zone); at an address that depends on the
+// state, as in keep_thread_load.
 func keep_thread_load_below_sp
         mov     w9, #1
         b       1f
 2:      mov     w9, #2
         b       1f
-1:      ldur    w10, [sp, #-16]
+1:      add     x10, sp, w9, uxtw #2
+        ldur    w10, [x10, #-20]
         cmp     w9, #1
         b.eq    3f
         ret
@@ -358,7 +361,8 @@ func keep_thread_load_below_sp
 endfunc keep_thread_load_below_sp
 
 // A load far above the stack pointer at the function's start, past what
-// the stack may hold.
+// the stack may hold; at an address that depends on the state, as in
+// keep_thread_load.
 func keep_thread_load_above
         mov     w9, #1
         b       1f
@@ -366,13 +370,220 @@ func keep_thread_load_above
         b       1f
 1:      mov     x10, sp
         add     x10, x10, #0x100, lsl #12
-        ldr     w10, [x10]
+        ldr     w10, [x10, w9, uxtw #2]
         cmp     w9, #1
         b.eq    3f
         ret
 3:      str     w0, [x1]
         b       2b
 endfunc keep_thread_load_above
+
+// The dispatcher loads 4 bytes of the argument that the entry read
+// before, among 8: that load did not fault, and nothing on the way (no
+// call) may unmap them, so this one cannot fault either.
+func opaque_thread_read
+        ldr     x10, [x0]
+        mov     w9, #1
+        b       1f                  // threaded to 3f
+2:      mov     w9, #2
+        b       1f                  // threaded to the ret
+1:      ldr     w11, [x0, #4]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc opaque_thread_read
+
+// The argument is read on one way into the entry's jump only: on the
+// other, the dispatcher's load may fault. The case's jump loads 4 bytes
+// further, which nothing read.
+func keep_thread_read_one_way
+        mov     w9, #1
+        cbz     w2, 4f
+        ldr     w10, [x0]
+4:      b       1f
+2:      add     x0, x0, #4
+        mov     w9, #2
+        b       1f
+1:      ldr     w11, [x0]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc keep_thread_read_one_way
+
+// The argument is read, then a function is called, which may unmap it.
+func keep_thread_read_call
+        stp     x29, x30, [sp, #-32]!
+        str     x19, [sp, #16]
+        mov     x19, x0
+        ldr     w10, [x19]
+        bl      ext_call
+        mov     w9, #1
+        b       1f
+2:      add     x19, x19, #4
+        mov     w9, #2
+        b       1f
+1:      ldr     w11, [x19]
+        cmp     w9, #1
+        b.eq    3f
+        ldr     x19, [sp, #16]
+        ldp     x29, x30, [sp], #32
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc keep_thread_read_call
+
+// The entry read 4 bytes of the argument, the dispatcher loads 8; the
+// case's jump loads the 8 after those.
+func keep_thread_read_wider
+        ldr     w10, [x0]
+        mov     w9, #1
+        b       1f
+2:      add     x0, x0, #8
+        mov     w9, #2
+        b       1f
+1:      ldr     x11, [x0]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc keep_thread_read_wider
+
+// The entry read the argument, the dispatcher loads the 4 bytes before
+// it.
+func keep_thread_read_below
+        ldr     w10, [x0]
+        mov     w9, #1
+        b       1f
+2:      add     x0, x0, #4
+        mov     w9, #2
+        b       1f
+1:      ldur    w11, [x0, #-4]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc keep_thread_read_below
+
+// The entry read the argument; the dispatcher loads at twice it, an
+// offset from it that is not one for every value.
+func keep_thread_read_scaled
+        ldr     w10, [x0]
+        mov     w9, #1
+        b       1f
+2:      add     x0, x0, #4
+        mov     w9, #2
+        b       1f
+1:      ldr     w11, [x0, x0]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc keep_thread_read_scaled
+
+// The dispatcher moves w3 into w2, which a return reads, where the two
+// hold the same value on every way in: skipping the select leaves w2 as
+// it was.
+func opaque_thread_same
+        mov     w2, #5
+        mov     w3, #5
+        mov     w9, #1
+        b       1f                  // threaded to 3f
+2:      mov     w9, #2
+        b       1f                  // threaded to the ret
+1:      cmp     w0, #10
+        csel    w2, w3, w2, lt
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc opaque_thread_same
+
+// The same with 6 in w3: the select may change w2.
+func keep_thread_same_other
+        mov     w2, #5
+        mov     w3, #6
+        mov     w9, #1
+        b       1f
+2:      mov     w9, #2
+        b       1f
+1:      cmp     w0, #10
+        csel    w2, w3, w2, lt
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc keep_thread_same_other
+
+// The dispatcher writes 7 into w2, which a return reads. The entry's
+// jump is threaded past it, to 3f, where w2 is dead: from there on w2
+// need not hold 7, although on every way into 3f before the threading
+// it does. The case's jump must not skip the write too. (A later pass
+// proves the dispatcher's b.eq never taken: only the case's jump still
+// enters it, with state 2.)
+func keep_thread_same_dead
+        mov     w9, #1
+        b       1f                  // threaded to 3f
+1:      mov     w2, #7
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        mov     w9, #2
+        b       1b
+endfunc keep_thread_same_dead
+
+// A select of the state is threaded first: its walks go past the
+// dispatcher, which writes 7 into w2, to 3f and 4f, where w2 is dead.
+// From there w2 need not hold 7, although on every way into 3f before
+// the threading it does: 3f's jump must not skip the write too. (4f's
+// jump goes to 3f, past the dispatcher; a later pass proves its branches
+// never taken: only 3f's jump still enters it, with state 2.)
+func keep_thread_same_select
+        mov     w9, #1
+        mov     w10, #3
+        cmp     w0, #0
+        csel    w9, w10, w9, ne     // threaded: a branch to 4f, a jump to 3f
+        b       1f
+1:      mov     w2, #7
+        cmp     w9, #1
+        b.eq    3f
+        cmp     w9, #3
+        b.eq    4f
+        ret
+3:      str     w0, [x1]
+        mov     w9, #2
+        b       1b
+4:      str     w0, [x1, #4]
+        mov     w9, #1
+        b       1b                  // threaded to 3f
+endfunc keep_thread_same_select
+
+// The same through a call: w19, which the dispatcher writes and a return
+// reads, is kept across it (the convention), so what the entry's jump
+// leaves in it still reaches the jump after the call.
+func keep_thread_same_call
+        stp     x29, x30, [sp, #-16]!
+        mov     w9, #1
+        b       1f                  // threaded to 3f
+1:      mov     w19, #7
+        cmp     w9, #1
+        b.eq    3f
+        ldp     x29, x30, [sp], #16
+        ret
+3:      str     w0, [x1]
+        bl      ext_call
+        mov     w9, #2
+        b       1b
+endfunc keep_thread_same_call
 
 // The dispatcher writes w0, which the case it leads to reads (state 1)
 // and the function returns (state 2).

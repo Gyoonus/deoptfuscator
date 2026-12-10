@@ -640,6 +640,50 @@ All notable changes to this project are documented here. The format follows
   `pluto-fla.O2.aarch64.so` (44 to 48) the entry's jump no longer forks,
   as the third pass now proves the dispatcher's branch the fork needed
   (experiments/native_bcf/README.md; TODO).
+- Threading: a load on a walk may also read bytes that every way to the
+  jump read since the last call or system call: that load did not fault,
+  and nothing has unmapped them since (`Propagator.read` in
+  `src/deopt/native/propagate.py`: at each block, the loads that ran on
+  every way in, the intersection of the ways' lists, empty at a root and
+  after a call; a guarded load, which may not run, adds nothing;
+  `Threader._safe_load` in `deflat.py` takes a load those bytes cover, at
+  an offset the solver finds the same for every execution). O-LLVM's
+  obfuscations all together at `-O2` on x86-64 end every case with a jump
+  to a block that compares a global read through the GOT (`cmpl $0xa,
+  (%rcx)`) before the dispatcher, at the address the function's entry
+  loaded from already (`mov (%rcx), %esi`): the walks stopped there. New
+  cases `opaque_thread_read` and `keep_thread_read_one_way`, `_call`,
+  `_wider`, `_below`, `_scaled` (and `_masked` on x86-64, with
+  `vmaskmovps`) in `cases/deflat.S` and `cases/deflat_x86_64.S`;
+  mutations `read-union`, `read-call`, `read-size`, `read-below`,
+  `read-guard`, `read-offset-unproven`. `keep_thread_load`,
+  `keep_thread_load_below_sp` and `keep_thread_load_above` now load at an
+  address that depends on the state, so that no way into them reads the
+  same bytes twice (with the same address on both ways, the case's jump
+  is threaded, soundly).
+- Threading: a register byte that a jump's walk writes is no change where
+  it holds the value it held at the jump, for every execution
+  (`Threader._unchanged`). That build's latch selects the state into edx
+  when edx holds it already (`cmovl %esi, %edx`, esi equal to edx), on
+  the way to a return, which may read rdx (the second half of a 128-bit
+  result). The value at the jump is the propagation's but where a rewrite
+  made before in the same pass may have skipped a write on a way there:
+  what each rewrite may leave changed where it goes (for a jump, what its
+  walk changed and did not find the same; for any other rewrite, every
+  general-purpose register) flows on from there until written, past
+  calls (`_taint`), and a byte that reaches the jump's block so and is
+  dead where it starts is unknown (`_start`); an indirect jump on the
+  way makes every byte unknown everywhere. New cases
+  `opaque_thread_same`, `keep_thread_same_other`, `_dead`, `_select` and
+  `_call`; mutations `same-any`, `same-dead`, `same-skip-jump`,
+  `same-skip-other`, `same-taint-flow`, `same-taint-call`. `PASSES` in
+  `bcf.py` goes from 4 to 8 (a limit of time: a pass that threads
+  nothing ends the run): with both rules the build takes 5. It goes from
+  159 conditional branches to 2, the source's (117 before; 5 with 4
+  passes); the 2 left are the loop's test and the `if`, each a branch
+  that a jump forked into (read by hand). The other 87 builds of
+  `variants.py` keep their cells, and cJSON's two builds with bogus
+  control flow get the same metrics (experiments/native_bcf/README.md).
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with
