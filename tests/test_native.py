@@ -164,13 +164,17 @@ SELECTS = {
 # x86-64 makes nops and then a jump. In opaque_flat_merged the jumps go
 # past a branch proven in the same pass, now nops, into the case. In
 # opaque_thread_read the two jumps go past a load of bytes read before; in
-# opaque_thread_same, past a select that leaves a register the return
-# reads as it was.
+# opaque_thread_rom, past a load through a slot of the GOT, which the
+# program cannot write; in opaque_thread_same, past a select that leaves a
+# register the return reads as it was. In opaque_thread_slot_bound the
+# jump of state 1 goes past the dispatcher's stores, below which the case
+# reads through a merged pointer.
 _DEFLAT = {"opaque_flat", "opaque_flat_entry", "opaque_flat_slot",
            "opaque_flat_select", "opaque_flat_cond", "opaque_flat_tail",
            "opaque_flat_o0", "opaque_fork", "opaque_fork_fall",
            "opaque_flat_relation", "opaque_flat_merged",
-           "opaque_thread_read", "opaque_thread_same"}
+           "opaque_thread_read", "opaque_thread_rom", "opaque_thread_same",
+           "opaque_thread_slot_bound"}
 DEFLAT = {"AArch64": _DEFLAT | {"opaque_flat_o0_freed", "opaque_flat_x18"},
           "x86-64": _DEFLAT | {"opaque_flat_red_zone", "opaque_flat_o0_div",
                                "opaque_fork_padding",
@@ -277,7 +281,9 @@ TARGETS = {
                 "opaque_flat_relation": [*_ARM[:2], *_ARM[:2], _ARM[1]],
                 "opaque_flat_x18": [_ARM[0], "ret"],
                 "opaque_thread_read": [_ARM[0], "ret"],
-                "opaque_thread_same": [_ARM[0], "ret"]},
+                "opaque_thread_rom": [_ARM[0], "ret"],
+                "opaque_thread_same": [_ARM[0], "ret"],
+                "opaque_thread_slot_bound": ["ldr x10, [sp, #0x10]"]},
     "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
                "opaque_flat_merged": _X86,
                "opaque_flat_entry": [_X86[1], "xor eax, eax", _X86[0]],
@@ -294,7 +300,9 @@ TARGETS = {
                "opaque_flat_relation": [*_X86[:2], *_X86[:2]],
                "opaque_patched_jump": [_X86[0]],
                "opaque_thread_read": [_X86[0], "ret"],
-               "opaque_thread_same": [_X86[0], "ret"]},
+               "opaque_thread_rom": [_X86[0], "ret"],
+               "opaque_thread_same": [_X86[0], "ret"],
+               "opaque_thread_slot_bound": ["mov rax, qword ptr [rbp - 0x20]"]},
 }
 # Branches of keep_* functions that a later pass proves (checked by hand):
 # a jump of the first pass goes past them, from the way where the compare
@@ -498,6 +506,7 @@ DATA_CASES = {
                "opaque_data_local", "opaque_data_bss"},
         "objects": {
             "reloc_before+8": None, "dat_local": None, "dat_bss": None,
+            "dat_jtab": None,
             "dat_passed+4": None,
             "dat_store": "^stored into at ",
             "dat_passed": "^passed to a call at ",
@@ -901,14 +910,16 @@ class CasesTest(NativeTestCase):
         # The opaque_* branches are proven by the propagation alone, in
         # the first pass: nothing is threaded (a store keeps every jump
         # where it is), but the fork of keep_edges_late on ARM64
-        # (THREADS).
+        # (THREADS). In opaque_rom_same the two loads of a slot of the GOT
+        # read its one symbol (jumps.StaticMemory.fixed).
+        opaque = ("opaque_edges_loop", "opaque_set_loop", "opaque_rom_same")
         for arch in ARCHS:
             with self.subTest(arch=arch):
                 patched, report = self.check(arch, "libedges.so")
                 self.assertEqual({f for f in patched
                                   if not f.startswith("keep_")},
-                                 {"opaque_edges_loop", "opaque_set_loop"})
-                for f in ("opaque_edges_loop", "opaque_set_loop"):
+                                 set(opaque))
+                for f in opaque:
                     self.assertEqual([(p["verdict"], p["by"], p["pass"])
                                       for p in patched[f]],
                                      [("not-taken", "propagation", 1)], f)

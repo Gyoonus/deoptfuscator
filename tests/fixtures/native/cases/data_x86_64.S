@@ -140,6 +140,41 @@ func keep_data_dynamic
         ret
 endfunc keep_data_dynamic
 
+// The offset the jump adds is loaded in a block that two ways enter: from
+// dat_jtab on the shorter way, which the propagation runs first, and from
+// an argument on the other (keep_jump_stale_load in jumps_x86_64.S, whose
+// table is read-only, so that the load there gives the one symbol of its
+// bytes). The load's symbol names its latest execution, whose address is
+// not constant: the address of the first one must not stay with it, or
+// the jump would be listed with the one target the table gives (with the
+// assumption, which keeps dat_jtab). It is given up. r10 is cleared
+// before the jump, which code outside the file may read at: the table's
+// address does not leave the code.
+func keep_data_stale_load
+        test    esi, esi
+        je      2f
+        lea     r10, [rip + dat_jtab]
+        jmp     3f
+2:      mov     r10, rdx
+        jmp     4f
+4:      jmp     5f
+5:      nop
+3:      movsxd  r8, dword ptr [r10]
+        jmp     6f
+6:      lea     r9, [rip + .Ldbase]
+        add     r8, r9
+        mov     eax, 1
+        xor     r10d, r10d
+        jmp     r8
+.Ldcase0:
+        cmp     eax, 1
+        jne     .Ldbase             // taken if the jump lands elsewhere
+        ret
+.Ldbase:
+        mov     eax, -1
+        ret
+endfunc keep_data_stale_load
+
         .section .init_array, "aw"
         .p2align 3
 init_entry:
@@ -168,6 +203,13 @@ reloc_before:
 dat_local:
         .long   5
         .size   dat_local, 4
+#ifndef EXEC
+        .type   dat_jtab, @object
+dat_jtab:
+        .long   .Ldcase0 - .Ldbase
+        .long   0
+        .size   dat_jtab, 8
+#endif
         .type   dat_store, @object
 dat_store:
         .long   5

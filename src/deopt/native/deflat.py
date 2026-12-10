@@ -82,7 +82,9 @@ but for an escape only by freeing the frame: slots that hold addresses
 in the frame dropped as the stack pointer goes back to the frame's
 start (on x86-64, past its red zone, so never there), after which every
 byte of the frame is below the stack pointer and may change at any
-time (stack.py, below_sp); by a load at an offset not known, by a call (it may read its stack
+time (stack.py, below_sp); by a load at an offset not known (but one
+through an address with a bound, a merged stack pointer or slot, reads
+only the bytes below the bound plus its size: stack.py), by a call (it may read its stack
 arguments, in the caller's frame) unless the callee is a standard C
 function whose arguments all fit in registers (libc.py), by a jump to a
 function's start while the frame is still there, and by code the graph
@@ -201,15 +203,16 @@ from .common import (
     select_condition,
     successors,
 )
-from .propagate import read_covers
+from .propagate import fixed_load, read_covers
 from .relations import Relations
 from .stack import Frames
 
-STEPS = 64  # blocks walked from the target of a jump
+STEPS = 256  # blocks walked from the target of a jump (a limit of time)
 LIMIT = 4096  # (block, bytes) pairs a search of slot liveness visits
 TRIES = 3  # tails of a block tried for a branch on a shared select
 TRIES_IND = 8  # tails of a block tried for an indirect jump
 TRIES_FORK = 16  # instructions before a jump a fork may take (rewrite_fork)
+LATE = 3  # queries of a search (_rewrite) out of the solver's time (time)
 # Exits that end an execution with a signal: an alignment check (movaps)
 # or a division by zero in the block of the jump. The executions that
 # take them do not reach the jump.
@@ -239,6 +242,12 @@ class _End(tuple):
         return end
 
 
+def _shape(e):
+    """A key that two expressions share only if they are structurally
+    the same (common.same)."""
+    return e.hash(), frozenset(e.variables), e.depth
+
+
 class Threader:
     def __init__(self, proj, arch, graph, prop, lv, patches, tails):
         """prop: the propagation of the last round (its values hold on
@@ -258,6 +267,7 @@ class Threader:
         self.keys0 = list(self.keys)
         self.nodes = {n.addr: n for n in graph.cfg.model.graph.nodes}
         self._summaries = {}
+        self._asked, self._late = {}, 0
         self.steps = 0
         self.errors = {}
         # Why a walk that stored did not end where it could have: counts.
@@ -375,12 +385,17 @@ class Threader:
                 and loc[1] >= top[1] - self.arch.red_zone)
 
     def _walk_loads(self):
-        """Loads for the walk: a stack slot's value, else a fresh symbol
-        (its name made unique: one execution of the walk is not the one
-        the propagation named). A load that may fault marks the state."""
+        """Loads for the walk: a stack slot's value, the one symbol of
+        bytes the program cannot write (propagate.fixed_load), else a
+        fresh symbol (its name made unique: one execution of the walk is
+        not the one the propagation named). A load that may fault marks
+        the state."""
         def load(s, n, address):
             if not self._safe_load(s, n, address):
                 s.globals["unsafe"] = True
+            v = fixed_load(self.proj, self.g, n, address)
+            if v is not None:
+                return v
 
             def symbol(prefix):
                 return claripy.BVS(f"{prefix}walk", n * 8)
@@ -545,7 +560,9 @@ class Threader:
         propagation's values at its entry, on the code before threading:
         (escaped, unknown offset, [(kind, (frame, offset), bytes)], the
         targets of its calls, {target of a jump: the stack pointer
-        there}, passed), kind "load" or "kill" (a store made on every way
+        there}, passed), kind "load", "below" (a load at an address with
+        a bound, Frames.upper: at most offset, so it reads no byte at or
+        above offset plus bytes) or "kill" (a store made on every way
         through node), in the order they run; or None if not known.
         escaped: the frame may have escaped at its entry or in it (another
         thread, a signal handler or a callee may read it through an
@@ -572,7 +589,11 @@ class Threader:
             if loc is not None:
                 acc.append(("load", loc, n))
             elif frames.derived(address):
-                unknown[0] = True
+                top = frames.upper(address)
+                if top is None:
+                    unknown[0] = True
+                else:
+                    acc.append(("below", top, n))
             return inner(s, n, address)
 
         def store(s, address, data, n, condition):
@@ -735,6 +756,10 @@ class Threader:
         for kind, (b, off), n in acc:
             if b != base:
                 return "other frame"
+            if kind == "below":
+                if any(o < off + n for o in pending):
+                    return "read below a bound"
+                continue
             hit = {off + k for k in range(n)}
             if kind == "load" and hit & pending:
                 return "read"
@@ -1240,9 +1265,10 @@ class Threader:
         if not addrs or addrs[-1] != jump.address:
             return None
         end = jump.address + jump.size
+        self._late = 0  # _equivalent's queries out of time, in this rewrite
         for k in range(len(insns) - 1, max(-1, len(insns) - 1 - TRIES_IND),
                        -1):
-            if any(addrs[k] <= t < end for t in targets):
+            if any(addrs[k] <= t < end for t in targets) or self._late >= LATE:
                 return None
             try:
                 found = self._indirect_at(node, insns[k:-1], addrs[k], end,
@@ -1290,6 +1316,7 @@ class Threader:
         the function (_codes). Drop what can be dropped; keep what the
         check finds needed."""
         lv = self.lv
+        self._asked = {}  # _equivalent's answers, for this solver
         drop = set()
         for i in tail:
             eff = lv.effects(i.address, lv.bytes_at(i.address))
@@ -1476,10 +1503,38 @@ class Threader:
             work = nxt
         raise _Stop("code runs too long")
 
-    @staticmethod
-    def _equivalent(solver, g, c):
-        """Whether g holds exactly when c does, given the guards."""
-        return not may_hold(solver, g != c)
+    def _equivalent(self, solver, g, c):
+        """Whether g holds exactly when c does, given the guards. Not if
+        g names no variable that c or the guards name and may be either
+        true or false: some assignment of its own variables then makes
+        it differ from c, wherever the guards hold. That needs no query
+        on c, which may be mixed boolean-arithmetic that the solver runs
+        out of time over (a branch on flags that are dead there, so
+        fresh symbols, _unknown_dead, against Pluto's states). The same
+        question is asked once in a search (_rewrite): its candidates
+        often ask it again (a branch on flags that hold constants is
+        always or never taken, whatever its condition code). Once LATE
+        queries ran out of time in a rewrite (rewrite_fork,
+        rewrite_indirect: the searches of its tails), it asks no more (a
+        limit of time): its candidates are all held against the same
+        conditions, and a query out of time proves nothing."""
+        key = (id(solver), _shape(g), _shape(c))
+        if key not in self._asked:
+            if (g.symbolic
+                    and not g.variables & (c.variables | solver.variables)
+                    and may_hold(new_solver(), g)
+                    and may_hold(new_solver(), claripy.Not(g))):
+                self._asked[key] = False
+            elif self._late >= LATE:
+                return False
+            else:
+                try:
+                    differ = solver.satisfiable(extra_constraints=[g != c])
+                except claripy.errors.ClaripySolverInterruptError:
+                    self._late += 1  # common.may_hold's answer: may differ
+                    differ = True
+                self._asked[key] = not differ
+        return self._asked[key]
 
     def _indirect_same(self, st, solver, old, conds, code, p, drop, tail):
         """Whether the new code, run where the old one was, goes where it
@@ -1694,9 +1749,10 @@ class Threader:
         else:
             end = node.addr + node.size
         n = len(insns)
+        self._late = 0  # _equivalent's queries out of time, in this rewrite
         for k in range(max(0, n - TRIES_FORK), n + 1):
-            if k == n and jump is None:
-                break  # no room
+            if (k == n and jump is None) or self._late >= LATE:
+                break  # no room, or no more time
             p = addrs[k] if k < n else jump.address
             if self._entered(p, end):
                 continue

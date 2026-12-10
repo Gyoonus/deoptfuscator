@@ -151,3 +151,49 @@ func keep_set_flags
 3:      mov     eax, 4
         ret
 endfunc keep_set_flags
+
+// The *_rom_* cases: bytes the program cannot write hold one value while
+// the code runs, so two loads of them read the same (see edges.S).
+func opaque_rom_same
+        mov     rax, [rip + ext_data@GOTPCREL]
+        mov     [rsi], eax
+        mov     rcx, [rip + ext_data@GOTPCREL]
+        cmp     rax, rcx
+        jne     1f              // never taken
+        mov     eax, 3
+        ret
+1:      mov     eax, 4
+        ret
+endfunc opaque_rom_same
+
+// Two slots of the GOT: two symbols may be one object.
+func keep_rom_other
+        mov     rax, [rip + ext_data@GOTPCREL]
+        mov     [rsi], eax
+        mov     rcx, [rip + ext_other@GOTPCREL]
+        cmp     rax, rcx
+        jne     1f
+        mov     eax, 3
+        ret
+1:      mov     eax, 4
+        ret
+endfunc keep_rom_other
+
+// A pointer in data the program may write (another thread, between the
+// two loads).
+func keep_rom_writable
+        mov     rax, [rip + rom_pointer]
+        mov     [rsi], eax
+        mov     rcx, [rip + rom_pointer]
+        cmp     rax, rcx
+        jne     1f
+        mov     eax, 3
+        ret
+1:      mov     eax, 4
+        ret
+endfunc keep_rom_writable
+
+        .data
+        .p2align 3
+rom_pointer:
+        .quad   ext_data

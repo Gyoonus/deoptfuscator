@@ -176,6 +176,22 @@ class StaticMemory:
             return load_base(self.proj) + self.assumed[a]
         return None
 
+    def fixed(self, a, n):
+        """The n bytes at a as one symbol, rom_<a>_<n>, if they are in a
+        segment the program cannot write (the part made read-only after
+        relocation, PT_GNU_RELRO, included): they hold one value while
+        the code runs, the file's or what the dynamic linker wrote there
+        as it loaded the file, before any code of the file runs but the
+        resolvers of indirect functions (IFUNC), each of which sees one
+        value through its execution. So two loads of them, anywhere, read
+        the same value, as the one symbol says; the path prover replaces
+        it with what the file fixes (value, pointer). None if not."""
+        seg = self.obj.find_segment_containing(a)
+        if (seg is None or seg.is_writable
+                or self.obj.find_segment_containing(a + n - 1) is not seg):
+            return None
+        return claripy.BVS(f"rom_{a:x}_{n}", n * 8, explicit_name=True)
+
     def pointer(self, a, n):
         """If the n bytes at a are a slot where the dynamic linker stores
         the address of a symbol: (the symbol's name, the address of its

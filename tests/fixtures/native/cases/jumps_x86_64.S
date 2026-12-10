@@ -171,7 +171,10 @@ endfunc keep_jump_into_block
 // runs first, and from an argument on the other. The load's symbol names
 // its latest execution, whose address is not constant: the address of
 // the first one must not stay with it, or the jump would be listed with
-// the one target the table gives. It is given up.
+// the one target the table gives. It is given up. (The table is
+// read-only, so the load there gives the one symbol of its bytes, which
+// names no execution: keep_data_stale_load, data.S, loads from private
+// data.)
 func keep_jump_stale_load
         test    esi, esi
         je      2f

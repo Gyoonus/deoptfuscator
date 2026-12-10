@@ -395,6 +395,28 @@ func opaque_thread_read
         b       2b
 endfunc opaque_thread_read
 
+// The dispatcher loads a global through its slot of the GOT, which the
+// entry read before: the slot is read-only once relocated, so it holds
+// the address the entry loaded from (jumps.StaticMemory.fixed), and the
+// load cannot fault.
+func opaque_thread_rom
+        adrp    x10, :got:ext_data
+        ldr     x10, [x10, :got_lo12:ext_data]
+        ldr     w12, [x10]
+        mov     w9, #1
+        b       1f                  // threaded to 3f
+2:      mov     w9, #2
+        b       1f                  // threaded to the ret
+1:      adrp    x10, :got:ext_data
+        ldr     x10, [x10, :got_lo12:ext_data]
+        ldr     w11, [x10]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc opaque_thread_rom
+
 // The argument is read on one way into the entry's jump only: on the
 // other, the dispatcher's load may fault. The case's jump loads 4 bytes
 // further, which nothing read.
@@ -853,6 +875,73 @@ func keep_thread_slot_syscall
         leave_o0
         ret
 endfunc keep_thread_slot_syscall
+
+// Case 1 loads through a pointer that a slot holds: [sp] on one way in,
+// [sp, #4] on the other, so it is a merged slot whose bound is [sp, #4]
+// (stack.py, Frames.upper). Four bytes there read nothing at or above
+// [sp, #8], where the dispatcher stores: the jump is threaded.
+func opaque_thread_slot_bound
+        sub     sp, sp, #48
+        stp     x29, x30, [sp, #32]
+        add     x29, sp, #32
+        cbz     w2, 2f
+        mov     x10, sp
+        str     x10, [sp, #16]
+        mov     w9, #1
+        stur    w9, [x29, #-4]
+        b       1f                  // threaded to 7f
+2:      add     x10, sp, #4
+        str     x10, [sp, #16]
+        mov     w9, #2
+        stur    w9, [x29, #-4]
+1:      ldur    w9, [x29, #-4]
+        str     w9, [sp, #12]
+        subs    w9, w9, #1
+        str     w9, [sp, #8]
+        b.eq    7f
+        str     w0, [x1]
+        ldp     x29, x30, [sp, #32]
+        add     sp, sp, #48
+        ret
+7:      ldr     x10, [sp, #16]
+        ldr     w0, [x10]
+        ldp     x29, x30, [sp, #32]
+        add     sp, sp, #48
+        ret
+endfunc opaque_thread_slot_bound
+
+// The same, but the way of the jump points at [sp, #8] (the other at
+// [sp, #4]): the bound is [sp, #8], and the load reads the 0 that the
+// dispatcher stores there.
+func keep_thread_slot_bound
+        sub     sp, sp, #48
+        stp     x29, x30, [sp, #32]
+        add     x29, sp, #32
+        cbz     w2, 2f
+        add     x10, sp, #8
+        str     x10, [sp, #16]
+        mov     w9, #1
+        stur    w9, [x29, #-4]
+        b       1f
+2:      add     x10, sp, #4
+        str     x10, [sp, #16]
+        mov     w9, #2
+        stur    w9, [x29, #-4]
+1:      ldur    w9, [x29, #-4]
+        str     w9, [sp, #12]
+        subs    w9, w9, #1
+        str     w9, [sp, #8]
+        b.eq    7f
+        str     w0, [x1]
+        ldp     x29, x30, [sp, #32]
+        add     sp, sp, #48
+        ret
+7:      ldr     x10, [sp, #16]
+        ldr     w0, [x10]
+        ldp     x29, x30, [sp, #32]
+        add     sp, sp, #48
+        ret
+endfunc keep_thread_slot_bound
 
 // The dispatcher stores into its caller's frame ([sp, #32] is the stack
 // pointer at the function's start), which outlives the function.

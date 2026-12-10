@@ -29,6 +29,12 @@
 //   address: not constant even without the assumption, although cle shows
 //   the dynamic section read-only (it is in PT_GNU_RELRO).
 //
+// keep_data_stale_load reads a kept object, dat_jtab, on one way into a
+// block, and the jump after it is not listed: a rule of the propagation
+// (a load's address is that of its latest execution), which only a load
+// of bytes that the program may write shows (the load of a read-only one
+// gives the one symbol of its bytes: jumps.StaticMemory.fixed).
+//
 // With -DEXEC (cases/data_exec, an executable linked where it runs,
 // against cases/libdata_lib.so): no object is a candidate, as the code
 // may make an address from any number (Check sees no address in an
@@ -184,6 +190,41 @@ func keep_data_dynamic
         ret
 endfunc keep_data_dynamic
 
+// The offset the jump adds is loaded in a block that two ways enter: from
+// dat_jtab on the shorter way, which the propagation runs first, and from
+// an argument on the other (keep_jump_stale_load in jumps.S, whose table
+// is read-only, so that the load there gives the one symbol of its
+// bytes). The load's symbol names its latest execution, whose address is
+// not constant: the address of the first one must not stay with it, or
+// the jump would be listed with the one target the table gives (with the
+// assumption, which keeps dat_jtab). It is given up. x10 is cleared
+// before the jump, which code outside the file may read at: the table's
+// address does not leave the code.
+func keep_data_stale_load
+        cbz     w1, 2f
+        address dat_jtab
+        mov     x10, x8
+        b       3f
+2:      mov     x10, x2
+        b       4f
+4:      b       5f
+5:      nop
+3:      ldrsw   x8, [x10]
+        b       6f
+6:      adr     x9, .Ldbase
+        add     x8, x9, x8
+        mov     w0, #1
+        mov     x10, xzr
+        br      x8
+.Ldcase0:
+        cmp     w0, #1
+        b.ne    .Ldbase             // taken if the jump lands elsewhere
+        ret
+.Ldbase:
+        mov     w0, #-1
+        ret
+endfunc keep_data_stale_load
+
         .section .init_array, "aw"
         .p2align 3
 init_entry:
@@ -212,6 +253,13 @@ reloc_before:
 dat_local:
         .word   5
         .size   dat_local, 4
+#ifndef EXEC
+        .type   dat_jtab, %object
+dat_jtab:
+        .word   .Ldcase0 - .Ldbase
+        .word   0
+        .size   dat_jtab, 8
+#endif
         .type   dat_store, %object
 dat_store:
         .word   5

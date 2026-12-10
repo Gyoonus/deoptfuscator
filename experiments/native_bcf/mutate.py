@@ -529,7 +529,9 @@ MUTATIONS = {
                                  "        if bound is None:\n")],
     # A load symbol's address kept from an earlier way into its block (the
     # path prover then lists a jump with the target that address gives:
-    # keep_jump_stale_load); a jump to any function angr makes taken for a
+    # keep_data_stale_load, libdata.so with its assumption; the table of
+    # keep_jump_stale_load is read-only, so its load gives the one symbol
+    # of its bytes, whose address is always the same); a jump to any function angr makes taken for a
     # tail call (the fold).
     "load-address-stale": [("propagate",
                             ("                for other in (\"ld_\", "
@@ -768,6 +770,16 @@ MUTATIONS = {
                             "            return \"unknown offset\"\n"),
                            ("        if False:\n"
                             "            return \"unknown offset\"\n"))],
+    # A load through an address with a bound (a merged pointer in a slot)
+    # reads the bytes below the bound plus its size
+    # (keep_thread_slot_bound): not none of them, nor only those below the
+    # bound.
+    "thread-slot-bound": [("deflat",
+                           "                    return \"read below a bound\"\n",
+                           "                    pass\n")],
+    "thread-slot-bound-size": [("deflat",
+                                "if any(o < off + n for o in pending):",
+                                "if any(o < off for o in pending):")],
     "thread-slot-call": [("deflat",
                           ("        if pending and not all(self._no_stack_"
                            "arguments(t) for t in calls):\n"),
@@ -861,6 +873,14 @@ MUTATIONS = {
     "read-offset-unproven": [("propagate",
                               "got = solutions(new_solver(), address - a, 2)",
                               "got = [0]")],
+    # A load of bytes the program cannot write gives their one symbol
+    # (jumps.StaticMemory.fixed, libedges.so): not one of bytes in a
+    # writable segment (keep_rom_writable), and one named by their address
+    # (keep_rom_other).
+    "rom-writable": [("jumps",
+                      "        if (seg is None or seg.is_writable\n",
+                      "        if (seg is None\n")],
+    "rom-address": [("jumps", 'f"rom_{a:x}_{n}"', 'f"rom_{n}"')],
     # A register byte the threaded jump's walk writes is no change where it
     # holds the value it holds at the jump, for every execution
     # (keep_thread_same_other); a byte that an earlier rewrite of the pass

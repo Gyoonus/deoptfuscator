@@ -198,7 +198,11 @@ and kept candidates must have a reason.
   hold (`may_hold`), the values are not known (`solutions`). Make solvers
   with `new_solver()`; angr does not ask its own (`LAZY_SOLVES`), as the
   provers read every successor. Its cases are in `cases/timeout.S` and
-  `cases/timeout_x86_64.S`, with a mutation.
+  `cases/timeout_x86_64.S`, with a mutation. A rewrite of the threading
+  (`rewrite_fork`, `rewrite_indirect`) asks the solver each question once
+  in a search for new code, and no more, at any place it may start,
+  after `LATE` queries out of time (a limit of time: it only turns
+  candidates down).
   Do not use capstone's `regs_access()` for liveness: 5.0.7 reports
   `cmp w8, #10` as writing w8 and reading nothing (use
   `Liveness.effects()`, from VEX).
@@ -252,7 +256,10 @@ and kept candidates must have a reason.
   stores it again before it may be read, or returns: escaped frames (but
   for an escape only by freeing the frame: slots that hold addresses in
   it dropped as the stack pointer goes back to its start, past the red
-  zone on x86-64), loads at unknown offsets, calls (but to a standard C function whose arguments
+  zone on x86-64), loads at unknown offsets (but one through a merged
+  pointer with a bound, `Frames.upper`, reads only the bytes below
+  the bound plus its size: `keep_thread_slot_bound`, mutations
+  `thread-slot-bound*`), calls (but to a standard C function whose arguments
   fit in registers), tail calls before the frame is freed and unknown code
   read it; a store counts only if nothing before it in its block may
   leave the block (a division traps), unless the solver shows no
@@ -359,7 +366,14 @@ and kept candidates must have a reason.
   (`jumps.written`: each relocation's, a copy relocation's whole object,
   the dynamic section, which glibc's dynamic linker changes in place
   although cle shows it read-only under PT_GNU_RELRO, and the words at
-  DT_PLTGOT). The assumption on private data (`--assume-private-data`,
+  DT_PLTGOT). A load of bytes in a segment the program cannot write, at
+  an address the code made from its own, gives one symbol for those
+  bytes wherever it runs, in the propagation and in the threading's walks
+  (`StaticMemory.fixed`): whatever the dynamic linker wrote there, they
+  hold one value while the code runs (cases `opaque_rom_same`,
+  `keep_rom_*` in `cases/edges.S` and `cases/edges_x86_64.S`,
+  `opaque_thread_rom` in the deflat files; mutations `rom-*`). The
+  assumption on private data (`--assume-private-data`,
   `DATA` in `private.py`, only in a shared library or PIE) also reads, as
   the file holds them, the objects of writable data with no exported
   symbol and no byte that something but the code writes (a symbol's

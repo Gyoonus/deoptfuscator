@@ -6,10 +6,14 @@ one of the values may be an address in the function's stack frame). So
 does every stack slot (stack.py): memory at a known offset from the stack
 pointer at the function's start, while the frame's addresses stay in the
 function. Other memory loads give symbols ld_<insn>_<n> (fld_ if the value
-may be an address in the frame), and other stores are dropped. A symbol
-made at a block names the value of that block's latest execution, so on
-entry to the block any value that mentions one of its symbols is replaced
-by a phi (it would be a copy from an earlier execution). The branch at
+may be an address in the frame), and other stores are dropped; but a load
+of bytes the program cannot write, at an address the code made from its
+own, gives the one symbol rom_<address>_<n> of those bytes wherever it
+runs (fixed_load, jumps.StaticMemory.fixed), as they hold one value while
+the code runs. A symbol made at a block names the value of that block's
+latest execution, so on entry to the block any value that mentions one of
+its symbols is replaced by a phi (it would be a copy from an earlier
+execution); a rom_ symbol is made at no block. The branch at
 the end of a block is constant if its guard over these expressions is
 valid or unsatisfiable; no path condition is used, so the result holds on
 every path.
@@ -117,6 +121,17 @@ def read_covers(read, address, n):
     return False
 
 
+def fixed_load(proj, graph, n, address):
+    """The one symbol of the n bytes at address, where the code computed
+    it from its own (common.rebase), if the program cannot write them
+    (jumps.StaticMemory.fixed); else None."""
+    memory = getattr(graph, "memory", None)
+    here = rebase(proj, address)
+    if memory is None or here is None or here.symbolic:
+        return None
+    return memory.fixed(here.concrete_value, n)
+
+
 class Propagator:
     def __init__(self, proj, graph, libc=None):
         """libc: {PLT stub: name} of the standard functions under the
@@ -189,8 +204,10 @@ class Propagator:
     def _loads(self):
         """A load_symbol for one execution of a block: a stack slot's
         value, or a symbol; the n-th load of an instruction is
-        ld_<insn>_<n> (ldp loads twice). Constant addresses in the file
-        (common.rebase) are recorded in load_address."""
+        ld_<insn>_<n> (ldp loads twice), but a load of bytes the program
+        cannot write gives their one symbol (fixed_load). Constant
+        addresses in the file (common.rebase) are recorded in
+        load_address."""
         counts = {}
 
         def load(s, n, address):
@@ -211,6 +228,11 @@ class Propagator:
                     self.load_address[name] = (here.concrete_value, n)
                 return claripy.BVS(name, n * 8, explicit_name=True)
             note_read(s, n, address)
+            v = fixed_load(self.proj, self.g, n, address)
+            if v is not None:
+                self.load_address[v.args[0]] = (
+                    rebase(self.proj, address).concrete_value, n)
+                return v
             return self.frames.load(s, n, address, symbol)
         return load
 

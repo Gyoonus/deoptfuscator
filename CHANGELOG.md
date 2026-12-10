@@ -684,6 +684,68 @@ All notable changes to this project are documented here. The format follows
   that a jump forked into (read by hand). The other 87 builds of
   `variants.py` keep their cells, and cJSON's two builds with bogus
   control flow get the same metrics (experiments/native_bcf/README.md).
+- A load of bytes in a segment the program cannot write (the part of
+  the data made read-only after relocation, PT_GNU_RELRO, included), at
+  an address the code made from its own, gives one symbol for those
+  bytes wherever it runs, in the propagation and in the threading's
+  walks (`jumps.StaticMemory.fixed`, `propagate.fixed_load`): whatever
+  the dynamic linker wrote there as it loaded the file, they hold one
+  value while the code runs. So a slot of the GOT loaded again in each
+  case and in the dispatcher holds the same address everywhere, and a
+  load through it in a walk reads bytes that every way read before. The
+  path prover replaces the symbol with what the file fixes there, as it
+  did the load's. New cases `opaque_rom_same`, `keep_rom_other` and
+  `keep_rom_writable` (`cases/edges.S`, `cases/edges_x86_64.S`) and
+  `opaque_thread_rom` (`cases/deflat.S`, `cases/deflat_x86_64.S`);
+  mutations `rom-writable`, `rom-address`. The case of the rule that a
+  load's address is that of its latest execution, `keep_jump_stale_load`,
+  read a read-only table on one way, whose load is now that one symbol,
+  so `load-address-stale` no longer showed on it: the new
+  `keep_data_stale_load` (`cases/data.S`, `cases/data_x86_64.S`) reads
+  private data, with `--assume-private-data`, and the mutation gets it
+  patched on both instruction sets.
+- Threading: in the liveness of frame bytes, a load through an address
+  with a bound (a merged pointer in a slot, as `-O0` keeps the address
+  of a local: `ldur x8, [x29, #-0x28]; ldr w8, [x8]`) reads only the
+  bytes below the bound plus its size (`Frames.upper`), not every byte
+  of the frame. New cases `opaque_thread_slot_bound` and
+  `keep_thread_slot_bound`; mutations `thread-slot-bound`,
+  `thread-slot-bound-size`. `STEPS` in `deflat.py`, the blocks a walk
+  runs from a jump's target, goes from 64 to 256 (a limit of time):
+  O-LLVM's flattening at `-O0` with its other passes makes a dispatcher
+  of 80 compares in a row. With both rules and 256 steps, O-LLVM's four
+  passes together at `-O0` go from 80 conditional branches to 2 on both
+  instruction sets (81 before, and with 64 steps on both), the
+  source's: the loop's `n != 1` and the `if`'s `n % 2 == 0`, each read
+  from the byte where `-O0` keeps it (read by hand). And Pluto's whole
+  set at `-O0` on x86-64 goes from 28 to 2 (30 before). Every other
+  build of `flat.c` keeps its count, and cJSON's two builds get the same
+  metrics in the test.
+- Threading: where a jump forks (`rewrite_fork`), a candidate branch
+  whose condition names no variable that the old code's condition or
+  the walk's guards name, and that may be either true or false, is not
+  the same branch, and the solver is not asked (`Threader._equivalent`):
+  some assignment of its own variables makes it differ. Such are the
+  branches on flags that are dead where the new code goes, fresh symbols
+  there (`_unknown_dead`). Against the states of Pluto's flattening,
+  mixed boolean-arithmetic of its private data, each such query ran out
+  of the solver's time (5 s), once for each condition code and for each
+  compare of the function copied before it, and `pluto-all.O0.aarch64.so`
+  ran for more than two hours. And a search asks the solver each such
+  question once (`Threader._asked`): a branch on flags that hold
+  constants there is always or never taken, whatever its condition code,
+  so each of those candidates asked again whether the old code's
+  condition always or never holds, and ran out of time again. And once
+  3 of its queries ran out of time (`LATE`), a rewrite asks no more,
+  and tries no other place to start: from each it walks the same way
+  and holds its candidates against the same conditions (one such
+  attempt took 227 s there), and a query out of time proves nothing.
+  Rules of time: they turn down only candidates, and the outputs of
+  O-LLVM's whole set at `-O0` are the same, byte for byte, on both
+  instruction sets. `pluto-all.O0.aarch64.so` now ends in 5,418 s (three
+  passes, with three or four other runs on the same four cores), at 28
+  → 30 as before; the test passes and the mutations of the threading's
+  rewrites show on the same cases.
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

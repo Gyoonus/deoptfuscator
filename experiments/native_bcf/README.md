@@ -921,8 +921,8 @@ The source has 2 conditional branches (the loop's and the if's), so a
 file counts as solved (✅) when 2 are left and no indirect jump. Cells:
 conditional branches before → after (`+ 1 ind.`: an indirect jump). A
 count can grow: where a jump is threaded past a select of the next state,
-the select becomes a conditional branch and a jump (two such in each
-`pluto-all` build at `-O0`, so 28 → 30). Measured with `variants.py -j 1`,
+the select becomes a conditional branch and a jump (two such in
+`pluto-all` at `-O0` on ARM64, so 28 → 30). Measured with `variants.py -j 1`,
 while mutation tests shared the machine's four cores: every file takes
 less than 186 s, most a few seconds, but `pluto-all.O0.aarch64.so`,
 1174 s (before solver queries had
@@ -986,6 +986,45 @@ source's, each in place of a jump that forked (read by hand): `cmp $0x1,
 %edx` and `je` at `0x1e9c`, the loop's test, and `cmpl $0x0,
 -0x30(%rbp)` and `jne` at `0x1bc5`, the `if`.
 
+Measured again once a load of bytes the program cannot write gave one
+symbol for them wherever it runs, a load through a merged pointer in a
+slot read only the bytes below its bound, and a walk ran up to 256
+blocks (CHANGELOG), with `-j 1` while the test and mutation tests ran
+on the other cores: O-LLVM's whole set at `-O0` goes from 80 → 81 to
+80 → 2 on both instruction sets (863 s on ARM64, 1,100 s on x86-64).
+The other cells are those of the run before (in particular `pluto-all`
+at `-O0` on x86-64 goes from 28 → 30 to 28 → 2), but `pluto-all` at
+`-O0` on ARM64, which ran out of the hour. Measured again once a
+rewrite of the threading asked the solver each question once and no
+more after 3 queries out of time (CHANGELOG), with `-j 2`: the 68
+builds other than Pluto's have the same cells (O-LLVM's whole set at
+`-O0` in 777 s and 1,048 s), and `pluto-all` at `-O0` on ARM64, run by
+itself (with three or four other runs on the same cores), goes from 28
+to 30 in 5,418 s (three passes; the fourth threads nothing). TODO:
+Pluto's other 19 builds on that code (the run was still going when this
+was written).
+In those builds the dispatcher is a row of 80 compares, so a walk from
+a case to the next runs some 160 blocks: with at most 64 the walks
+stopped before (with both rules and 64 steps, 81 on both instruction
+sets; with 256 steps alone, 82 on both). Each block of a case loads `x`
+and `y` again through their slots of the GOT (`-O0`), and the walk took
+each load of a slot as a new value, so the load through it as one of
+bytes no way had read, which may fault (x86-64, `mov 0x22b5(%rip),
+%rax; mov (%rax), %ecx` at `0x1f04`); the slots are in the part of the
+data made read-only after relocation, so they now hold one value, and
+the walk reads `x` at the address every way read it. The cases also
+read their locals through addresses kept in slots (ARM64, `ldur x8,
+[x29, #-0x28]; ldr w8, [x8]` at `0x122e4`), which made the dispatcher's
+stores of the state (`stur w8, [x29, #-0xe8]`) live there, as reads at
+an offset not known; those addresses are below the state's slot. With
+the one symbol of fixed bytes and 256 steps, but no rule of bounds, both
+builds kept 82 (on ARM64 the walks went on past the case's start, where
+those slots were live, and stopped at its division, which a walk does
+not run: `udiv`, `sdiv`). The 2 left are the source's: `b.ne` at
+`0x11794` and `0x11b84` on ARM64, `jne` at `0x2165` and `0x23dd` on
+x86-64, each a test of the byte where `-O0` keeps `n != 1` or `n % 2
+== 0` (read by hand).
+
 | Variant | ARM64 -O0 | ARM64 -O2 | x86-64 -O0 | x86-64 -O2 |
 |---|---|---|---|---|
 | plain | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
@@ -1000,18 +1039,18 @@ source's, each in place of a jump that forked (read by hand): `cmp $0x1,
 | hikari-indibran-enc | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
 | hikari-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | hikari-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ❌ 3 → 3 |
-| ollvm-all | ❌ 80 → 81 | ✅ 115 → 2 | ❌ 80 → 81 | ✅ 159 → 2 |
+| ollvm-all | ✅ 80 → 2 | ✅ 115 → 2 | ✅ 80 → 2 | ✅ 159 → 2 |
 | ollvm-bcf | ✅ 30 → 2 | ✅ 3 → 2 | ✅ 16 → 2 | ✅ 4 → 2 |
 | ollvm-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | ollvm-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | ollvm-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
-| pluto-all | ❌ 28 → 30 | ✅ 39 → 2 | ❌ 28 → 30 | ❌ 39 → 41 |
+| pluto-all | ❌ 28 → 30 | ✅ 39 → 2 | ✅ 28 → 2 | ❌ 39 → 41 |
 | pluto-bcf | ✅ 30 → 2 | ✅ 18 → 2 | ✅ 16 → 2 | ❌ 17 → 3 |
 | pluto-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | pluto-mba | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | pluto-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 
-54 of the 88 have the source's 2 branches left, the 4 plain builds
+57 of the 88 have the source's 2 branches left, the 4 plain builds
 included. Substitution, split, mixed boolean-arithmetic and constant
 encryption add no branch to this function, and nothing is patched in
 them. Bogus control flow is removed in O-LLVM's 4 builds and in 3 of
@@ -1039,9 +1078,10 @@ are proven, and the jumps into it from the function's entry and from
 that block fork on the source's loop test; the 3 branches left are the
 same as O-LLVM's and Pluto's (read by hand). The case that falls into
 the dispatcher, with no room for a jump, still runs its compares, now
-followed by jumps. O-LLVM's four passes together at `-O2` go
-from 115 branches to 2 on ARM64 and from 159 to 2 on x86-64, and
-Pluto's from 39 to 2 on ARM64.
+followed by jumps. O-LLVM's four passes together go from 80 branches
+to 2 at `-O0` on both instruction sets, and at `-O2` from 115 to 2 on
+ARM64 and from 159 to 2 on x86-64; Pluto's go from 28 to 2 at `-O0` on
+x86-64 and from 39 to 2 at `-O2` on ARM64.
 
 What is left:
 
@@ -1074,10 +1114,16 @@ What is left:
   folded, as rdx is written again where its sides meet. Pluto's globals
   are exported (in `.dynsym`), so `--assume-private-data` does not read
   them: another module may write them (read by hand).
-- The `-all` builds of O-LLVM at `-O0` and of Pluto (but `-O2` on
-  ARM64): not read yet (TODO), but for one thing: in
-  `pluto-all.O2.x86_64` two jumps fork, which adds their two branches
-  (39 → 41), and the
+- Pluto's whole set at `-O0` on ARM64 (28 → 30) and at `-O2` on x86-64
+  (39 → 41). At `-O0` its states are mixed boolean-arithmetic of
+  constants in its private data, which the tool takes as unknown: on
+  x86-64 the solver proves what the dispatcher's compares need of them
+  (28 → 2), on ARM64 the dispatcher is still reached, with its 28
+  compares, and the 2 others are the source's tests, each in place of a
+  select of the next state (`b.ne` at `0x11c20` and `0x12210`; TODO:
+  read which walks stop); with `--assume-private-data` it goes to 2
+  (below). In `pluto-all.O2.x86_64` two jumps fork, which adds their two
+  branches (39 → 41), and the
   dispatcher is still reached through a jump (`0x217a`) to the block
   before it, which compares a global of the bogus control flow, read
   through the GOT (`cmpl $0xa, (%rdi)`), then selects the next state:
@@ -1462,6 +1508,36 @@ effect are the ones above: `thread-slot-edges` on both,
 of VEX's block at the graph's, `opaque_flat_merged` on ARM64 gets one
 jump threaded instead of three (the test fails); it is a rule of
 precision, so no mutation shows it.
+
+With a load of bytes the program cannot write as one symbol, the bound
+in the liveness of frame bytes and walks of up to 256 blocks
+(CHANGELOG), the mutations those changes may bear on were run again on
+both instruction sets, each file with an unmutated control: the
+threading's (`thread-*`, `red-zone*`, `read-*`, `same-*`, `fork-*`,
+`rel-*`, `roots-before`, `platform-free` and the new `rom-*`,
+`thread-slot-bound` and `thread-slot-bound-size`) on `libdeflat.so`;
+`edges-*`, `set-*`, `thunk-sets`, `paths-one-exit` and `rom-*` on
+`libedges.so`; `ind-*` on `libindirect.so`; `base-zero` on
+`libbase.so`; `written-*`, `memory-any` and `data-*` on `libdata.so`
+and `data_exec` (with the assumption); `jump-*` and `return-*` on
+`libjumps.so`; and `stack-*` and `paths-*` on `libstack.so` and
+`libpaths.so`. The controls patch no `keep_*` function. On both
+instruction sets `rom-writable` gets `keep_rom_writable` patched and
+`rom-address` `keep_rom_other`, and `thread-slot-bound` and
+`thread-slot-bound-size` get the jump of `keep_thread_slot_bound`
+threaded; every other mutation gets what it got before. Those with no
+effect are the ones with none before: `red-zone`, `red-zone-edge`,
+`thread-slot-freed-red-zone`, `read-guard`, `thread-slot-trap` and
+`fork-padding-entered` on ARM64's `libdeflat.so`, `platform-free` and
+`red-zone-edge` on x86-64's (the latter shows on `libstack.so`), and
+`thread-slot-edges` and `thread-slot-passed` on both (the latter shows
+on `libassume.so` with its assumption, where it was not run again).
+`load-address-stale`
+no longer showed on `libjumps.so`: its case, `keep_jump_stale_load`,
+reads a read-only table, whose load is now one symbol. The new
+`keep_data_stale_load` reads private data instead, and with
+`--assume-private-data` the mutation gets it patched on both
+instruction sets.
 
 ## Reproduce
 

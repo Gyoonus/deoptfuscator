@@ -9,7 +9,10 @@
 //
 // The opaque_* functions have one branch each that must be patched (never
 // taken): in opaque_edges_loop the values of the block it alone enters
-// would make it look taken; in opaque_set_loop only a set decides it.
+// would make it look taken; in opaque_set_loop only a set decides it; in
+// opaque_rom_same, only that two loads of a slot of the GOT read one
+// value (jumps.StaticMemory.fixed: the slot is in the part made
+// read-only after relocation, PT_GNU_RELRO).
 // The keep_* functions must keep every branch, and have no jump
 // threaded (tests/test_native.py); experiments/native_bcf/mutate.py shows
 // that each is needed. A store through an argument (x1) keeps a jump from
@@ -194,3 +197,55 @@ func keep_set_flags
 3:      mov     w0, #4
         ret
 endfunc keep_set_flags
+
+// The *_rom_* cases: bytes the program cannot write hold one value while
+// the code runs, so two loads of them read the same.
+func opaque_rom_same
+        adrp    x8, :got:ext_data
+        ldr     x8, [x8, :got_lo12:ext_data]
+        str     w8, [x1]
+        adrp    x9, :got:ext_data
+        ldr     x9, [x9, :got_lo12:ext_data]
+        cmp     x8, x9
+        b.ne    1f              // never taken
+        mov     w0, #3
+        ret
+1:      mov     w0, #4
+        ret
+endfunc opaque_rom_same
+
+// Two slots of the GOT: two symbols may be one object.
+func keep_rom_other
+        adrp    x8, :got:ext_data
+        ldr     x8, [x8, :got_lo12:ext_data]
+        str     w8, [x1]
+        adrp    x9, :got:ext_other
+        ldr     x9, [x9, :got_lo12:ext_other]
+        cmp     x8, x9
+        b.ne    1f
+        mov     w0, #3
+        ret
+1:      mov     w0, #4
+        ret
+endfunc keep_rom_other
+
+// A pointer in data the program may write (another thread, between the
+// two loads).
+func keep_rom_writable
+        adrp    x8, rom_pointer
+        ldr     x8, [x8, :lo12:rom_pointer]
+        str     w8, [x1]
+        adrp    x9, rom_pointer
+        ldr     x9, [x9, :lo12:rom_pointer]
+        cmp     x8, x9
+        b.ne    1f
+        mov     w0, #3
+        ret
+1:      mov     w0, #4
+        ret
+endfunc keep_rom_writable
+
+        .data
+        .p2align 3
+rom_pointer:
+        .quad   ext_data

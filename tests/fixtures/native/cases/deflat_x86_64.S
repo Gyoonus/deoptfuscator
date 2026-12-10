@@ -408,6 +408,26 @@ func opaque_thread_read
         jmp     2b
 endfunc opaque_thread_read
 
+// The dispatcher loads a global through its slot of the GOT, which the
+// entry read before: the slot is read-only once relocated, so it holds
+// the address the entry loaded from (jumps.StaticMemory.fixed), and the
+// load cannot fault.
+func opaque_thread_rom
+        mov     r10, qword ptr [rip + ext_data@GOTPCREL]
+        mov     r9d, dword ptr [r10]
+        mov     ecx, 1
+        jmp     1f                  // threaded to 3f
+2:      mov     ecx, 2
+        jmp     1f                  // threaded to the ret
+1:      mov     r10, qword ptr [rip + ext_data@GOTPCREL]
+        mov     r8d, dword ptr [r10]
+        cmp     ecx, 1
+        je      3f
+        ret
+3:      mov     dword ptr [rsi], edi
+        jmp     2b
+endfunc opaque_thread_rom
+
 // The argument is read on one way into the entry's jump only: on the
 // other, the dispatcher's load may fault. The case's jump loads 4 bytes
 // further, which nothing read.
@@ -910,6 +930,68 @@ func keep_thread_slot_syscall
         leave
         ret
 endfunc keep_thread_slot_syscall
+
+// Case 1 loads through a pointer that a slot holds: [rbp - 24] on one
+// way in, [rbp - 20] on the other, so it is a merged slot whose bound is
+// [rbp - 20] (stack.py, Frames.upper). Four bytes there read nothing at
+// or above [rbp - 16], below the dispatcher's stores: the jump is
+// threaded.
+func opaque_thread_slot_bound
+        push    rbp
+        mov     rbp, rsp
+        sub     rsp, 32
+        test    edx, edx
+        je      2f
+        lea     rax, [rbp - 24]
+        mov     qword ptr [rbp - 32], rax
+        mov     dword ptr [rbp - 4], 1
+        jmp     1f                  // threaded to 7f
+2:      lea     rax, [rbp - 20]
+        mov     qword ptr [rbp - 32], rax
+        mov     dword ptr [rbp - 4], 2
+1:      mov     r11d, dword ptr [rbp - 4]
+        mov     dword ptr [rbp - 8], r11d
+        sub     r11d, 1
+        mov     dword ptr [rbp - 12], r11d
+        je      7f
+        mov     dword ptr [rsi], edi
+        leave
+        ret
+7:      mov     rax, qword ptr [rbp - 32]
+        mov     eax, dword ptr [rax]
+        leave
+        ret
+endfunc opaque_thread_slot_bound
+
+// The same, but the way of the jump points at [rbp - 12] (the other at
+// [rbp - 16]): the bound is [rbp - 12], and the load reads the 0 that
+// the dispatcher stores there.
+func keep_thread_slot_bound
+        push    rbp
+        mov     rbp, rsp
+        sub     rsp, 32
+        test    edx, edx
+        je      2f
+        lea     rax, [rbp - 12]
+        mov     qword ptr [rbp - 32], rax
+        mov     dword ptr [rbp - 4], 1
+        jmp     1f
+2:      lea     rax, [rbp - 16]
+        mov     qword ptr [rbp - 32], rax
+        mov     dword ptr [rbp - 4], 2
+1:      mov     r11d, dword ptr [rbp - 4]
+        mov     dword ptr [rbp - 8], r11d
+        sub     r11d, 1
+        mov     dword ptr [rbp - 12], r11d
+        je      7f
+        mov     dword ptr [rsi], edi
+        leave
+        ret
+7:      mov     rax, qword ptr [rbp - 32]
+        mov     eax, dword ptr [rax]
+        leave
+        ret
+endfunc keep_thread_slot_bound
 
 // The dispatcher stores into its caller's frame ([rbp + 16]), which
 // outlives the function.
