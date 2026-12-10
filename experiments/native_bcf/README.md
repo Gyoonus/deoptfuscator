@@ -1038,10 +1038,25 @@ What is left:
 - Hikari's substitution at `-O2` on x86-64 (3 → 3): nothing obfuscated
   is left; the compiler rotated the loop, so its test is there twice
   (read by hand).
-- Pluto's bogus control flow at `-O2` on x86-64 (17 → 3), and the `-all`
-  builds of O-LLVM (but `-O2` on ARM64) and Pluto (but `-O2` on ARM64):
-  not read yet (TODO), but for one thing: in `pluto-all.O2.x86_64` two
-  jumps fork, which adds their two branches (39 → 41), and the
+- Pluto's bogus control flow at `-O2` on x86-64 (17 → 3): the branch
+  left besides the source's two is the first compare of the last
+  predicate, before the return (`0x1f4c`, `cmpl $0xa, (%rdx); jl`, on
+  `y.26`, read through the GOT). Its two sides go to the return, the
+  other one through the second compare, which is proven, but they leave
+  different values in rdx: the address of `y.26` on one side, the value
+  of `x.25` on the other. The convention may return a value in rdx too
+  (the upper half of a 128-bit one), and the file does not say the
+  function's type, so the side's changes are not dead and the branch is
+  not folded. Run without rdx among the registers a return reads, the
+  tool folds it (by dead computation) and leaves the source's 2; that
+  is not sound in general. The predicate before it, on `y.24`, is
+  folded, as rdx is written again where its sides meet. Pluto's globals
+  are exported (in `.dynsym`), so `--assume-private-data` does not read
+  them: another module may write them (read by hand).
+- The `-all` builds of O-LLVM (but `-O2` on ARM64) and Pluto (but `-O2`
+  on ARM64): not read yet (TODO), but for one thing: in
+  `pluto-all.O2.x86_64` two jumps fork, which adds their two branches
+  (39 → 41), and the
   dispatcher is still reached through a jump (`0x217a`) to the block
   before it, which compares a global of the bogus control flow, read
   through the GOT (`cmpl $0xa, (%rdi)`), then selects the next state:
