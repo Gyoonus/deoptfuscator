@@ -585,8 +585,10 @@ All notable changes to this project are documented here. The format follows
   `pluto-all.O0.aarch64.so` takes longer: 2,890 s with the sets (1,174
   to 2,024 s before, each while other runs shared the machine), and with
   the walks on the graph's blocks and the roots kept across passes
-  (below) it ran out of the hour `variants.py` gives a file (TODO: how
-  long it takes alone, and where the time goes).
+  (below) it ran out of the hour `variants.py` gives a file. Run again
+  with a longer limit it took 2,797 s, in 2 passes, with the same cell
+  (two cJSON runs shared the machine for its first 20 minutes, none
+  after; TODO: where the time goes).
 - Soundness: the path prover took an edge that two exits of a block take
   (a branch to the next instruction) under the guard of the last of them,
   so a path through it kept that exit's values alone; in

@@ -945,8 +945,10 @@ one instruction set after the other, while mutation tests and the test
 shared the four cores: Arkari's flattening at `-O2` on x86-64 goes from
 9 → 11 to 9 → 3 (below), and every other cell is the same (every file
 in less than 387 s but `pluto-all.O0.aarch64.so`, which ran out of the
-hour it is given: its cell, 28 → 30, is that of the run before; TODO:
-run it alone). With the sets alone, before the other two changes,
+hour it is given; run again with a longer limit, it took 2,797 s, with
+two cJSON runs on the machine for its first 20 minutes and none after,
+and its cell is the same, 28 → 30). With the sets alone, before the
+other two changes,
 O-LLVM's and Pluto's whole sets at `-O2` on ARM64 kept 4 branches
 (CHANGELOG). The
 instructions reachable from the function's entry change in five files
