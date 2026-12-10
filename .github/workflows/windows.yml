@@ -15,6 +15,7 @@ on:
       - scripts/build_redex.sh
       - scripts/package_release.sh
       - REDEX_COMMIT
+      - redex-pass/**
       - deoptfuscator.py
       - tests/test_golden.py
       - tests/dexmetrics.py
@@ -29,6 +30,7 @@ on:
       - scripts/build_redex.sh
       - scripts/package_release.sh
       - REDEX_COMMIT
+      - redex-pass/**
       - deoptfuscator.py
       - tests/test_golden.py
       - tests/dexmetrics.py

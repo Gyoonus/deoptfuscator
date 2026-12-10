@@ -13,12 +13,14 @@ on:
       - scripts/build_redex.sh
       - scripts/package_release.sh
       - REDEX_COMMIT
+      - redex-pass/**
   pull_request:
     paths:
       - .github/workflows/macos.yml
       - scripts/build_redex.sh
       - scripts/package_release.sh
       - REDEX_COMMIT
+      - redex-pass/**
   workflow_dispatch:
   workflow_call:
     inputs:
