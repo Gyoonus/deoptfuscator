@@ -22,7 +22,7 @@ ART libraries, Git LFS).
 
 | Path | Contents |
 |---|---|
-| `redex-pass/` | `DeoptfuscatorPass`, and `DeoptfuscatorDeadValuesPass`, the dead-value cleanup the driver runs in place of `LocalDcePass` on dex 037 and later (C++, compiled into `redex-all`) |
+| `redex-pass/` | `DeoptfuscatorPass`, and `DeoptfuscatorDeadValuesPass`, the dead-value cleanup the driver runs in place of `LocalDcePass` on code that uses dex 037 to 039 features (C++, compiled into `redex-all`) |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store, name suggestions from the Claude API (`suggest-names`, in `suggest.py`; on Deoptfuscator's output only) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
@@ -117,7 +117,9 @@ python3 tests/test_golden.py
   compares it with the obfuscated input and with v1's 2020 output, using
   `tests/dexmetrics.py` (static `dexdump` disassembly; nothing is executed).
 - Expected: all opaque branches and counter updates removed, no methods lost
-  with the default config, outputs signed.
+  with the default config, outputs signed. It also runs the same APK with
+  its dex magic changed to 039, which must give the same output (its code
+  uses no dex 037 to 039 feature, so every pass runs).
 - Also runs v2 on `tests/fixtures/dex039/obfuscated.apk`: counter
   predicates in our own smali, assembled as dex 039 next to default
   methods, call sites and a method handle that names a counter (which must

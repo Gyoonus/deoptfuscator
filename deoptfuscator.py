@@ -34,25 +34,49 @@ SIGNATURE_RE = re.compile(
 DEX_MAGIC_RE = re.compile(rb"dex\n(\d{3})\0")
 # The dex versions redex-all reads ("support_dex_version": 39 in the config).
 DEX_VERSIONS = (35, 37, 38, 39)
-# The passes that redex-all (at REDEX_COMMIT) runs on dex 037 and later input
-# that uses those versions' features (interface methods with code, invoke-super
-# of an interface method, call sites, method handles): they declare dex 039
-# support. It aborts at any other pass on such input, so for dex 037 and later
-# the driver leaves the others out of the config. ClassReorderingPass puts each
-# class after its superclass and interfaces, which redex-all requires for that
-# input.
+# The passes that redex-all (at REDEX_COMMIT) runs on code that uses the
+# features of dex 037 and later (interface methods with code, invoke-super of
+# an interface method, call sites, method handles): they declare dex 039
+# support. redex-all checks the code itself, before each other pass, and
+# aborts if it uses them (NEW_DEX_FEATURES_RE). So for dex 037 and later the
+# driver runs the whole config first, and only if redex-all aborts so, runs
+# again with these passes alone. ClassReorderingPass puts each class after its
+# superclass and interfaces, which redex-all requires for that input.
 DEX039_PASSES = ("DeoptfuscatorPass", "DeoptfuscatorDeadValuesPass",
                  "ConstantPropagationPass", "CopyPropagationPass",
                  "RegAllocPass", "ClassReorderingPass")
-# In place of LocalDcePass, which it leaves out, the driver runs
+# In place of LocalDcePass, which that second run leaves out, the driver runs
 # DeoptfuscatorDeadValuesPass (redex-pass/DeadValuesPass.h): it removes only
 # constant loads, moves and arithmetic that cannot throw whose results are
 # never read, which is what the folded predicates leave behind.
 DEX039_REPLACEMENTS = {"LocalDcePass": "DeoptfuscatorDeadValuesPass"}
+# redex-all's message (PassManager::check_no_new_dex_features) when a pass
+# that does not declare the input's dex version meets that version's features.
+NEW_DEX_FEATURES_RE = re.compile(
+    r"Input APK has dex(\d+) features that this pass (\S+) doesn't support")
 
 
 class Error(Exception):
     pass
+
+
+class CommandFailed(Error):
+    """A tool exited with an error; `output` is all it printed."""
+
+    def __init__(self, message, output):
+        super().__init__(message)
+        self.output = output
+
+
+class NewDexFeatures(Error):
+    """redex-all stopped at `pass_name`, which does not support the dex
+    `version` features that the code uses."""
+
+    def __init__(self, version, pass_name):
+        super().__init__(f"the code uses dex {version:03d} features, which "
+                         f"{pass_name} does not support")
+        self.version = version
+        self.pass_name = pass_name
 
 
 def error_text(e):
@@ -113,26 +137,34 @@ def quarantine_hint(redex):
 
 
 def run(cmd, verbose):
-    # check=False: the exit code is reported below.
+    """Run `cmd`, and raise CommandFailed if it fails.
+
+    Its output (stdout and stderr together) is kept for the error; with
+    `verbose`, it is also copied to this process's stderr as it comes, so
+    that stdout only carries the result (with --json, one JSON object).
+    """
     if verbose:
         print("$ " + " ".join(cmd), file=sys.stderr, flush=True)
     try:
-        if verbose:
-            # The tool's output goes to stderr too, so that stdout only
-            # carries the result (with --json, one JSON object).
-            proc = subprocess.run(cmd, stdout=sys.stderr.fileno(),
-                                  check=False)
-        else:
-            proc = subprocess.run(cmd, capture_output=True, text=True,
-                                  check=False)
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True,
+                                errors="replace")
     except OSError as e:
         # Windows' message ("The system cannot find the file specified")
         # does not name the program.
         raise Error(f"cannot run {cmd[0]}: {e.strerror or e}") from None
+    lines = []
+    with proc:
+        for line in proc.stdout:
+            lines.append(line)
+            if verbose:
+                sys.stderr.write(line)
+                sys.stderr.flush()
     if proc.returncode != 0:
-        detail = "" if verbose else "\n" + (proc.stderr or proc.stdout)[-4000:]
-        raise Error(f"{os.path.basename(cmd[0])} failed "
-                    f"(exit {proc.returncode}){detail}")
+        output = "".join(lines)
+        detail = "" if verbose else "\n" + output[-4000:]
+        raise CommandFailed(f"{os.path.basename(cmd[0])} failed "
+                            f"(exit {proc.returncode}){detail}", output)
 
 
 def dex_sort_key(name):
@@ -178,22 +210,26 @@ def input_dex_version(dex_paths):
     return next(iter(versions.values()))
 
 
-def config_for_version(config, version, workdir):
+def config_for_version(config, version, workdir, new_features=False):
     """The config to run on dex `version` input, and the passes left out.
 
     Dex 035 input runs `config` as it is. For dex 037 and later, a copy in
-    `workdir` keeps only DEX039_PASSES, puts DEX039_REPLACEMENTS in place of
-    the passes they replace, ends with ClassReorderingPass and lets
-    redex-all read that version.
+    `workdir` lets redex-all read that version and ends with
+    ClassReorderingPass. With `new_features` (the code uses that version's
+    features), it also keeps only DEX039_PASSES, with DEX039_REPLACEMENTS in
+    place of the passes they replace.
     """
     if version < 37:
         return config, []
     with open(config, encoding="utf-8") as f:
         data = json.load(f)
     passes = data.get("redex", {}).get("passes", [])
-    kept = [DEX039_REPLACEMENTS.get(p, p) for p in passes
-            if p in DEX039_PASSES or p in DEX039_REPLACEMENTS]
-    skipped = [p for p in passes if p not in DEX039_PASSES]
+    if new_features:
+        kept = [DEX039_REPLACEMENTS.get(p, p) for p in passes
+                if p in DEX039_PASSES or p in DEX039_REPLACEMENTS]
+        skipped = [p for p in passes if p not in DEX039_PASSES]
+    else:
+        kept, skipped = list(passes), []
     if "ClassReorderingPass" not in kept:
         kept.append("ClassReorderingPass")
     data.setdefault("redex", {})["passes"] = kept
@@ -209,11 +245,17 @@ def run_redex(redex, config, keep_rules, dex_paths, workdir, verbose):
     # No --apkdir: the keep rules already keep every class, so redex does not
     # need the manifest (which obfuscators often mangle).
     outdir = os.path.join(workdir, "out")
+    # A run that stopped at new dex features may have left files behind.
+    shutil.rmtree(outdir, ignore_errors=True)
     os.makedirs(outdir)
     try:
         run([redex, "--config", config, "--proguard-config", keep_rules,
              "--outdir", outdir] + dex_paths, verbose)
     except Error as e:
+        stops = list(NEW_DEX_FEATURES_RE.finditer(getattr(e, "output", "")))
+        if stops:
+            raise NewDexFeatures(int(stops[-1].group(1)),
+                                 stops[-1].group(2)) from None
         raise Error(str(e) + quarantine_hint(redex)) from None
     out = sorted((n for n in os.listdir(outdir) if DEX_RE.fullmatch(n)),
                  key=dex_sort_key)
@@ -299,7 +341,8 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
     redex-all is `redex`, $REDEX, on PATH or in bin/ next to this file.
     Returns a dict with "output" (absolute path), "signed", "dex_files",
     "dex_version" (of the input, e.g. 39), "skipped_passes" (passes of the
-    config that redex-all cannot run on that version, left out), "report"
+    config left out because redex-all does not run them on code that uses
+    the features of dex 037 and later; empty if the code uses none), "report"
     (the DeoptfuscatorPass's report, or None) and, with `keep_workdir`,
     "workdir". Progress goes to `log`; with `verbose`, the
     tools' own output goes to this process's stderr. Raises Error, OSError
@@ -324,18 +367,28 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
         dex_paths = extract_dex(apk, workdir)
         result["dex_files"] = len(dex_paths)
         version = input_dex_version(dex_paths)
-        config, skipped = config_for_version(config, version, workdir)
         result["dex_version"] = version
-        result["skipped_passes"] = skipped
+        result["skipped_passes"] = []
         log(f"[1/3] redex: {len(dex_paths)} dex file(s), dex {version:03d}")
-        if skipped:
-            log(f"      left out (redex-all runs them only on dex 035): "
-                f"{', '.join(skipped)}")
+        try:
+            outdir, dex_names = run_redex(
+                redex, config_for_version(config, version, workdir)[0],
+                keep_rules, dex_paths, workdir, verbose)
+        except NewDexFeatures as e:
+            # Only redex-all knows whether the code uses them: it stops at
+            # the first pass that does not support them and writes nothing.
+            # Run again with the passes that support them.
+            limited, skipped = config_for_version(config, version, workdir,
+                                                  new_features=True)
+            result["skipped_passes"] = skipped
+            log(f"      {e}; running again with only the passes that "
+                "support them")
+            log(f"      left out: {', '.join(skipped)}")
             for old, new in DEX039_REPLACEMENTS.items():
                 if old in skipped:
                     log(f"      {new} runs in place of {old}")
-        outdir, dex_names = run_redex(redex, config, keep_rules, dex_paths,
-                                      workdir, verbose)
+            outdir, dex_names = run_redex(redex, limited, keep_rules,
+                                          dex_paths, workdir, verbose)
         result["report"] = load_report(outdir)
         print_report(result["report"], log)
 

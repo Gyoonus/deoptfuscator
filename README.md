@@ -84,17 +84,20 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
   pipeline used (inlining, CSE, peephole, ...), for smaller, easier-to-read
   code that is further from the original structure.
 * Dex 035 to 039 are read; d8 writes 037 to 039 for apps with a higher
-  `minSdkVersion` (039 from 28). On code that uses those formats' features
-  (interface methods with code, call sites, method handles), Redex runs
-  only some of its passes, so for such input the driver runs, with either
-  config, `DeoptfuscatorPass`, constant and copy propagation, register
+  `minSdkVersion` (039 from 28). The driver runs the whole config on them
+  first. Redex runs only some of its passes on code that uses those formats'
+  features (interface methods with code, call sites, method handles) and
+  stops at the first other one; then the driver runs again, with either
+  config, with `DeoptfuscatorPass`, constant and copy propagation, register
   allocation and `ClassReorderingPass`, and says which passes it left out.
   In place of Redex's dead code elimination it runs our
   `DeoptfuscatorDeadValuesPass`, which removes only constants, moves and
   integer arithmetic whose results are never read, so the predicates'
   constant loads go with their branches: the dex 039 fixture goes from 66
   instructions to 46 (56 without it). Calls whose results are unused,
-  duplicate blocks and redundant gotos are left as they are.
+  duplicate blocks and redundant gotos are left as they are. Code that uses
+  none of those features gets every pass: the 2buntu fixture with its dex
+  magic changed to 039 gives the same output as dex 035.
 
 > **v2** is a re-implementation on top of [Redex](https://github.com/facebook/redex).
 > It needs no AOSP checkout, no prebuilt ART libraries and no Git LFS, and it
@@ -447,8 +450,8 @@ rewrites a counter when it can prove that this preserves the app's behaviour:
 4. Then the parity is the same at every read, so every read is replaced by the
    initial value and every write is deleted, along with the field. Redex's
    `ConstantPropagationPass` and `LocalDcePass` fold the predicates and drop
-   the junk branches. On dex 037 and later, where Redex does not run
-   `LocalDcePass`, our `DeoptfuscatorDeadValuesPass`
+   the junk branches. On code that uses the features of dex 037 and later,
+   where Redex does not run `LocalDcePass`, our `DeoptfuscatorDeadValuesPass`
    ([redex-pass/DeadValuesPass.cpp](redex-pass/DeadValuesPass.cpp)) removes
    the dead constant loads instead.
 

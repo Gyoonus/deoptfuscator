@@ -324,8 +324,9 @@ class Workspace:
              f"{s['candidates_kept']}"),
         ]
         if r["skipped_passes"]:
-            line = ("passes left out (redex-all runs them only on dex "
-                    "035): " + ", ".join(r["skipped_passes"]))
+            line = ("passes left out (the code uses features of dex 037 "
+                    "or later, which redex-all does not let them run on): "
+                    + ", ".join(r["skipped_passes"]))
             if "LocalDcePass" in r["skipped_passes"]:
                 # The driver runs DeoptfuscatorDeadValuesPass in its place.
                 line += ("; dead constants, moves and arithmetic are still "
