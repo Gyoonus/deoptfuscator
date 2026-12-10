@@ -789,11 +789,49 @@ MUTATIONS = {
     # An exit is left out of the propagation only where its guard is false
     # (keep_edges_late), and its target is still entered by another exit
     # that goes there (keep_edges_same_target).
-    "edges-unsure": [("propagate", "if s.history.jump_guard.is_false():",
-                      "if not s.history.jump_guard.is_true():")],
+    "edges-unsure": [("propagate", "if c.is_false() or (",
+                      "if not c.is_true() or (")],
     "edges-same-target": [("propagate",
                            "if m.addr in never and m.addr not in out:",
                            "if m.addr in never:")],
+    # A register's set at a merge is the union of its ways' sets, not the
+    # first's (keep_set_union; the latest's alone would not settle in a
+    # loop), none past VALUES values (keep_set_bound) or where a way has
+    # none (keep_set_unknown); on an exit, it is narrowed under the guards
+    # of every exit to the same place (keep_set_both_exits); the flags'
+    # thunk, rebuilt at a merge, has no set (keep_set_flags).
+    "set-first": [("propagate",
+                   "ns = None if old is None or vs is None else old | vs",
+                   "ns = None if old is None or vs is None else old")],
+    "set-truncate": [("propagate",
+                      ("                if ns is not None and len(ns) > VALUES:\n"
+                       "                    ns = None\n"),
+                      ("                if ns is not None and len(ns) > VALUES:\n"
+                       "                    ns = frozenset(sorted(ns)[:VALUES])\n"))],
+    "set-unknown": [("propagate",
+                     "ns = None if old is None or vs is None else old | vs",
+                     ("ns = old if vs is None else (\n"
+                      "                    None if old is None else old | vs)"))],
+    "set-one-guard": [("propagate",
+                       "c = gs[0] if len(gs) == 1 else claripy.Or(*gs)",
+                       "c = gs[-1]")],
+    "thunk-sets": [("propagate",
+                    ("            if r.name in THUNK:\n"
+                     "                vs = None\n"),
+                    "")],
+    # The path prover takes an edge that two exits of a block take (a
+    # branch to the next instruction) under either guard
+    # (keep_set_both_exits): as it was, the last exit's alone.
+    "paths-one-exit": [("paths",
+                        ("            if len(to) > 1:\n"
+                         "                raise Unknown(\"two exits to one block\")\n"),
+                        "")],
+    # A later pass keeps the roots of the pass before (keep_root_later):
+    # code outside the file still enters a block no edge goes to, though
+    # such a block is no new root.
+    "roots-before": [("bcf",
+                      "                      or (before is not None and n.addr in before)\n",
+                      "")],
     "thread-slot-edges": [("deflat",
                            ("                elif kind not in (\"Ijk_Call\", "
                             "\"Ijk_Ret\"):\n"),

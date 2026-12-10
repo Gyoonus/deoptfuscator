@@ -996,3 +996,53 @@ func opaque_patched_jump
 7:      mov     dword ptr [rsi], edi
         ret
 endfunc opaque_patched_jump
+
+// Each case starts with a test of r10d, the copy of the state the
+// dispatcher makes, whose branch the propagation proves never taken
+// (r10d is 1 in 7f, 2 in 8f): the branch becomes nops in the pass that
+// threads the jumps, and VEX runs on past them into the case's store. The
+// walk still stops where the branch's block ended (Threader._block): r10d
+// is read at the test, and dead after it.
+func opaque_flat_merged
+        mov     ecx, 1
+        jmp     9f                  // threaded to 7f's store
+7:      cmp     r10d, 2
+        je      6f                  // never taken: nops
+        mov     dword ptr [rsi], edi
+        mov     ecx, 2
+        jmp     9f                  // threaded to 8f's store
+8:      cmp     r10d, 1
+        je      6f                  // never taken: nops
+        mov     dword ptr [rsi + 4], edi
+        mov     ecx, 3
+        jmp     9f                  // threaded to the ret
+6:      mov     eax, 9
+        ret
+9:      mov     r10d, ecx
+        cmp     ecx, 1
+        je      7b
+        cmp     ecx, 2
+        je      8b
+        ret
+endfunc opaque_flat_merged
+
+// No edge goes to 1f, after the return: code outside the file may enter
+// it, as it does an exception's landing pad (which starts with endbr64,
+// where angr finds it), with any ecx (Graph's roots). A later pass keeps
+// the roots of the pass before (bcf.deobfuscate_so's passes,
+// Graph.roots_before): the first pass threads the jumps of the other
+// cases, and without that rule the second would see only the je's way
+// into 2f, where ecx is 1, and prove its branch.
+func keep_root_later
+        mov     ecx, 1
+        test    edx, edx
+        je      2f                  // the first way: ecx is 1
+        xor     eax, eax
+        ret
+1:      endbr64                     // no edge goes here: a root
+        mov     ecx, edi
+2:      cmp     ecx, 1
+        jne     3f
+        mov     dword ptr [rsi], edi
+3:      ret
+endfunc keep_root_later

@@ -143,12 +143,16 @@ class Graph:
     the indirect jumps go (see jumps.py)."""
 
     def __init__(self, cfg, arch, moved=(), assumed=None, quiet=(),
-                 data=()):
+                 data=(), roots_before=None):
         """assumed: slots taken to keep the value the dynamic linker
         writes (StaticMemory, private.py); quiet: code addresses that
         only such slots refer to, for code outside the file; data:
-        objects of private data taken to keep the file's bytes."""
+        objects of private data taken to keep the file's bytes;
+        roots_before: in a pass after another, the roots of the one
+        before, which stay roots (a block with no known predecessor, or a
+        function start that angr only guesses, is a root only there)."""
         self.cfg = cfg
+        self.roots_before = roots_before
         # Functions whose return may not go to the instruction after their
         # call (move_returns), from an earlier look if moved is given.
         self.moved_returns = set(moved)
@@ -228,13 +232,26 @@ class Graph:
         self.unsafe_returns = {n.function_address for n in calls.values()}
         self.anywhere += self.returns
         self.unsafe |= self.unsafe_returns
-        self.no_preds = {n.addr for n in g.nodes if g.in_degree(n) == 0}
+        # A block no known edge goes to may be entered from outside, as an
+        # exception's landing pad is, and so may a start of a function
+        # angr finds by scanning. A later pass reads the output of the one
+        # before, whose ways in are those of the file: the roots of the
+        # pass before stay roots, and such a block is not a new one (the
+        # patches cut it off); a function symbol, an unwinding entry or a
+        # call's target still is.
+        before = self.roots_before
         starts = self.func_starts - self._cases()
+        if before is None:
+            self.no_preds = {n.addr for n in g.nodes if g.in_degree(n) == 0}
+        else:
+            self.no_preds = set()
+            starts &= self.sure
         self.roots = {n.addr for n in g.nodes
                       if n.addr in starts
                       or n.addr in self.referenced
                       or n.addr in self.no_preds
                       or n.addr in self.after_conflict
+                      or (before is not None and n.addr in before)
                       or self.unprovable(n)}
 
     def unprovable(self, node):
@@ -619,7 +636,7 @@ def _settle(proj, graph, paths, last, log, libc=None, given=frozenset()):
 
 
 def _prepare(path, depth, log, moved=(), libc_pointers=False,
-             private_tables=False, private_data=False):
+             private_tables=False, private_data=False, roots_before=None):
     """Load the ELF file at path and settle its graph (the CFG, built again
     until every indirect jump is checked, and the propagation on it):
     what deobfuscate_so and check_branch (query.py) both start from.
@@ -628,7 +645,7 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
     private_tables: make the assumption TABLES (private.py), for the
     tables that pass its check on the settled graph; the graph is settled
     again without those that do not. private_data: the same for DATA
-    (private.py) and its objects of private data.
+    (private.py) and its objects of private data. roots_before: Graph's.
     Returns a namespace of the project, the architecture, the graph, the
     path prover, the last propagation, the standard functions under LIBC
     ({PLT stub: name}, empty without it) and the branches and selects."""
@@ -674,7 +691,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
                 "indirect jumps")
             cfg = _cfg(proj, arch, known)
             graph = Graph(cfg, arch, moved, assumed, quiet,
-                          [(t.lo, t.hi) for t in tables if t.data])
+                          [(t.lo, t.hi) for t in tables if t.data],
+                          roots_before)
             paths = PathProver(proj, graph, depth)
             paths.memory = graph.memory
             libc = plt_names(cfg.kb.functions) if libc_pointers else {}
@@ -751,7 +769,8 @@ class _Moved(Exception):
 
 
 def _analyse(path, depth, log, thread=True, libc_pointers=False,
-             private_tables=False, private_data=False, defer_forks=False):
+             private_tables=False, private_data=False, defer_forks=False,
+             roots_before=None):
     """_prepare, then the rounds that prove branches and selects constant:
     what deobfuscate_so patches. Returns the namespace of _prepare with
     patches (instruction address -> patch), rnd (the rounds run), and the
@@ -764,7 +783,7 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False,
         try:
             return _analyse_once(path, depth, log, moved, thread,
                                  libc_pointers, private_tables,
-                                 private_data, defer_forks)
+                                 private_data, defer_forks, roots_before)
         except _Moved as e:
             moved = e.moved
             log(f"{len(moved)} functions change their return address; "
@@ -773,14 +792,14 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False,
 
 def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False,
                   private_tables=False, private_data=False,
-                  defer_forks=False):
+                  defer_forks=False, roots_before=None):
     from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
     from .propagate import Propagator
 
     front = _prepare(path, depth, log, moved, libc_pointers, private_tables,
-                     private_data)
+                     private_data, roots_before)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths, prop = front.graph, front.paths, front.prop
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -893,11 +912,17 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
     to passes in all: a dispatcher that only the function's entry still
     falls into is then entered with one state, and its branches are
     proven like any other. Each pass keeps the behaviour of the file it
-    reads, so the last keeps that of the first."""
+    reads, so the last keeps that of the first. The ways into that file
+    are those of the first: in a pass after another, the roots of the
+    pass before stay roots, and a block with no known predecessor, or a
+    function start that angr only guesses, is a root only where the pass
+    before had one (the others are cut off by its patches;
+    Graph.roots_before)."""
     log = log or (lambda *_: None)
     t0 = time.time()
     report = _one_pass(path, output, depth, log, thread, libc_pointers,
                        private_tables, private_data, passes > 1)
+    roots = report.pop("_roots")
     for p in [*report["patched"], *report["threaded"]]:
         p["pass"] = 1
     n = 1
@@ -906,7 +931,8 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
         log(f"pass {n}: the output again")
         tmp = output + ".pass"
         nxt = _one_pass(output, tmp, depth, log, thread, libc_pointers,
-                        private_tables, private_data, n < passes)
+                        private_tables, private_data, n < passes, roots)
+        roots = nxt.pop("_roots")
         if not nxt["patched"] and not nxt["threaded"]:
             os.remove(tmp)
             n -= 1
@@ -972,15 +998,18 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
 
 
 def _one_pass(path, output, depth, log, thread, libc_pointers,
-              private_tables=False, private_data=False, defer_forks=False):
+              private_tables=False, private_data=False, defer_forks=False,
+              roots_before=None):
     """One pass of deobfuscate_so (defer_forks: another follows if this
-    one threads a jump; deflat.Threader.run)."""
+    one threads a jump; deflat.Threader.run; roots_before: the roots of
+    the pass before, Graph's). The report's "_roots" are this pass's."""
     from .common import BOTH
     from .private import DATA, TABLES
 
     t0 = time.time()
     front = _analyse(path, depth, log, thread, libc_pointers,
-                     private_tables, private_data, defer_forks)
+                     private_tables, private_data, defer_forks,
+                     roots_before)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths = front.graph, front.paths
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -1103,6 +1132,7 @@ def _one_pass(path, output, depth, log, thread, libc_pointers,
                    "propagation": dict(perrors),
                    "threading": dict(getattr(front.threader, "errors", {}))},
         "seconds": round(time.time() - t0, 1),
+        "_roots": frozenset(graph.roots),
         "assumptions": (assumptions(type(arch))
                         + ([LIBC] if libc_pointers else [])
                         + ([TABLES] if private_tables else [])

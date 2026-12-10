@@ -1,5 +1,5 @@
-// The cases of edges.S for x86-64: exits that no execution takes
-// (src/deopt/native/propagate.py). See edges.S.
+// The cases of edges.S for x86-64: exits that no execution takes, and
+// sets of values (src/deopt/native/propagate.py). See edges.S.
 //
 // Built into cases/x86_64/libedges.so.
 
@@ -60,3 +60,94 @@ func keep_edges_same_target
 3:      mov     ecx, 5
         jmp     1b
 endfunc keep_edges_same_target
+
+func opaque_set_loop
+        mov     ecx, 1
+1:      mov     [rsi], ecx
+        cmp     ecx, 3
+        je      3f              // never taken: ecx is 1 or 2
+        mov     eax, [rsi + 4]
+        test    eax, eax
+        jz      2f
+        xor     ecx, 3          // 1 to 2, 2 to 1
+        jmp     1b
+2:      mov     eax, 3
+        ret
+3:      mov     eax, 4
+        ret
+endfunc opaque_set_loop
+
+func keep_set_union
+        mov     ecx, 1
+        test    edi, edi
+        jz      1f
+        mov     ecx, 2
+1:      mov     [rsi], ecx
+        cmp     ecx, 1
+        je      2f              // ecx is 1 or 2
+        mov     eax, 3
+        ret
+2:      mov     eax, 4
+        ret
+endfunc keep_set_union
+
+func keep_set_bound
+        xor     ecx, ecx
+1:      mov     [rsi], ecx
+        cmp     ecx, 18
+        jne     2f              // not taken in the 19th round
+        mov     [rsi + 4], edi
+2:      inc     ecx
+        cmp     ecx, 20
+        jb      1b
+        mov     eax, 3
+        ret
+endfunc keep_set_bound
+
+func keep_set_unknown
+        mov     ecx, 1
+        test    edi, edi
+        jnz     2f
+1:      mov     [rsi], ecx
+        cmp     ecx, 1
+        je      3f              // ecx is 1, or what rsi points to
+        mov     eax, 3
+        ret
+2:      mov     ecx, [rsi + 4]
+        jmp     1b
+3:      mov     eax, 4
+        ret
+endfunc keep_set_unknown
+
+func keep_set_both_exits
+        mov     ecx, 1
+        test    edi, edi
+        jz      1f
+        mov     ecx, 2
+1:      mov     [rsi], ecx
+        cmp     ecx, 2
+        je      2f              // to the next instruction
+2:      mov     [rsi + 4], ecx
+        cmp     ecx, 1
+        je      3f              // ecx is 1 or 2
+        mov     eax, 3
+        ret
+3:      mov     eax, 4
+        ret
+endfunc keep_set_both_exits
+
+func keep_set_flags
+        mov     ecx, 5
+        test    edi, edi
+        jz      1f
+        cmp     ecx, 3          // ZF clear
+        jmp     2f
+1:      and     ecx, 0          // ZF set
+        jmp     2f
+2:      mov     [rsi], edi
+        je      3f              // ZF from either way
+        mov     eax, 3
+        ret
+3:      mov     eax, 4
+        ret
+endfunc keep_set_flags

@@ -29,7 +29,10 @@ The jump then goes where the execution went, minus code that has no
 effect. Each jump is threaded as far as it can go: to the last block of
 the walk where the changes are dead, once a conditional branch has been
 decided on the way, or one proven constant before (a jump to a jump is
-left as it is).
+left as it is). The walk runs the blocks of the graph: a branch proven
+in the same pass is nops now, which VEX runs on into the next block, so
+a block VEX lifts is cut where another block of the graph starts
+(_block), and the walk may end there.
 
 A select that is not constant, in a block that ends with code the walk
 can run, is threaded the same way twice: once with its condition true,
@@ -252,9 +255,11 @@ class Threader:
         self._free = False
 
     def relations(self, addr):
-        """What the relations at the entry of the block at addr say of the
-        propagation's values there (relations.py), as one condition."""
-        out = self.rel.holds(addr, self.prop.entry[addr])
+        """What the relations at the entry of the block at addr
+        (relations.py) and its sets (propagate.py) say of the
+        propagation's values there, as one condition."""
+        out = [*self.rel.holds(addr, self.prop.entry[addr]),
+               *self.prop.assumptions(addr)]
         return claripy.And(*out) if out else claripy.true()
 
     # The code as patched.
@@ -392,12 +397,19 @@ class Threader:
         return st
 
     def _block(self, addr):
-        """The instructions of the VEX block at addr (patched), with the
-        units each changes; _Stop if one is not allowed in the walk."""
+        """The instructions of the VEX block at addr (patched), up to the
+        next start of a block of the graph, with the units each changes;
+        _Stop if one is not allowed in the walk. A branch proven in this
+        pass may be nops now, which VEX runs on into the next block: the
+        walk still stops at its start, where it may end."""
         irsb = self.proj.factory.block(addr, byte_string=self.code(addr, 400))
         insns = irsb.instruction_addrs
         if not insns:
             raise _Stop("no instruction")
+        cut = next((k for k, a in enumerate(insns) if k and a in self.nodes),
+                   None)
+        if cut is not None:
+            insns = insns[:cut]
         return insns, self._pure(insns)
 
     def _pure(self, insns):

@@ -16,19 +16,19 @@
    "functions": 102
   },
   "after": {
-   "instructions": 7841,
+   "instructions": 7808,
    "conditional_branches": 559,
    "self_loops": 0,
    "functions": 102
   },
   "patched": 1291,
   "patched_by": {
-   "propagation": 660,
+   "propagation": 659,
    "same-destination": 266,
    "dead-computation": 258,
-   "paths": 107
+   "paths": 108
   },
-  "seconds": 1480.1
+  "seconds": 1000.9
  },
  "plain": {
   "before": {

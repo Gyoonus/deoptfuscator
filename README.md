@@ -363,9 +363,12 @@ flattened code keeps the state in a register and the compiler merges the
 ends of the blocks, so the code at a jump's target may meet a branch of
 the program before it reaches the next block: where each side of that
 one branch leads to one block, the jump becomes a conditional branch on
-the same test and a jump, which the solver checks the same way. The
-dispatcher's code stays in place; a disassembler then shows each block
-going to the next one.
+the same test and a jump, which the solver checks the same way. Where
+the ways into a block carry different states, as in a block the
+compiler merged from two cases, the propagation prover keeps the set of
+values (up to 16) a register may hold there, and the dispatcher is
+decided for each. The dispatcher's code stays in place; a disassembler
+then shows each block going to the next one.
 
 Not threaded (TODO): a shared tail whose block has no instruction to give
 up for the branch and the jump (on x86-64 they take up to 11 bytes), as
@@ -528,24 +531,25 @@ statically by [tests/elfmetrics.py](tests/elfmetrics.py):
 | ARM64                   | plain build | with bogus control flow | after `deobfuscate-so` |
 |-------------------------|------------:|------------------------:|-----------------------:|
 | conditional branches    |         694 |                   1,901 |                **559** |
-| instructions            |       4,406 |                  11,863 |                  7,841 |
+| instructions            |       4,406 |                  11,863 |                  7,808 |
 | junk self-loops (`b .`) |           0 |                     210 |                  **0** |
 
 | x86-64                    | plain build | with bogus control flow | after `deobfuscate-so` |
 |---------------------------|------------:|------------------------:|-----------------------:|
 | conditional branches      |         577 |                   1,841 |                **653** |
-| instructions              |       4,123 |                  12,424 |                  8,100 |
+| instructions              |       4,123 |                  12,424 |                  8,098 |
 | junk self-loops (`jmp .`) |           0 |                     208 |                  **5** |
 
-On ARM64 it patched 1,291 branches and selects: 660 proven by propagation
-(the selects among them), 107 by paths, 266 branches with the same
+On ARM64 it patched 1,291 branches and selects: 659 proven by propagation
+(the selects among them), 108 by paths, 266 branches with the same
 destination on both sides and 258 with a dead computation on one side.
 On x86-64 it patched 1,155: 606 by propagation, 60 by paths and 489 with
-a dead computation. It took 1,480 s (ARM64) and 1,450 s (x86-64),
-measured with up to four runs sharing four cores (779 s and 1,151 s at
-`775ea17`, with two; on ARM64 the forks take one more pass).
-It also threaded 160 jumps (ARM64) and 125 (x86-64) past branches that
-the values at the jump decide. 15 and 6 of them fork on a test of the
+a dead computation. It took 1,001 s (ARM64, in 3 passes) and 1,116 s
+(x86-64, in 2), measured with four runs sharing four cores (1,480 s and
+1,450 s before the sets of values, with up to four; 779 s and 1,151 s at
+`775ea17`, with two).
+It also threaded 177 jumps (ARM64) and 128 (x86-64) past branches that
+the values at the jump decide. 16 and 6 of them fork on a test of the
 program: the jump becomes a copy of that test, and the test stays where
 other code reaches it, so 4 and 3 more conditional branches are
 reachable than at `775ea17`, before forks; the taint analysis labels

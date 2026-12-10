@@ -19,9 +19,10 @@ subdirectories).
   values at each jump decide the dispatcher, and the jump goes past it
   (also at -O0, where the dispatcher stores into the frame); no jump of
   a keep_* one is threaded. The edge cases (edges.S, edges_x86_64.S)
-  have a block that only a branch never taken enters: the opaque_* one
-  must be patched by the propagation, which passes nothing along such a
-  branch. The indirect cases (indirect.S, indirect_x86_64.S) have jumps
+  have a block that only a branch never taken enters, and a loop whose
+  state only a set of values decides: the opaque_* ones must be patched
+  by the propagation, which passes nothing along such a branch, and
+  knows the set. The indirect cases (indirect.S, indirect_x86_64.S) have jumps
   through tables in read-only memory with one or two targets: those of
   the opaque_* functions become a jump, or a branch and a jump, after
   the instructions before them that are kept; no keep_* one is
@@ -160,11 +161,12 @@ SELECTS = {
 # trap on ARM64. opaque_flat_o0_freed frees a frame that holds its own
 # address, which on x86-64 the red zone would keep. In
 # opaque_patched_jump the jump is a branch proven constant, which only
-# x86-64 makes nops and then a jump.
+# x86-64 makes nops and then a jump. In opaque_flat_merged the jumps go
+# past a branch proven in the same pass, now nops, into the case.
 _DEFLAT = {"opaque_flat", "opaque_flat_entry", "opaque_flat_slot",
            "opaque_flat_select", "opaque_flat_cond", "opaque_flat_tail",
            "opaque_flat_o0", "opaque_fork", "opaque_fork_fall",
-           "opaque_flat_relation"}
+           "opaque_flat_relation", "opaque_flat_merged"}
 DEFLAT = {"AArch64": _DEFLAT | {"opaque_flat_o0_freed", "opaque_flat_x18"},
           "x86-64": _DEFLAT | {"opaque_flat_red_zone", "opaque_flat_o0_div",
                                "opaque_fork_padding",
@@ -252,6 +254,7 @@ _ARM = ["str w0, [x1]", "str w0, [x1, #4]", "ret"]
 _X86 = ["mov dword ptr [rsi], edi", "mov dword ptr [rsi + 4], edi", "ret"]
 TARGETS = {
     "AArch64": {"opaque_flat": _ARM, "opaque_flat_select": _ARM,
+                "opaque_flat_merged": _ARM,
                 "opaque_flat_entry": [_ARM[1], _ARM[2], _ARM[0]],
                 "opaque_flat_slot": [*_ARM[:2], "add sp, sp, #0x10"],
                 "opaque_flat_cond": [*_ARM, "ret"],
@@ -260,10 +263,10 @@ TARGETS = {
                 "opaque_flat_o0_freed": [*_ARM[:2], "mov w0, wzr"],
                 "opaque_fork": [*_ARM[:2], _ARM[1], "ret"],
                 "opaque_fork_fall": [*_ARM[:2], _ARM[1], "ret"],
-                "opaque_flat_relation": [*_ARM[:2], *_ARM[:2],
-                                         "mov w9, w10"],
+                "opaque_flat_relation": [*_ARM[:2], *_ARM[:2], _ARM[1]],
                 "opaque_flat_x18": [_ARM[0], "ret"]},
     "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
+               "opaque_flat_merged": _X86,
                "opaque_flat_entry": [_X86[1], "xor eax, eax", _X86[0]],
                "opaque_flat_o0_div": [_X86[0], "mov eax, edi",
                                       "xor eax, eax"],
@@ -349,7 +352,9 @@ def disassemble(arch, addr, code):
 # run with the assumption TABLES (private_tables): the functions whose
 # branches are patched (how many), those whose jump is threaded (how
 # often: a jump through a kept table, rewritten into a branch and a jump
-# where it has two targets; ENTRY, see ENTRY_THREADS), the kept tables
+# where it has two targets, and the jumps of its two entries, which go
+# past the branch after them, proven in the same pass, to the return;
+# ENTRY, see ENTRY_THREADS), the kept tables
 # whose entries may leave the code ("leave", why), the functions with
 # targets of a table that code outside may enter ("referred", why, the
 # same for both), and for each table that is a candidate the reason it
@@ -370,8 +375,8 @@ TABLE_CASES = {
                      "keep_table_entry_call": ENTRY,
                      "keep_table_entry_reloc": ENTRY,
                      "keep_table_entry_unanalysed": ENTRY,
-                     "opaque_table_entries": 1, "opaque_table_private": 1,
-                     "opaque_table_saved": 1},
+                     "opaque_table_entries": 1, "opaque_table_private": 3,
+                     "opaque_table_saved": 3},
         "leave": {"tab_entry_call": "^passed to a call at 0x[0-9a-f]+$"},
         "referred": {
             "keep_table_entry_reloc": "^the relocation at 0x[0-9a-f]+ "
@@ -434,7 +439,7 @@ STORED = "^may be stored into at "
 for _name, _tables in {
         "pads": {
             "threaded": {"keep_table_entry_pad": ENTRY,
-                         "opaque_table_unspilled": 1},
+                         "opaque_table_unspilled": 3},
             "referred": {"keep_table_entry_pad": PAD,
                          "opaque_table_unspilled": PAD},
             "tab_entry_pad": None,
@@ -456,7 +461,7 @@ for _name, _tables in {
         }.items():
     TABLE_CASES[f"libtables_{_name}.so"] = {
         "functions": {"opaque_table_unspilled": 1},
-        "threaded": {"opaque_table_unspilled": 1}, "leave": {},
+        "threaded": {"opaque_table_unspilled": 3}, "leave": {},
         "referred": {}, "tab_unspilled": None, **_tables}
 
 
@@ -873,18 +878,20 @@ class CasesTest(NativeTestCase):
                     [("not-taken", "paths")])
 
     def test_exits_no_execution_takes(self):
-        # The opaque_* branch is proven by the propagation alone, in the
-        # first pass: nothing is threaded (a store keeps every jump where
-        # it is), but the fork of keep_edges_late on ARM64 (THREADS).
+        # The opaque_* branches are proven by the propagation alone, in
+        # the first pass: nothing is threaded (a store keeps every jump
+        # where it is), but the fork of keep_edges_late on ARM64
+        # (THREADS).
         for arch in ARCHS:
             with self.subTest(arch=arch):
                 patched, report = self.check(arch, "libedges.so")
                 self.assertEqual({f for f in patched
                                   if not f.startswith("keep_")},
-                                 {"opaque_edges_loop"})
-                self.assertEqual([(p["verdict"], p["by"], p["pass"])
-                                  for p in patched["opaque_edges_loop"]],
-                                 [("not-taken", "propagation", 1)])
+                                 {"opaque_edges_loop", "opaque_set_loop"})
+                for f in ("opaque_edges_loop", "opaque_set_loop"):
+                    self.assertEqual([(p["verdict"], p["by"], p["pass"])
+                                      for p in patched[f]],
+                                     [("not-taken", "propagation", 1)], f)
                 self.assertEqual([p for p in report["threaded"]
                                   if not p["function"].startswith("keep_")],
                                  [])

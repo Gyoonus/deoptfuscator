@@ -278,12 +278,31 @@ and kept candidates must have a reason.
   pass that
   threads a jump is followed by another on its output (`PASSES` in
   `bcf.py`): a dispatcher only the entry still falls into then has one
-  state, and its branches are proven. The propagation passes nothing
+  state, and its branches are proven. A walk runs the blocks of the
+  graph, not VEX's: a branch proven in the same pass is nops now, which
+  VEX runs on into the next block, so its block is cut where another
+  block of the graph starts (`opaque_flat_merged`). A later pass keeps
+  the roots of the pass before (code outside the file still enters
+  there), and takes no new root at a block with no known way in or at a
+  start of a function that angr only guesses, as the patches before cut
+  those off (`Graph.roots_before`; `keep_root_later`, mutation
+  `roots-before`). The propagation passes nothing
   along an exit whose guard is false for the values at its block's entry
   (as conditional constant propagation does; the block's exits are looked
   at again when its entry changes), unless another exit goes to the same
   place: its cases are in `cases/edges.S` and `cases/edges_x86_64.S`,
-  with mutations. Liveness follows
+  with mutations. A register may also have a set of values at a block's
+  entry (at most `VALUES` in `propagate.py`): the union of its ways'
+  sets, each narrowed under the guards of every exit to that place and
+  the sets of the block the way leaves; a way whose values are not
+  listed (an unknown, too many, a solver out of time, a call's return)
+  leaves none, and the flags' thunk, which a merge rebuilds, has none. A
+  set of one value is that constant, and the queries at a block assume
+  its sets (`Propagator.assumptions`, also in the threading's walks).
+  Its cases are in the same files, with mutations. The path prover gives
+  up a path through an edge that two exits of a block take (a branch to
+  the next instruction), as each exit's state holds its own guard
+  (`keep_set_both_exits`). Liveness follows
   registers byte by byte (VEX offsets) and the x86-64 flags one by one: a
   partial register write
   (`mov cl, 1`) writes only its bytes, and VEX reads a whole register and

@@ -99,14 +99,18 @@ func opaque_select_bcf
         ret
 endfunc opaque_select_bcf
 
-// Constant on each way in, with a different value of w8: only the paths
-// show it.
+// Constant on each way in, with other values of w8 and w9 but the same
+// sum: only the paths show it (the sets at 2, w8 in {2, 4} and w9 in
+// {5, 3}, allow a sum of 5 or 9; propagate.py).
 func opaque_select_paths
         cbz     w0, 1f
         mov     w8, #2
+        mov     w9, #5
         b       2f
 1:      mov     w8, #4
-2:      tst     w8, #1
+        mov     w9, #3
+2:      add     w8, w8, w9
+        cmp     w8, #7
         csel    w0, w1, w2, eq      // mov w0, w1
         ret
 endfunc opaque_select_paths

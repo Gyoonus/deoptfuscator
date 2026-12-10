@@ -110,15 +110,18 @@ func opaque_select_bcf
         ret
 endfunc opaque_select_bcf
 
-// Constant on each way in, with a different value of ecx: only the paths
-// show it.
+// Constant on each way in, with other values of ecx and edx but the
+// same sum: only the paths show it (the sets at 2 allow 5 or 9).
 func opaque_select_paths
         test    edi, edi
         je      1f
         mov     ecx, 2
+        mov     edx, 5
         jmp     2f
 1:      mov     ecx, 4
-2:      test    ecx, 1
+        mov     edx, 3
+2:      add     ecx, edx
+        cmp     ecx, 7
         cmove   eax, esi            // mov eax, esi
         ret
 endfunc opaque_select_paths

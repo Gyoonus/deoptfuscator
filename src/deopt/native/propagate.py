@@ -12,7 +12,18 @@ entry to the block any value that mentions one of its symbols is replaced
 by a phi (it would be a copy from an earlier execution). The branch at
 the end of a block is constant if its guard over these expressions is
 valid or unsatisfiable; no path condition is used, so the result holds on
-every path. An exit whose guard is false for the values at its block's
+every path.
+
+A register may also have a set of values at a block's entry (at most
+VALUES): the values it takes on every way in, where the solver lists
+them on each, under the sets of the block the way comes from and the
+guard of its exit. A merge takes the union of its ways' sets, and a way
+whose values are not listed (an unknown, too many, a solver out of time)
+leaves none. A register whose set has one value is that constant. The
+queries at a block assume its sets (assumptions()): a dispatcher whose
+cases end in one merged block still knows the state there.
+
+An exit whose guard is false for the values at its block's
 entry passes nothing on, as in conditional constant propagation: a block
 that only such exits enter gets no values (none of its branches is
 proven), and a dispatcher that only one way still enters, with one state,
@@ -33,6 +44,7 @@ from .common import (
     blank_state,
     code_address,
     feasible_sides,
+    may_hold,
     new_solver,
     rebase,
     registers,
@@ -45,6 +57,9 @@ from .stack import Frames
 
 TOP = object()
 MAX_DEPTH = 48  # larger expressions become a phi
+VALUES = 16  # the most values a register's set at a block entry holds
+# The flags' thunk is rebuilt at a merge (_known_op): no set.
+THUNK = ("cc_op", "cc_dep1", "cc_dep2", "cc_ndep")
 
 
 class Propagator:
@@ -57,6 +72,8 @@ class Propagator:
         self.arch = arch_of(proj)
         self.sp = proj.arch.register_names[proj.arch.sp_offset]
         self.entry = {}  # block address -> {register: expression}
+        # block address -> {register: frozenset of its values, or None}
+        self.sets = {}
         self.steps = 0
         self.consts = {}  # expression hash -> its only value, or None
         self.errors = collections.Counter()  # blocks angr could not run
@@ -170,21 +187,82 @@ class Propagator:
             self.errors[f"{type(e).__module__}.{type(e).__name__}"] += 1
             return None
 
-    def _merge(self, node, incoming, slots, escaped):
-        """Merge incoming {register: expression or TOP} and stack slots
-        into the entry of node. True if the entry changed."""
+    def assumptions(self, addr):
+        """What the sets at the entry of the block at addr say: each
+        register there whose value is not a constant is one of its set (a
+        list of conditions; empty if none, or if addr was not analysed)."""
+        entry, sets = self.entry.get(addr), self.sets.get(addr)
+        if entry is None or not sets:
+            return []
+        out = []
+        for name, vs in sets.items():
+            v = entry[name]
+            if vs is not None and not v.concrete:
+                out.append(claripy.Or(*(v == claripy.BVV(c, v.size())
+                                        for c in sorted(vs))))
+        return out
+
+    def _narrow(self, vals, assume, guard):
+        """The set of each register's values on an exit whose guard is
+        guard, from a block whose sets say assume: {register: frozenset,
+        or None if not listed}. A register with one value is made that
+        constant in vals."""
+        known = set()
+        for c in assume:
+            known |= c.variables
+        solver, sets = None, {}
+        for name, v in vals.items():
+            if v.concrete:
+                sets[name] = frozenset((v.concrete_value,))
+                continue
+            sets[name] = None
+            if name in THUNK or not v.variables or not v.variables <= known:
+                continue
+            if solver is None:
+                solver = new_solver([*assume, guard])
+            got = solutions(solver, v, VALUES + 1)
+            if got is None or not got or len(got) > VALUES:
+                continue
+            sets[name] = frozenset(got)
+            if len(got) == 1:
+                vals[name] = claripy.BVV(got[0], v.size())
+        return sets
+
+    def _merge(self, node, incoming, slots, escaped, sets=None):
+        """Merge incoming {register: expression or TOP}, their sets
+        ({register: frozenset or None}; None: only the constants are
+        known) and stack slots into the entry of node. True if the entry
+        changed."""
         made_here = self._made_at(node)
         derived = self.frames.derived
         cur = self.entry.get(node.addr)
-        new = {}
+        cur_sets = self.sets.get(node.addr) or {}
+        new, new_sets = {}, {}
         for r in self.regs:
             v = incoming[r.name]
+            if v is TOP:
+                vs = None
+            elif sets is not None:
+                vs = sets.get(r.name)
+            else:
+                vs = frozenset((v.concrete_value,)) if v.concrete else None
+            if r.name in THUNK:
+                vs = None
+            if cur is None:
+                ns = vs
+            else:
+                old = cur_sets.get(r.name)
+                ns = None if old is None or vs is None else old | vs
+                if ns is not None and len(ns) > VALUES:
+                    ns = None
             if v is TOP or v.depth > MAX_DEPTH or made_here(v):
                 v = self._phi(node.addr, r, v is not TOP and derived(v))
             if cur is not None and not same(cur[r.name], v):
                 v = self._phi(node.addr, r,
                               derived(cur[r.name]) or derived(v))
-            new[r.name] = v
+            if ns is not None and len(ns) == 1:
+                v = claripy.BVV(next(iter(ns)), r.size * 8)
+            new[r.name], new_sets[r.name] = v, ns
         new = self._known_op(node.addr, new)
         # The stack pointer on this way in, were it merged here (stack.py).
         v = incoming[self.sp]
@@ -205,12 +283,14 @@ class Propagator:
             if new_slots is None:
                 escaped, new_slots = True, {}
         if (cur is not None and all(same(cur[k], new[k]) for k in new)
+                and new_sets == cur_sets
                 and escaped == self.escaped[node.addr]
                 and new_slots.keys() == self.slots[node.addr].keys()
                 and all(same(self.slots[node.addr][k], v)
                         for k, v in new_slots.items())):
             return False
         self.entry[node.addr] = new
+        self.sets[node.addr] = new_sets
         self.slots[node.addr] = new_slots
         self.escaped[node.addr] = escaped
         return True
@@ -291,7 +371,10 @@ class Propagator:
             # way still enters, with one state, does not pass the values
             # of its other cases on. When the entry changes, the block runs
             # again and its exits are looked at again.
-            never = set()
+            # The block's sets: an exit whose guard they make false is
+            # not taken either.
+            never, guards = set(), {}
+            assume = self.assumptions(n.addr)
             if succs is not None:
                 exits = succs.all_successors
                 for s in exits:
@@ -302,14 +385,23 @@ class Propagator:
                     elif s.history.jumpkind != "Ijk_Boring":
                         continue
                     elif not s.regs.pc.symbolic:
-                        if s.history.jump_guard.is_false():
-                            never.add(s.regs.pc.concrete_value)
+                        c, t = s.history.jump_guard, s.regs.pc.concrete_value
+                        if c.is_false() or (
+                                assume and not c.is_true()
+                                and not may_hold(new_solver(assume), c)):
+                            never.add(t)
                         else:
-                            out[s.regs.pc.concrete_value] = self._out(s)
+                            guards.setdefault(t, []).append(c)
+                            out[t] = self._out(s)
                     elif len(exits) == 1:
                         # An indirect jump: the same values wherever it
                         # goes.
                         out["jump"] = self._out(s)
+            # The sets on each way out (two exits may go to one place).
+            for t, gs in guards.items():
+                vals, slots, escaped = out[t]
+                c = gs[0] if len(gs) == 1 else claripy.Or(*gs)
+                out[t] = (vals, slots, escaped, self._narrow(vals, assume, c))
             top = {r.name: TOP for r in self.regs}
             for m, kind in g.cfg.model.get_successors_and_jumpkinds(
                     n, excluding_fakeret=False):
@@ -322,8 +414,9 @@ class Propagator:
                     if m.addr in never and m.addr not in out:
                         continue
                     # Unknown if angr could not run the block.
-                    inc, slots, escaped = (out.get(m.addr) or out.get("jump")
-                                           or (top, {}, True))
+                    inc, slots, escaped, *sets = (
+                        out.get(m.addr) or out.get("jump") or (top, {}, True))
+                    sets = sets[0] if sets else None
                 elif kind == "Ijk_FakeRet":
                     vals, slots, escaped, target = out.get(
                         "call", (None, {}, True, None))
@@ -333,6 +426,7 @@ class Propagator:
                     if vals and self.arch.ret_sp:  # the return pops it
                         inc[self.sp] = self._fold(
                             vals[self.sp] + self.arch.ret_sp)
+                    sets = None
                     if vals is None:
                         escaped, slots = True, {}
                     else:
@@ -346,7 +440,7 @@ class Propagator:
                                 explicit_name=True)
                 else:
                     continue
-                if (self._merge(m, inc, slots, escaped)
+                if (self._merge(m, inc, slots, escaped, sets)
                         and m.addr not in queued):
                     work.append(m)
                     queued.add(m.addr)
@@ -371,7 +465,7 @@ class Propagator:
                 guard = s.history.jump_guard
         if guard is None:
             return None
-        return feasible_sides(guard)
+        return feasible_sides(guard, self.assumptions(node.addr))
 
     def select_sides(self, node, sel):
         """Whether the condition of the select sel (arch.Select) in node
@@ -393,4 +487,5 @@ class Propagator:
         except Exception as e:  # noqa: BLE001  angr could not model the code
             self.errors[f"{type(e).__module__}.{type(e).__name__}"] += 1
             return None
-        return None if res is None else feasible_sides(res[0])
+        return (None if res is None
+                else feasible_sides(res[0], self.assumptions(node.addr)))

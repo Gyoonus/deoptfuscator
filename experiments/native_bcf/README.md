@@ -938,13 +938,37 @@ tests ran two at a time on the four cores: the flattening of O-LLVM and
 Pluto at `-O2` goes from 7 → 7 to 7 → 3 on both instruction sets, and
 `pluto-all` at `-O2` from 39 → 41 to 39 → 2 on ARM64 and from 39 → 39 to
 39 → 41 on x86-64 (below); every other cell is the same (every file in
-less than 528 s but `pluto-all.O0.aarch64.so`, 2024 s).
+less than 528 s but `pluto-all.O0.aarch64.so`, 2024 s). Measured again
+once the propagation kept sets of values, with the walks on the graph's
+blocks and the roots of a pass kept in the next (CHANGELOG), with `-j 1`,
+one instruction set after the other, while mutation tests and the test
+shared the four cores: Arkari's flattening at `-O2` on x86-64 goes from
+9 → 11 to 9 → 3 (below), and every other cell is the same (every file
+in less than 387 s but `pluto-all.O0.aarch64.so`, which ran out of the
+hour it is given: its cell, 28 → 30, is that of the run before; TODO:
+run it alone). With the sets alone, before the other two changes,
+O-LLVM's and Pluto's whole sets at `-O2` on ARM64 kept 4 branches
+(CHANGELOG). The
+instructions reachable from the function's entry change in five files
+whose cells stay: one fewer in `arkari-cff` and `hikari-cff` at `-O2`
+on ARM64 (50 → 49, 41 → 40) and in `pluto-fla` at `-O2` on x86-64
+(33 → 32), and more in two. In `ollvm-fla.O2.x86_64.so` (33 → 35, the
+same with the sets alone) the entry, which falls into the dispatcher,
+becomes a jump to the block of the loop's test, where before it copied
+that test, and keeps a compare whose flags nothing reads. In
+`pluto-fla.O2.aarch64.so` (44 → 48) the third pass proves the
+dispatcher's first branch, which only the entry's jump still reaches,
+and that jump no longer forks on the loop's test: a fork needs a decided
+branch that is still a conditional branch (`deflat.py`), so the
+dispatcher's compares stay on the entry's way (without the roots kept
+across passes the third pass does not prove that branch and forks the
+jump; TODO: let a branch proven in the pass of the fork count).
 
 | Variant | ARM64 -O0 | ARM64 -O2 | x86-64 -O0 | x86-64 -O2 |
 |---|---|---|---|---|
 | plain | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | arkari-all | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
-| arkari-cff | ✅ 11 → 2 | ✅ 9 → 2 | ✅ 11 → 2 | ❌ 9 → 11 |
+| arkari-cff | ✅ 11 → 2 | ✅ 9 → 2 | ✅ 11 → 2 | ❌ 9 → 3 |
 | arkari-indbr | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
 | hikari-all | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. | ❌ 0 + 1 ind. → 0 + 1 ind. |
 | hikari-bcf | ❌ 16 → 6 | ✅ 2 → 2 | ❌ 16 → 4 | ✅ 2 → 2 |
@@ -982,9 +1006,19 @@ and it becomes a branch on that test and a jump, where the walk forks
 (CHANGELOG). The dispatcher is then no longer reached; the 3 branches
 left are the source's: the loop's test, which the compiler rotated so
 that it is there twice, and the `if` (read by hand; built without
-obfuscation, the compiler makes the `if` a select). O-LLVM's four passes
-together at `-O2` on ARM64 go from 115 branches to 2, and Pluto's from
-39 to 2.
+obfuscation, the compiler makes the `if` a select). Arkari's at `-O2`
+on x86-64 (9 → 3) is undone once the propagation keeps sets of values
+(CHANGELOG): the compiler merged the case that adds 1 to the step count
+with the switch's default into one block, which reads the flags of the
+dispatcher's last compare (`cmp r11, rdx; jae` to `sete bl`, `cmove
+r11, rsi`) and which two states enter, so the state there, and at the
+dispatcher, was not a constant. With the sets the dispatcher's branches
+are proven, and the jumps into it from the function's entry and from
+that block fork on the source's loop test; the 3 branches left are the
+same as O-LLVM's and Pluto's (read by hand). The case that falls into
+the dispatcher, with no room for a jump, still runs its compares, now
+followed by jumps. O-LLVM's four passes together at `-O2` on ARM64 go
+from 115 branches to 2, and Pluto's from 39 to 2.
 
 What is left:
 
@@ -999,14 +1033,6 @@ What is left:
   are unknown for the same reason (at `-O2` the compiler sees that
   nothing writes them and folds them), but with `--assume-private-data`
   (below).
-- Arkari's flattening at `-O2` on x86-64 (9 → 11): the compiler merged
-  the case that adds 1 to the step count with the switch's default into
-  one block, which reads the flags of the dispatcher's last compare
-  (`cmp r11, rdx; jae` to `sete bl`, `cmove r11, rsi`): a jump with the
-  state of that case is threaded only up to that compare, and the block's
-  own jump back to the dispatcher carries a state that depends on which
-  case it came from (TODO: the set of states a register may hold,
-  propagated).
 - Hikari's substitution at `-O2` on x86-64 (3 → 3): nothing obfuscated
   is left; the compiler rotated the loop, so its test is there twice
   (read by hand).
@@ -1348,6 +1374,53 @@ again: each of the 43 gets the same `keep_*` functions as before, and the
 x86-64 builds of `cases/flat.c` have the same conditional branches (two
 have fewer instructions: Arkari's and Hikari's flattening at `-O0`, 81 to
 71 and 66 to 63).
+
+Once the propagation kept sets of values (CHANGELOG), all 216 mutations
+were run on `libedges.so` of both instruction sets, which has the cases
+of the sets. The unmutated control patches no `keep_*` function and
+both `opaque_*` branches, and every mutation keeps both. The same 10
+get a `keep_*` case patched, or a jump of one threaded, on both
+instruction sets: the six new ones (`set-first`, `set-truncate`,
+`set-unknown`, `set-one-guard` and `thunk-sets`, each by its case, and
+`paths-one-exit` by `keep_set_both_exits`), `edges-unsure` and
+`edges-same-target` as before, `thread-store-known` and
+`ind-any-branch`. Two of the new ones had to change before a case
+showed them. `set-one-guard` had no effect at first: the block that
+ends with the branch to the next instruction first runs with w8 = 1,
+before its other way in reaches it, and passes 1 on then, so a guard
+that drops 1 lost nothing; the case now compares w8 with 2, the value
+that comes later. A first `set-first` took the latest way's set alone,
+which does not settle in `opaque_set_loop` (the set at the loop's head
+goes from {1} to {2} and back), and it was stopped; it now keeps the
+first way's. The other mutations were not run again on the other case
+files with the sets (TODO); the test, which runs every case file, patches
+no `keep_*` branch.
+
+With the walks on the graph's blocks and the roots of a pass kept in the
+next (CHANGELOG), the mutations those changes may bear on were run
+again, on both instruction sets, on the case files that showed them,
+each file with an unmutated control: the 35 of `deflat.py`, the 3 of
+`relations.py`, `thread-slot-freed-*`, `tail-at-angr-function`,
+`no-ret-reads` and the new `roots-before` on `libdeflat.so` (and
+`red-zone` on x86-64's), the 4 `ind-*` on `libindirect.so`, the 17 of
+indirect jumps and returns in `bcf.py` on `libjumps.so`, the sets',
+`paths-one-exit` and `edges-*` on `libedges.so`, `thread-slot-passed`
+on `libassume.so` (with its assumption), `tail-at-angr-function` on
+ARM64's `libfold.so`, `select-in-unprovable` on `libselect.so` and
+`red-zone-edge` on x86-64's `libstack.so`. The controls patch no
+`keep_*` function. `roots-before` gets `keep_root_later` patched on
+both instruction sets, and every other mutation gets a `keep_*` case
+patched, or a jump of one threaded beyond those the test checks by hand,
+on the file and instruction set where it did before; those with no
+effect are the ones above: `thread-slot-edges` on both,
+`fork-padding-entered`, `thread-slot-trap`, `thread-slot-freed-red-zone`,
+`return-tail-ignored` and `return-fold` on ARM64, `platform-free`,
+`return-plt-ignored` and `jump-one-pass` on x86-64, and
+`jump-resolve-early`, `jump-targets-grow`, `jump-cases-stale-roots` and
+`jump-roots-clear-cache` on both (rules of precision). Without the cut
+of VEX's block at the graph's, `opaque_flat_merged` on ARM64 gets one
+jump threaded instead of three (the test fails); it is a rule of
+precision, so no mutation shows it.
 
 ## Reproduce
 

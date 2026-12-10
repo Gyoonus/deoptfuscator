@@ -728,7 +728,10 @@ endfunc opaque_fork_fall
 // = (w0 & 1) + 1 holds on every way into it (relations.py), so the walk
 // from case 3 forks on the parity of w0. Block 1, which the entry and
 // case 1 enter with state 3, falls into the dispatcher and forks the
-// same way.
+// same way. The second pass does not take the dispatcher, which those
+// patches cut off, for a root (bcf.py, Graph.roots_before): only case 1,
+// with w0 odd, enters case 3, whose branch is then proven, and case 1's
+// jump goes on to case 2.
 func opaque_flat_relation
         mov     w9, #3
 1:      and     w10, w0, #1
@@ -909,3 +912,50 @@ func keep_flat_x18
         b.eq    7b
         ret
 endfunc keep_flat_x18
+
+// Each case starts with a test of w10, the copy of the state the
+// dispatcher makes, whose branch the propagation proves never taken (w10
+// is 1 in 7f, 2 in 8f): the branch becomes a nop in the pass that
+// threads the jumps, and VEX runs on past it into the case's store. The
+// walk still stops where the branch's block ended (Threader._block): w10
+// is read at the test, and dead after it.
+func opaque_flat_merged
+        mov     w9, #1
+        b       9f                  // threaded to 7f's store
+7:      cmp     w10, #2
+        b.eq    6f                  // never taken: a nop
+        str     w0, [x1]
+        mov     w9, #2
+        b       9f                  // threaded to 8f's store
+8:      cmp     w10, #1
+        b.eq    6f                  // never taken: a nop
+        str     w0, [x1, #4]
+        mov     w9, #3
+        b       9f                  // threaded to the ret
+6:      mov     w0, #9
+        ret
+9:      mov     w10, w9
+        cmp     w9, #1
+        b.eq    7b
+        cmp     w9, #2
+        b.eq    8b
+        ret
+endfunc opaque_flat_merged
+
+// No edge goes to 1f, after the return: code outside the file may enter
+// it, as it does an exception's landing pad, with any w8 (Graph's roots).
+// A later pass keeps the roots of the pass before (bcf.deobfuscate_so's
+// passes, Graph.roots_before): the first pass threads the jumps of the
+// other cases, and without that rule the second would see only the cbz's
+// way into 2f, where w8 is 1, and prove its branch.
+func keep_root_later
+        mov     w8, #1
+        cbz     w2, 2f              // the first way: w8 is 1
+        mov     w0, wzr
+        ret
+1:      mov     w8, w0              // no edge goes here: a root
+2:      cmp     w8, #1
+        b.ne    3f
+        str     w0, [x1]
+3:      ret
+endfunc keep_root_later

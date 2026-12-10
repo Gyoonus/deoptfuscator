@@ -551,6 +551,93 @@ All notable changes to this project are documented here. The format follows
   from 8,056 to 8,100: on x86-64 the nops before the jumps of patched
   branches now run, and are counted (250 nops, 201 before; the other
   instructions go from 7,855 to 7,850).
+- deobfuscate-so's propagation keeps a set of values for a register at a
+  block's entry, of at most 16 (`VALUES` in `src/deopt/native/propagate.py`):
+  the union of the sets of its ways in, each narrowed on its exit under
+  the guards of every exit to that place and the sets of the block it
+  leaves. A way whose values the solver does not list (an unknown, more
+  than 16, a query out of time, a call's return) leaves no set, and the
+  registers of the flags' thunk, which a merge rebuilds as a copy of an
+  unknown word, have none. A set of one value is that constant, an exit
+  whose guard the sets make false passes nothing on, and the proofs at a
+  block and the threading's walks from it assume its sets
+  (`Propagator.assumptions`). In Arkari's flattening at `-O2` on x86-64
+  the compiler merged the case that adds 1 to the step count with the
+  switch's default into one block, which two states enter: with the
+  sets, the states there and in the dispatcher are known, the
+  dispatcher's 5 branches and the block's select are proven (in the
+  second and third passes), and the jumps into the dispatcher from the
+  function's entry and from that block become a branch on the source's
+  loop test and a jump, where their walk forks (`cases/flat.c`: 9
+  conditional branches to 3, 11 before; the 3 are the source's loop
+  test, there twice, and its `if`, read by hand; the case that falls
+  into the dispatcher, with no room for a jump, still runs its compares,
+  now followed by jumps). New cases in `cases/edges.S` and
+  `cases/edges_x86_64.S` (`opaque_set_loop`, `keep_set_union`,
+  `keep_set_bound`, `keep_set_unknown`, `keep_set_both_exits`,
+  `keep_set_flags`) and mutations `set-first`, `set-truncate`,
+  `set-unknown`, `set-one-guard` and `thunk-sets`.
+  `opaque_select_paths` (`cases/select.S`, `cases/select_x86_64.S`) now
+  needs two registers whose sum is the same on each way in: the set of
+  the one register it tested proved it in the propagation, not in the
+  path prover it is a case of. On the 88 builds of `cases/flat.c` no
+  other cell changes (experiments/native_bcf/README.md), but
+  `pluto-all.O0.aarch64.so` takes longer: 2,890 s with the sets (1,174
+  to 2,024 s before, each while other runs shared the machine), and with
+  the walks on the graph's blocks and the roots kept across passes
+  (below) it ran out of the hour `variants.py` gives a file (TODO: how
+  long it takes alone, and where the time goes).
+- Soundness: the path prover took an edge that two exits of a block take
+  (a branch to the next instruction) under the guard of the last of them,
+  so a path through it kept that exit's values alone; in
+  `keep_set_both_exits` it patched the branch after such a branch, before
+  the change above too. It now gives such a path up (`PathProver._walk`;
+  mutation `paths-one-exit`). None of the files measured here has a
+  conditional branch to the next instruction (cJSON's fixtures and the 88
+  builds of `cases/flat.c`, read with capstone), so none of their results
+  depends on it.
+- With those sets, O-LLVM's obfuscations all together at `-O2` on ARM64
+  (`ollvm-all`, `cases/flat.c`) kept 4 conditional branches, 2 before,
+  for two
+  reasons. The second pass proved branches of the dispatcher, which
+  became nops in that pass, and VEX lifted the nops with the block after
+  them as one: the walk of a threaded jump went past the start of the
+  block where it was to end. The walk now runs the blocks of the graph
+  (`Threader._block` in `src/deopt/native/deflat.py` cuts VEX's block
+  where another block of the graph starts; case `opaque_flat_merged` in
+  `cases/deflat.S` and `cases/deflat_x86_64.S`, whose jumps go past
+  such nops into a case). And the third pass took the dispatcher's
+  blocks that those patches cut off for roots, as blocks with no
+  predecessor and as starts of functions that angr guessed, with
+  nothing known there, so the loop they reach lost its constants. A
+  pass after another now keeps the roots of the pass before (code
+  outside the file enters the output where it entered the input) and
+  takes no new root of either kind; a function symbol, an unwinding
+  entry and a call's target still are (`Graph.roots_before` in
+  `src/deopt/native/bcf.py`; case `keep_root_later`: a block after a
+  return, which no edge reaches, and which a later pass that dropped the
+  first pass's roots would not take for one; mutation `roots-before`).
+  The build is back to 2
+  branches, in 4 passes (107 s; 2 passes and 68 s with the sets
+  alone, 207 s before the sets; each while other runs shared the
+  machine). So is Pluto's whole set at `-O2` on ARM64 (39 → 2; 4 with
+  the sets alone). In the cases, the jumps of both entries
+  of `opaque_table_private`, `opaque_table_saved` and
+  `opaque_table_unspilled` (`cases/tables*.S`, with the assumption on
+  tables) now go past the compare after them, whose branch the same
+  pass proves, to the return, on both instruction sets; and in
+  `opaque_flat_relation` on ARM64 the second pass, which no longer
+  takes the dispatcher the first one cut off for a root, proves the
+  branch it put in case 3 (only case 1, with an odd w0, enters it) and
+  sends case 1's jump on to case 2 (`tests/test_native.py`; read by
+  hand against the source of each case). With the sets and these two
+  changes, cJSON's fixtures keep their conditional branches (559 and
+  653) and lose instructions, 7,841 to 7,808 on ARM64 and 8,100 to 8,098
+  on x86-64 (`expected.json`), and among the 88 builds of `cases/flat.c`
+  five whose cells stay change their instructions by one to four; in
+  `pluto-fla.O2.aarch64.so` (44 to 48) the entry's jump no longer forks,
+  as the third pass now proves the dispatcher's branch the fork needed
+  (experiments/native_bcf/README.md; TODO).
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

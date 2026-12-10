@@ -226,14 +226,20 @@ class PathProver:
                 st = exits[0].copy()
                 st.regs.pc = claripy.BVV(nxt.addr, 64)
                 continue
-            st = None
+            to = []
             for s in exits:
                 if s.regs.pc.symbolic:
                     raise Unknown("symbolic exit")
-                if s.regs.pc.concrete_value == nxt.addr:
-                    st = s
-            if st is None:
+                if (s.regs.pc.concrete_value == nxt.addr
+                        and not s.history.jump_guard.is_false()):
+                    to.append(s)
+            if not to:
                 raise Unknown("path edge not lifted")
+            # Two exits to nxt (a branch to the next instruction): the edge
+            # is taken under either guard, but each state holds its own.
+            if len(to) > 1:
+                raise Unknown("two exits to one block")
+            st = to[0]
             guards.append(st.history.jump_guard)
         if self.facts is not None:
             guards = guards + self.facts(st)
