@@ -384,9 +384,11 @@ class Dex039Test(unittest.TestCase):
         os.environ.setdefault("REDEX", REDEX)
         text = self.ws.deobfuscate(self.apk)
         self.assertIn("1 dex file(s), dex 039)", text)
-        self.assertIn("passes left out (redex-all runs them only on dex 035, "
-                      "so dead code may remain): LocalDcePass, "
-                      "DedupBlocksPass, ReduceGotosPass", text)
+        self.assertIn("passes left out (the code uses features of dex 037 "
+                      "or later, which redex-all does not let them run on): "
+                      "LocalDcePass, DedupBlocksPass, ReduceGotosPass; "
+                      "dead constants, moves and arithmetic are still "
+                      "removed", text)
         self.assertIn("counter fields removed: 2;", text)
         self.assertIn("1 x named by a method handle", text)
 
@@ -416,21 +418,87 @@ class Dex039Test(unittest.TestCase):
         self.assertEqual(str(cm.exception), "classes.dex is dex 040; "
                          "redex-all reads dex 035, 037, 038, 039")
 
+    @unittest.skipIf(os.name == "nt", "a shell script stands in for "
+                     "redex-all")
+    def test_driver_runs_again_without_unsupported_passes(self):
+        # The stand-in stops as redex-all does at a pass that does not
+        # support the code's dex 039 features, and copies the dex otherwise.
+        from deopt.tools import load_driver
+        driver = load_driver()
+        redex = os.path.join(self.tmp, "redex-all")
+        configs = os.path.join(self.tmp, "configs")
+        with open(redex, "w") as f:
+            f.write(f"""#!/bin/sh
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --config) config=$2; shift 2 ;;
+    --proguard-config) shift 2 ;;
+    --outdir) out=$2; shift 2 ;;
+    *) dex=$1; shift ;;
+  esac
+done
+cat "$config" >> '{configs}'
+if grep -q LocalDcePass "$config"; then
+  echo "Input APK has dex39 features that this pass LocalDcePass doesn't \\
+support" >&2
+  exit 134
+fi
+cp "$dex" "$out/classes.dex"
+""")
+        os.chmod(redex, 0o755)
+        logged = []
+        result = driver.deobfuscate(self.apk,
+                                    os.path.join(self.tmp, "out.apk"),
+                                    redex=redex, sign=False,
+                                    log=logged.append)
+        self.assertEqual(result["skipped_passes"],
+                         ["LocalDcePass", "DedupBlocksPass",
+                          "ReduceGotosPass"])
+        self.assertIn("      the code uses dex 039 features, which "
+                      "LocalDcePass does not support; running again with "
+                      "only the passes that support them", logged)
+        self.assertIn("      DeoptfuscatorDeadValuesPass runs in place of "
+                      "LocalDcePass", logged)
+        with open(configs, encoding="utf-8") as f:
+            self.assertEqual(f.read().count('"passes"'), 2)
+        # Another failure is reported as it is.
+        with open(redex, "w") as f:
+            f.write("#!/bin/sh\necho 'no space left' >&2\nexit 1\n")
+        with self.assertRaises(driver.Error) as cm:
+            driver.deobfuscate(self.apk, os.path.join(self.tmp, "out.apk"),
+                               redex=redex, sign=False, log=lambda *a: None)
+        self.assertNotIsInstance(cm.exception, driver.NewDexFeatures)
+        self.assertIn("no space left", str(cm.exception))
+
     def test_driver_config_for_dex_039(self):
         from deopt.tools import load_driver
         driver = load_driver()
         default = os.path.join(driver.ROOT, "config", "default.json")
         self.assertEqual(driver.config_for_version(default, 35, self.tmp),
                          (default, []))
+        with open(default, encoding="utf-8") as f:
+            passes = json.load(f)["redex"]["passes"]
+        # First the whole config: redex-all checks whether the code uses
+        # the features of dex 037 and later.
         path, skipped = driver.config_for_version(default, 39, self.tmp)
+        self.assertEqual(skipped, [])
+        with open(path, encoding="utf-8") as f:
+            config = json.load(f)
+        self.assertEqual(config["redex"]["passes"], passes)
+        self.assertEqual(config["support_dex_version"], 39)
+        # Then, if it does, the passes that support them.
+        path, skipped = driver.config_for_version(default, 39, self.tmp,
+                                                  new_features=True)
         self.assertEqual(skipped, ["LocalDcePass", "DedupBlocksPass",
                                    "ReduceGotosPass"])
         with open(path, encoding="utf-8") as f:
             config = json.load(f)
+        # DeoptfuscatorDeadValuesPass takes LocalDcePass's places.
         self.assertEqual(config["redex"]["passes"], [
             "DeoptfuscatorPass", "ConstantPropagationPass",
-            "CopyPropagationPass", "ConstantPropagationPass", "RegAllocPass",
-            "ClassReorderingPass"])
+            "DeoptfuscatorDeadValuesPass", "CopyPropagationPass",
+            "ConstantPropagationPass", "DeoptfuscatorDeadValuesPass",
+            "RegAllocPass", "ClassReorderingPass"])
         self.assertEqual(config["support_dex_version"], 39)
         # A config of one's own gets ClassReorderingPass, which redex-all
         # requires for dex 037 and later input, and loses the other passes.
@@ -438,7 +506,14 @@ class Dex039Test(unittest.TestCase):
         with open(own, "w", encoding="utf-8") as f:
             json.dump({"redex": {"passes": ["DeoptfuscatorPass",
                                             "PeepholePass"]}}, f)
-        path, skipped = driver.config_for_version(own, 37, self.tmp)
+        path, _ = driver.config_for_version(own, 37, self.tmp)
+        with open(path, encoding="utf-8") as f:
+            config = json.load(f)
+        self.assertEqual(config["redex"]["passes"],
+                         ["DeoptfuscatorPass", "PeepholePass",
+                          "ClassReorderingPass"])
+        path, skipped = driver.config_for_version(own, 37, self.tmp,
+                                                  new_features=True)
         with open(path, encoding="utf-8") as f:
             config = json.load(f)
         self.assertEqual(skipped, ["PeepholePass"])

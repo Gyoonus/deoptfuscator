@@ -13,13 +13,22 @@ All notable changes to this project are documented here. The format follows
   only dex 035, and its passes abort on code that uses the newer formats'
   features (interface methods with code, `invoke-super` of an interface
   method, call sites, method handles). Now the configs let `redex-all` read
-  dex 035 to 039, and for dex 037 and later the driver runs only the passes
-  that Redex lets run on those features: `DeoptfuscatorPass`, constant and
-  copy propagation, register allocation and `ClassReorderingPass` (which
-  Redex requires for that input). It says which passes it left out
-  (`skipped_passes` and `dex_version` in `--json` output). An unknown dex
-  version, or dex files of different versions, is an error that says so
-  before `redex-all` runs.
+  dex 035 to 039. For dex 037 and later the driver runs the whole config
+  first. If `redex-all` stops because the code uses those features, it runs
+  again with only the passes that Redex lets run on them:
+  `DeoptfuscatorPass`, constant and copy propagation, register allocation
+  and `ClassReorderingPass`. It says which passes it left out
+  (`skipped_passes` and `dex_version` in `--json` output). Code that uses
+  none of them gets every pass: the 2buntu fixture with its dex magic
+  changed to 039 gives the same output as dex 035. An unknown dex version,
+  or dex files of different versions, is an error that says so before
+  `redex-all` runs.
+- `DeoptfuscatorDeadValuesPass`, which the driver runs in place of
+  `LocalDcePass` in that second run. It removes only constants, moves and
+  integer arithmetic (no division or remainder) whose results are never
+  read, so the predicates' constant loads go with their branches. On the
+  dex 039 fixture, the output has 46 instructions instead of 56; other
+  input does not run it.
 - `tests/fixtures/dex039/`: counter predicates in our own smali, assembled
   as dex 039 next to a default method, an `invoke-super` of it, call sites
   and a method handle that names a counter, and

@@ -11,6 +11,8 @@ ObfuscapkFixturesTest covers the fixtures made by scripts/make_fixtures.sh
 Obfuscapk's control-flow obfuscators. v2 must not do worse than the metrics
 recorded in each expected.json when the fixture was made.
 
+GoldenTest also runs v2 on the 2buntu app with its dex magic changed to 039:
+its code uses no dex 039 feature, so the result must be the same.
 Dex039FixtureTest runs v2 on tests/fixtures/dex039 (made by
 scripts/make_dex039_fixture.py): counter-based predicates in a dex 039 file
 next to an interface default method, invoke-super of it, call sites and a
@@ -66,6 +68,27 @@ class GoldenTest(unittest.TestCase):
                 check=True)
             cls.metrics[f"v2-{config}"] = dexmetrics.measure(out)
         cls.print_table()
+        # The same app as dex 039: only the magic changes, which neither the
+        # checksum nor the signature covers. The code uses no feature of dex
+        # 037 or later, so redex-all runs every pass on it.
+        as_039 = os.path.join(cls.tmpdir, "obfuscated-039.apk")
+        with zipfile.ZipFile(OBFUSCATED) as src, \
+                zipfile.ZipFile(as_039, "w") as dst:
+            for info in src.infolist():
+                data = src.read(info.filename)
+                if info.filename == "classes.dex":
+                    data = b"dex\n039\0" + data[8:]
+                dst.writestr(info, data)
+        cls.as_039 = {}
+        for config in ("default", "aggressive"):
+            out = os.path.join(cls.tmpdir, f"v2-{config}-039.apk")
+            proc = subprocess.run(
+                [sys.executable, os.path.join(ROOT, "deoptfuscator.py"),
+                 as_039, "-o", out, "--json", "--config",
+                 os.path.join(ROOT, "config", f"{config}.json")],
+                check=True, capture_output=True, text=True)
+            cls.as_039[config] = (json.loads(proc.stdout),
+                                  dexmetrics.measure(out))
 
     @classmethod
     def tearDownClass(cls):
@@ -110,6 +133,15 @@ class GoldenTest(unittest.TestCase):
         # The default config only cleans up method bodies.
         self.assertEqual(self.metrics["v2-default"]["methods"],
                          self.metrics["obfuscated"]["methods"])
+
+    def test_runs_every_pass_on_dex_039_without_its_features(self):
+        # Dex 037 and later input gets the whole config when its code does
+        # not use those versions' features, and so the same result.
+        for config, (result, metrics) in self.as_039.items():
+            with self.subTest(config=config):
+                self.assertEqual(result["dex_version"], 39)
+                self.assertEqual(result["skipped_passes"], [])
+                self.assertEqual(metrics, self.metrics[f"v2-{config}"])
 
 
 class ObfuscapkFixturesTest(unittest.TestCase):
@@ -211,10 +243,14 @@ class Dex039FixtureTest(unittest.TestCase):
                                      b"dex\n039\0")
                 subprocess.run([APKSIGNER, "verify", out], check=True)
 
-    def test_leaves_out_the_passes_redex_runs_only_on_dex_035(self):
+    def test_leaves_out_the_passes_that_do_not_support_its_features(self):
+        # The fixture uses them, so redex-all stops at the first pass that
+        # does not declare dex 039, and the driver runs the others alone.
         self.assertEqual(self.runs["default"][0]["skipped_passes"],
                          ["LocalDcePass", "DedupBlocksPass",
                           "ReduceGotosPass"])
+        self.assertIn("ReBindRefsPass",
+                      self.runs["aggressive"][0]["skipped_passes"])
 
     def test_removes_the_counters_no_handle_names(self):
         square = DEX039_CLASS.format("Square")
@@ -239,6 +275,29 @@ class Dex039FixtureTest(unittest.TestCase):
                 self.assertEqual(kept[f"{handles}.c:I"],
                                  "named by a method handle")
                 self.assertIn(f"{handles}.d:I", kept)
+
+    def test_removes_the_dead_values(self):
+        # LocalDcePass does not run on this input; DeoptfuscatorDeadValuesPass
+        # removes the constant loads that the folded predicates leave.
+        square = "org.deoptfuscator.fixture.Square."
+        expected = {
+            square + "<clinit>:()V": ["return-void"],
+            square + "area:()I": ["iget", "mul-int/2addr", "return"],
+            square + "describe:()Ljava/lang/String;": [
+                "invoke-super", "move-result-object", "return-object"],
+        }
+        for config, (_, _, metrics, out) in self.runs.items():
+            with self.subTest(config=config):
+                self.assertEqual(self.obfuscated["instructions"], 66)
+                self.assertEqual(metrics["instructions"], 46)
+                with tempfile.TemporaryDirectory() as tmp:
+                    dex = os.path.join(tmp, "classes.dex")
+                    with zipfile.ZipFile(out) as apk, open(dex, "wb") as f:
+                        f.write(apk.read("classes.dex"))
+                    bodies = {name: [op for op, _ in body] for name, body
+                              in dexmetrics.method_bodies(dex)}
+                for name, ops in expected.items():
+                    self.assertEqual(bodies[name], ops, name)
 
     def test_keeps_the_newer_dex_features(self):
         for config, (_, _, metrics, out) in self.runs.items():

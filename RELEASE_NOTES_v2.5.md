@@ -21,15 +21,26 @@ libraries. It is not in this release.
     (2026-12-08). Its constant propagation, copy propagation, register
     allocation and class reordering declare dex 039 support.
   - **Driver.** It reads the input's dex version. For dex 037 and later,
-    it runs only the passes that declare dex 039, with either config:
+    it runs the whole config first: code that uses none of those
+    features gets every pass (the 2buntu fixture with its dex magic
+    changed to 039 gives the same output as dex 035). Only Redex checks
+    whether the code uses them; if it stops, the driver runs again with
+    the passes that declare dex 039, with either config:
     `DeoptfuscatorPass`, constant and copy propagation, register
     allocation, and `ClassReorderingPass`, which Redex requires for such
     input. It says which passes it left out: the log, and
     `dex_version` and `skipped_passes` in `--json` output and in the
     agent tools' `deobfuscate`.
-  - **Cost.** The predicates' branches still go, but without dead code
-    elimination each predicate's constant loads stay behind: 4 per
-    predicate in the dex 039 test fixture.
+  - **Dead values.** Redex does not run its dead code elimination
+    (`LocalDcePass`) on code that uses those features yet. In its place,
+    in that second run, the driver runs a
+    new pass of ours, `DeoptfuscatorDeadValuesPass`, which removes only
+    constants, moves and integer arithmetic (no division or remainder)
+    whose results are never read. The predicates' constant loads now go
+    with their branches: the dex 039 test fixture goes from 66
+    instructions to 46, where it would be 56 without the pass. Calls
+    whose results are unused, duplicate blocks and redundant gotos are
+    left as they are.
   - **Errors.** An unknown dex version, or dex files of different
     versions, is now an error that says so before `redex-all` runs.
 - **Method handles.** A field handle (dex 038 and later) reads or writes
@@ -97,9 +108,12 @@ libraries. It is not in this release.
   flattening, identifier renaming, string and class encryption and packing
   are not undone. Name suggestions are guesses from the code, not
   recovered facts.
-- Dex 037 to 039 input gets less cleanup than dex 035 (see above). Dex
-  037 to 039 support was tested on the fixture above, not yet on a real
-  app.
+- Dex 037 to 039 input whose code uses those versions' features gets
+  less cleanup than dex 035: Redex's dead code elimination, block
+  deduplication, goto cleanup and the aggressive config's optimizations do
+  not run on it (see above), and the first run, which stops at them, adds
+  to the time. Dex 037 to 039 support was tested on the fixtures above,
+  not yet on a real app.
 - Name suggestions send the code of the classes asked about to the Claude
   API. Their accuracy was measured once per model, on library code (see
   the v2.4 notes).
