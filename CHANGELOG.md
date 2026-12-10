@@ -53,6 +53,14 @@ All notable changes to this project are documented here. The format follows
   read the call site and method handle sections. They now read them from
   the dex file, and cross-references count a handle's target and a call
   site's bootstrap method.
+- The driver of the release tarball used a `redex-all` on `PATH` before its
+  own `bin/redex-all`, so on a Mac with Homebrew's v2.4 it ran that older
+  engine without saying so. Now `bin/redex-all` comes first (after
+  `--redex` and `$REDEX`). For dex 037 and later input, the driver also
+  refuses a `redex-all` without `DeoptfuscatorDeadValuesPass` (asked with
+  `--show-passes`): v2.4's does not stop at the passes that do not support
+  such code (on the dex 039 fixture, it failed in the IR type checker
+  instead).
 
 ## [v2.4] - 2026-12-09
 
