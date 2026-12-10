@@ -49,7 +49,11 @@ Then, for each release:
    one through GitHub's API: for v2.4, the refs API and the Releases API
    were refused too (HTTP 403). v2.4 was released on the web, from
    `https://github.com/Gyoonus/deoptfuscator/releases/new?tag=v2.4&target=main&title=Deoptfuscator%20v2.4`
-   with the notes left empty, and `release.yml` filled them. `pypi.yml`
+   with the notes left empty, and `release.yml` filled them; so was v2.5
+   on 2026-12-10. These sessions cannot use `gh release download` either
+   (it goes through GraphQL); `gh api
+   repos/Gyoonus/deoptfuscator/releases/assets/<id> -H 'Accept:
+   application/octet-stream'` downloads an asset. `pypi.yml`
    checks that the tag matches the version and is not a dev release. It
    then builds the package and runs the smoke test on the wheel. Last, it
    uploads the package with trusted publishing, so no token is stored.
@@ -73,6 +77,20 @@ twine upload dist/*            # or first: twine upload -r testpypi dist/*
 
 PyPI does not accept the same version twice, so a mistake costs a version
 number.
+
+After v2.5 was published (2026-12-10), in a cloud session (Linux):
+
+- The four assets' SHA-256 matched the digests GitHub lists for them, and
+  the v2.5 Linux tarball's `redex-all --show-passes` listed
+  `DeoptfuscatorPass` and `DeoptfuscatorDeadValuesPass`.
+- The tarball's own driver, with no `$REDEX`: on the dex 039 fixture,
+  `dex_version` 39, `LocalDcePass`, `DedupBlocksPass` and `ReduceGotosPass`
+  left out after `redex-all` stopped at the first, 2 counter fields
+  removed and 46 instructions left, signed; on the 2buntu fixture, no pass
+  left out, 146 counter fields removed (585 predicates, 1 kept), 0 opaque
+  branches and 7,345 instructions, as in CI.
+- PyPI's `deoptfuscator[llm]` 2.5.0, with `REDEX` set to that tarball's
+  `redex-all`: the same on the dex 039 fixture.
 
 ## 2. MCP Registry
 
@@ -140,8 +158,11 @@ was on `PATH` with the DeoptfuscatorPass, macOS showed no dialog, and
 `deoptfuscator` on the 2buntu fixture removed 146 counter fields (585
 predicates, 1 kept), as in CI. That install was v2.1 (PyPI 2.1.0). The
 formula pointed at v2.1.1 the same day, and at v2.2 (PyPI 2.2.0) and
-v2.3 (PyPI 2.3.0) on 2026-12-08, and at v2.4 (PyPI 2.4.0) on 2026-12-09,
-each time with the checksum matching the release asset's digest. From
+v2.3 (PyPI 2.3.0) on 2026-12-08, at v2.4 (PyPI 2.4.0) on 2026-12-09, and
+at v2.5 (PyPI 2.5.0) on 2026-12-10, each time with the checksum matching
+the release asset's digest. From v2.5 on, `brew test` also checks that
+`redex-all` has `DeoptfuscatorDeadValuesPass`, which the driver needs for
+dex 037 and later input. From
 v2.4 on, the formula's command runs `deoptfuscator[llm]`, so that
 `suggest-names` and the jadx plugin's "Suggest names with Claude" have
 the `anthropic` package.
@@ -174,6 +195,27 @@ v2.4 upgraded on the same Mac mini on 2026-12-09:
   file.
 - `brew test deoptfuscator` passed.
 
+Before v2.5, on a Mac mini (Apple M4, macOS 26.5.2) that had Homebrew's
+v2.4, `main`'s macOS tarball (a `macos` workflow artifact) ran Homebrew's
+older `redex-all` from `PATH` instead of its own `bin/redex-all`, and the
+dex 039 fixture failed in the IR type checker. PR #59 fixed that (the
+tarball's `bin/` comes before `PATH`, and the driver refuses a `redex-all`
+without `DeoptfuscatorDeadValuesPass` for dex 037 and later input). With
+the next artifact (`main` at 27d3cdb), on the same Mac with Homebrew's
+v2.4 still on `PATH`: the driver ran its own `bin/redex-all`, and the dex
+039 fixture fell back to the passes that support it and removed 2 counter
+fields; given Homebrew's `redex-all` with `--redex`, it stopped with the
+one-line error, and wrote no APK.
+
+On 2026-12-10, both `macos` jobs of a pull request waited 15 minutes for
+a runner and were cancelled ("The job was not acquired by Runner of type
+hosted even after multiple attempts"; GitHub noted capacity constraints
+on macOS arm64 runners). Re-running them got runners. From v2.5 on,
+`macos.yml` and `windows.yml` also run when `redex-pass/` changes; before,
+a change to the pass alone was first built on macOS by the release.
+
+- TODO: v2.5 has not been installed with Homebrew on a Mac
+  (`brew upgrade deoptfuscator`, `brew test`).
 - TODO: `brew audit` and `brew style` have not been run on the formula
   (only its Ruby syntax was checked). `brew test` passed for v2.4.
 - TODO: update the tap from `release.yml`. That needs a token that can
@@ -293,6 +335,9 @@ attached to the older releases:
   2.4.0, on the 2buntu fixture: 146 counter fields removed (585
   predicates, 1 kept), as in CI. `suggest-names --dry-run` on one class
   named opus as the default model and sent nothing.
+- After v2.5 was published (2026-12-10): the release's
+  `jadx-deoptfuscator-2.5.0.jar` matched its digest. TODO: not yet
+  installed with jadx.
 
 The list pull request,
 [jadx-decompiler/jadx-plugins-list#28](https://github.com/jadx-decompiler/jadx-plugins-list/pull/28),
