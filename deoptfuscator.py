@@ -89,11 +89,12 @@ def error_text(e):
 
 def find_tool(name, override=None):
     # The release tarball ships redex-all in bin/ next to this script (the
-    # Windows zip ships bin/redex-all.exe).
+    # Windows zip ships bin/redex-all.exe). It comes before PATH: it was built
+    # for this script, and PATH may hold another release's (Homebrew's).
     bundled = os.path.join(ROOT, "bin", name + (".exe" if os.name == "nt"
                                                 else ""))
-    path = override or shutil.which(name) or (
-        bundled if os.access(bundled, os.X_OK) else None)
+    path = override or (bundled if os.access(bundled, os.X_OK) else None) \
+        or shutil.which(name)
     if not path:
         raise Error(f"'{name}' not found. Install it or put it on PATH "
                     "(the Docker image ships all tools).")
@@ -137,11 +138,11 @@ def quarantine_hint(redex):
 
 
 def run(cmd, verbose):
-    """Run `cmd`, and raise CommandFailed if it fails.
+    """Run `cmd` and return its output (stdout and stderr together).
 
-    Its output (stdout and stderr together) is kept for the error; with
-    `verbose`, it is also copied to this process's stderr as it comes, so
-    that stdout only carries the result (with --json, one JSON object).
+    If it fails, CommandFailed carries that output. With `verbose`, the
+    output is also copied to this process's stderr as it comes, so that
+    stdout only carries the result (with --json, one JSON object).
     """
     if verbose:
         print("$ " + " ".join(cmd), file=sys.stderr, flush=True)
@@ -165,6 +166,7 @@ def run(cmd, verbose):
         detail = "" if verbose else "\n" + output[-4000:]
         raise CommandFailed(f"{os.path.basename(cmd[0])} failed "
                             f"(exit {proc.returncode}){detail}", output)
+    return "".join(lines)
 
 
 def dex_sort_key(name):
@@ -239,6 +241,28 @@ def config_for_version(config, version, workdir, new_features=False):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
     return path, list(dict.fromkeys(skipped))
+
+
+def check_redex_reads_new_dex(redex):
+    """Raise Error unless `redex` can be given dex 037 and later input.
+
+    For such input the driver runs the whole config, and relies on
+    redex-all to stop at a pass that does not support the features the code
+    uses (NEW_DEX_FEATURES_RE). An older redex-all, such as v2.4's, runs
+    those passes anyway. It is known by DeoptfuscatorDeadValuesPass, which
+    came with that check in v2.5.
+    """
+    try:
+        passes = run([redex, "--show-passes"], False)
+    except Error as e:
+        raise Error(str(e) + quarantine_hint(redex)) from None
+    if not re.search(r"^\s*\d+: DeoptfuscatorDeadValuesPass\s*$", passes,
+                     re.MULTILINE):
+        raise Error(f"{redex} is older than this script (it has no "
+                    "DeoptfuscatorDeadValuesPass): on dex 037 and later "
+                    "input, it would run passes that do not support the "
+                    "code. Use the redex-all of the same release "
+                    "(--redex or $REDEX), or update it.")
 
 
 def run_redex(redex, config, keep_rules, dex_paths, workdir, verbose):
@@ -338,7 +362,8 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
                 keep_workdir=False, verbose=False, log=print):
     """Deobfuscate `apk` and write the result to `output`.
 
-    redex-all is `redex`, $REDEX, on PATH or in bin/ next to this file.
+    redex-all is `redex`, $REDEX, the one in bin/ next to this file (as in
+    the release tarball) or the one on PATH.
     Returns a dict with "output" (absolute path), "signed", "dex_files",
     "dex_version" (of the input, e.g. 39), "skipped_passes" (passes of the
     config left out because redex-all does not run them on code that uses
@@ -370,6 +395,8 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
         result["dex_version"] = version
         result["skipped_passes"] = []
         log(f"[1/3] redex: {len(dex_paths)} dex file(s), dex {version:03d}")
+        if version >= 37:
+            check_redex_reads_new_dex(redex)
         try:
             outdir, dex_names = run_redex(
                 redex, config_for_version(config, version, workdir)[0],
@@ -443,7 +470,8 @@ def main(argv=None):
                         help="ProGuard keep rules for redex "
                              "(default: config/keep-all.pro, keeps everything)")
     parser.add_argument("--redex", default=os.environ.get("REDEX"),
-                        help="path to redex-all (default: $REDEX or PATH)")
+                        help="path to redex-all (default: $REDEX, bin/ "
+                        "next to this script, or PATH)")
     parser.add_argument("--keystore",
                         default=os.path.join(ROOT, "deoptfuscator.keystore"))
     parser.add_argument("--ks-pass", default="pass:123456",

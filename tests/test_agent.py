@@ -429,6 +429,10 @@ class Dex039Test(unittest.TestCase):
         configs = os.path.join(self.tmp, "configs")
         with open(redex, "w") as f:
             f.write(f"""#!/bin/sh
+if [ "$1" = --show-passes ]; then
+  printf '30: DeoptfuscatorDeadValuesPass\\n31: DeoptfuscatorPass\\n'
+  exit 0
+fi
 while [ $# -gt 0 ]; do
   case "$1" in
     --config) config=$2; shift 2 ;;
@@ -469,6 +473,58 @@ cp "$dex" "$out/classes.dex"
                                redex=redex, sign=False, log=lambda *a: None)
         self.assertNotIsInstance(cm.exception, driver.NewDexFeatures)
         self.assertIn("no space left", str(cm.exception))
+
+    @unittest.skipIf(os.name == "nt", "a shell script stands in for "
+                     "redex-all")
+    def test_driver_refuses_an_older_redex_all_on_dex_039(self):
+        # v2.4's redex-all has no DeoptfuscatorDeadValuesPass, and runs every
+        # pass on dex 039 code instead of stopping.
+        from deopt.tools import load_driver
+        driver = load_driver()
+        redex = os.path.join(self.tmp, "redex-all")
+        ran = os.path.join(self.tmp, "ran")
+        with open(redex, "w") as f:
+            f.write(f"""#!/bin/sh
+if [ "$1" = --show-passes ]; then
+  echo '31: DeoptfuscatorPass'
+  exit 0
+fi
+touch '{ran}'
+exit 1
+""")
+        os.chmod(redex, 0o755)
+        with self.assertRaises(driver.Error) as cm:
+            driver.deobfuscate(self.apk, os.path.join(self.tmp, "out.apk"),
+                               redex=redex, sign=False, log=lambda *a: None)
+        self.assertIn("is older than this script (it has no "
+                      "DeoptfuscatorDeadValuesPass)", str(cm.exception))
+        self.assertFalse(os.path.exists(ran))
+
+    @unittest.skipIf(os.name == "nt", "a shell script stands in for "
+                     "redex-all")
+    def test_driver_prefers_its_own_redex_all(self):
+        # In the release tarball, bin/redex-all comes before one on PATH,
+        # which may be another release's; $REDEX or --redex comes first.
+        from unittest import mock
+
+        from deopt.tools import load_driver
+        driver = load_driver()
+        root, other = (os.path.join(self.tmp, d) for d in ("pkg", "path"))
+        for d in (os.path.join(root, "bin"), other):
+            os.makedirs(d)
+            path = os.path.join(d, "redex-all")
+            with open(path, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(path, 0o755)
+        bundled = os.path.join(root, "bin", "redex-all")
+        with mock.patch.object(driver, "ROOT", root), \
+                mock.patch.dict(os.environ, {"PATH": other}):
+            self.assertEqual(driver.find_tool("redex-all"), bundled)
+            self.assertEqual(driver.find_tool("redex-all", "/x/redex-all"),
+                             "/x/redex-all")
+            os.remove(bundled)
+            self.assertEqual(driver.find_tool("redex-all"),
+                             os.path.join(other, "redex-all"))
 
     def test_driver_config_for_dex_039(self):
         from deopt.tools import load_driver

@@ -75,6 +75,14 @@ libraries. It is not in this release.
   androguard does not read the call site and method handle sections. The
   tools now read them from the dex file. Cross-references count a
   handle's target, and a call site's bootstrap method.
+- **The tarball's own `redex-all`.** The driver used a `redex-all` on
+  `PATH` before the one in the tarball's `bin/`, so on a Mac with
+  Homebrew's v2.4 it ran that older engine without saying so. Now
+  `bin/redex-all` comes first, after `--redex` and `$REDEX`. For dex 037
+  and later input, the driver also refuses a `redex-all` older than v2.5
+  (one without `DeoptfuscatorDeadValuesPass`): v2.4's does not stop at
+  the passes that do not support code using those versions' features (on
+  the dex 039 fixture, it failed in the IR type checker instead).
 
 ## Getting it
 
