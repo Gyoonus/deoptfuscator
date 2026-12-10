@@ -22,7 +22,7 @@ ART libraries, Git LFS).
 
 | Path | Contents |
 |---|---|
-| `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
+| `redex-pass/` | `DeoptfuscatorPass`, and `DeoptfuscatorDeadValuesPass`, the dead-value cleanup the driver runs in place of `LocalDcePass` on dex 037 and later (C++, compiled into `redex-all`) |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store, name suggestions from the Claude API (`suggest-names`, in `suggest.py`; on Deoptfuscator's output only) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
@@ -121,7 +121,9 @@ python3 tests/test_golden.py
 - Also runs v2 on `tests/fixtures/dex039/obfuscated.apk`: counter
   predicates in our own smali, assembled as dex 039 next to default
   methods, call sites and a method handle that names a counter (which must
-  be kept). Regenerate it with `scripts/make_dex039_fixture.py`.
+  be kept). It also checks that `DeoptfuscatorDeadValuesPass` removes the
+  predicates' dead constant loads. Regenerate it with
+  `scripts/make_dex039_fixture.py`.
 - Also runs v2 on the Obfuscapk fixtures in `tests/fixtures/obfuscapk/`
   (open-source apps; see `tests/fixtures/README.md`). It checks them against
   the metrics recorded in each `expected.json`.

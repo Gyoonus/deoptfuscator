@@ -324,9 +324,13 @@ class Workspace:
              f"{s['candidates_kept']}"),
         ]
         if r["skipped_passes"]:
-            lines.insert(1, "passes left out (redex-all runs them only on "
-                         "dex 035, so dead code may remain): "
-                         + ", ".join(r["skipped_passes"]))
+            line = ("passes left out (redex-all runs them only on dex "
+                    "035): " + ", ".join(r["skipped_passes"]))
+            if "LocalDcePass" in r["skipped_passes"]:
+                # The driver runs DeoptfuscatorDeadValuesPass in its place.
+                line += ("; dead constants, moves and arithmetic are still "
+                         "removed, other dead code may remain")
+            lines.insert(1, line)
         lines += [f"  {count} x {reason}" for reason, count
                   in list(s["kept_reasons"].items())[:10]]
         lines.append(f"full report: {r['report']}")

@@ -27,9 +27,15 @@ libraries. It is not in this release.
     input. It says which passes it left out: the log, and
     `dex_version` and `skipped_passes` in `--json` output and in the
     agent tools' `deobfuscate`.
-  - **Cost.** The predicates' branches still go, but without dead code
-    elimination each predicate's constant loads stay behind: 4 per
-    predicate in the dex 039 test fixture.
+  - **Dead values.** Redex does not run its dead code elimination
+    (`LocalDcePass`) on such input yet. In its place the driver runs a
+    new pass of ours, `DeoptfuscatorDeadValuesPass`, which removes only
+    constants, moves and integer arithmetic (no division or remainder)
+    whose results are never read. The predicates' constant loads now go
+    with their branches: the dex 039 test fixture goes from 66
+    instructions to 46, where it would be 56 without the pass. Calls
+    whose results are unused, duplicate blocks and redundant gotos are
+    left as they are.
   - **Errors.** An unknown dex version, or dex files of different
     versions, is now an error that says so before `redex-all` runs.
 - **Method handles.** A field handle (dex 038 and later) reads or writes
@@ -97,9 +103,10 @@ libraries. It is not in this release.
   flattening, identifier renaming, string and class encryption and packing
   are not undone. Name suggestions are guesses from the code, not
   recovered facts.
-- Dex 037 to 039 input gets less cleanup than dex 035 (see above). Dex
-  037 to 039 support was tested on the fixture above, not yet on a real
-  app.
+- Dex 037 to 039 input gets less cleanup than dex 035: Redex's dead code
+  elimination, block deduplication, goto cleanup and the aggressive
+  config's optimizations do not run on it (see above). Dex 037 to 039
+  support was tested on the fixture above, not yet on a real app.
 - Name suggestions send the code of the classes asked about to the Claude
   API. Their accuracy was measured once per model, on library code (see
   the v2.4 notes).

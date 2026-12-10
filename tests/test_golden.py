@@ -240,6 +240,29 @@ class Dex039FixtureTest(unittest.TestCase):
                                  "named by a method handle")
                 self.assertIn(f"{handles}.d:I", kept)
 
+    def test_removes_the_dead_values(self):
+        # LocalDcePass does not run on this input; DeoptfuscatorDeadValuesPass
+        # removes the constant loads that the folded predicates leave.
+        square = "org.deoptfuscator.fixture.Square."
+        expected = {
+            square + "<clinit>:()V": ["return-void"],
+            square + "area:()I": ["iget", "mul-int/2addr", "return"],
+            square + "describe:()Ljava/lang/String;": [
+                "invoke-super", "move-result-object", "return-object"],
+        }
+        for config, (_, _, metrics, out) in self.runs.items():
+            with self.subTest(config=config):
+                self.assertEqual(self.obfuscated["instructions"], 66)
+                self.assertEqual(metrics["instructions"], 46)
+                with tempfile.TemporaryDirectory() as tmp:
+                    dex = os.path.join(tmp, "classes.dex")
+                    with zipfile.ZipFile(out) as apk, open(dex, "wb") as f:
+                        f.write(apk.read("classes.dex"))
+                    bodies = {name: [op for op, _ in body] for name, body
+                              in dexmetrics.method_bodies(dex)}
+                for name, ops in expected.items():
+                    self.assertEqual(bodies[name], ops, name)
+
     def test_keeps_the_newer_dex_features(self):
         for config, (_, _, metrics, out) in self.runs.items():
             with self.subTest(config=config):

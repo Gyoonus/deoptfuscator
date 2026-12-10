@@ -384,9 +384,10 @@ class Dex039Test(unittest.TestCase):
         os.environ.setdefault("REDEX", REDEX)
         text = self.ws.deobfuscate(self.apk)
         self.assertIn("1 dex file(s), dex 039)", text)
-        self.assertIn("passes left out (redex-all runs them only on dex 035, "
-                      "so dead code may remain): LocalDcePass, "
-                      "DedupBlocksPass, ReduceGotosPass", text)
+        self.assertIn("passes left out (redex-all runs them only on dex "
+                      "035): LocalDcePass, DedupBlocksPass, ReduceGotosPass; "
+                      "dead constants, moves and arithmetic are still "
+                      "removed", text)
         self.assertIn("counter fields removed: 2;", text)
         self.assertIn("1 x named by a method handle", text)
 
@@ -427,10 +428,12 @@ class Dex039Test(unittest.TestCase):
                                    "ReduceGotosPass"])
         with open(path, encoding="utf-8") as f:
             config = json.load(f)
+        # DeoptfuscatorDeadValuesPass takes LocalDcePass's places.
         self.assertEqual(config["redex"]["passes"], [
             "DeoptfuscatorPass", "ConstantPropagationPass",
-            "CopyPropagationPass", "ConstantPropagationPass", "RegAllocPass",
-            "ClassReorderingPass"])
+            "DeoptfuscatorDeadValuesPass", "CopyPropagationPass",
+            "ConstantPropagationPass", "DeoptfuscatorDeadValuesPass",
+            "RegAllocPass", "ClassReorderingPass"])
         self.assertEqual(config["support_dex_version"], 39)
         # A config of one's own gets ClassReorderingPass, which redex-all
         # requires for dex 037 and later input, and loses the other passes.

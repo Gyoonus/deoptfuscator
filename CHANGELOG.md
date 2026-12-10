@@ -20,6 +20,12 @@ All notable changes to this project are documented here. The format follows
   (`skipped_passes` and `dex_version` in `--json` output). An unknown dex
   version, or dex files of different versions, is an error that says so
   before `redex-all` runs.
+- `DeoptfuscatorDeadValuesPass`, which the driver runs in place of
+  `LocalDcePass` for dex 037 and later. It removes only constants, moves
+  and integer arithmetic (no division or remainder) whose results are
+  never read, so the predicates' constant loads go with their branches.
+  On the dex 039 fixture, the output has 46 instructions instead of 56;
+  dex 035 input does not run it.
 - `tests/fixtures/dex039/`: counter predicates in our own smali, assembled
   as dex 039 next to a default method, an `invoke-super` of it, call sites
   and a method handle that names a counter, and

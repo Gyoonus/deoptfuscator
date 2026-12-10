@@ -89,9 +89,12 @@ deoptfuscator.py APK [-o OUT.apk] [-c CONFIG] [-k KEEP_RULES]
   only some of its passes, so for such input the driver runs, with either
   config, `DeoptfuscatorPass`, constant and copy propagation, register
   allocation and `ClassReorderingPass`, and says which passes it left out.
-  The predicates' branches still go, but without dead code elimination
-  their constant loads stay behind: 4 per predicate in the dex 039
-  fixture.
+  In place of Redex's dead code elimination it runs our
+  `DeoptfuscatorDeadValuesPass`, which removes only constants, moves and
+  integer arithmetic whose results are never read, so the predicates'
+  constant loads go with their branches: the dex 039 fixture goes from 66
+  instructions to 46 (56 without it). Calls whose results are unused,
+  duplicate blocks and redundant gotos are left as they are.
 
 > **v2** is a re-implementation on top of [Redex](https://github.com/facebook/redex).
 > It needs no AOSP checkout, no prebuilt ART libraries and no Git LFS, and it
@@ -444,7 +447,10 @@ rewrites a counter when it can prove that this preserves the app's behaviour:
 4. Then the parity is the same at every read, so every read is replaced by the
    initial value and every write is deleted, along with the field. Redex's
    `ConstantPropagationPass` and `LocalDcePass` fold the predicates and drop
-   the junk branches.
+   the junk branches. On dex 037 and later, where Redex does not run
+   `LocalDcePass`, our `DeoptfuscatorDeadValuesPass`
+   ([redex-pass/DeadValuesPass.cpp](redex-pass/DeadValuesPass.cpp)) removes
+   the dead constant loads instead.
 
 Redex's IR type checker runs after every pass, so a broken transformation
 aborts the run instead of producing an invalid APK.

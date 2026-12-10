@@ -41,8 +41,14 @@ DEX_VERSIONS = (35, 37, 38, 39)
 # the driver leaves the others out of the config. ClassReorderingPass puts each
 # class after its superclass and interfaces, which redex-all requires for that
 # input.
-DEX039_PASSES = ("DeoptfuscatorPass", "ConstantPropagationPass",
-                 "CopyPropagationPass", "RegAllocPass", "ClassReorderingPass")
+DEX039_PASSES = ("DeoptfuscatorPass", "DeoptfuscatorDeadValuesPass",
+                 "ConstantPropagationPass", "CopyPropagationPass",
+                 "RegAllocPass", "ClassReorderingPass")
+# In place of LocalDcePass, which it leaves out, the driver runs
+# DeoptfuscatorDeadValuesPass (redex-pass/DeadValuesPass.h): it removes only
+# constant loads, moves and arithmetic that cannot throw whose results are
+# never read, which is what the folded predicates leave behind.
+DEX039_REPLACEMENTS = {"LocalDcePass": "DeoptfuscatorDeadValuesPass"}
 
 
 class Error(Exception):
@@ -176,15 +182,17 @@ def config_for_version(config, version, workdir):
     """The config to run on dex `version` input, and the passes left out.
 
     Dex 035 input runs `config` as it is. For dex 037 and later, a copy in
-    `workdir` keeps only DEX039_PASSES, ends with ClassReorderingPass and
-    lets redex-all read that version.
+    `workdir` keeps only DEX039_PASSES, puts DEX039_REPLACEMENTS in place of
+    the passes they replace, ends with ClassReorderingPass and lets
+    redex-all read that version.
     """
     if version < 37:
         return config, []
     with open(config, encoding="utf-8") as f:
         data = json.load(f)
     passes = data.get("redex", {}).get("passes", [])
-    kept = [p for p in passes if p in DEX039_PASSES]
+    kept = [DEX039_REPLACEMENTS.get(p, p) for p in passes
+            if p in DEX039_PASSES or p in DEX039_REPLACEMENTS]
     skipped = [p for p in passes if p not in DEX039_PASSES]
     if "ClassReorderingPass" not in kept:
         kept.append("ClassReorderingPass")
@@ -323,6 +331,9 @@ def deobfuscate(apk, output=None, config=None, keep_rules=None, redex=None,
         if skipped:
             log(f"      left out (redex-all runs them only on dex 035): "
                 f"{', '.join(skipped)}")
+            for old, new in DEX039_REPLACEMENTS.items():
+                if old in skipped:
+                    log(f"      {new} runs in place of {old}")
         outdir, dex_names = run_redex(redex, config, keep_rules, dex_paths,
                                       workdir, verbose)
         result["report"] = load_report(outdir)
