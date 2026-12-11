@@ -1222,7 +1222,8 @@ relocation writes) is kept (0x30e88 to 0x30ef7 on ARM64, 0x3b58 to
 patched, none by the path prover. The other object kept
 is lld's padding after the part made read-only (`.relro_padding`,
 which nothing reads), and the one-byte `.bss` object of the C runtime
-(`completed.0`) is dropped, as `__do_global_dtors_aux` stores into it.
+(`completed.0`) is dropped, as `__do_global_dtors_aux` stores into it
+(with the counters it keeps bits 1 to 7: see "Counters").
 In one other file the tool patches more: in `pluto-all.O0.aarch64.so`
 the path prover proves 6 more selects of the next state (three `cset`
 that are never set and three `csel` that always take their first
@@ -1336,8 +1337,16 @@ knows), and the C runtime's `completed.0`, which
 `__do_global_dtors_aux` sets to 1, keeps bits 1 to 7. The branches on
 `x` are left (read by hand at `-O2`).
 
-On the 88 builds of one function (above) with `--assume-private-data`:
-TODO (being run with the code of this section).
+On the 88 builds of one function (above), run again with
+`--assume-private-data` and the code of this section (`-j 2` while two
+runs of the test shared the four cores; 7,333 s of runs in all), every
+cell is the one of the table with the assumption above: only Hikari's
+bogus control flow at `-O0` differs from the table without it. In each
+of the 88 files the one object that was dropped for a store into it,
+the C runtime's one-byte `completed.0` (`__do_global_dtors_aux` stores
+1 into it), is now kept with bits 1 to 7; every other object is kept or
+dropped as before, and the branches patched in the C runtime's
+functions are the same.
 
 ### Parity before the solver (measured, not used)
 

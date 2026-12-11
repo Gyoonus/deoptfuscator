@@ -840,8 +840,12 @@ All notable changes to this project are documented here. The format follows
   and x86-64 at `-O0` and `-O2`, the three branches are patched with the
   assumption in all four files, and at `-O2` the three copies that clang
   inlines into the loop too; none is without it, and the branches on the
-  loop's value are left (read by hand at `-O2`). The CLI's and the MCP
-  tool's descriptions of the assumption, and the tool's summary, say so.
+  loop's value are left (read by hand at `-O2`). On the 88 builds of
+  experiments/native_bcf/build_variants.sh with the assumption, every
+  count is the same as before; the C runtime's `completed.0`, the one
+  object dropped before for a store into it, now keeps bits 1 to 7.
+  The CLI's and the MCP tool's descriptions of the assumption, and the
+  tool's summary, say so.
 - experiments/native_bcf/parity.py: the parity of a condition, as the
   pass takes the parity of its counters (the low bits of its variables,
   over every assignment of them at once), and parity_shadow.py, which
