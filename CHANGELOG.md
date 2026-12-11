@@ -762,9 +762,45 @@ All notable changes to this project are documented here. The format follows
   Identities: each is proven for every operand in the test
   (`DivisionTest`, also on what angr makes of ARM64's `udiv`, `sdiv` and
   `msub` and x86-64's `div` and `idiv`). Measured again on the 88 builds
-of `flat.c` (`-j 2`): the other 87 cells are the same (468 s for that
-build there); cJSON's builds keep their counts, and the test passes
-(6,221 s, with the 88 builds on the other cores).
+  of `flat.c` (`-j 2`): the other 87 cells are the same (468 s for that
+  build there); cJSON's builds keep their counts, and the test passes
+  (6,221 s, with the 88 builds on the other cores).
+- Threading: a walk goes on past a load that may fault, before any fork,
+  when the new code can make that load itself: from a jump with no place
+  to go short of the load (`thread()`) or where the walk forks
+  (`rewrite_fork`). The walk notes each such load (`_End.faults`), and
+  the new code puts a copy of its instruction after the instructions it
+  keeps (`Threader._copies`: one that only loads, with no exit in VEX).
+  The check (`_indirect_same`) finds that the copies load as many bytes
+  from the same addresses as the walk's loads, in order, for every
+  execution, so the new code faults where the old code would; the flags
+  and registers a copy writes are dead where the new code goes, as the
+  walk wrote them too. A load on one side of the fork only is not copied
+  (the new code would make it on both ways). In the old and the new code
+  a load of bytes the program cannot write gives their one symbol, so a
+  kept load of a slot of the GOT and a copy that loads through it read
+  the same address. Pluto's whole set at `-O2` on x86-64 compares, before
+  its dispatcher, a global of the bogus control flow read through the GOT
+  (`cmpl $0xa, (%rdi)`) that no way there read before: that build now
+  goes from 39 conditional branches to the source's 2 (it went to 41).
+  New cases `opaque_thread_copy`, `opaque_thread_copy_rom`,
+  `keep_thread_copy_address` and `keep_thread_copy_side` in
+  `cases/deflat.S` and `cases/deflat_x86_64.S`; mutations `copy-address`
+  and `copy-side`. The jumps of `keep_thread_read_*` (and of
+  `keep_thread_load_constant` on x86-64) are now threaded with a copy of
+  their load, soundly (read by hand), and the test lists those threads.
+  Limits of time: a fork whose condition tests what a copied load read
+  is not rewritten (the copy reads another symbol in the check, so no
+  branch is found the same), and a compare of the function is tried
+  before the new branch with each condition code only if its flags,
+  where it is put, name a variable of the condition or of the guards
+  (`_may_test`): other branches are never found the same
+  (`_equivalent`). In `ollvm-all.O2.x86_64.so` 14 forks past a copied
+  load found no branch, and at each place they tried, the 119 compares
+  of the function ran each form for some 34 s: that build took 1,146 s
+  (164 s before the copies), and takes 205 s with `_may_test`, with the
+  same output byte for byte (and `pluto-all.O2.x86_64.so` 96 s), with
+  two or three other runs on the same four cores.
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

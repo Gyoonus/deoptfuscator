@@ -130,14 +130,35 @@ goes to the first place exactly when the walk takes the first side.
 Besides the flags and registers as they are, the branch may test a
 compare copied from the function (Arch.is_compare: cmp, cmn, tst, test,
 of registers and an immediate), put in the new code before it; the flags
-it writes must then be dead at both places. A block that falls into the
-dispatcher, with no jump, is rewritten the same way, into its kept
-instructions and a branch and a jump, or only a jump where the walk does
-not fork: the bytes of the instructions dropped are the room. On x86-64
-the nops after a jump, up to the next block, are room too, when nothing
-may enter them (_padding_end, _entered: no block starts there, no
-address there is referenced or listed as a jump's target, and no jump
-whose targets are not known may go there).
+it writes must then be dead at both places. Only a compare whose flags,
+where it is put, name a variable of the condition or of the guards is
+tried with each branch form (_may_test, a limit of time). A block that
+falls into the dispatcher, with no jump, is rewritten the same way, into
+its kept instructions and a branch and a jump, or only a jump where the
+walk does not fork: the bytes of the instructions dropped are the room.
+On x86-64 the nops after a jump, up to the next block, are room too,
+when nothing may enter them (_padding_end, _entered: no block starts
+there, no address there is referenced or listed as a jump's target, and
+no jump whose targets are not known may go there).
+
+A walk stops at a load that may fault, as the jump would skip it: but
+for one from a jump with no place to go short of the load (thread()),
+or in rewrite_fork, the walk goes on past it, before any fork, and
+notes it (_End.faults). The new code then makes those loads after the
+instructions it keeps, in order, each with a copy of its instruction
+(_copies: one that only loads, with no exit in VEX), and the check
+(_indirect_same) finds that each copy loads as many bytes from the same
+address as the walk's load, for every execution: the copy reads the
+registers as they are where it is put, and a register that the walk
+changes before its load gives another address. The flags and registers
+a copy writes are dead where the new code goes, as the walk wrote them
+too. A load on one side of the fork only is not copied (the new code
+would make it on both ways): that side stops there. In the old and the
+new code a load of bytes the program cannot write gives their one
+symbol (propagate.fixed_load), so a kept load of a slot of the GOT and
+the copy that loads through it read the same address. A register that
+only a copy reads is not kept for it (TODO): such a copy is from
+another address, and the jump stays.
 
 Two rules keep a fork from taking a place a later pass would use
 better; soundness needs neither. The decided branch a fork (or a
@@ -193,6 +214,7 @@ import types
 
 from angr import claripy
 
+from .arch import FLAGS
 from .common import (
     blank_state,
     load_base,
@@ -234,11 +256,15 @@ class _End(tuple):
     """Where a walk may end and the blocks it walked, (place, blocks);
     changed: the register bytes and flags it wrote that may not hold
     there what the old code leaves in them (all but those _unchanged
-    finds)."""
+    finds); faults: the loads on the way that may fault, which new code
+    must make (_copies), in order: (instruction, address, size, the fresh
+    symbol the walk took for the bytes, or None for bytes the program
+    cannot write, which have one symbol: propagate.fixed_load)."""
 
-    def __new__(cls, pos, blocks, changed):
+    def __new__(cls, pos, blocks, changed, faults=()):
         end = super().__new__(cls, (pos, blocks))
         end.changed = frozenset(changed)
+        end.faults = tuple(faults)
         return end
 
 
@@ -389,17 +415,24 @@ class Threader:
         bytes the program cannot write (propagate.fixed_load), else a
         fresh symbol (its name made unique: one execution of the walk is
         not the one the propagation named). A load that may fault marks
-        the state."""
+        the state, or, where the walk may end in new code that makes it
+        too (s.globals["copy"]: rewrite_fork), is noted in "faults"."""
         def load(s, n, address):
-            if not self._safe_load(s, n, address):
+            fault = not self._safe_load(s, n, address)
+            copy = s.globals.get("copy")
+            if fault and not copy:
                 s.globals["unsafe"] = True
-            v = fixed_load(self.proj, self.g, n, address)
-            if v is not None:
-                return v
 
             def symbol(prefix):
                 return claripy.BVS(f"{prefix}walk", n * 8)
-            return self.frames.load(s, n, address, symbol)
+            v = fixed_load(self.proj, self.g, n, address)
+            fresh = None
+            if v is None:
+                v = fresh = self.frames.load(s, n, address, symbol)
+            if fault and copy:
+                s.globals["faults"] = s.globals["faults"] + (
+                    (s.scratch.ins_addr, address, n, fresh),)
+            return v
         return load
 
     def _walk_store(self, s, address, data, n, condition):
@@ -479,6 +512,7 @@ class Threader:
                          self._walk_store, self.frames.below_sp)
         Frames.start(st, s.globals["slots"], s.globals["escaped"])
         st.globals["unsafe"] = False
+        st.globals["copy"], st.globals["faults"] = False, ()
         st.globals["written"] = s.globals.get("written", frozenset())
         st.globals["read"] = s.globals.get("read", {})
         return st
@@ -897,12 +931,18 @@ class Threader:
         """Where the jump from node to target can go instead (an address),
         with the number of blocks skipped, or None if nowhere; and whether
         the walk goes on past a branch the values do not decide, each side
-        to somewhere (rewrite_fork then tries first)."""
+        to somewhere, or past a load that may fault (rewrite_fork then
+        tries first: its new code makes the load)."""
         self._free = self._clobber_only(node)
         st, guard = self._exit(node, target)
+        again = st.copy()
         # What holds where the jump runs.
         guards = [] if guard.is_true() else [guard]
         best, fork, _ = self._fork_walk(st, target, guards, range(0))
+        if best is None and fork is None:
+            again.globals["copy"] = True
+            best, fork, _ = self._fork_walk(again, target, guards, range(0))
+            return None, best is not None or fork is not None
         return best, fork is not None
 
     def _walk(self, st, pos, guards, changed, avoid=range(0), decided=0,
@@ -921,7 +961,7 @@ class Threader:
             if decided and pos not in avoid:
                 left = self._may_end(pos, changed, st, guards)
                 if left is not None:
-                    best = _End(pos, k, left)
+                    best = _End(pos, k, left, st.globals["faults"])
             key = (pos, self._fingerprint(st))
             if key in seen:
                 break  # the dispatcher loops on this state
@@ -1208,16 +1248,21 @@ class Threader:
     def _indirect_hooks(self):
         """Loads and stores for the old and new code of an indirect jump:
         a load returns a stack slot's value, else what the file fixes, else
-        a fresh symbol; each load is recorded with whether it may fault,
-        each store in order ("loads", "stores")."""
+        the one symbol of bytes the program cannot write
+        (propagate.fixed_load: the old and the new code read the same),
+        else a fresh symbol; each load is recorded with whether it may
+        fault, its address and size, each store in order ("loads",
+        "stores")."""
         def load(s, n, address):
             safe = (self._safe_load(s, n, address)
                     or self._static_value(s, n, address) is not None)
             s.globals["loads"] = s.globals["loads"] + (
-                (s.scratch.ins_addr, safe),)
+                (s.scratch.ins_addr, safe, address, n),)
 
             def symbol(prefix):
                 v = self._static_value(s, n, address)
+                if v is None:
+                    v = fixed_load(self.proj, self.g, n, address)
                 return (v if v is not None
                         else claripy.BVS(f"{prefix}ind", n * 8))
             return self.frames.load(s, n, address, symbol)
@@ -1307,34 +1352,62 @@ class Threader:
         found = self._rewrite(node, st, solver, old, conds, tail, p, end)
         return None if found is None else (p, *found)
 
+    def _copies(self, faults):
+        """The instructions (capstone, as patched) whose loads are faults
+        (_End.faults), one for each run of loads of one instruction, in
+        order: each only loads (no store, no exit in VEX). None if one is
+        not such an instruction."""
+        out, lv = [], self.lv
+        for k, (a, *_) in enumerate(faults):
+            if k and faults[k - 1][0] == a:
+                continue  # the same instruction's next load (ldp)
+            eff = lv.effects(a, lv.bytes_at(a))
+            i = lv.insn(a)
+            if (eff is None or i is None or eff.mem != "load"
+                    or eff.exits):
+                return None
+            out.append(i)
+        return out
+
     def _rewrite(self, node, st, solver, old, conds, tail, p, end,
-                 compares=False):
+                 compares=False, faults=()):
         """The new code from p to end, in place of tail and the jump that
         old (the state after them) took: (bytes, to, else or None) or
         None. conds: {place: what holds when the old code goes there};
         compares: whether a branch may also follow a compare copied from
-        the function (_codes). Drop what can be dropped; keep what the
+        the function (_codes); faults: the loads that may fault on the
+        way from old to those places (_End.faults), which the new code
+        makes after the instructions kept, with copies of their
+        instructions (_copies). Drop what can be dropped; keep what the
         check finds needed."""
         lv = self.lv
+        copies = self._copies(faults)
+        if copies is None:
+            return None
         self._asked = {}  # _equivalent's answers, for this solver
         drop = set()
         for i in tail:
             eff = lv.effects(i.address, lv.bytes_at(i.address))
             if eff is not None and eff.mem != "store" and not eff.exits:
                 drop.add(i.address)
-        unsafe = {a for a, safe in old.globals["loads"] if not safe}
+        unsafe = {a for a, safe, *_ in old.globals["loads"] if not safe}
         drop -= unsafe
         for _ in range(len(tail) + 1):
             kept = [i for i in tail if i.address not in drop]
             body = self._moved(kept, p)
-            if body is None or len(body) >= end - p:
+            more = self._moved(copies, p + len(body or b""))
+            if body is None or more is None:
+                return None
+            made = (p + len(body), p + len(body) + len(more), faults)
+            body += more
+            if len(body) >= end - p:
                 return None
             room = end - p - len(body)
             keep = None
             for code, to, other in self._codes(node, st, solver, conds, body,
                                                p, room, compares):
                 verdict = self._indirect_same(st, solver, old, conds, code,
-                                              p, drop, tail)
+                                              p, drop, tail, made)
                 if verdict is True:
                     return code, to, other
                 if verdict:
@@ -1424,8 +1497,9 @@ class Threader:
         copied, from mid at q."""
         arch = self.arch
         targets = list(conds)
+        names = solver.variables.union(*(c.variables for c in conds.values()))
         for b, _ in self._compares(node):
-            if len(b) >= room:
+            if len(b) >= room or not self._may_test(mid, q, b, names):
                 continue
             for to, other in (targets, targets[::-1]):
                 for form in arch.branch_forms():
@@ -1444,6 +1518,19 @@ class Threader:
                             and self._equivalent(solver, taken[0],
                                                  conds[to])):
                         yield body + code, to, other
+
+    def _may_test(self, mid, q, b, names):
+        """(A limit of time.) Whether the flags that compare b leaves, run
+        from mid at q, name one of names (the variables of the conditions
+        and the guards): a branch on flags that name none of them is
+        either constant or free to differ from a condition, and so never
+        found the same (_equivalent). One run of b, before its branch
+        forms each run it again (a function may hold a hundred
+        compares)."""
+        for s in self._run(mid.copy(), q, len(b), data=b).all_successors:
+            if any(s.registers.load(f).variables & names for f in FLAGS):
+                return True
+        return False
 
     def _branch_and_jump(self, form, q, to, other, room):
         """At q, room bytes: nops, then the branch form to `to` and a jump
@@ -1536,11 +1623,15 @@ class Threader:
                 self._asked[key] = not differ
         return self._asked[key]
 
-    def _indirect_same(self, st, solver, old, conds, code, p, drop, tail):
+    def _indirect_same(self, st, solver, old, conds, code, p, drop, tail,
+                       made=None):
         """Whether the new code, run where the old one was, goes where it
         went, made the same stores, and left the same value in every unit
-        (register byte, flag) live where it goes. True if so; else the
-        dropped instructions to keep (a set, empty if none would help)."""
+        (register byte, flag) live where it goes; made: (start, end,
+        faults) of the copies of the loads that may fault (_rewrite),
+        which must load from the same addresses, in the same order. True
+        if so; else the dropped instructions to keep (a set, empty if none
+        would help)."""
         lv = self.lv
         new, guard = {}, {}
         for s, g in self._follow(st.copy(), p, code):
@@ -1555,6 +1646,16 @@ class Threader:
         for t, c in conds.items():
             if not self._equivalent(solver, guard.get(t, claripy.false()), c):
                 return set()
+        if made is not None and made[2]:
+            lo, hi, faults = made
+            for s in new.values():
+                loads = [(a, n) for i, _, a, n in s.globals["loads"]
+                         if lo <= i < hi]
+                if len(loads) != len(faults):
+                    return self._fed(drop, tail)
+                for (a, n), (_, b, m, _) in zip(loads, faults):
+                    if n != m or may_hold(solver, a != b):
+                        return self._fed(drop, tail)
         # The same stores, in the same order; else keep what the kept
         # instructions read.
         for s in new.values():
@@ -1621,7 +1722,7 @@ class Threader:
             left = (self._may_end(pos, changed, st, guards)
                     if decided and pos not in avoid else None)
             if left is not None:
-                best = _End(pos, k, left)
+                best = _End(pos, k, left, st.globals["faults"])
                 if real:
                     far = best
             key = (pos, self._fingerprint(st))
@@ -1640,6 +1741,8 @@ class Threader:
                 for s in live:
                     if s.globals.get("unsafe"):
                         return best, None, far
+                    # A load on one side only is not copied.
+                    s.globals["copy"] = False
                     walk = functools.partial(
                         self._walk, s, s.regs.pc.concrete_value,
                         [*guards, s.history.jump_guard], changed, avoid,
@@ -1792,22 +1895,34 @@ class Threader:
         # (_indirect_same): the walk's start.
         walk = self._restart(old, target)
         walk.globals["start"] = self._start(walk, node, stop)
-        _, fork, far = self._fork_walk(walk, target, guards, range(p, end))
-        if fork is None:
-            if jump is not None or far is None:
-                # thread() goes there, or nowhere, or the way only goes
-                # past branches proven before: so from any tail.
-                raise _Walked
-            sides, c = [far], None
-        else:
+        walk.globals["copy"] = True  # the new code may make its loads
+        best, fork, far = self._fork_walk(walk, target, guards,
+                                          range(p, end))
+        if fork is not None:
             sides, c = fork
+        elif jump is not None and best is not None and best.faults:
+            sides, c = [best], None  # thread() cannot make the load
+        elif jump is not None or far is None:
+            # thread() goes there, or nowhere, or the way only goes past
+            # branches proven before: so from any tail.
+            raise _Walked
+        else:
+            sides, c = [far], None
         if c is None or sides[0][0] == sides[1][0]:
             conds = {sides[0][0]: claripy.true()}
         else:
             conds = {sides[0][0]: c, sides[1][0]: claripy.Not(c)}
         blocks = max(k for _, k in sides)
+        # The loads before the fork are on both sides' ways.
+        faults = sides[0].faults
+        if c is not None and c.variables & frozenset().union(
+                *(f[3].variables for f in faults if f[3] is not None)):
+            # (A limit of time.) The fork tests what a load that may fault
+            # read: the new code's copy of it reads another symbol, so no
+            # branch is found to test the same.
+            raise _Walked
         found = self._rewrite(node, st, solver, old, conds, tail, p, end,
-                              compares=True)
+                              compares=True, faults=faults)
         return None if found is None else (p, *found, blocks)
 
     def _compares(self, node):

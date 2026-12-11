@@ -248,7 +248,12 @@ and kept candidates must have a reason.
   the jump read since the last call or system call (`Propagator.read`,
   the intersection of the ways' lists; not a guarded load, which may not
   run: a load that ran did not fault; cases `keep_thread_read_*`,
-  mutations `read-*`), stores only into that same
+  mutations `read-*`) or, before any branch with both sides feasible,
+  any bytes the new code loads again with a copy of the load's
+  instruction after those it keeps, which the check finds loading as
+  many bytes from the same address, in order, on every execution (cases
+  `opaque_thread_copy*`, `keep_thread_copy_*`, mutations `copy-*`),
+  stores only into that same
   part of the frame, at an offset known from the frame's start and not
   above it, and whose register,
   flag and frame byte writes are dead at the new target (but a register

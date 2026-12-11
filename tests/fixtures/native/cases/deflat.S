@@ -1259,3 +1259,78 @@ func keep_root_later
         str     w0, [x1]
 3:      ret
 endfunc keep_root_later
+
+// The dispatcher loads through the argument, which nothing read before:
+// the load may fault, so the walk may not skip it. Each jump becomes a
+// copy of the load, from the same address, then a jump past the
+// dispatcher (rewrite_fork, _copies).
+func opaque_thread_copy
+        mov     w9, #1
+        b       1f                  // ldr w11, [x0]; b 3f
+2:      mov     w9, #2
+        b       1f                  // ldr w11, [x0]; b to the ret
+1:      ldr     w11, [x0]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc opaque_thread_copy
+
+// The same through a slot of the GOT, which each way loads before its
+// jump: the instructions kept and the copy read the slot's one value
+// (jumps.StaticMemory.fixed), the same as the dispatcher.
+func opaque_thread_copy_rom
+        mov     w9, #1
+        adrp    x10, :got:ext_data
+        ldr     x10, [x10, :got_lo12:ext_data]
+        b       1f                  // threaded to 3f, after a copy
+2:      mov     w9, #2
+        adrp    x10, :got:ext_data
+        ldr     x10, [x10, :got_lo12:ext_data]
+        b       1f                  // threaded to the ret, after a copy
+1:      ldr     w11, [x10]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc opaque_thread_copy_rom
+
+// The dispatcher loads 4 bytes past the argument, through a register it
+// sets: a copy of the load at a jump would load through that register as
+// it is there, from elsewhere (_indirect_same compares the addresses).
+// The case's jump moves the argument, so nothing read those bytes.
+func keep_thread_copy_address
+        mov     w9, #1
+        b       1f
+2:      add     x0, x0, #8
+        mov     w9, #2
+        b       1f
+1:      add     x10, x0, #4
+        ldr     w11, [x10]
+        cmp     w9, #1
+        b.eq    3f
+        ret
+3:      str     w0, [x1]
+        b       2b
+endfunc keep_thread_copy_address
+
+// The load is on one side of the branch on the third argument only: a
+// copy before the branch would load on both ways (a fork's copies are
+// those of the loads before it).
+func keep_thread_copy_side
+        mov     w12, #7
+        mov     w9, #1
+        b       1f
+2:      mov     w12, #7
+        mov     w9, #2
+        b       1f
+1:      cbz     w2, 4f
+        ldr     w11, [x0]
+        cmp     w9, #1
+        b.eq    3f
+4:      ret
+3:      str     w0, [x1]
+        b       2b
+endfunc keep_thread_copy_side

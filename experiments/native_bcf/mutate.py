@@ -910,6 +910,17 @@ MUTATIONS = {
                          "            if kind in (\"return\", \"tail\"):\n",
                          "            if kind in (\"return\", \"tail\", "
                          "\"call\"):\n")],
+    # A load that may fault, past which a jump is rewritten, is made by a
+    # copy of its instruction in the new code: from the same address
+    # (keep_thread_copy_address), and only where it runs on every way the
+    # new code goes, before the walk forks (keep_thread_copy_side).
+    "copy-address": [("deflat", "if n != m or may_hold(solver, a != b):",
+                      "if n != m:")],
+    "copy-side": [("deflat",
+                   "                    # A load on one side only is not "
+                   "copied.\n"
+                   "                    s.globals[\"copy\"] = False\n",
+                   "")],
     # A later pass keeps the roots of the pass before (keep_root_later):
     # code outside the file still enters a block no edge goes to, though
     # such a block is no new root.
@@ -1555,13 +1566,17 @@ MUTATIONS = {
 LATER = {"keep_stack_two_ways", "keep_stack_one_way_address",
          "keep_stack_sp_store", "keep_jump_mid_block",
          "keep_thread_same_dead", "keep_thread_same_call",
-         "keep_thread_same_select"}
+         "keep_thread_same_select", "keep_thread_read_one_way",
+         "keep_thread_load_constant"}
 # keep_* functions with selects that are constant (their branch is kept):
 # not counted.
 CONSTANT_SELECTS = {"keep_paths_guard_on_one_way"}
 # Jumps of keep_* functions threaded or rewritten, checked by hand, by
 # kind (tests/test_native.py, THREADS and thread_kind).
-_THREADS = {"keep_stack_two_ways": ["jump"],
+_READS = {"keep_thread_read_one_way": ["fork"],
+          **{f"keep_thread_read_{k}": ["fork", "fork"]
+             for k in ("call", "wider", "below", "scaled")}}
+_THREADS = {**_READS, "keep_stack_two_ways": ["jump"],
             "keep_jump_mid_block": ["jump", "fork"],
             "keep_stack_sp_late_way": ["jump", "jump"],
             "keep_stack_sp_store": ["fork"],
@@ -1587,6 +1602,8 @@ THREADS = {"AArch64": {**_THREADS, "keep_flat_x18": ["jump"],
                        "keep_edges_late": ["fork"],
                        **{f: ["indirect", "select"] for f in _ENTRIES}},
            "x86-64": {**_THREADS, "keep_stack_sp_offset": ["fork"],
+                      "keep_thread_read_masked": ["fork", "fork"],
+                      "keep_thread_load_constant": ["fork"],
                       **{f: ["indirect"] for f in _ENTRIES}}}
 
 

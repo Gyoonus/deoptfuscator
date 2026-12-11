@@ -168,13 +168,17 @@ SELECTS = {
 # program cannot write; in opaque_thread_same, past a select that leaves a
 # register the return reads as it was. In opaque_thread_slot_bound the
 # jump of state 1 goes past the dispatcher's stores, below which the case
-# reads through a merged pointer.
+# reads through a merged pointer. In opaque_thread_copy and
+# opaque_thread_copy_rom the entry's jump goes past a load that may fault,
+# after a copy of it (COPIES), and the case's past the same load, which
+# its way read.
 _DEFLAT = {"opaque_flat", "opaque_flat_entry", "opaque_flat_slot",
            "opaque_flat_select", "opaque_flat_cond", "opaque_flat_tail",
            "opaque_flat_o0", "opaque_fork", "opaque_fork_fall",
            "opaque_flat_relation", "opaque_flat_merged",
            "opaque_thread_read", "opaque_thread_rom", "opaque_thread_same",
-           "opaque_thread_slot_bound"}
+           "opaque_thread_slot_bound", "opaque_thread_copy",
+           "opaque_thread_copy_rom"}
 DEFLAT = {"AArch64": _DEFLAT | {"opaque_flat_o0_freed", "opaque_flat_x18"},
           "x86-64": _DEFLAT | {"opaque_flat_red_zone", "opaque_flat_o0_div",
                                "opaque_fork_padding",
@@ -213,8 +217,18 @@ DEFLAT = {"AArch64": _DEFLAT | {"opaque_flat_o0_freed", "opaque_flat_x18"},
 # keep_thread_same_dead and keep_thread_same_call goes to case 3f, past
 # the dispatcher, whose write is dead there; in keep_thread_same_select
 # the select becomes a branch to 4f and a jump to 3f, and 4f's jump goes
-# to 3f (none of them needs a value to be the same).
-_THREADS = {"keep_stack_two_ways": ["jump"],
+# to 3f (none of them needs a value to be the same). The jumps of the
+# keep_thread_read_* cases go past the load that may fault after a copy
+# of it, which loads from the same address (the argument as the way
+# leaves it), to where the state goes; in keep_thread_read_one_way only
+# the case's, as the entry's jump is a block of its own, with no room for
+# the copy. On x86-64 so does the jump of keep_thread_load_constant's
+# case 3f, into the nops after it (its copy loads from 0x10, as the
+# load did); the entry's has no room for the copy.
+_READS = {"keep_thread_read_one_way": ["fork"],
+          **{f"keep_thread_read_{k}": ["fork", "fork"]
+             for k in ("call", "wider", "below", "scaled")}}
+_THREADS = {**_READS, "keep_stack_two_ways": ["jump"],
             "keep_jump_mid_block": ["jump", "fork"],
             "keep_stack_sp_late_way": ["jump", "jump"],
             "keep_stack_sp_store": ["fork"],
@@ -252,7 +266,9 @@ ENTRY_CASES = ("keep_table_entry_adr", "keep_table_entry_branch",
 THREADS = {arch: {**_THREADS, **{f: ENTRY_THREADS[arch] for f in ENTRY_CASES}}
            for arch in ("AArch64", "x86-64")}
 THREADS["AArch64"].update(keep_flat_x18=["jump"], keep_edges_late=["fork"])
-THREADS["x86-64"]["keep_stack_sp_offset"] = ["fork"]
+THREADS["x86-64"].update(keep_stack_sp_offset=["fork"],
+                         keep_thread_read_masked=["fork", "fork"],
+                         keep_thread_load_constant=["fork"])
 # The jumps of the indirect cases that are rewritten: the instructions
 # the new code ends with (on x86-64 nops may follow).
 INDIRECT = {
@@ -283,7 +299,9 @@ TARGETS = {
                 "opaque_thread_read": [_ARM[0], "ret"],
                 "opaque_thread_rom": [_ARM[0], "ret"],
                 "opaque_thread_same": [_ARM[0], "ret"],
-                "opaque_thread_slot_bound": ["ldr x10, [sp, #0x10]"]},
+                "opaque_thread_slot_bound": ["ldr x10, [sp, #0x10]"],
+                "opaque_thread_copy": [_ARM[0], "ret"],
+                "opaque_thread_copy_rom": [_ARM[0], "ret"]},
     "x86-64": {"opaque_flat": _X86, "opaque_flat_select": _X86,
                "opaque_flat_merged": _X86,
                "opaque_flat_entry": [_X86[1], "xor eax, eax", _X86[0]],
@@ -302,7 +320,17 @@ TARGETS = {
                "opaque_thread_read": [_X86[0], "ret"],
                "opaque_thread_rom": [_X86[0], "ret"],
                "opaque_thread_same": [_X86[0], "ret"],
-               "opaque_thread_slot_bound": ["mov rax, qword ptr [rbp - 0x20]"]},
+               "opaque_thread_slot_bound": ["mov rax, qword ptr [rbp - 0x20]"],
+               "opaque_thread_copy": [_X86[0], "ret"],
+               "opaque_thread_copy_rom": [_X86[0], "ret"]},
+}
+# The copy of the load that may fault, last before the jump, in the
+# rewritten jumps of the copy cases (the instructions kept come before).
+COPIES = {
+    "AArch64": {"opaque_thread_copy": "ldr w11, [x0]",
+                "opaque_thread_copy_rom": "ldr w11, [x10]"},
+    "x86-64": {"opaque_thread_copy": "mov r8d, dword ptr [rdi]",
+               "opaque_thread_copy_rom": "cmp dword ptr [r10], 0xa"},
 }
 # Branches of keep_* functions that a later pass proves (checked by hand):
 # a jump of the first pass goes past them, from the way where the compare
@@ -320,18 +348,24 @@ TARGETS = {
 # the test that case 2 lands on, which then sees only case 2's 1. In
 # keep_thread_same_dead, keep_thread_same_call and keep_thread_same_select
 # only the jump of case 3f still enters the dispatcher, with state 2: its
-# compares of 1 (and 3) are never taken.
+# compares of 1 (and 3) are never taken. In keep_thread_read_one_way (and
+# on x86-64 keep_thread_load_constant) only the entry's jump still does,
+# with state 1, after the case's way was rewritten with a copy of the
+# load: its compare of 1 is always taken.
 _SAME = {"keep_thread_same_dead": ["nop"], "keep_thread_same_call": ["nop"],
          "keep_thread_same_select": ["nop", "nop"]}
 LATER_BRANCHES = {
     "AArch64": {"keep_stack_one_way_address": ["nop"],
                 "keep_stack_two_ways": ["b #0x11028"],
                 "keep_stack_sp_store": ["b #0x1121c"],
-                "keep_jump_mid_block": ["b #0x10764"], **_SAME},
+                "keep_jump_mid_block": ["b #0x10764"],
+                "keep_thread_read_one_way": ["b #0x114cc"], **_SAME},
     "x86-64": {"keep_stack_one_way_address": ["nop"],
                "keep_stack_two_ways": ["jmp 0x1fbb"],
                "keep_stack_sp_store": ["jmp 0x212c"],
-               "keep_jump_mid_block": ["jmp 0x18a1"], **_SAME},
+               "keep_jump_mid_block": ["jmp 0x18a1"],
+               "keep_thread_read_one_way": ["jmp 0x2502"],
+               "keep_thread_load_constant": ["jmp 0x243d"], **_SAME},
 }
 # Selects of keep_* functions that are constant (checked by hand): the
 # halves macro of the path cases selects on x * ~x & 1, which is 0.
@@ -995,6 +1029,14 @@ class CasesTest(NativeTestCase):
                         if "else" in p:
                             where += [first(proj, p["else"])]
                     self.assertEqual(where, TARGETS[arch][func], func)
+                for func, copy in COPIES[arch].items():
+                    forks = [p for p in got[func] if p.get("kind") == "fork"]
+                    self.assertEqual(len(forks), 1, func)
+                    real = [i for i in disassemble(
+                        arch, int(forks[0]["addr"], 16),
+                        bytes.fromhex(forks[0]["bytes"]))
+                        if i.partition(" ")[0] != "nop"]
+                    self.assertEqual(real[-2], copy, func)
 
     def test_flattened_function(self):
         """cases/flat.c's function, flattened at -O0: from its entry, the

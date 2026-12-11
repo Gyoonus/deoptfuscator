@@ -1005,7 +1005,10 @@ other 19 builds have the same cells too. Measured again once a division
 or a remainder by a power of two is written as the shifts and masks it
 equals (CHANGELOG), with `-j 2` while the test ran on the other cores:
 87 cells are the same, and `pluto-all` at `-O0` on ARM64 goes from 28
-to 2 in 468 s (three passes), as on x86-64.
+to 2 in 468 s (three passes), as on x86-64. Measured again once a walk
+may go past a load that may fault where the new code makes it again
+(CHANGELOG), with `-j 2` while the cases and mutation tests ran on the
+other cores: TODO-RUN.
 In those builds the dispatcher is a row of 80 compares, so a walk from
 a case to the next runs some 160 blocks: with at most 64 the walks
 stopped before (with both rules and 64 steps, 81 on both instruction
@@ -1047,13 +1050,13 @@ x86-64, each a test of the byte where `-O0` keeps `n != 1` or `n % 2
 | ollvm-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | ollvm-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | ollvm-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
-| pluto-all | ✅ 28 → 2 | ✅ 39 → 2 | ✅ 28 → 2 | ❌ 39 → 41 |
+| pluto-all | ✅ 28 → 2 | ✅ 39 → 2 | ✅ 28 → 2 | ✅ 39 → 2 |
 | pluto-bcf | ✅ 30 → 2 | ✅ 18 → 2 | ✅ 16 → 2 | ❌ 17 → 3 |
 | pluto-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | pluto-mba | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | pluto-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 
-58 of the 88 have the source's 2 branches left, the 4 plain builds
+59 of the 88 have the source's 2 branches left, the 4 plain builds
 included. Substitution, split, mixed boolean-arithmetic and constant
 encryption add no branch to this function, and nothing is patched in
 them. Bogus control flow is removed in O-LLVM's 4 builds and in 3 of
@@ -1083,8 +1086,23 @@ same as O-LLVM's and Pluto's (read by hand). The case that falls into
 the dispatcher, with no room for a jump, still runs its compares, now
 followed by jumps. O-LLVM's four passes together go from 80 branches
 to 2 at `-O0` on both instruction sets, and at `-O2` from 115 to 2 on
-ARM64 and from 159 to 2 on x86-64; Pluto's go from 28 to 2 at `-O0` on
-both instruction sets and from 39 to 2 at `-O2` on ARM64.
+ARM64 and from 159 to 2 on x86-64; Pluto's go from 28 to 2 at `-O0` and
+from 39 to 2 at `-O2`, on both instruction sets. At `-O0` Pluto's states
+are mixed boolean-arithmetic of constants in its private data, which the
+tool takes as unknown, and the solver proves what the dispatcher's
+compares need of them; on ARM64 only once a remainder by 2 is written as
+a mask: clang computes the parity of Pluto's predicates there with
+`udiv` and `msub`, and the path prover's query on the select at
+`0x121e4` ran for more than two minutes (5 s is the limit), against
+0.02 s with the mask (CHANGELOG; before, 28 → 30). In
+`pluto-all.O2.x86_64` the block before the dispatcher compares a global
+of the bogus control flow read through the GOT (`cmpl $0xa, (%rdi)`),
+then selects the next state, the same one either way. No way there
+reads that global before (`y.6`, its GOT slot at `0x3618` loaded just
+before the jump), and the load may fault, so the walks stopped there
+(39 → 41, two jumps forked); they now go on past it where the new code
+makes the load again, after the instructions it keeps (CHANGELOG), and
+the 2 branches left are the source's (`0x207c`, `0x221f`; read by hand).
 
 What is left:
 
@@ -1117,25 +1135,6 @@ What is left:
   folded, as rdx is written again where its sides meet. Pluto's globals
   are exported (in `.dynsym`), so `--assume-private-data` does not read
   them: another module may write them (read by hand).
-- Pluto's whole set at `-O2` on x86-64 (39 → 41). At `-O0` its states
-  are mixed boolean-arithmetic of constants in its private data, which
-  the tool takes as unknown, and the solver proves what the dispatcher's
-  compares need of them (28 → 2 on both instruction sets). On ARM64 it
-  did so only once a remainder by 2 was written as a mask: clang
-  computes the parity of Pluto's predicates there with `udiv` and
-  `msub`, and the path prover's query on the select at `0x121e4` ran
-  for more than two minutes (5 s is the limit), against 0.02 s with
-  the mask (CHANGELOG); before, the dispatcher was still reached, with
-  its 28 compares (28 → 30). In `pluto-all.O2.x86_64` two jumps fork,
-  which adds their two branches (39 → 41), and the
-  dispatcher is still reached through a jump (`0x217a`) to the block
-  before it, which compares a global of the bogus control flow, read
-  through the GOT (`cmpl $0xa, (%rdi)`), then selects the next state:
-  the same one either way (read by hand). The walk passes a load from
-  memory outside the frame (it may fault) only where every way there
-  read those bytes since the last call, and nothing else in the
-  function reads that global (`y.6`, its GOT slot at `0x3618`, loaded
-  just before the jump), so that jump stays.
 
 ### With `--assume-private-tables`
 
