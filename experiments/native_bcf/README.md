@@ -1000,9 +1000,12 @@ more after 3 queries out of time (CHANGELOG), with `-j 2`: the 68
 builds other than Pluto's have the same cells (O-LLVM's whole set at
 `-O0` in 777 s and 1,048 s), and `pluto-all` at `-O0` on ARM64, run by
 itself (with three or four other runs on the same cores), goes from 28
-to 30 in 5,418 s (three passes; the fourth threads nothing). TODO:
-Pluto's other 19 builds on that code (the run was still going when this
-was written).
+to 30 in 5,418 s (three passes; the fourth threads nothing); Pluto's
+other 19 builds have the same cells too. Measured again once a division
+or a remainder by a power of two is written as the shifts and masks it
+equals (CHANGELOG), with `-j 2` while the test ran on the other cores:
+87 cells are the same, and `pluto-all` at `-O0` on ARM64 goes from 28
+to 2 in 468 s (three passes), as on x86-64.
 In those builds the dispatcher is a row of 80 compares, so a walk from
 a case to the next runs some 160 blocks: with at most 64 the walks
 stopped before (with both rules and 64 steps, 81 on both instruction
@@ -1044,13 +1047,13 @@ x86-64, each a test of the byte where `-O0` keeps `n != 1` or `n % 2
 | ollvm-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | ollvm-split | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | ollvm-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
-| pluto-all | ❌ 28 → 30 | ✅ 39 → 2 | ✅ 28 → 2 | ❌ 39 → 41 |
+| pluto-all | ✅ 28 → 2 | ✅ 39 → 2 | ✅ 28 → 2 | ❌ 39 → 41 |
 | pluto-bcf | ✅ 30 → 2 | ✅ 18 → 2 | ✅ 16 → 2 | ❌ 17 → 3 |
 | pluto-fla | ✅ 6 → 2 | ❌ 7 → 3 | ✅ 6 → 2 | ❌ 7 → 3 |
 | pluto-mba | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 | pluto-sub | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 | ✅ 2 → 2 |
 
-57 of the 88 have the source's 2 branches left, the 4 plain builds
+58 of the 88 have the source's 2 branches left, the 4 plain builds
 included. Substitution, split, mixed boolean-arithmetic and constant
 encryption add no branch to this function, and nothing is patched in
 them. Bogus control flow is removed in O-LLVM's 4 builds and in 3 of
@@ -1081,7 +1084,7 @@ the dispatcher, with no room for a jump, still runs its compares, now
 followed by jumps. O-LLVM's four passes together go from 80 branches
 to 2 at `-O0` on both instruction sets, and at `-O2` from 115 to 2 on
 ARM64 and from 159 to 2 on x86-64; Pluto's go from 28 to 2 at `-O0` on
-x86-64 and from 39 to 2 at `-O2` on ARM64.
+both instruction sets and from 39 to 2 at `-O2` on ARM64.
 
 What is left:
 
@@ -1114,16 +1117,17 @@ What is left:
   folded, as rdx is written again where its sides meet. Pluto's globals
   are exported (in `.dynsym`), so `--assume-private-data` does not read
   them: another module may write them (read by hand).
-- Pluto's whole set at `-O0` on ARM64 (28 → 30) and at `-O2` on x86-64
-  (39 → 41). At `-O0` its states are mixed boolean-arithmetic of
-  constants in its private data, which the tool takes as unknown: on
-  x86-64 the solver proves what the dispatcher's compares need of them
-  (28 → 2), on ARM64 the dispatcher is still reached, with its 28
-  compares, and the 2 others are the source's tests, each in place of a
-  select of the next state (`b.ne` at `0x11c20` and `0x12210`; TODO:
-  read which walks stop); with `--assume-private-data` it goes to 2
-  (below). In `pluto-all.O2.x86_64` two jumps fork, which adds their two
-  branches (39 → 41), and the
+- Pluto's whole set at `-O2` on x86-64 (39 → 41). At `-O0` its states
+  are mixed boolean-arithmetic of constants in its private data, which
+  the tool takes as unknown, and the solver proves what the dispatcher's
+  compares need of them (28 → 2 on both instruction sets). On ARM64 it
+  did so only once a remainder by 2 was written as a mask: clang
+  computes the parity of Pluto's predicates there with `udiv` and
+  `msub`, and the path prover's query on the select at `0x121e4` ran
+  for more than two minutes (5 s is the limit), against 0.02 s with
+  the mask (CHANGELOG); before, the dispatcher was still reached, with
+  its 28 compares (28 → 30). In `pluto-all.O2.x86_64` two jumps fork,
+  which adds their two branches (39 → 41), and the
   dispatcher is still reached through a jump (`0x217a`) to the block
   before it, which compares a global of the bogus control flow, read
   through the GOT (`cmpl $0xa, (%rdi)`), then selects the next state:
@@ -1218,8 +1222,11 @@ the path prover proves 6 more selects of the next state (three `cset`
 that are never set and three `csel` that always take their first
 operand, at 0x12128 to 0x13234), and 2 more jumps are threaded past the
 dispatcher, as the run of `.data` that holds Pluto's globals is kept;
-the count from the entry is the same (28 → 30; TODO: read why). Every
-other file has the same patches as without the assumption.
+the count from the entry was the same then (28 → 30). Run again with
+the assumption once fixed bytes were read as one symbol (CHANGELOG), it
+went to 28 → 2 (1,971 s, by itself); with a remainder by 2 written as a
+mask too, it is 28 → 2 with or without the assumption (849 s with it).
+Every other file has the same patches as without the assumption.
 With both assumptions (`--assume-private-tables
 --assume-private-data`, `results-tables-data/`), on the five variants
 with a table and on Hikari's bogus control flow: Hikari's is solved as

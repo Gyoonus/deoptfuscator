@@ -198,7 +198,13 @@ and kept candidates must have a reason.
   hold (`may_hold`), the values are not known (`solutions`). Make solvers
   with `new_solver()`; angr does not ask its own (`LAZY_SOLVES`), as the
   provers read every successor. Its cases are in `cases/timeout.S` and
-  `cases/timeout_x86_64.S`, with a mutation. A rewrite of the threading
+  `cases/timeout_x86_64.S`, with a mutation. A division or a remainder
+  by a constant power of two, a shift right and back and the bits of a
+  mask taken away are written as the shifts and masks they equal as
+  each of VEX's temporaries is written (`common.shifts`, in
+  `blank_state`): Z3 can take far longer over a division or a product
+  (ARM64 at `-O0` takes a parity with `udiv` and `msub`). Each identity
+  is proven in the test (`DivisionTest`). A rewrite of the threading
   (`rewrite_fork`, `rewrite_indirect`) asks the solver each question once
   in a search for new code, and no more, at any place it may start,
   after `LATE` queries out of time (a limit of time: it only turns

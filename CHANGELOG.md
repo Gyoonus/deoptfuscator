@@ -746,6 +746,25 @@ All notable changes to this project are documented here. The format follows
   passes, with three or four other runs on the same four cores), at 28
   → 30 as before; the test passes and the mutations of the threading's
   rewrites show on the same cases.
+- Provers: each temporary of VEX is written without a division or a
+  remainder by a constant power of two, and without a shift right and
+  back or the bits of a mask taken away (`common.shifts`, in
+  `blank_state`): shifts and masks that equal them. clang at `-O0`
+  computes `x % 2` on ARM64 with `udiv` then `msub`, `x - (x / 2) * 2`
+  (on x86-64 with no division), so Pluto's predicates, the parity of a
+  product of mixed boolean-arithmetic, made Z3 build the whole product:
+  in `pluto-all.O0.aarch64.so` the path prover's query on the select at
+  `0x121e4` ran for more than two minutes as it was (5 s is the limit),
+  and takes 0.02 s with the remainder as `x & 1`. That build now goes
+  from 28 conditional branches to the source's 2 in 466 s (three passes,
+  with three other runs on the same four cores), as on x86-64: the
+  dispatcher's selects are proven and every case is threaded past it.
+  Identities: each is proven for every operand in the test
+  (`DivisionTest`, also on what angr makes of ARM64's `udiv`, `sdiv` and
+  `msub` and x86-64's `div` and `idiv`). Measured again on the 88 builds
+of `flat.c` (`-j 2`): the other 87 cells are the same (468 s for that
+build there); cJSON's builds keep their counts, and the test passes
+(6,221 s, with the 88 builds on the other cores).
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

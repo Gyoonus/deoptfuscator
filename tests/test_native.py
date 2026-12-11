@@ -1236,6 +1236,123 @@ class SelectTest(unittest.TestCase):
             self.assertIsNone(arch_of(proj).select(insn), code.hex())
 
 
+DIVISIONS = {"__floordiv__", "__mod__", "SDiv", "SMod"}  # claripy's
+
+
+def ast_ops(e):
+    """The operations of the expression e and of all its operands."""
+    out, todo, seen = set(), [e], set()
+    while todo:
+        a = todo.pop()
+        if not hasattr(a, "op") or a.hash() in seen:
+            continue
+        seen.add(a.hash())
+        out.add(a.op)
+        todo.extend(a.args)
+    return out
+
+
+class DivisionTest(unittest.TestCase):
+    """common.shifts: what it puts in place of a division or a remainder
+    by a constant power of two, of a shift right and back, and of the bits
+    of a mask taken away is proven equal to it for every operand (a solver
+    with no limit of time)."""
+
+    def proven(self, new, e):
+        from angr import claripy
+        self.assertFalse(claripy.Solver().satisfiable(
+            extra_constraints=[new != e]), (new, e))
+
+    def test_divisions(self):
+        from angr import claripy
+
+        from deopt.native.common import shifts
+        for n in (8, 32, 64):
+            x = claripy.BVS("x", n)
+            for j in sorted({0, 1, 2, 3, n // 2, n - 2, n - 1}):
+                c = claripy.BVV(1 << j, n)
+                for op, e in (("udiv", x / c), ("urem", x % c),
+                              ("sdiv", x.SDiv(c)), ("srem", x.SMod(c))):
+                    new = shifts(e)
+                    with self.subTest(n=n, j=j, op=op):
+                        if op[0] == "s" and j == n - 1:  # c is negative
+                            self.assertIs(new, e)
+                            continue
+                        self.assertFalse(ast_ops(new) & DIVISIONS)
+                        self.proven(new, e)
+
+    def test_shifts_back(self):
+        from angr import claripy
+
+        from deopt.native.common import shifts
+        for n in (8, 32, 64):
+            v, m = claripy.BVS("v", n), claripy.BVS("m", n)
+            for j in sorted({1, 2, n // 2, n - 1}):
+                c = claripy.BVV(1 << j, n)
+                for e in (claripy.LShR(v, j) * c, c * (v >> j),
+                          claripy.LShR(v, j) << j, (v >> j) << j):
+                    new = shifts(e)
+                    with self.subTest(n=n, j=j, e=str(e)):
+                        self.assertEqual(new.op, "__and__")
+                        self.proven(new, e)
+            for e in (v - (v & m), v - (m & v), v - (v & 0x5A)):
+                new = shifts(e)
+                with self.subTest(n=n, e=str(e)):
+                    self.assertNotIn("__sub__", ast_ops(new))
+                    self.proven(new, e)
+
+    def test_left_alone(self):
+        from angr import claripy
+
+        from deopt.native.common import shifts
+        x, y = claripy.BVS("x", 32), claripy.BVS("y", 32)
+        for e in (x / 3, x % 6, x.SDiv(claripy.BVV(-4 & 0xFFFFFFFF, 32)),
+                  x / y, x % 0, x + 2, claripy.LShR(x, 1) * 4,
+                  (x >> 2) << 1, x - (y & 3), x * 2, claripy.LShR(x, y) << 1):
+            self.assertIs(shifts(e), e, e)
+
+    def test_vex(self):
+        # What angr makes of a division by 2 on each instruction set
+        # (ARM64's udiv and sdiv, then msub for the remainder; x86-64's
+        # div and idiv; 32 and 64 bits) comes out of a state of
+        # blank_state with no division left, and ARM64's remainders with
+        # no product either.
+        from angr import claripy
+
+        from deopt.native.common import blank_state
+        a = claripy.BVS("a", 64)
+        w = a[31:0]
+        two = claripy.BVV(2, 32)
+        for arch, code, regs in (
+                # mov w14, #2; udiv w12, w11, w14; sdiv w10, w8, w14;
+                # mov x14, #4; udiv x1, x2, x14; sdiv x3, x4, x14
+                ("aarch64", "4e0080526c09ce1a0a0dce1a8e0080d24108ce9a830cce9a",
+                 {"x12": None, "x10": None, "x1": None, "x3": None}),
+                # mov w2, #2; udiv w1, w0, w2; msub w3, w1, w2, w0;
+                # sdiv w4, w0, w2; msub w5, w4, w2, w0
+                ("aarch64", "420080520108c21a2380021b040cc21a8580021b",
+                 {"x3": w % two, "x5": w.SMod(two)}),
+                # mov ecx, 2; xor edx, edx; div ecx; mov ecx, 4; cdq;
+                # idiv ecx; mov rcx, 8; xor edx, edx; div rcx
+                ("amd64", "b90200000031d2f7f1b90400000099f7f948c7c10800000031d248f7f1",
+                 {"rax": None, "rdx": None})):
+            code = bytes.fromhex(code)
+            proj = angr.load_shellcode(code, arch, load_address=0x1000,
+                                       start_offset=0)
+            n = len(list(proj.arch.capstone.disasm(code, 0x1000)))
+            first = "x0" if arch == "aarch64" else "rax"
+            st = blank_state(proj, 0x1000, {first: a},
+                             lambda s, k, a: claripy.BVS("m", k * 8))
+            out = proj.factory.successors(st, num_inst=n).all_successors[0]
+            for r, want in regs.items():
+                e = out.registers.load(r)
+                with self.subTest(arch=arch, reg=r):
+                    self.assertFalse(ast_ops(e) & DIVISIONS, e)
+                    if want is not None:
+                        self.assertNotIn("__mul__", ast_ops(e), e)
+                        self.proven(e[31:0], want)
+
+
 class QueryTest(NativeTestCase):
     """check_branch (src/deopt/native/query.py) on the path cases: a branch
     that depends on an argument (keep_paths_guard_on_one_way), one proven

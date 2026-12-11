@@ -242,12 +242,111 @@ def blank_state(proj, addr, values, load_symbol, store=None, insn=None):
                   s.inspect.attrs.mem_write_condition)
         s.inspect.attrs.mem_write_address = claripy.BVV(SCRATCH, 64)
 
+    def before_tmp(s):
+        e = s.inspect.attrs.tmp_write_expr
+        new = shifts(e)
+        if new is not e:
+            s.inspect.attrs.tmp_write_expr = new
+
     st.inspect.b("mem_read", when=BP_BEFORE, action=before_read)
     st.inspect.b("mem_read", when=BP_AFTER, action=after_read)
     st.inspect.b("mem_write", when=BP_BEFORE, action=before_write)
+    st.inspect.b("tmp_write", when=BP_BEFORE, action=before_tmp)
     if insn is not None:
         st.inspect.b("instruction", when=BP_BEFORE, action=insn)
     return st
+
+
+DIVISIONS = frozenset(("__floordiv__", "__mod__", "SDiv", "SMod"))
+
+
+def _power(e):
+    """j if e is the constant 2**j, else None."""
+    if e.op != "BVV":
+        return None
+    c = e.concrete_value
+    return c.bit_length() - 1 if c > 0 and not c & (c - 1) else None
+
+
+def _rewritten(e):
+    """What e equals, without a division or a multiplication, if it is
+    one of these forms; None otherwise (each identity is proven in the
+    test, DivisionTest):
+    - a division or a remainder by a constant 2**j (a positive one if
+      signed: a quotient rounded toward zero, a remainder with the
+      dividend's sign, as in C, VEX and claripy): shifts and masks;
+    - (v >> j) * 2**j, (v >> j) << j (either shift right): v with its
+      low j bits cleared;
+    - x - (x & m): x & ~m (the bits of m taken away borrow nothing).
+    The last two make a remainder that the code computes from the
+    quotient (ARM64's udiv and msub: x - (x / 2**j) * 2**j) a mask."""
+    op, args = e.op, e.args
+    if op in DIVISIONS:
+        x, j = args[0], _power(args[1])
+        n = x.size()
+        signed = op in ("SDiv", "SMod")
+        if j is None or (signed and j == n - 1):
+            return None
+        if op == "__floordiv__":
+            return claripy.LShR(x, j)
+        if op == "__mod__":
+            return x & claripy.BVV((1 << j) - 1, n)
+        # A negative dividend gets 2**j - 1 added, so that the arithmetic
+        # shift rounds it toward zero.
+        q = x if j == 0 else (x + claripy.LShR(x >> (n - 1), n - j)) >> j
+        return q if op == "SDiv" else x - (q << j)
+    if op in ("__mul__", "__lshift__") and len(args) == 2:
+        a, b = args
+        if op == "__mul__" and a.op == "BVV":
+            a, b = b, a
+        j = _power(b) if op == "__mul__" else (
+            b.concrete_value if b.op == "BVV" else None)
+        if (j is not None and a.op in ("LShR", "__rshift__")
+                and a.args[1].op == "BVV" and a.args[1].concrete_value == j
+                and j < a.size()):
+            v = a.args[0]
+            return v & claripy.BVV(~((1 << j) - 1) % (1 << v.size()),
+                                   v.size())
+    if op == "__sub__" and len(args) == 2 and args[1].op == "__and__" \
+            and len(args[1].args) == 2:
+        x, (m0, m1) = args[0], args[1].args
+        for y, m in ((m0, m1), (m1, m0)):
+            if same(x, y):
+                return x & ~m
+    return None
+
+
+def shifts(e, depth=2):
+    """e with each form of _rewritten at most depth operations below its
+    top written as what it equals, again until none is left: identities,
+    but Z3 can take far longer over a division or a product (the parity
+    of a product that ARM64 at -O0 takes with udiv and msub: more than two
+    minutes in a query on pluto-all.O0.aarch64.so, against 0.02 s as a
+    mask). blank_state rewrites each temporary of VEX as it is written:
+    its operands are temporaries rewritten before, and angr puts at most
+    an extension or an extract around a division (VEX's DivMod)."""
+    if not hasattr(e, "op") or e.is_leaf():
+        return e
+    for _ in range(8):
+        found = _forms(e, depth, [])
+        if not found:
+            break
+        for old, new in found:
+            e = e.replace(old, new)
+    return e
+
+
+def _forms(a, depth, found):
+    """found, with (node, what it equals) for each form of _rewritten at
+    most depth operations below a's top (not below one)."""
+    r = _rewritten(a)
+    if r is not None:
+        found.append((a, r))
+    elif depth:
+        for b in a.args:
+            if hasattr(b, "op") and not b.is_leaf():
+                _forms(b, depth - 1, found)
+    return found
 
 
 def havoc_values(arch, tag):
