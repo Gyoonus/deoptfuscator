@@ -316,6 +316,7 @@ class Threader:
         self._platform = lv.units(tuple(arch.platform))
         self._reads_platform = None
         self._free = False
+        self._copyable = False  # thread()'s first walk met a load to copy
 
     def relations(self, addr):
         """What the relations at the entry of the block at addr
@@ -416,12 +417,16 @@ class Threader:
         fresh symbol (its name made unique: one execution of the walk is
         not the one the propagation named). A load that may fault marks
         the state, or, where the walk may end in new code that makes it
-        too (s.globals["copy"]: rewrite_fork), is noted in "faults"."""
+        too (s.globals["copy"]: rewrite_fork), is noted in "faults". With
+        copy None (thread()'s first walk, before any fork), it marks the
+        state and notes that a walk with copies may go farther."""
         def load(s, n, address):
             fault = not self._safe_load(s, n, address)
             copy = s.globals.get("copy")
             if fault and not copy:
                 s.globals["unsafe"] = True
+                if copy is None:
+                    self._copyable = True
 
             def symbol(prefix):
                 return claripy.BVS(f"{prefix}walk", n * 8)
@@ -936,10 +941,14 @@ class Threader:
         self._free = self._clobber_only(node)
         st, guard = self._exit(node, target)
         again = st.copy()
+        # (A limit of time.) The walk with copies goes as the first walk
+        # does up to a load that may fault before any fork: only once the
+        # first stops at one is it walked.
+        st.globals["copy"], self._copyable = None, False
         # What holds where the jump runs.
         guards = [] if guard.is_true() else [guard]
         best, fork, _ = self._fork_walk(st, target, guards, range(0))
-        if best is None and fork is None:
+        if best is None and fork is None and self._copyable:
             again.globals["copy"] = True
             best, fork, _ = self._fork_walk(again, target, guards, range(0))
             return None, best is not None or fork is not None

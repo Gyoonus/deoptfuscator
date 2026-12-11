@@ -800,7 +800,14 @@ All notable changes to this project are documented here. The format follows
   of the function ran each form for some 34 s: that build took 1,146 s
   (164 s before the copies), and takes 205 s with `_may_test`, with the
   same output byte for byte (and `pluto-all.O2.x86_64.so` 96 s), with
-  two or three other runs on the same four cores.
+  two or three other runs on the same four cores. And `thread()` walks
+  again with copies only once its first walk stopped at a load that may
+  fault before any fork: else the second walk goes the same way to the
+  same end. In `ollvm-all.O0.x86_64.so`, run beside the code before the
+  copies on the same cores, that build took 1,715 s against 1,353 s,
+  and takes 1,582 s against 1,423 s with it, with the same output byte
+  for byte; most of what is left is the forks past a copied load that
+  find no new code (244 s against 116 s).
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

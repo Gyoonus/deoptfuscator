@@ -1008,7 +1008,14 @@ equals (CHANGELOG), with `-j 2` while the test ran on the other cores:
 to 2 in 468 s (three passes), as on x86-64. Measured again once a walk
 may go past a load that may fault where the new code makes it again
 (CHANGELOG), with `-j 2` while the cases and mutation tests ran on the
-other cores: TODO-RUN.
+other cores: 87 cells are the same, and `pluto-all` at `-O2` on x86-64
+goes from 39 → 41 to 39 → 2 in 86 s (four passes, 32 jumps threaded).
+The walks with copies take time: O-LLVM's whole set at `-O0` took
+1,472 s on ARM64 and 2,111 s on x86-64 there (927 s and 1,272 s in the
+run before). Run beside the code before the copies on the same cores,
+the x86-64 build took 1,715 s against 1,353 s, and 1,582 s against
+1,423 s once `thread()` walks again with copies only after a load
+stopped its first walk (CHANGELOG), with the same output byte for byte.
 In those builds the dispatcher is a row of 80 compares, so a walk from
 a case to the next runs some 160 blocks: with at most 64 the walks
 stopped before (with both rules and 64 steps, 81 on both instruction
@@ -1544,6 +1551,34 @@ reads a read-only table, whose load is now one symbol. The new
 `keep_data_stale_load` reads private data instead, and with
 `--assume-private-data` the mutation gets it patched on both
 instruction sets.
+
+With copies of the loads that may fault in the new code of a jump
+(CHANGELOG), the mutations of the threading were run again on
+`libdeflat.so` of both instruction sets (the new `copy-address` and
+`copy-side`, `thread-*` but `thread-slot-freed-*`, `read-*`, `same-*`,
+`fork-*`, `red-zone*`, `rom-*`, `ind-*`, `roots-before` and
+`platform-free`; not the `rel-*` ones), the `ind-*` ones on
+`libindirect.so` and the `rom-*` ones on `libedges.so`, each file with
+an unmutated control. The controls patch no `keep_*` function.
+`copy-address` gets the jump of `keep_thread_copy_address` threaded
+(and those of `keep_thread_load`, and on ARM64 `keep_thread_load_above`,
+`_below_sp` and `_constant`, whose loads it then copies from another
+address), and `copy-side` that of `keep_thread_copy_side`;
+every other mutation gets a `keep_*` case patched, or a jump of one
+threaded beyond those the test checks by hand, on the file where it did
+before, but those with none before: `thread-slot-edges` and
+`thread-slot-passed` on both, `read-guard`, `thread-slot-trap`,
+`fork-padding-entered`, `red-zone` and `red-zone-edge` on ARM64's
+`libdeflat.so`, `platform-free` and `red-zone-edge` on x86-64's, and on
+`libdeflat.so` the `rom-*` ones (they show on `libedges.so`),
+`ind-drop-faulting` and, on x86-64, `ind-stores-ignored` (none either
+on the code before the copies; they show on `libindirect.so`). The
+`copy-*`, `ind-*` and `rom-*` ones and the controls were run on the
+code with the first two limits of time of the CHANGELOG, the others on
+the code before them, none on the code with the last (`thread()`
+walks again only after a load stopped it): they turn away only
+candidates that are never found the same and walks that go the same
+way as one before.
 
 ## Reproduce
 
