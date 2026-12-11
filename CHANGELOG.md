@@ -808,6 +808,9 @@ All notable changes to this project are documented here. The format follows
   and takes 1,582 s against 1,423 s with it, with the same output byte
   for byte; most of what is left is the forks past a copied load that
   find no new code (244 s against 116 s).
+  The full native test passes on this code (33 tests; cJSON's 1,291
+  patches on ARM64 and 1,155 on x86-64, in 1,652 s and 1,752 s while
+  other runs shared the four cores).
 - Counters under `--assume-private-data`: Deoptfuscator's analysis of
   counter fields, on machine code. An object of private data that the
   code stores into, at an address it made from its own plus a constant,
