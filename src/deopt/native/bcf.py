@@ -143,11 +143,13 @@ class Graph:
     the indirect jumps go (see jumps.py)."""
 
     def __init__(self, cfg, arch, moved=(), assumed=None, quiet=(),
-                 data=(), roots_before=None):
+                 data=(), roots_before=None, bits=None):
         """assumed: slots taken to keep the value the dynamic linker
         writes (StaticMemory, private.py); quiet: code addresses that
         only such slots refer to, for code outside the file; data:
-        objects of private data taken to keep the file's bytes;
+        objects of private data taken to keep the file's bytes; bits:
+        {address of a byte of one: the mask of the bits it keeps}, for
+        the bytes that keep fewer than all of them (private.Table.bits);
         roots_before: in a pass after another, the roots of the one
         before, which stay roots (a block with no known predecessor, or a
         function start that angr only guesses, is a root only there)."""
@@ -189,7 +191,7 @@ class Graph:
         self.missing = {}
         self.settled = False
         self.fewer_roots = False  # see resolve
-        self.memory = StaticMemory(cfg.project, assumed, data)
+        self.memory = StaticMemory(cfg.project, assumed, data, bits)
         self.dead = set()
         self.live = set()
         self._set_roots()
@@ -694,7 +696,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
             cfg = _cfg(proj, arch, known)
             graph = Graph(cfg, arch, moved, assumed, quiet,
                           [(t.lo, t.hi) for t in tables if t.data],
-                          roots_before)
+                          roots_before,
+                          {b: m for t in tables for b, m in t.bits})
             paths = PathProver(proj, graph, depth)
             paths.memory = graph.memory
             libc = plt_names(cfg.kb.functions) if libc_pointers else {}
@@ -723,19 +726,26 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
         total += builds
         if not tables:
             break
-        bad, out, refs = check(proj, graph, arch, tables, quiet_tables)
+        bad, out, refs, bits = check(proj, graph, arch, tables,
+                                     quiet_tables)
         out = {f"{tables[i].lo:#x}": why for i, why in out.items()
                if i not in bad and i in quiet_tables}
         refs = {f"{t:#x}": why for t, why in refs.items() if t in quiet}
-        if not bad and not out and not refs:
+        # Objects of data that keep fewer bits than the graph took them to
+        # (a store does not write the others again): settled again.
+        fewer = {i: b for i, b in bits.items()
+                 if i not in bad and b != tables[i].bits}
+        if not bad and not out and not refs and not fewer:
             break
         for i, why in sorted(bad.items()):
             dropped[_object_name(tables[i])] = why
         leaving.update(out)
         entered.update(refs)
-        tables = [t for i, t in enumerate(tables) if i not in bad]
+        tables = [t._replace(bits=fewer.get(i, t.bits))
+                  for i, t in enumerate(tables) if i not in bad]
         moved = graph.moved_returns
         log(f"{len(bad)} tables or objects of data not kept constant, "
+            f"{len(fewer)} objects of data keeping fewer bits, "
             f"{len(out)} tables whose "
             f"entries leave the code, {len(refs)} of their targets "
             "referred to otherwise; settling the graph again")
@@ -743,6 +753,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
         tables=[f"{t.lo:#x}" for t in tables if not t.data],
         dropped_tables={k: v for k, v in dropped.items() if "-" not in k},
         data=[_object_name(t) for t in tables if t.data],
+        data_bits={_object_name(t): {f"{b:#x}": m for b, m in t.bits}
+                   for t in tables if t.data and t.bits},
         dropped_data={k: v for k, v in dropped.items() if "-" in k},
         leaving_tables={k: v for k, v in leaving.items()
                         if k in {f"{t.lo:#x}" for t in tables}},
@@ -1151,7 +1163,10 @@ def _one_pass(path, output, depth, log, thread, libc_pointers,
                                     "targets_referred": front.entered_targets}
     if private_data:
         # Objects of private data (private.py), as first-last byte: those
-        # taken to keep the file's bytes, and those not, why.
+        # taken to keep the file's bytes, and those not, why; of the kept
+        # ones that the code stores into, the bytes that keep only some
+        # bits of the file's ({byte: mask of the bits kept}).
         report["private_data"] = {"kept": front.data,
-                                  "dropped": front.dropped_data}
+                                  "dropped": front.dropped_data,
+                                  "bits": front.data_bits}
     return report

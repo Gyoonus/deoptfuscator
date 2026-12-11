@@ -1245,6 +1245,135 @@ address in it is returned at 0x1707c (TODO: read). In `hikari-all` at
 relocation writes, and the table is dropped, as its address is stored
 (at 0x13b50 on ARM64, 0x4a68 on x86-64; TODO: read which global).
 
+## Counters
+
+Deoptfuscator's pass removes, from Android apps, opaque predicates on
+`private static int` counters ([How it works](../../README.md#how-it-works)):
+it proves, over every store into a counter in the whole program, that
+the counter keeps the parity of its first value, and lets constant
+propagation fold the branches that test it. `--assume-private-data` now
+does the same on machine code. An object of private data (writable, with
+no exported symbol and no byte that something but the code writes) that
+the code stores into, at an address it made from its own plus a
+constant, used to be dropped; it now keeps the bits of the file that
+every such store writes again (`Check.kept_bits` in `private.py`):
+
+- each byte of a store is its value's byte at the same offset (little
+  endian on both instruction sets);
+- the solver shows, bit by bit, that the store writes the file's bit for
+  every value of its inputs, where a load in the store's block (the data
+  the store writes may come from it) reads the bits its bytes keep and
+  any value in the others, and a load from anywhere else any value; a
+  query out of time keeps no bit;
+- the store's guard is not used (a store that may run is a store), so a
+  counter that only some ways write is still checked against each of
+  them;
+- the bits are taken away until every store keeps them (a greatest fixed
+  point, as the pass takes the parities of its candidates together), and
+  the graph is settled again with the bits left and checked again until
+  the check keeps the bits it was settled with (`bcf._prepare`): a
+  store's data may come from a branch the bits proved before;
+- an object with no bit kept is dropped as before, and a store at an
+  address not known still drops every object it may write.
+
+The provers read a byte that keeps some bits as a symbol of its own for
+each load, with those bits as the file holds them (`StaticMemory.value`):
+two loads need not read the same value, as code may store between them
+(another thread too), and a load of a byte that keeps no bit is not
+known. A byte that keeps every bit is read as the file holds it, as
+before. The report lists, for each kept object that the code stores
+into, the bytes that keep only some bits (`private_data.bits`, mask of
+the bits kept).
+
+The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
+(`libcounters.so`, in `DATA_CASES`); the x86-64 ones store with an
+instruction that reads and writes memory (`add dword ptr [rip+...], 2`)
+where ARM64 loads, adds and stores:
+
+| Case | Counter (first value) | Stores into it | Bits not kept |
+|---|---|---|---|
+| `opaque_counter_even` | `cnt_even` (4) | `+= 2` | bits 1 to 7 of byte 0, bytes 1 to 3 |
+| `opaque_counter_chain` | `cnt_a` (0), `cnt_b` (1) | `b = (a + 15) & 127`, `a = b + b` | bits 1 to 7 of `a`'s byte 0, bits 1 to 6 of `b`'s (the README's example) |
+| `opaque_counter_low` | `cnt_pair` (0, 8 bytes) | `+= 1 << 32` | bytes 4 to 7 |
+| `opaque_counter_byte` | `cnt_byte` (4) | an argument's byte into byte 1 | byte 1 |
+| `keep_counter_high` | `cnt_even` | | tests bit 1 |
+| `keep_counter_twice` | `cnt_even` | | compares two loads of bit 1 |
+| `keep_counter_wide` | `cnt_pair` | | tests bit 0 of byte 4 |
+| `keep_counter_odd` | `cnt_odd` (4) | `+= 1` | all: dropped |
+| `keep_counter_unknown` | `cnt_arg` (4) | an argument | all: dropped |
+| `keep_counter_chain` | `cnt_c` (0), `cnt_d` (0) | `c = d`, `d += 1` | all of both: dropped (the fixed point) |
+| `keep_counter_init` | `cnt_init` (1) | `&= ~1` | bit 0 of byte 0 |
+| `keep_counter_exported` | `cnt_from` (0) | `= counter_src` (exported) | all: dropped |
+
+With the assumption, both `libcounters.so` get the four `opaque_*`
+branches patched and no `keep_*` one; without it, none. `dat_store` of
+`cases/data.S`, which the code stores two bytes of an argument into, is
+now kept with those two bytes at mask 0 (its case still has no branch
+patched). The mutations are below.
+
+[counters.c](counters.c) writes the README's example in C: three
+counters (`a` = 0, `b` = 1, `c` = 2), `step()` sets `b = (a + 15) % 128`,
+branches on `(a + 15) % 2` and sets `a = (b + c) * 2`; `half()` sets
+`c = c + b + 1` and branches on `b % 2` and on `c % 2`; `collatz()`
+calls them in a loop; the side a branch never takes calls `junk()`.
+Built without an obfuscator for ARM64 and x86-64 at `-O0` and `-O2`
+(clang 18, as the variants), and run with the code of this section:
+
+| Build | Without | With `--assume-private-data` |
+|---|---|---|
+| ARM64 -O0 | none | `step` 0x107f4, `half` 0x10894 and 0x108c4 (path prover) |
+| x86-64 -O0 | none | `step` 0x16f6, `half` 0x1771 and 0x1798 (path prover) |
+| ARM64 -O2 | none | `step` 0x107a8, `half` 0x107fc and 0x10800, and the copies clang inlines into `collatz`, 0x1089c, 0x108c4 and 0x108d4 (path prover) |
+| x86-64 -O2 | none | `step` 0x1697, `half` 0x16d9 and 0x16e3, and in `collatz` 0x1740, 0x1746 and 0x1778 (path prover) |
+
+(of 12 conditional branches at `-O0` and 16 at `-O2`; the two of the C
+runtime's `deregister_tm_clones` and `register_tm_clones`, patched in
+every build, are left out). Each run took 4 to 7 s without the
+assumption and 9 to 27 s with it, while other runs shared the cores.
+Each counter keeps bit 0 of its first byte, its parity, and no other
+(`b = (a + 15) % 128` is negative when `a + 15` is, as far as the check
+knows), and the C runtime's `completed.0`, which
+`__do_global_dtors_aux` sets to 1, keeps bits 1 to 7. The branches on
+`x` are left (read by hand at `-O2`).
+
+On the 88 builds of one function (above) with `--assume-private-data`:
+TODO (being run with the code of this section).
+
+### Parity before the solver (measured, not used)
+
+The pass decides its branches by evaluating parities, not with a
+solver, and a parity can decide some conditions faster. `parity.py`
+evaluates a condition over the low K bits of its variables (K = 1, the
+parity; a truth table over every assignment of those bits at once, at
+most 12 bits), and decides it when those bits alone decide it for every
+assignment: the low bits of a sum, a difference, a product and of the
+bitwise operations come from the low bits of their operands only, and
+an `and` with a known 0 is 0. On 10,000 random conditions of 8-bit
+values (`parity.py 10000 11`) it decided 2,688, none wrongly against
+Z3, in 0.70 s, where Z3 took 0.74 s on the same 2,688.
+`parity_shadow.py` runs `deobfuscate-so` with the evaluator beside every
+satisfiability query of the provers (the solver's answer is used):
+
+| File | Queries | Decided by parity | Z3 on those | Z3 on all | Parity | Run |
+|---|---|---|---|---|---|---|
+| `ollvm-bcf.O0.aarch64.so` | 199 | 35 | 0.02 s | 0.19 s | 0.07 s | 11.9 s |
+| `hikari-bcf.O0.x86_64.so` | 284 | 16 | 0.02 s | 1.45 s | 1.69 s | 17.4 s |
+| `hikari-all.O0.aarch64.so` | 521 | 7 | 0.01 s | 0.38 s | 0.01 s | 54.7 s |
+| `ollvm-all.O2.x86_64.so` | 9,021 | 276 | 0.18 s | 42.7 s | 6.6 s | 220.2 s |
+| `pluto-all.O0.aarch64.so` | 4,574 | 1,424 | 2.33 s | 11.4 s | 63.4 s | 529.6 s |
+
+(each without the assumption; the time of the queries of `may_hold`,
+which are nearly all of them; in `pluto-all.O0.aarch64.so` 6 of the
+1,424 needed the path's constraints too). No answer disagreed with the
+solver's, and no query out of time (3 in `ollvm-all.O2.x86_64.so`) was
+one that parity decides. The queries parity decides are the ones the
+solver answers fastest, and the solver is a small part of a run: on
+`hikari-all.O0.aarch64.so` under `cProfile` (127.5 s), `may_hold` took
+0.44 s and the solutions of the threading 7.55 s, where angr's stepping
+of blocks took about 68 s and the graph about 35 s. So the evaluator is
+not used; what Deoptfuscator's analysis brings to native code is the
+invariant over every store, above, not a faster solver.
+
 ## Mutation tests
 
 [mutate.py](mutate.py) removes one rule of the code at a time, in memory
@@ -1365,22 +1494,48 @@ on all eight:
   the second, lost 115 of the 1,155 patches of cJSON's x86-64 build in a
   trial.
 - Private data (`--assume-private-data`) and what the file fixes about
-  memory, on the `libdata.so` and `data_exec` of both instruction sets,
-  with the assumption: the unmutated run patches no `keep_*` branch (4
-  `opaque_*` branches in each `libdata.so`, 1 in each `data_exec`).
-  `data-store-slots` gets `keep_data_store` patched in both
-  `libdata.so`, `data-exported` `keep_data_exported`, `data-relocated`
-  `keep_data_reloc` and `keep_data_dynamic` (and `keep_data_pltgot` on
-  ARM64), `written-runtime` `keep_data_dynamic` (and `keep_data_pltgot`
-  on ARM64: on x86-64 the words at DT_PLTGOT are in writable memory),
-  and `data-pic` `keep_data_index`, `keep_data_reloc` and
-  `keep_data_store` in both `data_exec`, and `written-copy`
-  `keep_data_copy`; `memory-any` gets every `keep_data_*` case of each
-  file patched. `jump-table-writable`, whose text changed, gets
-  `keep_data_exported`, `keep_data_index` and `keep_data_store` patched
-  in all four, with `keep_data_passed` in `libdata.so` and
-  `keep_data_reloc` in `data_exec`. None of these was run on the other
-  case files (TODO).
+  memory, on the `libdata.so`, `data_exec` and `libcounters.so` of both
+  instruction sets, with the assumption, run again with the counters
+  (above): the unmutated run patches no `keep_*` branch (4 `opaque_*`
+  branches in each `libdata.so` and each `libcounters.so`, 1 in each
+  `data_exec`). Each rule of the counters shows on both
+  `libcounters.so`: `counter-all-bits` (every bit kept, without the
+  solver) gets all eight `keep_counter_*` cases patched (and
+  `keep_data_store` in both `libdata.so`), `counter-byte-offset` (each
+  byte of a store taken from its value's first) `keep_counter_wide`,
+  `counter-loads-any` (a load from outside the objects reads the file's
+  bits) `keep_counter_exported`, `counter-init-zero` (the file's bits
+  taken as 0) `keep_counter_init` (and `opaque_counter_chain` is no
+  longer patched), `counter-settle` (the graph not settled again with
+  the bits kept) and `counter-reads-all` (a byte that keeps some bits
+  read as the file holds it) `keep_counter_high`, `_init`, `_twice` and
+  `_wide` (and `keep_data_store` in both `libdata.so`), and
+  `counter-one-symbol` (one symbol for every load of a byte)
+  `keep_counter_twice`. None of them changes `data_exec`, which has no
+  object of private data. `data-store-slots` (a store into an object
+  not counted) gets all eight `keep_counter_*` cases and
+  `keep_data_store` patched, `data-exported` `keep_counter_exported` and
+  `keep_data_exported`, `data-relocated` `keep_data_reloc` and
+  `keep_data_dynamic` (and `keep_data_pltgot` on ARM64),
+  `written-runtime` `keep_data_dynamic` (and `keep_data_pltgot` on
+  ARM64: on x86-64 the words at DT_PLTGOT are in writable memory),
+  `data-pic` `keep_data_index`, `keep_data_reloc` and `keep_data_store`
+  in both `data_exec`, `written-copy` `keep_data_copy`, and
+  `rom-writable` `keep_counter_twice` (writable bytes read as one
+  symbol). `memory-any` gets `keep_data_copy`, `_exported`, `_index`,
+  `_reloc` and `_store` patched in both `data_exec`, `keep_data_dynamic`,
+  `_exported`, `_index`, `_passed`, `_pltgot` and `_reloc` in both
+  `libdata.so`, and `keep_counter_chain`, `_exported`, `_odd` and
+  `_unknown` (the counters dropped) in both `libcounters.so`;
+  `jump-table-writable` gets `keep_data_exported`, `_index`, `_reloc` and
+  `_store` in both `data_exec`, `keep_data_exported`, `_index` and
+  `_passed` in both `libdata.so`, and the same four counters. These two
+  no longer get `keep_data_store` patched in `libdata.so`: its object now
+  keeps two of its bytes, and `StaticMemory.constant` turns away a load
+  of bytes that keep only some bits before the rules the two mutations
+  remove (the counter mutations above show that object). `rom-address`
+  changes none of these files (it shows on `libedges.so`). None of these
+  was run on the other case files (TODO).
 
 The full chain (`mutate.py`: 194 mutations then, without the two
 above; 22 case files on each instruction set, `libpaths.so`,
@@ -1598,9 +1753,10 @@ plugins); the objects are in `build/native-more/`. Each is run with
 `deoptfuscator deobfuscate-so` and scored with `evaluate.py` as above (the
 ground truth is for the obfuscated builds only).
 
-The mutation tests (`mutate.py`, see above) run on the ten case
-libraries of both instruction sets. With no argument they run one after
-the other; the full run above took 45 minutes with two at a time. One
+The mutation tests (`mutate.py`, see above) run on the case libraries
+of both instruction sets (`LIBS` in `mutate.py`; ten when the full run
+above took 45 minutes with two at a time). With no argument they run one
+after the other. One
 mutation on one library can be run alone:
 `mutate.py --one NAME LIB OUT.so`.
 
@@ -1612,6 +1768,12 @@ print the table again from `build/native-variants/results/`. With
 `--assume-private-tables`, `--assume-private-data` or both, the results
 go to `results-tables/`, `results-data/` or `results-tables-data/`; put
 the directory before `--only`, which takes every word after it.
+
+The counters in C (above): build `counters.c` with the commands in its
+header, then run `deoptfuscator deobfuscate-so --assume-private-data`
+on each. The parity evaluator: `parity.py N SEED` checks it on N random
+conditions against Z3, and `parity_shadow.py FILE OUT [JSON]` runs
+`deobfuscate-so` on FILE with it beside the solver.
 
 The Pluto and Hikari builds are not fixtures yet. Build the plugins from
 the same checkout as `scripts/make_native_fixtures.sh` does, add

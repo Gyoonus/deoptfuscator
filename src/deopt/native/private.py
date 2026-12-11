@@ -99,24 +99,54 @@ where something but the code writes (jumps.written: a relocation, or the
 dynamic linker without one, in the dynamic section and the words at
 DT_PLTGOT). One with a byte so written, or an exported symbol, is no
 candidate. The same check drops one where it drops a table: a store into
-it (at a constant address, where it writes any of its bytes, not only a
-slot), an address in it that leaves the code, a relocation that points
-into it, code not analysed that may make an address in it. A load from
-one returns no entry: no relocation writes its bytes, so they hold no
-address. The provers read a kept one as the file holds it
-(StaticMemory). A file linked where it runs has none: its code can make
-an address in an object from any number, which the check does not
-follow (TODO).
+it at an address not known, an address in it that leaves the code, a
+relocation that points into it, code not analysed that may make an
+address in it. A load from one returns no entry: no relocation writes
+its bytes, and no address is stored into it (the address's object, or
+the frame, would be dropped), so they hold no address. The provers read
+a kept one as the file holds it (StaticMemory). A file linked where it
+runs has none: its code can make an address in an object from any
+number, which the check does not follow (TODO).
+
+Counters (Check.kept_bits) are what Deoptfuscator's pass removes from
+Android apps, on machine code: private globals that the code stores
+into, but only with values that keep some of their bits (the parity of
+a counter that steps by 2, or of one computed from others with
+parity-preserving arithmetic), and branches that test those bits. A
+store into an object of data at an address the code made from its own
+plus a constant (stores) does not drop it: the object keeps the bits of
+the file that every such store writes again. Each byte of a store is the
+byte of its value at the same offset (both instruction sets are
+little-endian); a bit is kept where the solver shows that, for every
+value of the store's inputs, it is the file's, where a load in the
+store's block reads the bits its bytes keep as the file holds them (and
+any value elsewhere: another object, a table, any other memory), and
+the registers at the block's start are what the check knows of them (no
+value of a register that a block before computed). The store's
+condition, if it has one, is not used. A timeout keeps no bit. The bits
+are taken away until every store keeps them (a greatest fixed point;
+the stores are checked again in the check until no bit is taken away, a
+limit of time), and the graph is settled again with what is left, and
+checked again, until the check keeps the bits it was settled with
+(bcf._prepare). The provers then read a byte that keeps some bits as a
+symbol of its own for each load with those bits as the file holds them
+(StaticMemory.value): two loads need not read the same value, as code
+may store between them, in another thread too. An object whose bytes
+keep no bit is dropped.
 
 Why this is sound: take an execution and the first time it writes into a
-candidate kept, or lets an address in it out. Until then the candidates
-held what the dynamic linker wrote, or the file holds, so every jump
-went to a target the provers listed (they read the candidates as
-constants): the execution followed the graph, which the analysis covers,
-and the analysis would have seen the store or the escape. A store into
-an object needs an address in it, which (TABLES, DATA) only one computed
-from an address in it can be. So no execution writes a kept candidate,
-and a branch proven with its bytes is proven for every execution. The
+candidate kept a value without the bits it is taken to keep (all of the
+file's, but where it keeps fewer), or lets an address in it out. Until
+then the candidates held what the dynamic linker wrote, or the file
+holds, in the bits they keep, so every jump went to a target the
+provers listed (they read those bits as constants): the execution
+followed the graph, which the analysis covers, and the analysis would
+have seen the store or the escape; and every load it made of a kept
+candidate read the bits it keeps, so the store, which the check saw,
+wrote them again. A store into an object needs an address in it, which
+(TABLES, DATA) only one computed from an address in it can be. So no
+execution writes a kept candidate but with the bits it keeps, and a
+branch proven with them is proven for every execution. The
 same holds for the first time code outside the file enters a target of
 a kept table that the graph takes as entered only by its jumps: until
 then the execution followed the graph, and code outside can only have
@@ -130,7 +160,8 @@ import collections
 from angr import claripy
 
 from . import jumps
-from .common import load_base, rebase, registers, successors, blank_state
+from .common import (blank_state, load_base, may_hold, new_solver, rebase,
+                     registers, successors)
 from .stack import split
 
 # What TABLES and DATA both assume of the code.
@@ -174,11 +205,14 @@ FRAME_POINTERS = {"AARCH64": "x29", "AMD64": "rbp"}
 SYSCALL_ARGS = {"AARCH64": ("x0", "x1", "x2", "x3", "x4", "x5"),
                 "AMD64": ("rdi", "rsi", "rdx", "r10", "r8", "r9")}
 
-Table = collections.namedtuple("Table", "lo hi slots data",
-                               defaults=(False,))
+Table = collections.namedtuple("Table", "lo hi slots data bits",
+                               defaults=(False, ()))
 # lo, hi: the object, [lo, hi); slots: {address: offset the linker adds
 # the load address to}; data: an object of private data (DATA), with no
-# slots, taken to keep the bytes of the file.
+# slots, taken to keep the bytes of the file; bits: of such an object
+# that the code stores into, ((address of a byte, the mask of its bits
+# taken to keep the file's), ...) for the bytes not taken to keep all of
+# theirs (kept_bits), sorted.
 
 NONE = frozenset()
 CLEAN = ("t", NONE, False)
@@ -386,6 +420,11 @@ class Check:
         self.analysed = set()         # instructions run
         self.entries = {}             # block -> state at its start
         self.frame_starts = None
+        # Stores into objects of data at an address in the file:
+        # {(instruction, address, size, data's hash): (address, size,
+        # data, {symbol of a load in data: (address in the file, size)},
+        # instruction)} (kept_bits).
+        self.stores = {}
 
     def _angr(self, regs, names):
         out = set()
@@ -637,6 +676,7 @@ class Check:
                 values[r.name] = claripy.BVS(sym, n, explicit_name=True)
         counter = [0]
         here = node.addr
+        loads = {}  # symbol of a load -> (address in the file, size)
 
         def load(s, n, address):
             a = self.value(address, names)
@@ -661,6 +701,8 @@ class Check:
             counter[0] += 1
             sym = f"ld_{here:x}_{counter[0]}"
             names[sym] = v
+            if a[0] == "base":
+                loads[sym] = (a[1], n)
             return claripy.BVS(sym, n * 8, explicit_name=True)
 
         def store(s, address, data, n, condition):
@@ -668,13 +710,20 @@ class Check:
             d = self.value(data, names)
             insn = s.scratch.ins_addr
             if a[0] == "base":
-                # A table changes where a slot is written; private data,
-                # where any of its bytes is.
+                # A table changes where a slot is written; private data
+                # keeps the bits that every store writes again
+                # (kept_bits).
                 hit = [i for i, t in enumerate(self.tables)
-                       if (a[1] < t.hi and t.lo < a[1] + n if t.data
-                           else any(a[1] < slot + 8 and slot < a[1] + n
-                                    for slot in t.slots))]
+                       if not t.data and any(a[1] < slot + 8
+                                             and slot < a[1] + n
+                                             for slot in t.slots)]
                 self.drop(hit, f"stored into at {insn:#x}")
+                if any(t.data and a[1] < t.hi and t.lo < a[1] + n
+                       for t in self.tables):
+                    used = {k: loads[k] for k in data.variables
+                            if k in loads}
+                    self.stores[(insn, a[1], n, data.hash())] = (
+                        a[1], n, data, used, insn)
             else:
                 self.drop(self.tables_of(a), f"may be stored into at "
                                              f"{insn:#x}")
@@ -709,6 +758,103 @@ class Check:
         except Exception:  # noqa: BLE001  angr could not model the code
             return None, names
         return succs.all_successors, names
+
+    def kept_bits(self, bad):
+        """The bits of the objects of data, but those in bad, that every
+        store into them (stores) writes again as the file holds them: a
+        greatest fixed point, from the bits each object is taken to keep
+        (Table.bits), where a load in a store's data reads the bits its
+        bytes keep as the file holds them, and any value elsewhere (in
+        another object, a table or any other memory). ({index of an
+        object: its bits, as Table.bits}, {index of an object that keeps
+        no bit: why})."""
+        objs = sorted((t.lo, t.hi, i) for i, t in enumerate(self.tables)
+                      if t.data and i not in bad)
+        starts = [lo for lo, _, _ in objs]
+
+        def owner(b):
+            k = bisect.bisect_right(starts, b) - 1
+            return objs[k][2] if k >= 0 and b < objs[k][1] else None
+
+        masks = {}
+        for lo, hi, i in objs:
+            masks.update(self.tables[i].bits)
+        written, why = set(), {}
+        for a, n, _, _, insn in self.stores.values():
+            for b in range(a, a + n):
+                i = owner(b)
+                if i is not None:
+                    masks.setdefault(b, 0xff)
+                    written.add(i)
+        memory = self.proj.loader.memory
+
+        def init(b):
+            return memory.load(b, 1)[0]
+
+        def known(a, n):
+            """(mask, value) of the n bytes at a that a load reads."""
+            mask = value = 0
+            for k in range(n):
+                b = a + k
+                if owner(b) is None:
+                    continue
+                m = masks.get(b, 0xff)
+                mask |= m << (8 * k)
+                value |= (init(b) & m) << (8 * k)
+            return mask, value
+
+        changed = True
+        while changed:
+            changed = False
+            for a, n, data, used, insn in self.stores.values():
+                for k in range(n):
+                    if masks.get(a + k):
+                        break
+                else:
+                    continue
+                for sym, (la, ln) in used.items():
+                    mask, value = known(la, ln)
+                    if mask:
+                        x = claripy.BVS(sym, ln * 8, explicit_name=True)
+                        y = claripy.BVS(sym + "_any", ln * 8,
+                                        explicit_name=True)
+                        rest = ((1 << (ln * 8)) - 1) ^ mask
+                        data = data.replace(x, (y & rest) | value)
+                for k in range(n):
+                    b = a + k
+                    m = masks.get(b) if owner(b) is not None else None
+                    if not m:
+                        continue
+                    keep = self._same_bits(data[8 * k + 7:8 * k], init(b), m)
+                    if keep != m:
+                        masks[b] = keep
+                        why.setdefault(owner(b), f"stored into at {insn:#x}")
+                        changed = True
+        bits, none = {}, {}
+        for lo, hi, i in objs:
+            if i not in written and not self.tables[i].bits:
+                continue
+            if all(masks.get(b, 0xff) == 0 for b in range(lo, hi)):
+                none[i] = why.get(i, "stored into")
+                continue
+            bits[i] = tuple((b, masks[b]) for b in range(lo, hi)
+                            if masks.get(b, 0xff) != 0xff)
+        return bits, none
+
+    @staticmethod
+    def _same_bits(byte, init, mask):
+        """The bits of mask that byte (an expression of 8 bits) holds as
+        init does for every value of its symbols; not those the solver
+        cannot show in its time."""
+        solver = new_solver()
+        if not may_hold(solver, byte & mask != init & mask):
+            return mask
+        keep = 0
+        for j in range(8):
+            if (mask >> j & 1 and not may_hold(
+                    solver, byte[j:j] != (init >> j) & 1)):
+                keep |= 1 << j
+        return keep
 
     def out(self, s, names, entry):
         """The registers and slots of successor s of a block entered
@@ -1202,7 +1348,9 @@ def check(proj, graph, arch, tables, quiet=()):
     of the tables at the indices in quiet are taken as entered only by
     the jumps that list them: ({index of a table: why it is not kept},
     {index of a table: why its entries may leave the code}, {target of a
-    table in quiet: why code outside the file may enter it})."""
+    table in quiet: why code outside the file may enter it}, {index of an
+    object of data that the code stores into: the bits it keeps, as
+    Table.bits} (Check.kept_bits))."""
     bad = {}
     c = Check(proj, graph, arch, tables)
     for at, v in relocation_values(proj):
@@ -1213,7 +1361,10 @@ def check(proj, graph, arch, tables, quiet=()):
         bad.setdefault(i, why)
     for i, why in scan(proj, tables, c.analysed).items():
         bad.setdefault(i, why)
+    bits, none = c.kept_bits(set(bad))
+    for i, why in none.items():
+        bad.setdefault(i, why)
     slots = targets(proj, tables, [i for i in quiet if i not in bad
                                    and i not in c.leaving])
     return (bad, dict(c.leaving),
-            entered(proj, graph, c.analysed, c.table_loads, slots))
+            entered(proj, graph, c.analysed, c.table_loads, slots), bits)

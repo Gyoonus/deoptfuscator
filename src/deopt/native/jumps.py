@@ -110,12 +110,14 @@ class StaticMemory:
     taken to stay so: a program that makes one writable (mprotect) and
     writes into it is not handled (TODO: find the files that may)."""
 
-    def __init__(self, proj, assumed=None, data=()):
+    def __init__(self, proj, assumed=None, data=(), bits=None):
         """assumed: {address of a slot: its offset in the file}, for the
         slots that the dynamic linker fills with the load address plus an
         offset and that are taken to keep that value (private.py, TABLES);
         data: [lo, hi) of the objects of private data taken to keep the
-        bytes of the file (DATA)."""
+        bytes of the file (DATA); bits: {address of a byte of one: the
+        mask of the bits it keeps}, for the bytes that keep fewer than all
+        of them (a store writes the others: private.Check.kept_bits)."""
         self.proj = proj
         self.obj = proj.loader.main_object
         self.relocs = collections.defaultdict(list)
@@ -130,6 +132,7 @@ class StaticMemory:
         self.starts = [a for a, _ in self.written]
         self.assumed = dict(assumed or {})
         self.data = sorted(data)
+        self.bits = dict(bits or {})
 
     def _private(self, a, n):
         """Whether the n bytes at a are all in one object of data."""
@@ -147,10 +150,33 @@ class StaticMemory:
                 return True
         return False
 
+    def _kept(self, a, n):
+        """(mask, value) of the bits of the n bytes at a, in one object of
+        data, that keep the file's (bits), as an integer (little-endian);
+        None if they are not in one object."""
+        if not self._private(a, n):
+            return None
+        mask = value = 0
+        for k in range(n):
+            m = self.bits.get(a + k, 0xff)
+            mask |= m << (8 * k)
+        if mask:
+            try:
+                data = self.proj.loader.memory.load(a, n)
+            except KeyError:
+                return None
+            if len(data) != n:
+                return None
+            value = int.from_bytes(data, "little") & mask
+        return mask, value
+
     def constant(self, a, n):
         """The n bytes at a as an integer (little-endian), if they are in a
         segment the program cannot write and no relocation changes them,
-        or in one object of data; else None."""
+        or in one object of data that keeps all their bits; else None."""
+        kept = self._kept(a, n)
+        if kept is not None and kept[0] != (1 << (8 * n)) - 1:
+            return None
         seg = self.obj.find_segment_containing(a)
         if not self._private(a, n) and (
                 seg is None or seg.is_writable
@@ -167,13 +193,20 @@ class StaticMemory:
 
     def value(self, a, n):
         """The n bytes at a as an expression where the code runs: a
-        constant (see constant), or the load address plus the offset of a
-        slot in assumed; else None."""
+        constant (see constant), the load address plus the offset of a
+        slot in assumed, or, in an object of data that keeps some of
+        their bits (bits), a fresh symbol with those bits as the file
+        holds them (each load reads its own); else None."""
         v = self.constant(a, n)
         if v is not None:
             return claripy.BVV(v, n * 8)
         if n == 8 and a in self.assumed:
             return load_base(self.proj) + self.assumed[a]
+        kept = self._kept(a, n)
+        if kept is not None and kept[0]:
+            mask, value = kept
+            rest = ((1 << (8 * n)) - 1) ^ mask
+            return (claripy.BVS(f"kept_{a:x}", n * 8) & rest) | value
         return None
 
     def fixed(self, a, n):

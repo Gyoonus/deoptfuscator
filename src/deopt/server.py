@@ -141,10 +141,12 @@ def build(workspace=None):
                 "Also assume that data in a shared library or PIE with no "
                 "exported symbol and no relocation (such as the globals "
                 "Hikari's opaque predicates read) keeps the bytes of the "
-                "file, when the same check finds that no code of the file "
-                "writes it and no address in it leaves the code; then a "
-                "branch on it is proven. Off by default; the report lists "
-                "the objects kept and why the others were not"))] = False
+                "file, or the bits of them that every store of the file's "
+                "code writes again (counters, as Deoptfuscator proves of "
+                "fields), when the same check finds that no address in it "
+                "leaves the code; then a branch on it is proven. Off by "
+                "default; the report lists the objects kept, the bits kept "
+                "of those stored into, and why the others were not"))] = False
             ) -> str:
         """Remove bogus control flow (opaque predicates such as O-LLVM's
         `y < 10 || x * (x - 1) % 2 == 0`) from native code, statically.

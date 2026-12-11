@@ -33,6 +33,8 @@
 #   cases/data_exec           the same built as an executable linked where
 #                            it runs (-DEXEC), with cases/libdata_lib.so
 #                            (cases/data_lib.S), whose object it copies
+#   cases/libcounters.so      the counters of the same assumption (objects
+#                            the code stores into) in cases/counters.S
 #   cases/libflat.O0.so       cases/flat.c, flattened at -O0
 #   cjson/x86_64/, cases/x86_64/  the same for x86-64 (the assembly cases
 #                            in cases/fold_x86_64.S, stack_x86_64.S,
@@ -41,8 +43,8 @@
 #                            edges_x86_64.S, indirect_x86_64.S,
 #                            base_x86_64.S, timeout_x86_64.S,
 #                            assume_x86_64.S, tables_x86_64.S,
-#                            tables_apart_x86_64.S, data_x86_64.S and
-#                            data_lib_x86_64.S)
+#                            tables_apart_x86_64.S, data_x86_64.S,
+#                            data_lib_x86_64.S and counters_x86_64.S)
 #
 #   scripts/make_native_fixtures.sh --fetch   # download sources (network)
 #   scripts/make_native_fixtures.sh           # build (offline)
@@ -197,6 +199,9 @@ done
 "${CC[@]}" -nostdlib "$OUT/cases/data.S" -o "$OUT/cases/libdata.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/data_x86_64.S" \
     -o "$OUT/cases/x86_64/libdata.so"
+"${CC[@]}" -nostdlib "$OUT/cases/counters.S" -o "$OUT/cases/libcounters.so"
+"${CC64[@]}" -nostdlib "$OUT/cases/counters_x86_64.S" \
+    -o "$OUT/cases/x86_64/libcounters.so"
 "${CC[@]}" -nostdlib -Wl,-soname,libdata_lib.so "$OUT/cases/data_lib.S" \
     -o "$OUT/cases/libdata_lib.so"
 "${CC64[@]}" -nostdlib -Wl,-soname,libdata_lib.so \

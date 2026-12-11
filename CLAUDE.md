@@ -390,9 +390,19 @@ and kept candidates must have a reason.
   symbol and no byte that something but the code writes (a symbol's
   object, or a run of bytes between where a symbol starts, a section
   starts or ends, and where something writes), for those that the same
-  check clears (a store at a constant address counts where it writes
-  any of the object's bytes). Each rule needs a case (`cases/data.S`,
+  check clears. An object that the code stores into at an address it
+  made from its own plus a constant keeps only the bits of the file that
+  every such store writes again (Deoptfuscator's counters:
+  `Check.kept_bits`), each byte of a store being its value's byte at the
+  same offset, with a load in the store's block reading the bits kept
+  and any value elsewhere; the bits are taken away until every store
+  keeps them, and the graph is settled again with what is left until the
+  check keeps the bits it was settled with (`bcf._prepare`). The provers
+  read each load of such a byte as a symbol of its own with those bits
+  (`StaticMemory.value`): two loads need not read the same value.
+  Each rule needs a case (`cases/data.S`,
   `cases/data_x86_64.S`; `data_exec`, the same built as an executable
-  linked where it runs, copies an object of `libdata_lib.so`; run with
+  linked where it runs, copies an object of `libdata_lib.so`; counters
+  in `cases/counters.S` and `cases/counters_x86_64.S`; run with
   and without the assumption, `DATA_CASES` in the test) and a mutation
   too.

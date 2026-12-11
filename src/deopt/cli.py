@@ -41,9 +41,11 @@ Android apps and read their code. Nothing is installed or run.
       the dynamic linker fills, which only this file's code reads (as
       Hikari's and Arkari's indirect branches use), keeps those addresses;
       --assume-private-data, that data with no exported symbol and no
-      relocation, which no code of the file writes and whose address does
-      not leave it (as Hikari's opaque predicates read), keeps the file's
-      bytes (each listed in the report's assumptions).
+      relocation, whose address does not leave the file's code (as
+      Hikari's opaque predicates read), keeps the file's bytes, or, where
+      that code stores into it, the bits of them that every such store
+      writes again (counters, as Deoptfuscator proves of fields) (each
+      listed in the report's assumptions).
   deoptfuscator check-branch LIB.so ADDRESS [--assume FACT]... [--claim C]
       Is the branch or select at ADDRESS constant: proven, assumed (if the
       facts hold at the start of its block: "x8 = 5", "w9 in 1, 2, 3"),
@@ -105,9 +107,10 @@ def main(argv=None):
     s.add_argument("--assume-private-data", action="store_true",
                    help="assume that data with no exported symbol and no "
                    "relocation (in a shared library or PIE) keeps the "
-                   "file's bytes, where the same check finds that no code "
-                   "writes it and no address in it leaves the code; the "
-                   "report lists the objects")
+                   "file's bytes, or the bits of them that every store of "
+                   "the code writes again, where the same check finds that "
+                   "no address in it leaves the code; the report lists the "
+                   "objects")
     s = sub.add_parser("check-branch")
     s.add_argument("lib")
     s.add_argument("address", help="of the branch or select instruction")

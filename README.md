@@ -421,11 +421,16 @@ compiler folds at `-O2` but not at `-O0`. With it, an object of writable
 data in a shared library or PIE (what a symbol with a size covers, or a
 run of bytes between symbols), with no exported symbol and no byte that
 a relocation or the dynamic linker writes, keeps the bytes of the file if
-the same check finds that no store may write any of its bytes and no
-address in it leaves the code. On the same function built with Hikari's
+the same check finds that no store may write any of its bytes (but those
+below) and no address in it leaves the code. On the same function built with Hikari's
 bogus control flow at `-O0`, the 16 conditional branches go to the
 source's 2 on both instruction sets (without it 6 are left on ARM64
-and 4 on x86-64).
+and 4 on x86-64). An object the code stores into keeps the bits of the
+file that every store into it writes again, proven over all of them
+together, as the pass proves of counter fields: the counters of the
+example above, written in C, keep their parity, and the three branches
+on it are patched at `-O0` and `-O2` on both instruction sets
+([experiments/native_bcf/](experiments/native_bcf/README.md#counters)).
 Without either assumption, the tool reads as constant only bytes in
 read-only memory that no relocation and not the dynamic linker writes.
 

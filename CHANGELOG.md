@@ -808,6 +808,48 @@ All notable changes to this project are documented here. The format follows
   and takes 1,582 s against 1,423 s with it, with the same output byte
   for byte; most of what is left is the forks past a copied load that
   find no new code (244 s against 116 s).
+- Counters under `--assume-private-data`: Deoptfuscator's analysis of
+  counter fields, on machine code. An object of private data that the
+  code stores into, at an address it made from its own plus a constant,
+  is no longer dropped: it keeps the bits of the file that every such
+  store writes again (`Check.kept_bits` in `private.py`), as the pass
+  keeps the parity of a counter on Android. Each byte of a store is its
+  value's byte at the same offset; the solver shows, bit by bit, that the
+  store writes the file's bit for every value of its inputs, where a
+  load in the store's block reads the bits its bytes keep and any value
+  elsewhere (a timeout keeps no bit). The bits are taken away until
+  every store keeps them, and the graph is settled again with what is
+  left, and checked again, until the check keeps the bits it was settled
+  with (`bcf._prepare`). The provers read a byte that keeps some bits as
+  a symbol of its own for each load, with those bits as the file holds
+  them (`StaticMemory.value`): two loads need not read the same value,
+  as code may store between them, in another thread too. The report
+  lists, for each kept object that the code stores into, the bytes that
+  keep only some bits (`private_data.bits`). New cases in
+  `cases/counters.S` and `cases/counters_x86_64.S` (`libcounters.so`:
+  four opaque branches, a counter that steps by 2, two counters updated
+  from each other, a byte that no store writes, and eight `keep_*`
+  ones), in `DATA_CASES`; mutations `counter-all-bits`,
+  `counter-byte-offset`, `counter-loads-any`, `counter-init-zero`,
+  `counter-settle`, `counter-reads-all` and `counter-one-symbol`, and
+  `data-store-slots` changes the code where it now is. `dat_store` of
+  `cases/data.S` (two of its bytes stored with an argument) is now kept
+  with the other two. `experiments/native_bcf/counters.c` writes the
+  example of Deoptfuscator's README in C (three counters, three branches
+  on their parity, in two functions that a loop calls): built for ARM64
+  and x86-64 at `-O0` and `-O2`, the three branches are patched with the
+  assumption in all four files, and at `-O2` the three copies that clang
+  inlines into the loop too; none is without it, and the branches on the
+  loop's value are left (read by hand at `-O2`). The CLI's and the MCP
+  tool's descriptions of the assumption, and the tool's summary, say so.
+- experiments/native_bcf/parity.py: the parity of a condition, as the
+  pass takes the parity of its counters (the low bits of its variables,
+  over every assignment of them at once), and parity_shadow.py, which
+  runs deobfuscate-so with it beside every query of the solver. Measured
+  on five of the variants, it decides 1 to 31 % of the queries, never
+  against the solver, and those are the ones the solver answers fastest;
+  the solver is a small part of a run. It is not used
+  (experiments/native_bcf/README.md, "Counters").
 - experiments/native_bcf/build_variants.sh builds `cases/flat.c` (one
   function, the steps of the Collatz sequence) with each obfuscation of
   O-LLVM, Pluto, Hikari and Arkari (the plugins of ollvm-pass), and with

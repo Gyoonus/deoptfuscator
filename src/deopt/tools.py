@@ -484,9 +484,10 @@ class Workspace:
         if assume_private_data:
             t = report["private_data"]
             lines.append(f"assumed (asked): {len(t['kept'])} objects of "
-                         "data that only this file's code reads keep the "
-                         f"file's bytes; {len(t['dropped'])} not (the "
-                         "report says why)")
+                         "data that only this file's code uses keep the "
+                         f"file's bytes ({len(t.get('bits', {}))} only the "
+                         "bits every store writes again); "
+                         f"{len(t['dropped'])} not (the report says why)")
         lines.append(f"full report (every branch, proofs' assumptions): "
                      f"{report_path}")
         lines.append("The code computing the predicates stays in place, "

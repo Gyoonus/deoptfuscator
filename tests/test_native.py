@@ -46,7 +46,10 @@ subdirectories).
   assumption on private data (private_data): the opaque_* branches on an
   object of data the file only reads are patched with it, the one on
   read-only data without it too, no keep_* one, and each object is kept
-  or dropped for its own reason (DATA_CASES).
+  or dropped for its own reason (DATA_CASES). So do the counter cases
+  (counters.S, counters_x86_64.S; libcounters.so): with the assumption,
+  the opaque_* branches on a bit that every store into its object writes
+  again are patched, and each object keeps the bits listed.
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against expected.json with
   tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
@@ -527,12 +530,15 @@ for _name, _tables in {
         "referred": {}, "tab_unspilled": None, **_tables}
 
 
-# The data cases (data.S, data_x86_64.S): the functions whose branch is
-# patched (by the path prover), without and with the assumption DATA
+# The data cases (data.S, data_x86_64.S) and the counter cases
+# (counters.S, counters_x86_64.S): the functions whose branch is patched
+# (by the path prover), without and with the assumption DATA
 # (private_data), and with it, by the name of their first byte (a
 # symbol's, or the last one before it plus the offset), the objects of
 # data that are kept (None) or dropped (why); objects of other names
-# (the sections the linker makes) are not checked.
+# (the sections the linker makes) are not checked. bits: of the kept
+# objects that the code stores into, the bytes that keep only some bits
+# of the file's, by name, with the mask of those bits (Check.kept_bits).
 DATA_CASES = {
     "libdata.so": {
         False: {"opaque_data_rodata"},
@@ -542,13 +548,39 @@ DATA_CASES = {
             "reloc_before+8": None, "dat_local": None, "dat_bss": None,
             "dat_jtab": None,
             "dat_passed+4": None,
-            "dat_store": "^stored into at ",
+            "dat_store": None,
             "dat_passed": "^passed to a call at ",
             "dat_pad": "^may be stored into at ",
-            "dat_index": "^may be stored into at "}},
+            "dat_index": "^may be stored into at "},
+        # set_store writes two bytes of dat_store with an argument.
+        "bits": {"dat_store": {"dat_store+2": 0, "dat_store+3": 0}}},
     # Linked where it runs: no object of data is a candidate.
     "data_exec": {False: {"opaque_data_rodata"},
-                  True: {"opaque_data_rodata"}, "objects": {}},
+                  True: {"opaque_data_rodata"}, "objects": {}, "bits": {}},
+    "libcounters.so": {
+        False: set(),
+        True: {"opaque_counter_even", "opaque_counter_chain",
+               "opaque_counter_low", "opaque_counter_byte"},
+        "objects": {
+            "cnt_even": None, "cnt_a": None, "cnt_b": None,
+            "cnt_byte": None, "cnt_pair": None, "cnt_init": None,
+            "cnt_odd": "^stored into at ", "cnt_arg": "^stored into at ",
+            "cnt_c": "^stored into at ", "cnt_d": "^stored into at ",
+            "cnt_from": "^stored into at "},
+        "bits": {
+            # + 2: the first bit, of the first byte; carries reach the
+            # others.
+            "cnt_even": {"cnt_even": 1, "cnt_even+1": 0, "cnt_even+2": 0,
+                         "cnt_even+3": 0},
+            # cnt_b + cnt_b: its first bit is 0, its second is cnt_b's
+            # first (1), and its ninth is cnt_b's eighth (0).
+            "cnt_a": {"cnt_a": 1},
+            # (cnt_a + 15) & 127: its first bit is 1, the eighth 0.
+            "cnt_b": {"cnt_b": 0x81},
+            "cnt_byte": {"cnt_byte+1": 0},
+            "cnt_pair": {"cnt_pair+4": 0, "cnt_pair+5": 0,
+                         "cnt_pair+6": 0, "cnt_pair+7": 0},
+            "cnt_init": {"cnt_init": 0xfe}}},
 }
 # Where data.S and data_x86_64.S read the dynamic section (DYN_INIT_ARRAY).
 DYN_INIT_ARRAY = 13
@@ -1193,7 +1225,7 @@ class CasesTest(NativeTestCase):
                         for k, why in found["dropped"].items():
                             got[name(int(k.split("-")[0], 16))] = why
                         got = {k: v for k, v in got.items()
-                               if k.startswith(("dat_", "reloc_"))}
+                               if k.startswith(("dat_", "reloc_", "cnt_"))}
                         self.assertEqual(sorted(got),
                                          sorted(want["objects"]))
                         for k, why in got.items():
@@ -1201,6 +1233,13 @@ class CasesTest(NativeTestCase):
                                 self.assertIsNone(why, k)
                             else:
                                 self.assertRegex(why, want["objects"][k], k)
+                        bits = {name(int(k.split("-")[0], 16)):
+                                {name(int(b, 16)): m for b, m in v.items()}
+                                for k, v in found["bits"].items()}
+                        self.assertEqual(
+                            {k: v for k, v in bits.items()
+                             if k.startswith(("dat_", "reloc_", "cnt_"))},
+                            want["bits"])
 
     def test_constant_selects(self):
         for arch in ARCHS:

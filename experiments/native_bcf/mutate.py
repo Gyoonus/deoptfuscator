@@ -143,7 +143,7 @@ LIBS = [os.path.join(CASES, d, f"lib{n}.so")
                   "tables_pads", "tables_below", "tables_uninit",
                   "tables_one_way", "tables_any_slot", "tables_past_caller",
                   "tables_loose", "tables_loose_out", "tables_stale_arg",
-                  "tables_call_pointer", "data")
+                  "tables_call_pointer", "data", "counters")
         for d in ("", "x86_64")] + [os.path.join(CASES, d, "data_exec")
                                     for d in ("", "x86_64")]
 # Run with the assumption on standard C functions (libc_pointers).
@@ -153,7 +153,7 @@ TABLES = ("libtables.so", *(f"libtables_{c}.so" for c in (
     "pads", "below", "uninit", "one_way", "any_slot", "past_caller", "loose",
     "loose_out", "stale_arg", "call_pointer")))
 # Run with the assumption on private data (private_data).
-DATA = ("libdata.so", "data_exec")
+DATA = ("libdata.so", "data_exec", "libcounters.so")
 # Executed in this order: a module takes names from the ones before it.
 MODULES = ("libc", "arch", "common", "jumps", "stack", "liveness",
            "propagate", "paths", "bcf", "relations", "deflat", "private")
@@ -1454,9 +1454,10 @@ MUTATIONS = {
     # candidates in a file linked where it runs (keep_data_store and
     # keep_data_index in data_exec).
     "data-store-slots": [("private",
-                          "                       if (a[1] < t.hi and t.lo "
-                          "< a[1] + n if t.data\n",
-                          "                       if (False if t.data\n")],
+                          "                if any(t.data and a[1] < t.hi "
+                          "and t.lo < a[1] + n\n",
+                          "                if any(False and a[1] < t.hi "
+                          "and t.lo < a[1] + n\n")],
     "data-relocated": [("private",
                         "        return not any(a < hi and lo < b for a, b "
                         "in written + exported)\n",
@@ -1470,6 +1471,45 @@ MUTATIONS = {
     "data-pic": [("private",
                   "    if not getattr(obj, \"pic\", False):\n"
                   "        return []\n", "")],
+    # Counters (Check.kept_bits): every bit of a byte a store writes kept
+    # (keep_counter_high, _odd, _unknown, _chain, _init, _exported); the
+    # bits of each byte of a store taken from its value's first byte
+    # (keep_counter_wide); a load of bytes outside the objects of data
+    # reading the file's (keep_counter_exported); the file's bits taken
+    # as 0 (keep_counter_init); the graph not settled again with the
+    # bits the check keeps (keep_counter_high); the provers reading an
+    # object that keeps some bits as the file holds all of them
+    # (keep_counter_high, keep_counter_wide); every load of a byte that
+    # keeps some bits reading the same symbol (keep_counter_twice).
+    "counter-all-bits": [("private",
+                          "        if not may_hold(solver, byte & mask != "
+                          "init & mask):\n            return mask\n",
+                          "        return mask\n")],
+    "counter-byte-offset": [("private",
+                             "self._same_bits(data[8 * k + 7:8 * k], "
+                             "init(b), m)",
+                             "self._same_bits(data[7:0], init(b), m)")],
+    "counter-loads-any": [("private",
+                           "                if owner(b) is None:\n"
+                           "                    continue\n"
+                           "                m = masks.get(b, 0xff)\n",
+                           "                m = masks.get(b, 0xff)\n")],
+    "counter-init-zero": [("private",
+                           "            return memory.load(b, 1)[0]\n",
+                           "            return 0\n")],
+    "counter-settle": [("bcf",
+                        "        fewer = {i: b for i, b in bits.items()\n"
+                        "                 if i not in bad and b != "
+                        "tables[i].bits}\n",
+                        "        fewer = {}\n")],
+    "counter-reads-all": [("jumps",
+                           "        if kept is not None and kept[0] != "
+                           "(1 << (8 * n)) - 1:\n            return None\n",
+                           "")],
+    "counter-one-symbol": [("jumps",
+                            "claripy.BVS(f\"kept_{a:x}\", n * 8)",
+                            "claripy.BVS(f\"kept_{a:x}\", n * 8, "
+                            "explicit_name=True)")],
     # Private tables: targets of a quiet table that code outside may enter
     # taken as entered by its jumps only, where another relocation points
     # to them (keep_table_entry_reloc), angr saw code refer to them
