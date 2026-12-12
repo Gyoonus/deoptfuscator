@@ -880,7 +880,13 @@ class Check:
                     keep = self._same_bits(data[8 * k + 7:8 * k], init(b), m)
                     if keep != m:
                         masks[b] = keep
-                        why.setdefault(owner(b), f"stored into at {insn:#x}")
+                        # The reason names the store that took the last
+                        # bit the object kept (masks only lose bits).
+                        i = owner(b)
+                        t = self.tables[i]
+                        if all(masks.get(c, 0xff) == 0
+                               for c in range(t.lo, t.hi)):
+                            why[i] = f"stored into at {insn:#x}"
                         changed = True
         bits, none = {}, {}
         for lo, hi, i in objs:
