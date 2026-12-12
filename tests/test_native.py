@@ -560,13 +560,23 @@ DATA_CASES = {
     "libcounters.so": {
         False: set(),
         True: {"opaque_counter_even", "opaque_counter_chain",
-               "opaque_counter_low", "opaque_counter_byte"},
+               "opaque_counter_low", "opaque_counter_byte",
+               "opaque_counter_across", "opaque_counter_saved",
+               "opaque_counter_loop"},
+        # Proven by the propagation (its known bits at the loop's head),
+        # the others by the path prover.
+        "by": {"opaque_counter_loop": "propagation"},
         "objects": {
             "cnt_even": None, "cnt_a": None, "cnt_b": None,
             "cnt_byte": None, "cnt_pair": None, "cnt_init": None,
+            "cnt_across": None, "cnt_saved": None,
             "cnt_odd": "^stored into at ", "cnt_arg": "^stored into at ",
             "cnt_c": "^stored into at ", "cnt_d": "^stored into at ",
-            "cnt_from": "^stored into at "},
+            "cnt_from": "^stored into at ", "cnt_split": "^stored into at ",
+            "cnt_call": "^stored into at ", "cnt_root": "^stored into at ",
+            "cnt_pad": "^stored into at ", "cnt_lsda": "^stored into at ",
+            "cnt_inside": "^stored into at ",
+            "cnt_next": "^stored into at "},
         "bits": {
             # + 2: the first bit, of the first byte; carries reach the
             # others.
@@ -580,7 +590,10 @@ DATA_CASES = {
             "cnt_byte": {"cnt_byte+1": 0},
             "cnt_pair": {"cnt_pair+4": 0, "cnt_pair+5": 0,
                          "cnt_pair+6": 0, "cnt_pair+7": 0},
-            "cnt_init": {"cnt_init": 0xfe}}},
+            "cnt_init": {"cnt_init": 0xfe},
+            # + 2 on one way into the store's block.
+            "cnt_across": {"cnt_across": 1, "cnt_across+1": 0,
+                           "cnt_across+2": 0, "cnt_across+3": 0}}},
 }
 # Where data.S and data_x86_64.S read the dynamic section (DYN_INIT_ARRAY).
 DYN_INIT_ARRAY = 13
@@ -1203,7 +1216,8 @@ class CasesTest(NativeTestCase):
                         self.assertEqual(
                             {f: [p["by"] for p in ps]
                              for f, ps in patched.items()},
-                            {f: ["paths"] for f in want[assume]})
+                            {f: [want.get("by", {}).get(f, "paths")]
+                             for f in want[assume]})
                         if not assume:
                             self.assertNotIn("private_data", report)
                             continue
@@ -1331,6 +1345,80 @@ def ast_ops(e):
         out.add(a.op)
         todo.extend(a.args)
     return out
+
+
+class KnownBitsTest(unittest.TestCase):
+    """bits.py: the bits it says an expression holds, from the bits of
+    its symbols, hold for every value of those symbols that agrees with
+    them (a solver with no limit of time), on random expressions of 8
+    bits over three symbols with every operation it has a rule for."""
+
+    OPS = ("add", "sub", "mul", "and", "or", "xor", "not", "neg", "shl",
+           "lshr", "ashr", "rol", "ror", "extract", "zext", "sext", "if",
+           "urem", "srem", "udiv", "concat", "reverse")
+
+    def expression(self, rng, vs, depth):
+        from angr import claripy
+        if depth == 0 or rng.random() < 0.2:
+            return (rng.choice(vs) if rng.random() < 0.75
+                    else claripy.BVV(rng.getrandbits(8), 8))
+        op = rng.choice(self.OPS)
+        a = self.expression(rng, vs, depth - 1)
+        b = self.expression(rng, vs, depth - 1)
+        s = claripy.BVV(rng.randrange(0, 10), 8)
+        two = claripy.BVV(1 << rng.randrange(0, 8), 8)
+        if a.concrete:  # claripy folds an operation of constants
+            a = a + vs[0]
+        return {
+            "add": lambda: a + b, "sub": lambda: a - b, "mul": lambda: a * b,
+            "and": lambda: a & b, "or": lambda: a | b, "xor": lambda: a ^ b,
+            "not": lambda: ~a, "neg": lambda: -a, "shl": lambda: a << s,
+            "lshr": lambda: a.LShR(s), "ashr": lambda: a >> s,
+            "rol": lambda: claripy.RotateLeft(a, s),
+            "ror": lambda: claripy.RotateRight(a, s),
+            "extract": lambda: claripy.ZeroExt(5, a[6:4]),
+            "zext": lambda: claripy.ZeroExt(4, a[3:0]),
+            "sext": lambda: claripy.SignExt(4, a[3:0]),
+            "if": lambda: claripy.If(rng.choice(
+                [a == b, a != b, a[0:0] == 1, claripy.ULT(a, b)]), a, b),
+            "urem": lambda: a % two, "srem": lambda: a.SMod(two),
+            "udiv": lambda: a // two,
+            "concat": lambda: claripy.Concat(a[3:0], b[3:0]),
+            "reverse": lambda: claripy.Concat(a, b).reversed[11:4],
+        }[op]()
+
+    def test_random(self):
+        import random
+
+        from angr import claripy
+
+        from deopt.native import bits
+        rng = random.Random(7)
+        names = ("a", "b", "c")
+        vs = [claripy.BVS(x, 8, explicit_name=True) for x in names]
+        known = 0
+        for _ in range(400):
+            env = {}
+            for x in names:
+                m = rng.getrandbits(8)
+                env[x] = (m, rng.getrandbits(8) & m)
+            e = self.expression(rng, vs, rng.randrange(1, 5))
+            kb = bits.known(e, env)
+            if not kb[0]:
+                continue
+            known += 1
+            solver = claripy.Solver()
+            for v, x in zip(vs, names):
+                solver.add(v & env[x][0] == env[x][1])
+            self.assertFalse(solver.satisfiable(
+                extra_constraints=[e & kb[0] != kb[1]]), (e, env, kb))
+        self.assertGreater(known, 200)
+
+    def test_join(self):
+        from deopt.native import bits
+        # Bit 0 is 0 on both ways, bit 1 differs, bit 2 is known on one.
+        self.assertEqual(bits.join((0b011, 0b000), (0b111, 0b110)),
+                         (0b001, 0))
 
 
 class DivisionTest(unittest.TestCase):

@@ -120,12 +120,24 @@ byte of its value at the same offset (both instruction sets are
 little-endian); a bit is kept where the solver shows that, for every
 value of the store's inputs, it is the file's, where a load in the
 store's block reads the bits its bytes keep as the file holds them (and
-any value elsewhere: another object, a table, any other memory), and
-the registers at the block's start are what the check knows of them (no
-value of a register that a block before computed). The store's
+any value elsewhere: another object, a table, any other memory), and a
+word register at the block's start holds the bits it holds on every way
+into the block (Check.register_bits, bits.py; any value in the others):
+a value that a block before loaded and computed. Those bits come from
+the blocks' last runs, the ways the graph shows (a call's return keeps
+only the callee-saved registers, a system call's too), and the loads of
+each block, as the bits kept say; a block entered from outside the file
+(a root) or by a block angr cannot run knows none. Code may also be
+entered where the graph shows no way (Check._entered): at a landing pad
+an LSDA names, at any instruction of a function whose LSDA this does not
+read (unwinder_entries), and at a reference into the middle of a block.
+Such a block is entered as a root is (no value of a register known,
+none of its bits), a store past such a reference may store anything,
+and the blocks after it are entered as roots too. The store's
 condition, if it has one, is not used. A timeout keeps no bit. The bits
-are taken away until every store keeps them (a greatest fixed point;
-the stores are checked again in the check until no bit is taken away, a
+are taken away until every store keeps them (a greatest fixed point,
+the registers' bits computed again from the objects' at each step; the
+stores are checked again in the check until no bit is taken away, a
 limit of time), and the graph is settled again with what is left, and
 checked again, until the check keeps the bits it was settled with
 (bcf._prepare). The provers then read a byte that keeps some bits as a
@@ -141,9 +153,12 @@ then the candidates held what the dynamic linker wrote, or the file
 holds, in the bits they keep, so every jump went to a target the
 provers listed (they read those bits as constants): the execution
 followed the graph, which the analysis covers, and the analysis would
-have seen the store or the escape; and every load it made of a kept
-candidate read the bits it keeps, so the store, which the check saw,
-wrote them again. A store into an object needs an address in it, which
+have seen the store or the escape; every load it made of a kept
+candidate read the bits it keeps, and every block it entered by a way
+the graph shows held the registers' bits (each way's block computed
+them from what it was entered with and what it loaded, and a block
+entered in another way is taken to hold none), so the store, which the
+check saw, wrote them again. A store into an object needs an address in it, which
 (TABLES, DATA) only one computed from an address in it can be. So no
 execution writes a kept candidate but with the bits it keeps, and a
 branch proven with them is proven for every execution. The
@@ -159,6 +174,7 @@ import collections
 
 from angr import claripy
 
+from . import bits as kbits
 from . import jumps
 from .common import (blank_state, load_base, may_hold, new_solver, rebase,
                      registers, successors)
@@ -374,6 +390,11 @@ class Check:
         self.base = load_base(proj)
         self.regs = [r for r in registers(proj.arch)]
         self.sp = proj.arch.register_names[proj.arch.sp_offset]
+        # The registers whose known bits are followed from block to block
+        # (register_bits): those of the word, not the flags' thunk.
+        self.words = {r.name: r.size for r in self.regs
+                      if r.size == proj.arch.bytes
+                      and not r.name.startswith("cc_")}
         names = {r.name for r in self.regs}
         # What a callee may read at a call, a caller after a return (the
         # calling convention, arch.py), in angr's names of the registers;
@@ -421,10 +442,24 @@ class Check:
         self.entries = {}             # block -> state at its start
         self.frame_starts = None
         # Stores into objects of data at an address in the file:
-        # {(instruction, address, size, data's hash): (address, size,
-        # data, {symbol of a load in data: (address in the file, size)},
-        # instruction)} (kept_bits).
+        # {(block, instruction, address, size, data's hash): (address,
+        # size, data, {symbol of a load in data: (address in the file,
+        # size)}, instruction, block)} (kept_bits).
         self.stores = {}
+        # What each block passes on, in its last run of the last round:
+        # {block: [(where, {register: its value, an expression of the
+        # block's in_ and ld_ symbols})]}, the loads of data it makes
+        # ({block: {symbol: (address in the file, size)}}), and the blocks
+        # entered in ways the graph does not show (register_bits).
+        self.flows = {}
+        self.block_loads = {}
+        self.root_blocks = set()
+        # Blocks that code may enter other than by the graph's ways
+        # (_entered): at their start, after it ({block: the first such
+        # address in it}), and the blocks after those.
+        self.entered_roots = set()
+        self.inside = {}
+        self.after_inside = set()
 
     def _angr(self, regs, names):
         out = set()
@@ -722,8 +757,8 @@ class Check:
                        for t in self.tables):
                     used = {k: loads[k] for k in data.variables
                             if k in loads}
-                    self.stores[(insn, a[1], n, data.hash())] = (
-                        a[1], n, data, used, insn)
+                    self.stores[(here, insn, a[1], n, data.hash())] = (
+                        a[1], n, data, used, insn, here)
             else:
                 self.drop(self.tables_of(a), f"may be stored into at "
                                              f"{insn:#x}")
@@ -757,6 +792,7 @@ class Check:
                                num_inst=len(node.instruction_addrs))
         except Exception:  # noqa: BLE001  angr could not model the code
             return None, names
+        self.block_loads[here] = loads
         return succs.all_successors, names
 
     def kept_bits(self, bad):
@@ -780,7 +816,7 @@ class Check:
         for lo, hi, i in objs:
             masks.update(self.tables[i].bits)
         written, why = set(), {}
-        for a, n, _, _, insn in self.stores.values():
+        for a, n, _, _, insn, _ in self.stores.values():
             for b in range(a, a + n):
                 i = owner(b)
                 if i is not None:
@@ -806,12 +842,28 @@ class Check:
         changed = True
         while changed:
             changed = False
-            for a, n, data, used, insn in self.stores.values():
+            regs = self.register_bits(known)
+            for a, n, data, used, insn, block in self.stores.values():
                 for k in range(n):
                     if masks.get(a + k):
                         break
                 else:
                     continue
+                # A store that code may reach by entering its block after
+                # the start (_entered) may store anything.
+                if self.inside.get(block, insn + 1) <= insn:
+                    data = claripy.BVS("inside", n * 8)
+                # A register the block is entered with holds its known
+                # bits, any value in the others.
+                for r, (mask, value) in regs.get(block, {}).items():
+                    name = f"in_{r}"
+                    if name in data.variables:
+                        size = self.words[r] * 8
+                        x = claripy.BVS(name, size, explicit_name=True)
+                        y = claripy.BVS(name + "_any", size,
+                                        explicit_name=True)
+                        rest = ((1 << size) - 1) ^ mask
+                        data = data.replace(x, (y & rest) | value)
                 for sym, (la, ln) in used.items():
                     mask, value = known(la, ln)
                     if mask:
@@ -915,13 +967,19 @@ class Check:
         moved_calls = set(g._moved_calls())
         self.outside = {a for a, f in g.cfg.kb.functions.items()
                         if f.is_plt or f.is_simprocedure}
+        self._entered(model)
         while True:
             before = self._state()
             self.entries = {}
+            self.flows, self.block_loads = {}, {}
+            self.root_blocks = set()
             work = []
             for n in model.graph.nodes:
-                if n.addr not in g.roots or not n.block:
+                if (n.addr not in g.roots and n.addr not in self.entered_roots
+                        and n.addr not in self.after_inside) or not n.block:
                     continue
+                if n.addr in g.roots:
+                    self.root_blocks.add(n.addr)
                 if n.addr in frame_starts:
                     regs = {r.name: CLEAN for r in self.regs}
                     regs[self.sp] = ("sp", n.addr, 0)
@@ -946,7 +1004,12 @@ class Check:
                 node = nodes[addr]
                 regs, slots = self.entries[addr]
                 succs, names = self.run(node, regs, slots)
+                # Its last run says what it passes on (_flow); a block
+                # angr cannot run passes nothing known.
+                self.flows[addr] = []
                 if succs is None:
+                    self.flows[addr] = [(m.addr, {}) for m in
+                                        model.graph.successors(node)]
                     self.drop(self.tainted(regs, slots),
                               f"in a block angr cannot run, {addr:#x}")
                     continue
@@ -1040,6 +1103,9 @@ class Check:
                     self.leave(after, sl, f"live at a call at {last:#x} "
                                           "whose return is not analysed")
                     continue
+                # Only the callee-saved registers hold what they did
+                # (a system call too: it may write the others).
+                self._flow(node, ret, s, self.arch.callee_saved)
                 self.merge(ret, after, sl, work)
             elif kind == "Ijk_Ret":
                 r, sl = self.out(s, names, regs)
@@ -1085,7 +1151,106 @@ class Check:
                     self.leave(r, sl, f"live at a jump at {last:#x} to code "
                                       "not analysed")
                     continue
+                self._flow(node, d, s)
                 self.merge(d, r, sl, work)
+
+    def _entered(self, model):
+        """The blocks that code may enter in a way the graph does not
+        show, for register_bits and kept_bits: at a reference into the
+        code (Graph.referenced: code outside the file may jump there), or
+        where the unwinder may resume it (unwinder_entries: a landing pad,
+        or any instruction of a function whose pads are not known). One
+        entered at its start is in entered_roots, one entered after its
+        start in inside, with the first such address, and the blocks it
+        leads to in after_inside: solve enters them as it enters a root
+        (with no value known), besides their ways in, and register_bits
+        takes the first as roots and the second as passing no bit on.
+        (Graph.roots has the blocks that a reference goes to the start
+        of.)"""
+        pads, ranges = unwinder_entries(self.proj)
+        points = sorted(set(self.g.referenced) | pads)
+        merged = []  # the ranges, apart and in order
+        for r_lo, r_hi in sorted(ranges):
+            if merged and r_lo <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], r_hi)
+            else:
+                merged.append([r_lo, r_hi])
+        los = [lo for lo, _ in merged]
+        self.entered_roots, self.inside = set(), {}
+        self.after_inside = set()
+        for n in model.graph.nodes:
+            if not n.block:
+                continue
+            lo, hi = n.addr, n.addr + max(n.size, 1)
+            first = None
+            i = bisect.bisect_left(points, lo)
+            if i < len(points) and points[i] == lo:
+                self.entered_roots.add(lo)
+                i += 1
+            if i < len(points) and points[i] < hi:
+                first = points[i]
+            # The range that holds the block's start, or the next one.
+            k = bisect.bisect_right(los, lo) - 1
+            p = None
+            if k >= 0 and merged[k][1] > lo:
+                self.entered_roots.add(lo)
+                p = lo + 1
+            elif k + 1 < len(merged):
+                p = merged[k + 1][0]
+            if p is not None and p < hi and (first is None or p < first):
+                first = p
+            if first is not None:
+                self.inside[lo] = first
+                self.after_inside |= {m.addr for m in
+                                      model.graph.successors(n)}
+
+    def _flow(self, node, dest, s, keep=None):
+        """Record that node, by its successor s, enters dest with the
+        values of its word registers (but those not in keep)."""
+        self.flows[node.addr].append((dest, {
+            r: s.registers.load(r) for r in self.words
+            if keep is None or r in keep}))
+
+    def register_bits(self, known):
+        """The known bits of the word registers on every way into each
+        block (bits.py), where a load of data in a block reads the bits
+        known(address, size) gives: {block: {register: (mask, value)}}.
+        A greatest fixed point from the ways in that the graph shows, on
+        the blocks' last runs (flows); a block entered in another way (a
+        root: code outside the file, a jump whose targets are not
+        listed, a return elsewhere; a reference into the code or a
+        landing pad, _entered), by a block angr cannot run or by one that
+        may be entered after its start has none, and a call's return
+        only those of the callee-saved registers."""
+        roots = self.root_blocks | self.entered_roots
+        entry = {a: {} for a in roots}
+        work = list(roots)
+        while work:
+            a = work.pop()
+            env = {f"in_{r}": kb for r, kb in entry[a].items()}
+            for sym, (la, ln) in self.block_loads.get(a, {}).items():
+                kb = known(la, ln)
+                if kb[0]:
+                    env[sym] = kb
+            k = kbits.Known(env)
+            for dest, exprs in self.flows.get(a, ()):
+                out = {}
+                # Entered after its start too: its ways out may hold
+                # anything.
+                for r, e in (() if a in self.inside else exprs.items()):
+                    kb = k(e)
+                    if kb[0]:
+                        out[r] = kb
+                cur = entry.get(dest)
+                if cur is not None:
+                    out = {r: j for r, j in (
+                        (r, kbits.join(kb, out[r])) for r, kb in cur.items()
+                        if r in out) if j[0]}
+                    if out == cur:
+                        continue
+                entry[dest] = out
+                work.append(dest)
+        return entry
 
     def _state(self):
         return (frozenset(self.spilled),
@@ -1168,6 +1333,151 @@ def landing_pads(proj):
     except Exception:  # noqa: BLE001  tables that cannot be read
         return True
     return False
+
+
+# Readers of a value in an LSDA, by its encoding (DW_EH_PE_*, the low
+# four bits; no modifier): (bytes, offset) -> (value, next offset).
+def _uleb(data, i):
+    v = shift = 0
+    while True:
+        b = data[i]
+        i += 1
+        v |= (b & 0x7F) << shift
+        shift += 7
+        if not b & 0x80:
+            return v, i
+
+
+def _sleb(data, i):
+    v, j = _uleb(data, i)
+    bits = 7 * (j - i)
+    if v >> (bits - 1) & 1:
+        v -= 1 << bits
+    return v, j
+
+
+def _fixed(size, signed):
+    def read(data, i):
+        if i + size > len(data):
+            raise IndexError(i)
+        return (int.from_bytes(data[i:i + size], "little", signed=signed),
+                i + size)
+    return read
+
+
+_LSDA_READ = {0x01: _uleb, 0x02: _fixed(2, False), 0x03: _fixed(4, False),
+              0x04: _fixed(8, False), 0x09: _sleb, 0x0A: _fixed(2, True),
+              0x0B: _fixed(4, True), 0x0C: _fixed(8, True)}
+
+
+def _lsda_pads(data, i, start):
+    """The landing pads that the LSDA at offset i of data names, for the
+    function that starts at start (GCC's format, which LLVM writes too:
+    an LPStart, a type table's offset, then the call sites, each a start,
+    a length, a landing pad from LPStart or 0 for none, and an action);
+    None where it is in a form this does not read (an LPStart of its own,
+    a call site's encoding with a modifier, a table that does not end
+    where its length says)."""
+    if data[i] != 0xFF:          # LPStart: the function's start only
+        return None
+    i += 1
+    ttype = data[i]
+    i += 1
+    if ttype != 0xFF:            # the type table's offset
+        _, i = _uleb(data, i)
+    read = _LSDA_READ.get(data[i])
+    if read is None:
+        return None
+    length, i = _uleb(data, i + 1)
+    end = i + length
+    pads = set()
+    while i < end:
+        _, i = read(data, i)
+        _, i = read(data, i)
+        pad, i = read(data, i)
+        _, i = _uleb(data, i)
+        if pad:
+            pads.add(start + pad)
+    if i != end:
+        return None
+    return pads
+
+
+def unwinder_entries(proj):
+    """Where the unwinder may resume the file's code, as it is loaded:
+    (the landing pads its LSDAs name, the ranges [lo, hi) of code where
+    it may resume at any instruction). Each entry of the unwinding tables
+    whose CIE names a personality routine or an LSDA (P or L) is read: an
+    entry with no LSDA has no pad, and the range of one whose LSDA this
+    cannot read (_lsda_pads), or whose pointers are absolute in a file
+    loaded anywhere (a relocation may write them), is of the second
+    kind. Tables that cannot be read, or that landing_pads finds the
+    unwinder may resume the code by and that name no personality routine
+    and no LSDA, make the whole file such a range."""
+    from elftools.dwarf.callframe import FDE
+    from elftools.elf.elffile import ELFFile
+
+    if not landing_pads(proj):
+        return set(), []
+    obj = proj.loader.main_object
+    delta = obj.mapped_base - obj.linked_base
+    everywhere = (set(), [(obj.min_addr, obj.max_addr + 1)])
+    pads, ranges, seen = set(), [], False
+    segments = {}
+
+    def blob(a):
+        """(bytes of the segment that holds a, a's offset in them)."""
+        seg = obj.find_segment_containing(a)
+        if seg is None:
+            raise KeyError(a)
+        if seg.vaddr not in segments:
+            segments[seg.vaddr] = proj.loader.memory.load(seg.vaddr,
+                                                          seg.memsize)
+        return segments[seg.vaddr], a - seg.vaddr
+
+    try:
+        with open(obj.binary, "rb") as f:
+            elf = ELFFile(f)
+            if elf.get_section_by_name(".eh_frame") is None:
+                return everywhere
+            for e in elf.get_dwarf_info().EH_CFI_entries():
+                if not isinstance(e, FDE):
+                    continue
+                aug = e.cie.header.augmentation
+                if b"P" not in aug and b"L" not in aug:
+                    continue
+                seen = True
+                encs = e.cie.augmentation_dict
+                lo = e.header["initial_location"] + delta
+                hi = lo + e.header["address_range"]
+                if obj.pic and any(
+                        encs.get(k, 0x10) & 0x70 != 0x10 and
+                        encs.get(k, 0x10) != 0xFF
+                        for k in ("FDE_encoding", "LSDA_encoding")):
+                    if encs.get("FDE_encoding", 0x10) & 0x70 != 0x10:
+                        return everywhere
+                    ranges.append((lo, hi))
+                    continue
+                lsda = getattr(e, "lsda_pointer", None)
+                if lsda is None:
+                    if b"L" in aug:  # an LSDA not read
+                        ranges.append((lo, hi))
+                    continue
+                if not lsda:
+                    continue
+                try:
+                    got = _lsda_pads(*blob(lsda + delta), lo)
+                except (KeyError, IndexError):
+                    got = None
+                if got is None:
+                    ranges.append((lo, hi))
+                else:
+                    pads |= got
+    except Exception:  # noqa: BLE001  tables that cannot be read
+        return everywhere
+    if not seen:
+        return everywhere
+    return pads, ranges
 
 
 def scan(proj, tables, analysed):

@@ -27,6 +27,21 @@ leaves none. A register whose set has one value is that constant. The
 queries at a block assume its sets (assumptions()): a dispatcher whose
 cases end in one merged block still knows the state there.
 
+A register also has the bits it holds on every way into a block
+(bits): those that each way's value has (bits.py, as LLVM's known bits),
+from the bits of the phis it names at their blocks and of the loads of
+bytes of private data that keep some bits (jumps.StaticMemory.kept,
+private.py: whatever execution of the load the symbol names, it read
+them), joined over the ways in: the bits on which they all agree. They
+are a greatest fixed point like the values: the first way in gives its
+bits, a later one takes away those it does not hold, and the block runs
+again. The flags' thunk has none (a merge rebuilds it, _known_op, and
+its bits would be those of another operation). The queries at a block
+assume the bits that its registers' expressions do not give by
+themselves (assumptions()): a counter carried in a register through a
+loop that keeps its parity is still known to be even at a branch in the
+loop.
+
 Each block entry also lists the bytes read on every way in since the
 last call (read: address expression and size; note_read, read_covers):
 a load that has run did not fault, and the same bytes stay mapped until
@@ -55,6 +70,7 @@ import collections
 
 from angr import claripy
 
+from . import bits as kbits
 from .arch import arch_of
 from .common import (
     BASE,
@@ -144,6 +160,9 @@ class Propagator:
         self.entry = {}  # block address -> {register: expression}
         # block address -> {register: frozenset of its values, or None}
         self.sets = {}
+        # block address -> {register: its known bits on every way in, as
+        # bits.py gives them}
+        self.bits = {}
         # block address -> {key: (address, size)}: the bytes read on every
         # way in since the last call (note_read).
         self.read = {}
@@ -274,15 +293,26 @@ class Propagator:
         register there whose value is not a constant is one of its set (a
         list of conditions; empty if none, or if addr was not analysed)."""
         entry, sets = self.entry.get(addr), self.sets.get(addr)
-        if entry is None or not sets:
+        if entry is None:
             return []
         out = []
-        for name, vs in sets.items():
+        for name, vs in (sets or {}).items():
             v = entry[name]
             if vs is not None and not v.concrete:
                 out.append(claripy.Or(*(v == claripy.BVV(c, v.size())
                                         for c in sorted(vs))))
+        for name, kb in self.bits.get(addr, {}).items():
+            v = entry[name]
+            # Only bits that the expression alone does not give.
+            if (kb[0] and not v.concrete
+                    and kb[0] & ~kbits.known(v, {})[0]):
+                out.append(kbits.condition(kb, v))
         return out
+
+    def known_bits(self, v):
+        """The known bits of v, an expression at a block entry or exit:
+        those of the phis it names at their blocks (bits.py)."""
+        return kbits.known(v, _PhiBits(self))
 
     def _narrow(self, vals, assume, guard):
         """The set of each register's values on an exit whose guard is
@@ -322,9 +352,19 @@ class Propagator:
         derived = self.frames.derived
         cur = self.entry.get(node.addr)
         cur_sets = self.sets.get(node.addr) or {}
-        new, new_sets = {}, {}
+        cur_bits = self.bits.get(node.addr, {})
+        new, new_sets, new_bits = {}, {}, {}
+        env = _PhiBits(self)
         for r in self.regs:
             v = incoming[r.name]
+            # The bits the register holds on this way in, and on every
+            # way so far (the first way: its own).
+            kb = (kbits.NONE if v is TOP or r.name in THUNK
+                  else kbits.known(v, env))
+            if cur is not None:
+                kb = kbits.join(cur_bits.get(r.name, kbits.NONE), kb)
+            if kb[0]:
+                new_bits[r.name] = kb
             if v is TOP:
                 vs = None
             elif sets is not None:
@@ -368,7 +408,7 @@ class Propagator:
             if new_slots is None:
                 escaped, new_slots = True, {}
         if (cur is not None and all(same(cur[k], new[k]) for k in new)
-                and new_sets == cur_sets
+                and new_sets == cur_sets and new_bits == cur_bits
                 and read.keys() == self.read[node.addr].keys()
                 and escaped == self.escaped[node.addr]
                 and new_slots.keys() == self.slots[node.addr].keys()
@@ -377,6 +417,7 @@ class Propagator:
             return False
         self.entry[node.addr] = new
         self.sets[node.addr] = new_sets
+        self.bits[node.addr] = new_bits
         self.read[node.addr] = read
         self.slots[node.addr] = new_slots
         self.escaped[node.addr] = escaped
@@ -585,3 +626,25 @@ class Propagator:
             return None
         return (None if res is None
                 else feasible_sides(res[0], self.assumptions(node.addr)))
+
+
+class _PhiBits:
+    """An environment for bits.known: the known bits of the phis, by name
+    (phi_<block>_<register>, fphi_ too), at their blocks' entries, and
+    those of a load of bytes of private data that keep some bits
+    (jumps.StaticMemory, private.py), whatever execution of the load the
+    symbol names."""
+
+    def __init__(self, prop):
+        self.bits = prop.bits
+        self.loads = prop.load_address
+        self.memory = getattr(prop.g, "memory", None)
+
+    def get(self, name):
+        if name.startswith(("phi_", "fphi_")):
+            _, addr, reg = name.split("_", 2)
+            return self.bits.get(int(addr, 16), {}).get(reg)
+        at = self.loads.get(name)
+        if at is None or self.memory is None:
+            return None
+        return self.memory.kept(*at)

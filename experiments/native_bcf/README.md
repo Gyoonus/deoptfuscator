@@ -1348,6 +1348,167 @@ the C runtime's one-byte `completed.0` (`__do_global_dtors_aux` stores
 dropped as before, and the branches patched in the C runtime's
 functions are the same.
 
+### Known bits across blocks
+
+The check above knew nothing of a register at the start of a store's
+block: a counter loaded in one block and stored, plus 2, in the next
+was dropped (the store's data was any value). And the propagation read
+a load of a counter as a symbol with no bits, so a counter carried in a
+register round a loop lost its parity at the loop's head, where its phi
+knows nothing. Both now carry known bits across blocks, as LLVM's
+`computeKnownBits` does ([bits.py](../../src/deopt/native/bits.py)):
+
+- a value's known bits are a mask and the bits under it. The rules are
+  LLVM's: an add or a sub from both operands' bits and the carry
+  (`KnownBits::computeForAddCarry`), a product its trailing zeros and
+  the low bits both operands know, the bitwise operations bit by bit,
+  shifts and rotates by a known amount, extracts, concatenations,
+  extensions and byte reversals, a remainder or a quotient by a power of
+  two, and an if-then-else the bits both sides agree on unless the known
+  bits decide its condition; any other operation knows no bit;
+- a join keeps the bits on which both ways agree;
+- each rule is checked against Z3 (`KnownBitsTest`: 400 random
+  expressions of 8-bit values over three symbols, with random known
+  bits for each; 12,000 more with other seeds while it was written, none
+  wrong).
+
+In the propagation (`propagate.py`) a register holds, at a block's
+entry, the bits its value has on every way in: from the bits of the
+phis the value names (at their blocks) and of the loads of bytes of
+private data that keep some bits (`StaticMemory.kept`: whatever
+execution of the load the symbol names, it read them), joined over the
+ways in, a greatest fixed point like the values. The flags' thunk has
+none: a merge rebuilds it, and its bits would be those of another
+operation. The queries at a block assume the bits that its registers'
+expressions do not give by themselves (`Propagator.assumptions`).
+
+In the check of the stores (`Check.register_bits` in `private.py`), a
+word register at the start of a store's block holds the bits it holds
+on every way in: from each block's last run in the check, the ways the
+graph shows (a call's return keeps only the callee-saved registers'
+bits, a system call's too) and the bits that each block's loads keep. A
+root (a block that code outside the file may enter) and a block that a
+block angr cannot run leads to know none. The bits are computed again
+at each step of the fixed point of the stores, from the bits left.
+
+Code may also be entered where the graph shows no way, and the check
+takes three such ways from the file (`Check._entered`):
+
+- the unwinder resumes a function at the landing pads that its LSDA
+  lists (`unwinder_entries` reads the LSDAs that `.eh_frame` names, in
+  GCC's format, which LLVM writes too): a landing pad is entered as a
+  root is, with no register's value or bit known, even where a branch
+  also goes to it;
+- where an LSDA is in a form the check does not read (an LPStart of its
+  own, a call site's encoding with a modifier, a table that does not end
+  where its length says) or its pointers are absolute in a file loaded
+  anywhere, the unwinder may resume the function at any instruction:
+  each of its blocks is entered as a root, and a store after a block's
+  first instruction may store anything (tables that cannot be read make
+  the whole file such a function);
+- a reference into the middle of a block (`Graph.referenced`: angr's
+  references and the code addresses that relocations write, where angr
+  starts no block): a store past it in the block may store anything,
+  and the blocks after it are entered as roots. (`Graph.roots` already
+  has the blocks that a reference goes to the start of.)
+
+These ways were missing before the known bits too, an unsoundness of
+the counters above: the check carries an absolute constant in a
+register from block to block (to find the addresses the code makes),
+and took it from the graph's ways only, and a store's data from its
+block's start. The code before this change (`aa9f3ce`), run on the new
+`libcounters.so` with `--assume-private-data`, gets all four of
+`keep_counter_pad`, `_lsda`, `_inside` and `_next` patched on both
+instruction sets.
+
+Why it is sound: the induction of the check covers the registers too.
+Every block entered by a way the graph shows holds what that way's
+block computed from what it was entered with and what it loaded, and a
+load of a kept byte read the bits kept, as every store that ran wrote
+them again. A register's bits hold for every value it may hold, so,
+unlike the propagation's values, they need no store to take them away.
+
+The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
+(`libcounters.so`, in `DATA_CASES`):
+
+| Case | What it does | With the assumption |
+|---|---|---|
+| `opaque_counter_loop` | loads `cnt_even`, adds 2 round a loop, never stores it, and tests bit 0 after the loop | patched (by the propagation) |
+| `keep_counter_loop` | the same with 1 | not patched |
+| `keep_counter_far` | loads `cnt_even` and tests bit 1 in the next block | not patched |
+| `keep_bits_flags` (x86-64) | two ways into a `jc` leave a `cmp` and an `add` of `cnt_even` in the flags | not patched |
+| `opaque_counter_across` | `bump_across` stores what it loaded in an earlier block, plus 2 on one way | patched; `cnt_across` keeps bit 0 |
+| `keep_counter_split` | `bump_split` adds 1 on one way | not patched; `cnt_split` dropped |
+| `opaque_counter_saved` | `set_saved` keeps `cnt_saved` in a callee-saved register (w19, ebx) across a call | patched |
+| `keep_counter_call` | `set_call` keeps `cnt_call` in x9 (rcx), which the callee writes | not patched; `cnt_call` dropped |
+| `keep_counter_rootloop` | `set_rootloop` stores a register at a label that its start and its loop enter with 2, and code outside the file with any value (its address is in `rootloop_at`) | not patched; `cnt_root` dropped |
+| `keep_counter_pad` | `bump_pad` stores 2 at a block that a branch goes to and that is also the landing pad of its call (its LSDA names it) | not patched; `cnt_pad` dropped |
+| `keep_counter_lsda` | `set_lsda` stores 2 in a function whose LSDA has an LPStart of its own | not patched; `cnt_lsda` dropped |
+| `keep_counter_inside` | `set_inside` stores 2, and a word of data (`inside_at`) holds the address of the store, in the middle of its block | not patched; `cnt_inside` dropped |
+| `keep_counter_next` | the same, with the store in the next block | not patched; `cnt_next` dropped |
+
+With the assumption, both `libcounters.so` get all seven `opaque_*`
+branches patched and no `keep_*` one; without it, none. The mutations
+(each on both `libcounters.so`, with the assumption; the unmutated run
+patches no `keep_*` function):
+
+| Mutation | What it removes | ARM64 | x86-64 |
+|---|---|---|---|
+| `bits-first-way` | the join (the bits of the first way in) | `keep_counter_loop` | `keep_counter_loop` |
+| `bits-thunk` | the flags' thunk left out | none | `keep_bits_flags` (and a jump of it threaded) |
+| `bits-load-all` | a load of a counter read with all its bits | `keep_counter_far` | `keep_counter_far` (and a jump of `keep_bits_flags` threaded) |
+| `check-bits-first-way` | the check's join | `keep_counter_split` | `keep_counter_split` |
+| `check-bits-call` | every register kept across a call | `keep_counter_call` | `keep_counter_call` |
+| `check-bits-roots` | the roots that a way of the graph also enters know the bits of that way | `keep_counter_rootloop`, `keep_counter_pad` | `keep_counter_rootloop`, `keep_counter_pad` |
+| `check-entered-values` | a landing pad entered by its ways only, in the check's values | `keep_counter_pad` | `keep_counter_pad` |
+| `check-bits-entered` | the same, in the bits | `keep_counter_pad` | `keep_counter_pad` |
+| `check-bits-lsda` | a function whose LSDA is not read resumed at no pad | `keep_counter_lsda` | `keep_counter_lsda` |
+| `check-bits-inside` | a store past a reference into its block storing what the block computed | `keep_counter_inside`, `keep_counter_lsda` | `keep_counter_inside`, `keep_counter_lsda` |
+| `check-after-inside-values` | the block after one entered in its middle entered by its ways only, in the check's values | `keep_counter_next` | `keep_counter_next` |
+| `check-bits-inside-flows` | the same, in the bits | `keep_counter_next` | `keep_counter_next` |
+
+`bits-thunk` changes nothing in ARM64's `libcounters.so`; on ARM64 it
+gets `keep_set_flags` of `libedges.so` patched (in the run of the other
+case files, TODO: results below when the run ends).
+A block that a block angr cannot run leads to has no case (TODO: no
+case file has such a block; it knows no bit, as a root). Frame slots do
+not carry bits (TODO): a counter spilled to the stack in one block and
+reloaded in another is any value.
+
+[counters.c](counters.c), run again with this code, gets the same
+branches patched in each of its four builds as above, with the same
+bits kept (`--assume-private-data`; none without). At `-O2` two of the
+six are now proven by the propagation, which knows a counter's parity
+past a merge: `half` 0x10800 and `collatz` 0x108d4 on ARM64, `half`
+0x16e3 and `collatz` 0x1746 on x86-64.
+
+#### A counter pass on cJSON
+
+To see what the counters bring on a whole library, `counterpass/`
+holds an LLVM 18 pass plugin of our own (`CounterBCF.cpp`; it names no
+obfuscator) that adds opaque predicates on counters, in the way of the
+apps Deoptfuscator was written for. It adds four internal globals
+`ctr.0` to `ctr.3` (0, 1, 2 and 3) and a `ctr_sink`, and splits every
+block (after its phis, and after the allocas in the entry block) with
+one of three updates, chosen by a generator seeded with the function's
+name:
+
+- step: `t = ctr0 + 15; ctr1 = t % 128`, a branch on `t % 2 != 0`, then
+  `ctr0 = (ctr1 + ctr2) * 2`;
+- half: `ctr2 += ctr1 + 1`, a branch on `ctr2 % 2 == 0` or `ctr1 % 2 ==
+  0`;
+- mix: `ctr3 = ctr1 ^ ctr2`, a branch on its parity.
+
+The side the branch never takes `xor`s 0x5a5a into `ctr_sink` with a
+volatile store and goes back to the block's rest. Built into
+`clang-18` with `-fpass-plugin` (`clang++-18 -shared -fPIC
+$(llvm-config-18 --cxxflags) CounterBCF.cpp -o CounterBCF.so`), the
+pass adds 1,104 predicates in cJSON's 112 functions at `-O0` and 1,123
+at `-O2`. At `-O2` GlobalOpt removes `ctr.3`, which is only stored.
+
+TODO: results (cJSON counter builds, with and without the assumption,
+before and after the known bits).
+
 ### Parity before the solver (measured, not used)
 
 The pass decides its branches by evaluating parities, not with a
@@ -1780,7 +1941,12 @@ the directory before `--only`, which takes every word after it.
 
 The counters in C (above): build `counters.c` with the commands in its
 header, then run `deoptfuscator deobfuscate-so --assume-private-data`
-on each. The parity evaluator: `parity.py N SEED` checks it on N random
+on each. The counter pass on cJSON (above): build `CounterBCF.so` with
+the command in `counterpass/CounterBCF.cpp`, build cJSON with
+`clang-18 --target=aarch64-linux-gnu` (or `x86_64-linux-gnu`) `-fPIC
+-shared -fuse-ld=lld -O0` (or `-O2`) `-fpass-plugin=CounterBCF.so`, and
+score the output of `deobfuscate-so --assume-private-data` with
+`evaluate.py ... --globals '^ctr\.[0-3]$'`. The parity evaluator: `parity.py N SEED` checks it on N random
 conditions against Z3, and `parity_shadow.py FILE OUT [JSON]` runs
 `deobfuscate-so` on FILE with it beside the solver.
 

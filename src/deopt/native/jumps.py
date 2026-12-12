@@ -170,6 +170,12 @@ class StaticMemory:
             value = int.from_bytes(data, "little") & mask
         return mask, value
 
+    def kept(self, a, n):
+        """(mask, value) of the bits of the n bytes at a that keep the
+        file's, in one object of data, if some do; else None."""
+        kept = self._kept(a, n)
+        return kept if kept is not None and kept[0] else None
+
     def constant(self, a, n):
         """The n bytes at a as an integer (little-endian), if they are in a
         segment the program cannot write and no relocation changes them,

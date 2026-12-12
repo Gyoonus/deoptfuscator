@@ -27,7 +27,7 @@ ART libraries, Git LFS).
 | `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
 | `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
-| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), relations between registers on every way into a block (`relations.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), tables of addresses and private data the file only reads (`private.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
+| `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), relations between registers on every way into a block (`relations.py`), the bits an expression holds for every value of its inputs (`bits.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), tables of addresses and private data the file only reads (`private.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
 | `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps, of the selects, of the threading, of what the file fixes about memory and of the check of tables and of private data (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
@@ -395,11 +395,25 @@ and kept candidates must have a reason.
   every such store writes again (Deoptfuscator's counters:
   `Check.kept_bits`), each byte of a store being its value's byte at the
   same offset, with a load in the store's block reading the bits kept
-  and any value elsewhere; the bits are taken away until every store
+  (any value from other memory) and a register what it holds from the
+  blocks before (below); the bits are taken away until every store
   keeps them, and the graph is settled again with what is left until the
   check keeps the bits it was settled with (`bcf._prepare`). The provers
   read each load of such a byte as a symbol of its own with those bits
   (`StaticMemory.value`): two loads need not read the same value.
+  A register holds, at a block's entry, the bits it holds on every way
+  in (`bits.py`, LLVM's known bits, each rule checked against the solver
+  in `KnownBitsTest`): in the propagation, from the phis it names and
+  the loads of bytes that keep some bits, not for the flags' thunk, and
+  its queries assume them (`Propagator.assumptions`); in the check of
+  the stores, for the word registers (`Check.register_bits`), none at a
+  root or after a block angr cannot run, and past a call only the
+  callee-saved registers'. The check enters as a root, with no value and
+  no bit known, the landing pads that the LSDAs name and every
+  instruction of a function whose LSDA it cannot read
+  (`unwinder_entries`), and a store past a reference into the middle of
+  its block may store anything, and the blocks after it are entered as
+  roots too (`Check._entered`).
   Each rule needs a case (`cases/data.S`,
   `cases/data_x86_64.S`; `data_exec`, the same built as an executable
   linked where it runs, copies an object of `libdata_lib.so`; counters

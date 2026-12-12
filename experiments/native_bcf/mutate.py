@@ -1510,6 +1510,75 @@ MUTATIONS = {
                             "claripy.BVS(f\"kept_{a:x}\", n * 8)",
                             "claripy.BVS(f\"kept_{a:x}\", n * 8, "
                             "explicit_name=True)")],
+    # Known bits across blocks (bits.py): the propagation keeps those of
+    # the first way into a block, not those every way holds; follows
+    # them through the flags' thunk, which a merge rebuilds; reads a load
+    # of a counter as the file holds all of its bits.
+    "bits-first-way": [("propagate",
+                        "kb = kbits.join(cur_bits.get(r.name, kbits.NONE), "
+                        "kb)",
+                        "kb = cur_bits.get(r.name, kbits.NONE)")],
+    "bits-thunk": [("propagate",
+                    "kb = (kbits.NONE if v is TOP or r.name in THUNK",
+                    "kb = (kbits.NONE if v is TOP")],
+    "bits-load-all": [("jumps",
+                       "        return kept if kept is not None and kept[0] "
+                       "else None\n",
+                       "        return None if kept is None else (\n"
+                       "            (1 << (8 * n)) - 1, int.from_bytes(\n"
+                       "                self.proj.loader.memory.load(a, n), "
+                       "\"little\"))\n")],
+    # The check of the stores: the bits of the first way into a block;
+    # every register kept across a call; a block entered from outside
+    # the file known from the ways the graph shows.
+    "check-bits-first-way": [("private",
+                              "                if cur is not None:\n"
+                              "                    out = {",
+                              "                if cur is not None:\n"
+                              "                    continue\n"
+                              "                    out = {")],
+    "check-bits-call": [("private",
+                         "self._flow(node, ret, s, self.arch.callee_saved)",
+                         "self._flow(node, ret, s)")],
+    "check-bits-roots": [("private",
+                          "        entry = {a: {} for a in roots}\n"
+                          "        work = list(roots)\n",
+                          "        entered = {d for fl in self.flows.values()"
+                          " for d, _ in fl}\n"
+                          "        entry = {a: {} for a in roots\n"
+                          "                 if a not in entered}\n"
+                          "        work = list(entry)\n")],
+    # Code that the graph shows no way into (Check._entered): a landing
+    # pad entered by its ways only, in the check's values
+    # (keep_counter_pad: the constant 2) and in its bits; the unwinder
+    # taken to resume a function whose LSDA is not read only at no pad
+    # (keep_counter_lsda); a store past a reference into the middle of
+    # its block storing what the block computed (keep_counter_inside);
+    # the block after such a block entered by its ways only, in the
+    # values and in the bits (keep_counter_next).
+    "check-entered-values": [("private",
+                              "n.addr not in g.roots and n.addr not in "
+                              "self.entered_roots",
+                              "n.addr not in g.roots")],
+    "check-bits-entered": [("private",
+                            "        roots = self.root_blocks | "
+                            "self.entered_roots\n",
+                            "        roots = set(self.root_blocks)\n")],
+    "check-bits-lsda": [("private",
+                         "        pads, ranges = unwinder_entries(self.proj)\n",
+                         "        pads, ranges = unwinder_entries(self.proj)"
+                         "[0], []\n")],
+    "check-bits-inside": [("private",
+                           "if self.inside.get(block, insn + 1) <= insn:",
+                           "if False:")],
+    "check-after-inside-values": [("private",
+                                   "\n                        and n.addr not "
+                                   "in self.after_inside)",
+                                   ")")],
+    "check-bits-inside-flows": [("private",
+                                 "for r, e in (() if a in self.inside else "
+                                 "exprs.items()):",
+                                 "for r, e in exprs.items():")],
     # Private tables: targets of a quiet table that code outside may enter
     # taken as entered by its jumps only, where another relocation points
     # to them (keep_table_entry_reloc), angr saw code refer to them

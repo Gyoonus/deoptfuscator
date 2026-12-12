@@ -251,6 +251,262 @@ func set_from
         ret
 endfunc set_from
 
+// Known bits across blocks (bits.py). w9 is cnt_even, then 2 more for
+// each turn of a loop that never stores it: the propagation keeps, at
+// the loop's head, the bits w9 holds on every way in (its first bit, 0).
+func opaque_counter_loop
+        address cnt_even
+        ldr     w9, [x8]
+2:      cbz     w0, 3f
+        add     w9, w9, #2
+        sub     w0, w0, #1
+        b       2b
+3:      clear   0
+endfunc opaque_counter_loop
+
+// 1 more for each turn: the bit is 0 on the first way in, not on the
+// way back.
+func keep_counter_loop
+        address cnt_even
+        ldr     w9, [x8]
+2:      cbz     w0, 3f
+        add     w9, w9, #1
+        sub     w0, w0, #1
+        b       2b
+3:      clear   0
+endfunc keep_counter_loop
+
+// A load of cnt_even keeps only its first bit wherever it flows: the
+// second is not known in the next block.
+func keep_counter_far
+        address cnt_even
+        ldr     w9, [x8]
+        cbz     w0, 2f
+        ret
+2:      clear   1
+endfunc keep_counter_far
+
+// bump_across stores into cnt_across what it loaded in another block,
+// plus 2 on one way: the check of the stores keeps the bits a register
+// holds on every way into the store's block.
+func opaque_counter_across
+        address cnt_across
+        ldr     w9, [x8]
+        clear   0
+endfunc opaque_counter_across
+
+func bump_across
+        address cnt_across
+        ldr     w9, [x8]
+        cbz     w0, 2f
+        add     w9, w9, #2
+2:      str     w9, [x8]
+        ret
+endfunc bump_across
+
+// bump_split adds 1 on one way: the first way in (straight from the
+// load) keeps the bit, the other does not.
+func keep_counter_split
+        address cnt_split
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_split
+
+func bump_split
+        address cnt_split
+        ldr     w9, [x8]
+        cbz     w0, 2f
+        add     w9, w9, #1
+2:      str     w9, [x8]
+        ret
+endfunc bump_split
+
+// A call keeps only the callee-saved registers: set_saved keeps cnt_saved
+// in w19 across a call, set_call keeps cnt_call in w9, which one_x9
+// writes.
+func opaque_counter_saved
+        address cnt_saved
+        ldr     w9, [x8]
+        clear   0
+endfunc opaque_counter_saved
+
+// (The counters' addresses in x10: x8 is read by a call.)
+func set_saved
+        stp     x19, x30, [sp, #-16]!
+        adrp    x10, cnt_saved
+        add     x10, x10, :lo12:cnt_saved
+        ldr     w19, [x10]
+        bl      one_x9
+        adrp    x10, cnt_saved
+        add     x10, x10, :lo12:cnt_saved
+        str     w19, [x10]
+        ldp     x19, x30, [sp], #16
+        ret
+endfunc set_saved
+
+func keep_counter_call
+        address cnt_call
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_call
+
+func set_call
+        stp     x29, x30, [sp, #-16]!
+        adrp    x10, cnt_call
+        add     x10, x10, :lo12:cnt_call
+        ldr     w9, [x10]
+        bl      one_x9
+        adrp    x10, cnt_call
+        add     x10, x10, :lo12:cnt_call
+        str     w9, [x10]
+        ldp     x29, x30, [sp], #16
+        ret
+endfunc set_call
+
+func one_x9
+        mov     w9, #1
+        ret
+endfunc one_x9
+
+// set_rootloop stores w1 at .Lrootloop_entry (a label with no symbol:
+// in the function), which its start and its loop enter with w1 = 2,
+// and code outside the file with any value (its address is in
+// rootloop_at): a block entered from outside the file knows no bit.
+func keep_counter_rootloop
+        address cnt_root
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_rootloop
+
+func set_rootloop
+        mov     w1, #2
+.Lrootloop_entry:
+        address cnt_root
+        str     w1, [x8]
+        cbz     w0, 2f
+        sub     w0, w0, #1
+        b       .Lrootloop_entry
+2:      ret
+endfunc set_rootloop
+
+// Code that the graph shows no way into (private.py, Check._entered).
+// bump_pad stores 2 at .Lpad_store, which a branch goes to and which is
+// also the landing pad of its call (its LSDA names it): the unwinder
+// resumes there with w9 as the callee left it. A landing pad is
+// entered as a root is, and knows no bit.
+func keep_counter_pad
+        address cnt_pad
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_pad
+
+func bump_pad
+        .cfi_startproc
+        .cfi_personality 0x9b, DW.ref.counter_personality
+        .cfi_lsda 0x1b, .Lpad_lsda
+        stp     x29, x30, [sp, #-16]!
+        .cfi_def_cfa_offset 16
+        .cfi_offset w30, -8
+        .cfi_offset w29, -16
+        mov     w9, #2
+        cbz     w1, .Lpad_store
+.Lpad_call:
+        bl      counter_sink
+.Lpad_after:
+        ldp     x29, x30, [sp], #16
+        ret
+.Lpad_store:
+        adrp    x10, cnt_pad
+        add     x10, x10, :lo12:cnt_pad
+        str     w9, [x10]
+        ldp     x29, x30, [sp], #16
+        ret
+        .cfi_endproc
+endfunc bump_pad
+
+// set_lsda's LSDA has an LPStart of its own, which the check does not
+// read: the unwinder may resume the function at any instruction, so its
+// store (of 2) may store anything.
+func keep_counter_lsda
+        address cnt_lsda
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_lsda
+
+func set_lsda
+        .cfi_startproc
+        .cfi_personality 0x9b, DW.ref.counter_personality
+        .cfi_lsda 0x1b, .Llsda_own
+        mov     w1, #2
+        address cnt_lsda
+        str     w1, [x8]
+        ret
+        .cfi_endproc
+endfunc set_lsda
+
+// set_inside stores 2, but a word of data (inside_at) holds the address
+// of the store's instructions, in the middle of the block (angr starts
+// no block there): code outside the file may run them with any w1.
+func keep_counter_inside
+        address cnt_inside
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_inside
+
+func set_inside
+        mov     w1, #2
+.Linside_entry:
+        address cnt_inside
+        str     w1, [x8]
+        ret
+endfunc set_inside
+
+// The same, but the store is in the next block: a block entered in its
+// middle passes no bit on.
+func keep_counter_next
+        address cnt_next
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_next
+
+func set_next
+        mov     w1, #2
+.Lnext_entry:
+        cbz     w0, 2f
+        ret
+2:      address cnt_next
+        str     w1, [x8]
+        ret
+endfunc set_next
+
+func counter_sink
+        ret
+endfunc counter_sink
+
+func counter_personality
+        ret
+endfunc counter_personality
+
+        .section .gcc_except_table,"a",%progbits
+.Lpad_lsda:
+        .byte   0xff                    // landing pads from the function's start
+        .byte   0xff                    // no type table
+        .byte   0x01                    // call sites: uleb128
+        .uleb128 .Lpad_cse - .Lpad_css
+.Lpad_css:
+        .uleb128 .Lpad_call - bump_pad
+        .uleb128 .Lpad_after - .Lpad_call
+        .uleb128 .Lpad_store - bump_pad
+        .byte   0                       // a cleanup
+.Lpad_cse:
+.Llsda_own:
+        .byte   0x00                    // an LPStart of its own (absolute)
+        .xword  0
+        .byte   0xff                    // no type table
+        .byte   0x01                    // call sites: uleb128
+        .uleb128 0                      // none
+        .text
+
         .data
         .p2align 3
         .type   cnt_even, %object
@@ -298,9 +554,63 @@ cnt_init:
 cnt_from:
         .word   0
         .size   cnt_from, 4
+        .type   cnt_across, %object
+cnt_across:
+        .word   0
+        .size   cnt_across, 4
+        .type   cnt_split, %object
+cnt_split:
+        .word   0
+        .size   cnt_split, 4
+        .type   cnt_saved, %object
+cnt_saved:
+        .word   0
+        .size   cnt_saved, 4
+        .type   cnt_call, %object
+cnt_call:
+        .word   0
+        .size   cnt_call, 4
+        .type   cnt_root, %object
+cnt_root:
+        .word   0
+        .size   cnt_root, 4
+        .type   cnt_pad, %object
+cnt_pad:
+        .word   0
+        .size   cnt_pad, 4
+        .type   cnt_lsda, %object
+cnt_lsda:
+        .word   0
+        .size   cnt_lsda, 4
+        .type   cnt_inside, %object
+cnt_inside:
+        .word   0
+        .size   cnt_inside, 4
+        .type   cnt_next, %object
+cnt_next:
+        .word   0
+        .size   cnt_next, 4
         .globl  counter_src
         .protected counter_src
         .type   counter_src, %object
 counter_src:
         .word   0
         .size   counter_src, 4
+
+// A reference to .Lrootloop_entry (not in .data: no padding there).
+        .section .data.rel.ro, "aw"
+        .p2align 3
+        .type   rootloop_at, %object
+rootloop_at:
+        .xword  .Lrootloop_entry
+        .size   rootloop_at, 8
+        .type   inside_at, %object
+inside_at:
+        .xword  .Linside_entry
+        .xword  .Lnext_entry
+        .size   inside_at, 16
+        .hidden DW.ref.counter_personality
+        .type   DW.ref.counter_personality, %object
+DW.ref.counter_personality:
+        .xword  counter_personality
+        .size   DW.ref.counter_personality, 8

@@ -849,6 +849,43 @@ All notable changes to this project are documented here. The format follows
   object dropped before for a store into it, now keeps bits 1 to 7.
   The CLI's and the MCP tool's descriptions of the assumption, and the
   tool's summary, say so.
+- Known bits across blocks (`src/deopt/native/bits.py`, LLVM's
+  `computeKnownBits` over claripy's expressions: add and sub with the
+  carry, products, bitwise operations, shifts and rotates by a known
+  amount, extracts, extensions, concatenations, byte reversals,
+  remainders and quotients by a power of two, if-then-else; each rule
+  checked against Z3 in `KnownBitsTest`). The propagation keeps, at a
+  block's entry, the bits each register holds on every way in (from the
+  phis its value names and the loads of private data that keep some
+  bits; none for the flags' thunk) and its queries assume them: a
+  counter carried round a loop in a register keeps its parity at the
+  loop's head. The check of the stores of private data
+  (`Check.register_bits`) knows the bits a word register holds on every
+  way into a store's block (a call keeps only the callee-saved
+  registers', a root and a block after one angr cannot run know none),
+  computed again at each step of its fixed point: a counter loaded in
+  one block and stored, plus 2, in the next is kept. New cases in
+  `cases/counters.S` and `cases/counters_x86_64.S` (`opaque_counter_loop`,
+  `_across` and `_saved`; `keep_counter_loop`, `_far`, `_split`, `_call`,
+  `_rootloop`, and `keep_bits_flags` on x86-64), mutations `bits-first-way`,
+  `bits-thunk`, `bits-load-all`, `check-bits-first-way`,
+  `check-bits-call` and `check-bits-roots`.
+  Fixed with it, an unsoundness of the counters under the assumption:
+  the check took the constants of its registers, and a store's data,
+  from the graph's ways in only. It now enters as a root (no value and
+  no bit known) the landing pads that the LSDAs name (`unwinder_entries`
+  reads them), every block of a function whose LSDA it cannot read, and
+  the blocks after a reference into the middle of a block, and a store
+  past such a reference or in such a function after a block's first
+  instruction may store anything (`Check._entered`). The code before
+  got the new `keep_counter_pad`, `_lsda`, `_inside` and `_next` patched
+  on both instruction sets; mutations `check-entered-values`,
+  `check-bits-entered`, `check-bits-lsda`, `check-bits-inside`,
+  `check-after-inside-values` and `check-bits-inside-flows`.
+  `experiments/native_bcf/counterpass/` holds an LLVM 18 pass plugin of
+  our own that adds opaque predicates on four internal counters to every
+  block, to measure the counters on a whole library (cJSON; results in
+  experiments/native_bcf/README.md, "Known bits across blocks").
 - experiments/native_bcf/parity.py: the parity of a condition, as the
   pass takes the parity of its counters (the low bits of its variables,
   over every assignment of them at once), and parity_shadow.py, which
