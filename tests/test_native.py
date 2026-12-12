@@ -564,7 +564,10 @@ DATA_CASES = {
                "opaque_counter_across", "opaque_counter_saved",
                "opaque_counter_loop", "opaque_counter_side",
                # Its branch on cnt_side's first bit too.
-               "set_side"},
+               "set_side",
+               # In the second pass, past code the first cut off
+               # (opaque_counter_cut's branch).
+               "opaque_counter_later", "opaque_counter_cut"},
         # Proven by the propagation (its known bits at the loop's head),
         # the others by the path prover.
         "by": {"opaque_counter_loop": "propagation"},
@@ -572,6 +575,7 @@ DATA_CASES = {
             "cnt_even": None, "cnt_a": None, "cnt_b": None,
             "cnt_byte": None, "cnt_pair": None, "cnt_init": None,
             "cnt_across": None, "cnt_saved": None, "cnt_side": None,
+            "cnt_later": None,
             "cnt_odd": "^stored into at ", "cnt_arg": "^stored into at ",
             "cnt_c": "^stored into at ", "cnt_d": "^stored into at ",
             "cnt_from": "^stored into at ", "cnt_split": "^stored into at ",

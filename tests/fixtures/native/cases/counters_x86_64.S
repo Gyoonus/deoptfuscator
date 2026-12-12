@@ -457,6 +457,27 @@ func set_within
         ret
 endfunc set_within
 
+// opaque_counter_later and opaque_counter_cut: as in counters.S; the
+// store that the first pass cuts off holds an offset to cnt_later.
+func opaque_counter_later
+        mov     eax, dword ptr [rip + cnt_later]
+        and     eax, 1
+9:      test    eax, eax
+        jnz     8f                  // proven in the second pass
+        mov     eax, 1
+        jmp     9b                  // threaded to 8f
+8:      ret
+endfunc opaque_counter_later
+
+func opaque_counter_cut
+        mov     ecx, dword ptr [rip + cnt_later]
+        test    ecx, ecx
+        jnz     1f                  // never taken: a nop
+        ret
+1:      mov     dword ptr [rip + cnt_later], 0  // cut off by the nop
+        ret
+endfunc opaque_counter_cut
+
 func counter_sink
         ret
 endfunc counter_sink
@@ -580,6 +601,10 @@ cnt_maybe:
 cnt_within:
         .long   0
         .size   cnt_within, 4
+        .type   cnt_later, @object
+cnt_later:
+        .long   0
+        .size   cnt_later, 4
         .globl  counter_src
         .protected counter_src
         .type   counter_src, @object

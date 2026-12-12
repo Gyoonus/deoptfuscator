@@ -898,6 +898,16 @@ All notable changes to this project are documented here. The format follows
   bits: with them it listed every register computed from a counter, at
   every exit, which was most of the time of a run on the cJSON counter
   build.
+  In a pass after another, the scan of code not analysed leaves out the
+  instructions that the check of the pass before ran and that no block a
+  way reaches now holds (`Check.cut_off`): the patches before cut them
+  off. Before, the `adrp`s on the sides that the first pass's patches
+  cut off dropped every counter of the cJSON counter build in its second
+  pass. Cases `opaque_counter_later` and `opaque_counter_cut`, mutations
+  `check-cut-off` and `check-cut-off-reached`.
+  `experiments/native_bcf/groundtruth.py` and `evaluate.py` take
+  `--constants`, which follows any constant across blocks (an ARM64
+  `adrp` hoisted out of the block that loads), off by default.
   `experiments/native_bcf/counterpass/` holds an LLVM 18 pass plugin of
   our own that adds opaque predicates on four internal counters to every
   block, to measure the counters on a whole library (cJSON; results in

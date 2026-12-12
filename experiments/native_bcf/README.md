@@ -1454,6 +1454,26 @@ And while every store that ran kept the bits, an exit whose guard the
 bits make false is not taken: the first store that would change them
 cannot be in a block that only such exits reach.
 
+In a pass after another (`PASSES` in `bcf.py`), the check dropped
+every object of the cJSON counter build (below) at first: the first
+pass's patches cut off the sides that its branches never take, where
+LLVM had put the `adrp` of the counters' page for the store into
+`ctr_sink`, and the scan of code not analysed (`scan`) found those
+`adrp`s in code that no way reaches any more ("an address in it is made
+at 0x12e70, in code not analysed", on ARM64 at `-O2`). Such code does
+not run: for the same reason a later pass takes no new root at a block
+with no known way in (`Graph.roots_before`). So the scan of a later
+pass leaves out the instructions that the check of the pass before ran
+and that no block a way reaches now holds (`Check.cut_off`,
+`Graph.analysed_before`), whether angr decodes them now or not (on
+x86-64 it does not scan the code after a return). Code that no way
+reached in the pass before either is still scanned, as in a first pass,
+and so are the bytes of a block that a way reaches, which angr may not
+be able to run and where the threading writes new instructions.
+`check-cut-off-reached`, which leaves those bytes out too, changes
+nothing in the case files (TODO: a case, if one can be made: a block
+that angr could run in the pass before it runs now).
+
 The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
 (`libcounters.so`, in `DATA_CASES`):
 
@@ -1475,8 +1495,10 @@ The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
 | `opaque_counter_side` | `set_side` adds 1 to `cnt_side` only on the side of a branch that its bit 0, 0, never takes, and 2 on the other | patched; `cnt_side` keeps bit 0 (`set_side`'s branch is patched too) |
 | `keep_counter_maybe` | `set_maybe` adds 1 to `cnt_maybe` where its argument is 0 | not patched; `cnt_maybe` dropped |
 | `keep_counter_within` | `set_within` is `set_side` with a reference (in `inside_at`) into the side never taken, before its store | not patched; `cnt_within` dropped |
+| `opaque_counter_later` | loads `cnt_later` (0), keeps its first bit in w9 (eax) and goes round a loop that the first pass threads (`deflat.py`); in the second only the entry's way is left, with w9 0 | patched in the second pass |
+| `opaque_counter_cut` | `cnt_later` is 0: its branch skips a store of 0 into it, whose `adrp` (offset from `rip`) the patch cuts off | patched; `cnt_later` kept |
 
-With the assumption, both `libcounters.so` get all eight `opaque_*`
+With the assumption, both `libcounters.so` get all ten `opaque_*`
 branches patched and no `keep_*` one; without it, none. The mutations
 (each on both `libcounters.so`, with the assumption; the unmutated run
 patches no `keep_*` function):
@@ -1497,7 +1519,9 @@ patches no `keep_*` function):
 | `check-bits-after-inside` | the same, in the bits (not roots of the bits) | `keep_counter_next` | `keep_counter_next` |
 | `check-guard-undecided` | a way taken only where the bits make its guard true | `keep_counter_maybe`, `keep_counter_split` | `keep_counter_maybe`, `keep_counter_split` |
 | `check-unreached-first` | a store that no way reaches left out before a reference into its block | `keep_counter_within` | `keep_counter_within` |
-| `check-every-way` | every way taken (a rule of precision) | none; `opaque_counter_side` not patched (7 of 8) | the same |
+| `check-every-way` | every way taken (a rule of precision) | none; `opaque_counter_side` not patched | the same |
+| `check-cut-off` | in a later pass, the code that the patches before cut off scanned as code not analysed (a rule of precision) | none; `opaque_counter_later` not patched | the same |
+| `check-cut-off-reached` | the code that the check of the pass before ran left out of the scan even where a block that a way reaches holds it | none | none |
 
 `bits-thunk` changes nothing in ARM64's `libcounters.so`; on ARM64 it
 gets `keep_set_flags` of `libedges.so` patched (in the run of the other

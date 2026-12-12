@@ -21,6 +21,8 @@
 //   first.
 // - opaque_counter_byte: set_byte stores an argument into the second
 //   byte of cnt_byte, which leaves its first byte as the file holds it.
+// - opaque_counter_later: a branch on cnt_later that the second pass
+//   proves, past code that the first pass cut off (opaque_counter_cut).
 //
 // Each keep_* branch tests a bit that is not kept, each by one rule
 // (experiments/native_bcf/mutate.py), so no keep_* branch is patched
@@ -544,6 +546,37 @@ func set_within
         ret
 endfunc set_within
 
+// A pass after another reads the output of the one before, and leaves
+// out of the scan of code not analysed (private.scan) the code that the
+// check of the pass before ran and that no way reaches now
+// (Check.cut_off): the patches before cut it off. The first pass patches
+// opaque_counter_cut's cbnz (cnt_later is 0, and the only store into it
+// writes 0), which cuts off the adrp of cnt_later's page after it, and
+// threads opaque_counter_later's jump back to 9b (w9 is 1 there); the
+// second then sees only the entry's way into 9b, where w9 is
+// cnt_later & 1, 0, and proves its cbnz. Without the rule the adrp
+// drops every object of the page in the second pass.
+func opaque_counter_later
+        address cnt_later
+        ldr     w9, [x8]
+        and     w9, w9, #1
+9:      cbnz    w9, 8f              // proven in the second pass
+        mov     w9, #1
+        mov     w0, #7              // live at the ret: no fold
+        b       9b                  // threaded to 8f
+8:      ret
+endfunc opaque_counter_later
+
+func opaque_counter_cut
+        address cnt_later
+        ldr     w10, [x8]
+        cbnz    w10, 1f             // never taken: a nop
+        ret
+1:      address cnt_later           // cut off by the nop
+        str     wzr, [x8]
+        ret
+endfunc opaque_counter_cut
+
 func counter_sink
         ret
 endfunc counter_sink
@@ -667,6 +700,10 @@ cnt_maybe:
 cnt_within:
         .word   0
         .size   cnt_within, 4
+        .type   cnt_later, %object
+cnt_later:
+        .word   0
+        .size   cnt_later, 4
         .globl  counter_src
         .protected counter_src
         .type   counter_src, %object

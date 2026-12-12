@@ -314,7 +314,11 @@ and kept candidates must have a reason.
   there), and takes no new root at a block with no known way in or at a
   start of a function that angr only guesses, as the patches before cut
   those off (`Graph.roots_before`; `keep_root_later`, mutation
-  `roots-before`). The propagation passes nothing
+  `roots-before`). For the same reason the check of tables and private
+  data in a later pass leaves out of its scan of code not analysed the
+  instructions that its check in the pass before ran and that no block a
+  way reaches now holds (`Check.cut_off`; `opaque_counter_later`,
+  mutation `check-cut-off`). The propagation passes nothing
   along an exit whose guard is false for the values at its block's entry
   (as conditional constant propagation does; the block's exits are looked
   at again when its entry changes), unless another exit goes to the same

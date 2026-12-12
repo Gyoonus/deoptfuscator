@@ -1606,6 +1606,18 @@ MUTATIONS = {
                          "if guard is not None and k.boolean(guard) "
                          "is False:",
                          "if False:")],
+    # Private data: in a pass after another, the code that the patches
+    # before cut off scanned as code not analysed (a rule of precision:
+    # opaque_counter_later not patched).
+    "check-cut-off": [("private",
+                       "    analysed = c.analysed | c.cut_off()\n",
+                       "    analysed = c.analysed\n")],
+    # Private data: in a pass after another, the code that the check of
+    # the pass before ran left out of the scan even where a block that a
+    # way reaches now holds it.
+    "check-cut-off-reached": [("private",
+                               "            if i < 0 or far[i] <= a:\n",
+                               "            if True:\n")],
     # Private tables: targets of a quiet table that code outside may enter
     # taken as entered by its jumps only, where another relocation points
     # to them (keep_table_entry_reloc), angr saw code refer to them

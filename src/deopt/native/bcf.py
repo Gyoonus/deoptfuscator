@@ -143,7 +143,8 @@ class Graph:
     the indirect jumps go (see jumps.py)."""
 
     def __init__(self, cfg, arch, moved=(), assumed=None, quiet=(),
-                 data=(), roots_before=None, bits=None):
+                 data=(), roots_before=None, bits=None,
+                 analysed_before=frozenset()):
         """assumed: slots taken to keep the value the dynamic linker
         writes (StaticMemory, private.py); quiet: code addresses that
         only such slots refer to, for code outside the file; data:
@@ -152,9 +153,12 @@ class Graph:
         the bytes that keep fewer than all of them (private.Table.bits);
         roots_before: in a pass after another, the roots of the one
         before, which stay roots (a block with no known predecessor, or a
-        function start that angr only guesses, is a root only there)."""
+        function start that angr only guesses, is a root only there);
+        analysed_before: the instructions that the check of private.py
+        ran there or left out as cut off (private.Check.cut_off)."""
         self.cfg = cfg
         self.roots_before = roots_before
+        self.analysed_before = frozenset(analysed_before)
         # Functions whose return may not go to the instruction after their
         # call (move_returns), from an earlier look if moved is given.
         self.moved_returns = set(moved)
@@ -640,7 +644,8 @@ def _settle(proj, graph, paths, last, log, libc=None, given=frozenset()):
 
 
 def _prepare(path, depth, log, moved=(), libc_pointers=False,
-             private_tables=False, private_data=False, roots_before=None):
+             private_tables=False, private_data=False, roots_before=None,
+             analysed_before=frozenset()):
     """Load the ELF file at path and settle its graph (the CFG, built again
     until every indirect jump is checked, and the propagation on it):
     what deobfuscate_so and check_branch (query.py) both start from.
@@ -649,10 +654,13 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
     private_tables: make the assumption TABLES (private.py), for the
     tables that pass its check on the settled graph; the graph is settled
     again without those that do not. private_data: the same for DATA
-    (private.py) and its objects of private data. roots_before: Graph's.
+    (private.py) and its objects of private data. roots_before,
+    analysed_before: Graph's.
     Returns a namespace of the project, the architecture, the graph, the
     path prover, the last propagation, the standard functions under LIBC
-    ({PLT stub: name}, empty without it) and the branches and selects."""
+    ({PLT stub: name}, empty without it), the branches and selects, and
+    the instructions that the last check ran or left out as cut off
+    (analysed, for the pass after this one)."""
     _import_angr()
     import angr
 
@@ -680,6 +688,7 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
     # that something else refers to: {table or target: why}. Their
     # targets are entered from anywhere (Graph.referenced).
     leaving, entered = {}, {}
+    analysed = frozenset()
     total = 0
     while True:
         assumed = {a: off for t in tables for a, off in t.slots.items()}
@@ -697,7 +706,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
             graph = Graph(cfg, arch, moved, assumed, quiet,
                           [(t.lo, t.hi) for t in tables if t.data],
                           roots_before,
-                          {b: m for t in tables for b, m in t.bits})
+                          {b: m for t in tables for b, m in t.bits},
+                          analysed_before)
             paths = PathProver(proj, graph, depth)
             paths.memory = graph.memory
             libc = plt_names(cfg.kb.functions) if libc_pointers else {}
@@ -726,8 +736,8 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
         total += builds
         if not tables:
             break
-        bad, out, refs, bits = check(proj, graph, arch, tables,
-                                     quiet_tables)
+        bad, out, refs, bits, analysed = check(proj, graph, arch, tables,
+                                               quiet_tables)
         out = {f"{tables[i].lo:#x}": why for i, why in out.items()
                if i not in bad and i in quiet_tables}
         refs = {f"{t:#x}": why for t, why in refs.items() if t in quiet}
@@ -758,7 +768,7 @@ def _prepare(path, depth, log, moved=(), libc_pointers=False,
         dropped_data={k: v for k, v in dropped.items() if "-" in k},
         leaving_tables={k: v for k, v in leaving.items()
                         if k in {f"{t.lo:#x}" for t in tables}},
-        entered_targets=entered,
+        entered_targets=entered, analysed=analysed,
         proj=proj, arch=arch, obj=obj, cfg=cfg, graph=graph, paths=paths,
         prop=props[-1], libc=libc, builds=total, psteps=psteps,
         perrors=perrors,
@@ -784,7 +794,7 @@ class _Moved(Exception):
 
 def _analyse(path, depth, log, thread=True, libc_pointers=False,
              private_tables=False, private_data=False, defer_forks=False,
-             roots_before=None):
+             roots_before=None, analysed_before=frozenset()):
     """_prepare, then the rounds that prove branches and selects constant:
     what deobfuscate_so patches. Returns the namespace of _prepare with
     patches (instruction address -> patch), rnd (the rounds run), and the
@@ -797,7 +807,8 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False,
         try:
             return _analyse_once(path, depth, log, moved, thread,
                                  libc_pointers, private_tables,
-                                 private_data, defer_forks, roots_before)
+                                 private_data, defer_forks, roots_before,
+                                 analysed_before)
         except _Moved as e:
             moved = e.moved
             log(f"{len(moved)} functions change their return address; "
@@ -806,14 +817,15 @@ def _analyse(path, depth, log, thread=True, libc_pointers=False,
 
 def _analyse_once(path, depth, log, moved, thread=True, libc_pointers=False,
                   private_tables=False, private_data=False,
-                  defer_forks=False, roots_before=None):
+                  defer_forks=False, roots_before=None,
+                  analysed_before=frozenset()):
     from .common import TAKEN
     from .libc import plt_prototypes
     from .liveness import Liveness, plt_local_functions
     from .propagate import Propagator
 
     front = _prepare(path, depth, log, moved, libc_pointers, private_tables,
-                     private_data, roots_before)
+                     private_data, roots_before, analysed_before)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths, prop = front.graph, front.paths, front.prop
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -937,6 +949,7 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
     report = _one_pass(path, output, depth, log, thread, libc_pointers,
                        private_tables, private_data, passes > 1)
     roots = report.pop("_roots")
+    analysed = report.pop("_analysed")
     for p in [*report["patched"], *report["threaded"]]:
         p["pass"] = 1
     n = 1
@@ -945,8 +958,10 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
         log(f"pass {n}: the output again")
         tmp = output + ".pass"
         nxt = _one_pass(output, tmp, depth, log, thread, libc_pointers,
-                        private_tables, private_data, n < passes, roots)
+                        private_tables, private_data, n < passes, roots,
+                        analysed)
         roots = nxt.pop("_roots")
+        analysed = nxt.pop("_analysed")
         if not nxt["patched"] and not nxt["threaded"]:
             os.remove(tmp)
             n -= 1
@@ -1013,17 +1028,18 @@ def deobfuscate_so(path, output, depth=3, log=None, thread=True,
 
 def _one_pass(path, output, depth, log, thread, libc_pointers,
               private_tables=False, private_data=False, defer_forks=False,
-              roots_before=None):
+              roots_before=None, analysed_before=frozenset()):
     """One pass of deobfuscate_so (defer_forks: another follows if this
-    one threads a jump; deflat.Threader.run; roots_before: the roots of
-    the pass before, Graph's). The report's "_roots" are this pass's."""
+    one threads a jump; deflat.Threader.run; roots_before,
+    analysed_before: those of the pass before, Graph's). The report's
+    "_roots" and "_analysed" are this pass's."""
     from .common import BOTH
     from .private import DATA, TABLES
 
     t0 = time.time()
     front = _analyse(path, depth, log, thread, libc_pointers,
                      private_tables, private_data, defer_forks,
-                     roots_before)
+                     roots_before, analysed_before)
     proj, arch, obj, cfg = front.proj, front.arch, front.obj, front.cfg
     graph, paths = front.graph, front.paths
     builds, psteps, perrors = front.builds, front.psteps, front.perrors
@@ -1147,6 +1163,7 @@ def _one_pass(path, output, depth, log, thread, libc_pointers,
                    "threading": dict(getattr(front.threader, "errors", {}))},
         "seconds": round(time.time() - t0, 1),
         "_roots": frozenset(graph.roots),
+        "_analysed": front.analysed,
         "assumptions": (assumptions(type(arch))
                         + ([LIBC] if libc_pointers else [])
                         + ([TABLES] if private_tables else [])

@@ -1216,6 +1216,38 @@ class Check:
                 self.after_inside |= {m.addr for m in
                                       model.graph.successors(n)}
 
+    def cut_off(self):
+        """In a pass after another, the instructions that the check of
+        the pass before ran (or left out in turn: Graph.analysed_before)
+        and that no block a way reaches now holds: this pass reads the
+        output of the one before, whose patches cut them off, as they cut
+        off a block with no known way in (Graph.roots_before), whether
+        angr decodes them now or not (on x86-64 it does not scan the code
+        after a return). Code that does not run makes no address and
+        jumps nowhere, so scan and scan_targets leave it out. Code that
+        no way reached before either is still scanned, as in a first
+        pass (angr's graph is a hint), and so are the bytes of a block
+        that a way reaches, which angr may not be able to run, and where
+        the threading may have written new instructions."""
+        before = self.g.analysed_before
+        if self.g.roots_before is None or not before:
+            return set()
+        spans = sorted((n.addr, n.addr + n.size)
+                       for n in self.g.cfg.model.graph.nodes
+                       if n.block and n.addr in self.entries)
+        starts = [lo for lo, _ in spans]
+        reach = 0  # how far the spans that start at or before go
+        far = []
+        for _, hi in spans:
+            reach = max(reach, hi)
+            far.append(reach)
+        out = set()
+        for a in before:
+            i = bisect.bisect_right(starts, a) - 1
+            if i < 0 or far[i] <= a:
+                out.add(a)
+        return out
+
     def _flow(self, node, dest, s, keep=None):
         """Record that node, by its successor s, enters dest with the
         values of its word registers (but those not in keep), under the
@@ -1678,7 +1710,8 @@ def check(proj, graph, arch, tables, quiet=()):
     {index of a table: why its entries may leave the code}, {target of a
     table in quiet: why code outside the file may enter it}, {index of an
     object of data that the code stores into: the bits it keeps, as
-    Table.bits} (Check.kept_bits))."""
+    Table.bits} (Check.kept_bits), the instructions it ran or left out
+    as cut off (Check.cut_off), for the pass after this one)."""
     bad = {}
     c = Check(proj, graph, arch, tables)
     for at, v in relocation_values(proj):
@@ -1687,7 +1720,8 @@ def check(proj, graph, arch, tables, quiet=()):
     c.solve()
     for i, why in c.bad.items():
         bad.setdefault(i, why)
-    for i, why in scan(proj, tables, c.analysed).items():
+    analysed = c.analysed | c.cut_off()
+    for i, why in scan(proj, tables, analysed).items():
         bad.setdefault(i, why)
     bits, none = c.kept_bits(set(bad))
     for i, why in none.items():
@@ -1695,4 +1729,5 @@ def check(proj, graph, arch, tables, quiet=()):
     slots = targets(proj, tables, [i for i in quiet if i not in bad
                                    and i not in c.leaving])
     return (bad, dict(c.leaving),
-            entered(proj, graph, c.analysed, c.table_loads, slots), bits)
+            entered(proj, graph, analysed, c.table_loads, slots), bits,
+            frozenset(analysed))
