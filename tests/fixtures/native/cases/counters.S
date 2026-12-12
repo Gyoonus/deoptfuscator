@@ -25,6 +25,11 @@
 //   proves, past code that the first pass cut off (opaque_counter_cut).
 // - opaque_counter_double: bump_double stores into cnt_double, in the
 //   block after, a sum that holds a term twice, which is even.
+// - opaque_counter_number: number_cmp compares its argument with the
+//   address of set_number's store, in the middle of its block, which
+//   angr takes for a reference to it; but a number is not an address in
+//   a file that is never loaded at 0 (bcf.numbers), and nothing else
+//   enters there.
 //
 // Each keep_* branch tests a bit that is not kept, each by one rule
 // (experiments/native_bcf/mutate.py), so no keep_* branch is patched
@@ -49,6 +54,14 @@
 // - keep_counter_twice: two loads of cnt_even, one after the other, need
 //   not read the same value (another thread may store between them):
 //   each load reads a symbol of its own.
+// - keep_counter_made: leak_made returns the address of set_made's
+//   store, which its block makes from the same immediate and the load
+//   base: code outside the file may run the store with any w1.
+// - keep_counter_disp: leak_disp adds a shifted immediate, the address
+//   of set_disp's store, to the load base it made in the block before.
+//
+// The section abs_code is at 0x8000 (scripts/make_native_fixtures.sh),
+// so its addresses are numbers the code can hold.
 //
 // Built into cases/libcounters.so; counters_x86_64.S has the cases for
 // x86-64.
@@ -646,6 +659,76 @@ endfunc counter_personality
         .uleb128 0                      // none
         .text
 
+        .section abs_code, "ax", %progbits
+.Labs:
+func opaque_counter_number
+        address cnt_number
+        ldr     w9, [x8]
+        clear   0
+endfunc opaque_counter_number
+
+func number_cmp
+        mov     w8, #(0x8000 + .Lnumber_entry - .Labs)
+        cmp     w0, w8
+        cset    w0, eq
+        ret
+endfunc number_cmp
+
+func set_number
+        mov     w1, #2
+.Lnumber_entry:
+        address cnt_number
+        str     w1, [x8]
+        ret
+endfunc set_number
+
+func keep_counter_made
+        address cnt_made
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_made
+
+func leak_made
+        mov     x1, #(0x8000 + .Lmade_entry - .Labs)
+        adr     x2, .Labs
+        sub     x2, x2, #8, lsl #12     // the load base
+        add     x0, x2, x1
+        ret
+endfunc leak_made
+
+func set_made
+        mov     w1, #2
+.Lmade_entry:
+        address cnt_made
+        str     w1, [x8]
+        ret
+endfunc set_made
+
+func keep_counter_disp
+        address cnt_disp
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_disp
+
+func leak_disp
+        adrp    x8, __ehdr_start        // the load base
+        cbz     w0, 1f
+        mov     x0, #0
+        ret
+1:      add     x0, x8, #9, lsl #12     // .Ldisp_entry
+        ret
+endfunc leak_disp
+
+        .org    0xffc
+func set_disp
+        mov     w1, #2
+.Ldisp_entry:
+        address cnt_disp
+        str     w1, [x8]
+        ret
+endfunc set_disp
+        .text
+
         .data
         .p2align 3
         .type   cnt_even, %object
@@ -753,6 +836,18 @@ cnt_within:
 cnt_later:
         .word   0
         .size   cnt_later, 4
+        .type   cnt_number, %object
+cnt_number:
+        .word   0
+        .size   cnt_number, 4
+        .type   cnt_made, %object
+cnt_made:
+        .word   0
+        .size   cnt_made, 4
+        .type   cnt_disp, %object
+cnt_disp:
+        .word   0
+        .size   cnt_disp, 4
         .globl  counter_src
         .protected counter_src
         .type   counter_src, %object

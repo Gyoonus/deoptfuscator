@@ -1528,6 +1528,22 @@ MUTATIONS = {
     # Each term of a sum on its own (a rule of precision).
     "bits-add-terms": [("bits", "            for x, c in _terms(args):",
                         "            for x, c in [(x, 1) for x in args]:")],
+    # angr's references that are only numbers (bcf.numbers): one whose
+    # block makes the load base plus it (keep_counter_made); one that no
+    # instruction holds as an immediate, a displacement or a shifted
+    # immediate added to a base made before (keep_counter_disp); and, a
+    # rule of precision, every reference kept (opaque_counter_number).
+    "numbers-made": [("bcf",
+                      "            if insn is None or not immediate(insn, t) "
+                      "or t in m[0]:",
+                      "            if insn is None or not immediate(insn, t):"
+                      )],
+    "numbers-immediate": [("bcf",
+                           "            if insn is None or not "
+                           "immediate(insn, t) or t in m[0]:",
+                           "            if insn is None or t in m[0]:")],
+    "numbers-none": [("bcf", "    return {t for t in targets if number(t)}",
+                      "    return set()")],
     "bits-load-all": [("jumps",
                        "        return kept if kept is not None and kept[0] "
                        "else None\n",

@@ -183,7 +183,12 @@ and kept candidates must have a reason.
   proven. Code outside the file may enter at a function entry and at
   every address that data or code refers to: angr's references, and
   every code address a relocation writes (angr misses some, into the
-  middle of a function; `Graph.referenced`). A call is not taken to return after it when the function it
+  middle of a function; `Graph.referenced`), but in a shared library or
+  PIE not a number: a reference only from instructions that hold it as
+  an immediate operand, in blocks that do not make the load base plus it
+  (`numbers` in `bcf.py`; not a displacement or a shifted immediate,
+  which may be added to the base: cases `opaque_counter_number`,
+  `keep_counter_made`, `keep_counter_disp`, mutations `numbers-*`). A call is not taken to return after it when the function it
   calls stores into its return address (x86-64) or returns to an address
   other than the x30 it started with (ARM64), or jumps to one that does,
   through the PLT or a tail call (`Graph.move_returns`): the callers' code

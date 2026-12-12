@@ -905,6 +905,21 @@ All notable changes to this project are documented here. The format follows
   cut off dropped every counter of the cJSON counter build in its second
   pass. Cases `opaque_counter_later` and `opaque_counter_cut`, mutations
   `check-cut-off` and `check-cut-off-reached`.
+  A sum that holds a term more than once (claripy flattens `(x + y) +
+  (x + y)`, which x86-64 at `-O2` computes with `add ecx, ecx`) has the
+  bits of that term times its count (`opaque_counter_double`,
+  `keep_counter_sum`; mutations `bits-add-same` and `bits-add-terms`).
+  In a shared library or PIE, a reference of angr's that only
+  instructions holding it as an immediate operand make, in blocks that
+  do not make the load base plus it, is a number, not an address
+  (`numbers` in `bcf.py`): the file is never loaded at 0. cJSON's UTF-16
+  code points (0xd800 to 0xe000) fall in the x86-64 counter build's
+  `.text`, and the check entered the blocks after them as roots and
+  dropped `ctr.1` and `ctr.2`. A displacement or a shifted immediate is
+  not one. Cases `opaque_counter_number`, `keep_counter_made` and
+  `keep_counter_disp` (`abs_code` at 0x8000), mutations `numbers-made`,
+  `numbers-immediate` and `numbers-none`; the report's assumption on
+  where code is entered says so.
   `experiments/native_bcf/groundtruth.py` and `evaluate.py` take
   `--constants`, which follows any constant across blocks (an ARM64
   `adrp` hoisted out of the block that loads), off by default.

@@ -3,6 +3,11 @@
 // instruction that loads, computes and stores (add, and, inc to memory).
 // No address of a counter is left in rax or rdx at a return: it would
 // leave the code (private.py), and the counter would not be kept.
+// abs_code is at 0x8000 (scripts/make_native_fixtures.sh): number_cmp
+// compares with an address in it (opaque_counter_number), leak_made
+// makes one from the same immediate and the load base
+// (keep_counter_made), and leak_disp adds one, as a displacement, to the
+// base it made in the block before (keep_counter_disp).
 
         .intel_syntax noprefix
         .text
@@ -539,6 +544,75 @@ endfunc counter_personality
         .uleb128 0                      // none
         .text
 
+        .section abs_code, "ax", @progbits
+.Labs:
+func opaque_counter_number
+        mov     ecx, dword ptr [rip + cnt_number]
+        clear   1
+endfunc opaque_counter_number
+
+func number_cmp
+        xor     eax, eax
+        .att_syntax                     // an immediate made of labels
+        cmpl    $(0x8000 + .Lnumber_entry - .Labs), %edi
+        .intel_syntax noprefix
+        sete    al
+        ret
+endfunc number_cmp
+
+func set_number
+        mov     esi, 2
+.Lnumber_entry:
+        mov     dword ptr [rip + cnt_number], esi
+        ret
+endfunc set_number
+
+func keep_counter_made
+        mov     ecx, dword ptr [rip + cnt_made]
+        clear   1
+endfunc keep_counter_made
+
+func leak_made
+        lea     rax, [rip + .Labs]
+        sub     rax, 0x8000                     // the load base
+        .att_syntax
+        addq    $(0x8000 + .Lmade_entry - .Labs), %rax
+        .intel_syntax noprefix
+        ret
+endfunc leak_made
+
+func set_made
+        mov     esi, 2
+.Lmade_entry:
+        mov     dword ptr [rip + cnt_made], esi
+        ret
+endfunc set_made
+
+func keep_counter_disp
+        mov     ecx, dword ptr [rip + cnt_disp]
+        clear   1
+endfunc keep_counter_disp
+
+func leak_disp
+        lea     rcx, [rip + __ehdr_start]       // the load base
+        test    edi, edi
+        jz      1f
+        xor     eax, eax
+        ret
+        .att_syntax
+1:      leaq    (0x8000 + .Ldisp_entry - .Labs)(%rcx), %rax
+        .intel_syntax noprefix
+        ret
+endfunc leak_disp
+
+func set_disp
+        mov     esi, 2
+.Ldisp_entry:
+        mov     dword ptr [rip + cnt_disp], esi
+        ret
+endfunc set_disp
+        .text
+
         .data
         .p2align 3
         .type   cnt_even, @object
@@ -646,6 +720,18 @@ cnt_within:
 cnt_later:
         .long   0
         .size   cnt_later, 4
+        .type   cnt_number, @object
+cnt_number:
+        .long   0
+        .size   cnt_number, 4
+        .type   cnt_made, @object
+cnt_made:
+        .long   0
+        .size   cnt_made, 4
+        .type   cnt_disp, @object
+cnt_disp:
+        .long   0
+        .size   cnt_disp, 4
         .globl  counter_src
         .protected counter_src
         .type   counter_src, @object

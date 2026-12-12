@@ -47,7 +47,10 @@ from .jumps import (
 ENTRY = (
     "Code is entered only at the starts of the functions angr finds, at "
     "addresses that data or code refer to (angr's references, and the "
-    "code addresses that relocations write), at blocks with no known "
+    "code addresses that relocations write; in a shared library or PIE, "
+    "not a number that the instructions referring to it hold as an "
+    "immediate, as the file is never loaded at 0 and the code adds its "
+    "load base to no such number in another block), at blocks with no known "
     "predecessor (such as exception landing pads), and by indirect jumps "
     "to the targets that the path prover lists (angr's own targets are "
     "only a hint). A function angr finds whose start is neither a "
@@ -124,6 +127,92 @@ for _name in ("angr", "cle", "pyvex", "claripy", "archinfo"):
     logging.getLogger(_name).setLevel(logging.ERROR)
 
 
+def numbers(cfg, targets):
+    """The addresses of targets (in code, that angr's references name)
+    that are numbers, not addresses, in a shared library or PIE: every
+    reference angr has to each is from an instruction that holds it as an
+    immediate operand, in a block that makes no value equal to the load
+    base plus it (where common.blank_state puts the base: what an
+    instruction makes from its own address, adr, adrp, a literal, lea
+    rip, a branch's target, and what the block computes from that), in a
+    temporary, a register or the target at an exit, or the address or the
+    data of a load or a store. Such a number (cJSON compares a code point
+    with 0xd800) is the same wherever the file is loaded, and the file is
+    never loaded at 0 (the kernel puts a mapping at page 0 only when
+    asked for that address, which the dynamic linker never does), so it
+    is not the address of anything in the file, as a word that no
+    relocation writes is not. A displacement or a shifted immediate is
+    not one: the base may be in the register it is added to. A block angr
+    cannot run, or that does not hold the instruction, keeps its
+    references. None in an executable linked where it runs."""
+    from angr import claripy
+    from capstone import CS_OP_IMM
+
+    from .common import blank_state, load_base, rebase, successors
+    proj = cfg.project
+    if not load_base(proj).symbolic:
+        return set()
+    cache = proj.__dict__.setdefault("_deopt_made", {})
+    regs = [r.name for r in proj.arch.register_list if r.general_purpose]
+
+    def offset(e):
+        r = rebase(proj, e)
+        return None if r is None or r.symbolic else r.concrete_value
+
+    def made(block):
+        """(the offsets from the base that the block makes, its
+        instructions by address), or None if angr cannot run it."""
+        if block in cache:
+            return cache[block]
+        out = set()
+
+        def keep(e):
+            if e is not None and (v := offset(e)) is not None:
+                out.add(v)
+
+        def load(s, n, a):
+            keep(a)
+            return claripy.BVS("number_ld", n * 8)
+
+        def store(s, a, d, n, c):
+            keep(a)
+            keep(d)
+        try:
+            insns = {i.address: i
+                     for i in proj.factory.block(block).capstone.insns}
+            st = blank_state(proj, block, {}, load, store)
+            for s in successors(proj, st).all_successors:
+                for e in s.scratch.temps:
+                    keep(e)
+                for r in regs:
+                    keep(s.registers.load(r))
+                keep(s.regs.ip)
+            got = (out, insns)
+        except Exception:  # noqa: BLE001  angr could not run it
+            got = None
+        cache[block] = got
+        return got
+
+    def immediate(insn, t):
+        """insn holds t as an immediate operand."""
+        return any(o.type == CS_OP_IMM and o.imm % 2**64 == t
+                   for o in insn.insn.operands)
+
+    def number(t):
+        xs = cfg.kb.xrefs.xrefs_by_dst.get(t)
+        if not xs:
+            return False
+        for x in xs:
+            if x.ins_addr is None or x.block_addr is None:
+                return False
+            m = made(x.block_addr)
+            insn = None if m is None else m[1].get(x.ins_addr)
+            if insn is None or not immediate(insn, t) or t in m[0]:
+                return False
+        return True
+    return {t for t in targets if number(t)}
+
+
 class NativeError(Exception):
     """The file cannot be deobfuscated (message for the user)."""
 
@@ -177,6 +266,12 @@ class Graph:
         self.referenced = (set(cfg.memory_data)
                            | set(cfg.kb.xrefs.xrefs_by_dst) | relocated)
         self.referenced -= set(quiet)
+        # In a file loaded anywhere, a number the code makes from
+        # immediates alone is not an address in it (numbers).
+        self.referenced -= numbers(cfg, {
+            t for t in self.referenced - relocated
+            if (seg := obj.find_segment_containing(t)) is not None
+            and seg.is_executable})
         self.conflicted = conflicting_blocks(cfg)
         g = cfg.model.graph
         self.after_conflict = {m.addr for n in g.nodes

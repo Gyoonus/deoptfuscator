@@ -1438,6 +1438,36 @@ takes three such ways from the file (`Check._entered`):
   and the blocks after it are entered as roots. (`Graph.roots` already
   has the blocks that a reference goes to the start of.)
 
+angr's references are not all addresses. CFGFast takes every constant
+of a block that falls in the file's memory for a reference to it, also
+a number that only compares or computes: on the cJSON counter build
+below at `-O2` on x86-64, the code points 0xd800, 0xdbff, 0xdc00,
+0xdfff and 0xe000 (`cmp r15d, 0xd800`) and 0x10000 that cJSON's UTF-16
+decoder compares with and adds, and the pass's 0x5a5a, all fall in
+`.text`. 0xd800 is in the middle of a block that leads to the store
+of `ctr.1` at 0xd838: the check entered the blocks after it as roots,
+with no bit known, and dropped `ctr.1`; 0xdbff and 0xe000 are in the
+function that stores `ctr.2` at 0xe1d0, which it dropped too. In a shared library or PIE such a constant
+is a number (`numbers` in `bcf.py`): every reference angr has to it is
+from an instruction that holds it as an immediate operand, in a block
+that makes no value equal to the load base plus it (in a temporary, a
+register or the target at an exit, or a load's or a store's address or
+data, where `common.blank_state` puts the base). Such a number is the
+same wherever the file is loaded, and the file is never loaded at 0
+(the kernel maps page 0 only when asked for that address, which the
+dynamic linker never does), so it is not an address in the file, as a
+word that no relocation writes is not. A displacement or a shifted
+immediate (`lea rax, [rcx + 0x80d5]`, `add x0, x8, #9, lsl #12`) is not
+one: the register it is added to may hold the base, made in another
+block. An immediate that the code adds to its load base in another
+block is assumed not to be entered from outside the file (`ENTRY`);
+angr misses such references anyway, as it does an `adrp` and an `add`
+that LLVM puts in different blocks (`numbers` keeps the reference it
+has to the `add`'s sum, which no immediate holds; TODO: references that
+the propagation's values make, across blocks). On ARM64 at `-O2` the
+rule finds no number in the cJSON counter build, on x86-64 the seven
+above (in 7 to 10 s).
+
 These ways were missing before the known bits too, an unsoundness of
 the counters above: the check carries an absolute constant in a
 register from block to block (to find the addresses the code makes),
@@ -1502,11 +1532,16 @@ The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
 | `opaque_counter_cut` | `cnt_later` is 0: its branch skips a store of 0 into it, whose `adrp` (offset from `rip`) the patch cuts off | patched; `cnt_later` kept |
 | `opaque_counter_double` | `bump_double` stores into `cnt_double`, in the block after, a sum that holds a term twice (`add w9, w9, w9`, `add ecx, ecx`) | patched; `cnt_double` keeps bit 0 |
 | `keep_counter_sum` | `bump_sum` stores, in the block after, the sum of a load and an argument | not patched; `cnt_sum` dropped |
+| `opaque_counter_number` | `number_cmp` compares its argument with the address of `set_number`'s store of 2, in the middle of its block (`abs_code` is at 0x8000) | patched; `cnt_number` keeps all bits but the second |
+| `keep_counter_made` | `leak_made` returns the address of `set_made`'s store, which its block makes from the same immediate and the load base | not patched; `cnt_made` dropped |
+| `keep_counter_disp` | `leak_disp` adds the address of `set_disp`'s store, as a displacement (x86-64) or a shifted immediate (ARM64), to the load base made in the block before | not patched; `cnt_disp` dropped |
 
-With the assumption, both `libcounters.so` get all eleven `opaque_*`
+With the assumption, both `libcounters.so` get all twelve `opaque_*`
 branches patched and no `keep_*` one; without it, none. The mutations
 (each on both `libcounters.so`, with the assumption; the unmutated run
-patches no `keep_*` function):
+patches no `keep_*` function; the rows but `numbers-*` were run on
+`libcounters.so` before its three cases in `abs_code`, TODO: again on
+the new one):
 
 | Mutation | What it removes | ARM64 | x86-64 |
 |---|---|---|---|
@@ -1514,6 +1549,9 @@ patches no `keep_*` function):
 | `bits-thunk` | the flags' thunk left out | none | `keep_bits_flags` (and a jump of it threaded) |
 | `bits-add-same` | any two terms of a sum taken as the same | `keep_counter_sum`, `keep_counter_loop`, `keep_counter_split` | the same |
 | `bits-add-terms` | each term of a sum on its own (a rule of precision) | none; `opaque_counter_double` not patched | the same |
+| `numbers-made` | a reference from an immediate a number even where its block makes the load base plus it | `keep_counter_made` | `keep_counter_made` |
+| `numbers-immediate` | a reference a number though no instruction holds it as an immediate | `keep_counter_disp` | `keep_counter_disp` |
+| `numbers-none` | every reference of angr's an address (a rule of precision) | none; `opaque_counter_number` not patched | the same |
 | `bits-load-all` | a load of a counter read with all its bits | `keep_counter_far` | `keep_counter_far` (and a jump of `keep_bits_flags` threaded) |
 | `check-bits-first-way` | the check's join | `keep_counter_split` | `keep_counter_split` |
 | `check-bits-call` | every register kept across a call | `keep_counter_call` | `keep_counter_call` |
@@ -1811,10 +1849,15 @@ on all eight:
   `written-copy`, `written-runtime`, `bits-load-all` and the mutations of
   private data, of the counters and of the check change none of these
   files (the check's twelve were run on the 22 `libtables*.so` only).
-  With the current code, the unmutated run, `bits-add-same` and
-  `bits-add-terms` were run on all 44, and `check-cut-off` and
-  `check-cut-off-reached` on the 22 `libtables*.so` (TODO: results when
-  the run ends).
+  With the current code (`f2c4779`), the unmutated run, `bits-add-same`
+  and `bits-add-terms` were run on all 44, and `check-cut-off` and
+  `check-cut-off-reached` on the 22 `libtables*.so`. The unmutated run
+  patches no `keep_*` function. `bits-add-same` threads
+  `keep_flat_relation_merge` of `libdeflat.so` on both instruction sets
+  (57 patches and threads where the unmutated run has 55 on ARM64, 62
+  for 59 on x86-64): two different terms of a sum taken as one. The
+  other three change no file: each has the unmutated run's count of
+  patches in every one of them.
 
 The full chain (`mutate.py`: 194 mutations then, without the two
 above; 22 case files on each instruction set, `libpaths.so`,

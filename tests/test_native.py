@@ -563,7 +563,7 @@ DATA_CASES = {
                "opaque_counter_low", "opaque_counter_byte",
                "opaque_counter_across", "opaque_counter_saved",
                "opaque_counter_loop", "opaque_counter_side",
-               "opaque_counter_double",
+               "opaque_counter_double", "opaque_counter_number",
                # Its branch on cnt_side's first bit too.
                "set_side",
                # In the second pass, past code the first cut off
@@ -576,8 +576,9 @@ DATA_CASES = {
             "cnt_even": None, "cnt_a": None, "cnt_b": None,
             "cnt_byte": None, "cnt_pair": None, "cnt_init": None,
             "cnt_across": None, "cnt_saved": None, "cnt_side": None,
-            "cnt_later": None, "cnt_double": None,
+            "cnt_later": None, "cnt_double": None, "cnt_number": None,
             "cnt_sum": "^stored into at ",
+            "cnt_made": "^stored into at ", "cnt_disp": "^stored into at ",
             "cnt_odd": "^stored into at ", "cnt_arg": "^stored into at ",
             "cnt_c": "^stored into at ", "cnt_d": "^stored into at ",
             "cnt_from": "^stored into at ", "cnt_split": "^stored into at ",
@@ -606,7 +607,12 @@ DATA_CASES = {
                            "cnt_across+2": 0, "cnt_across+3": 0},
             # + 2 where its first bit is 0, the only side it takes.
             "cnt_side": {"cnt_side": 1, "cnt_side+1": 0, "cnt_side+2": 0,
-                         "cnt_side+3": 0}}},
+                         "cnt_side+3": 0},
+            # A sum that holds a term twice: its first bit.
+            "cnt_double": {"cnt_double": 1, "cnt_double+1": 0,
+                           "cnt_double+2": 0, "cnt_double+3": 0},
+            # 2 stored into 0: all but the second bit.
+            "cnt_number": {"cnt_number": 0xfd}}},
 }
 # Where data.S and data_x86_64.S read the dynamic section (DYN_INIT_ARRAY).
 DYN_INIT_ARRAY = 13

@@ -199,8 +199,11 @@ done
 "${CC[@]}" -nostdlib "$OUT/cases/data.S" -o "$OUT/cases/libdata.so"
 "${CC64[@]}" -nostdlib "$OUT/cases/data_x86_64.S" \
     -o "$OUT/cases/x86_64/libdata.so"
-"${CC[@]}" -nostdlib "$OUT/cases/counters.S" -o "$OUT/cases/libcounters.so"
-"${CC64[@]}" -nostdlib "$OUT/cases/counters_x86_64.S" \
+# Some constants of the counters are addresses in abs_code.
+NUM=(-Wl,--section-start=abs_code=0x8000)
+"${CC[@]}" -nostdlib "${NUM[@]}" "$OUT/cases/counters.S" \
+    -o "$OUT/cases/libcounters.so"
+"${CC64[@]}" -nostdlib "${NUM[@]}" "$OUT/cases/counters_x86_64.S" \
     -o "$OUT/cases/x86_64/libcounters.so"
 "${CC[@]}" -nostdlib -Wl,-soname,libdata_lib.so "$OUT/cases/data_lib.S" \
     -o "$OUT/cases/libdata_lib.so"
