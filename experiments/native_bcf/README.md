@@ -1539,9 +1539,7 @@ The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
 With the assumption, both `libcounters.so` get all twelve `opaque_*`
 branches patched and no `keep_*` one; without it, none. The mutations
 (each on both `libcounters.so`, with the assumption; the unmutated run
-patches no `keep_*` function; the rows but `numbers-*` were run on
-`libcounters.so` before its three cases in `abs_code`, TODO: again on
-the new one):
+patches no `keep_*` function; all run at `78b2c27`):
 
 | Mutation | What it removes | ARM64 | x86-64 |
 |---|---|---|---|
@@ -1559,10 +1557,10 @@ the new one):
 | `check-entered-values` | a landing pad entered by its ways only, in the check's values | `keep_counter_pad` | `keep_counter_pad` |
 | `check-bits-entered` | the same, in the bits | `keep_counter_pad` | `keep_counter_pad` |
 | `check-bits-lsda` | a function whose LSDA is not read resumed at no pad | `keep_counter_lsda` | `keep_counter_lsda` |
-| `check-bits-inside` | a store past a reference into its block storing what the block computed | `keep_counter_inside`, `keep_counter_lsda` | `keep_counter_inside`, `keep_counter_lsda` |
+| `check-bits-inside` | a store past a reference into its block storing what the block computed | `keep_counter_inside`, `keep_counter_lsda`, `keep_counter_within`, `keep_counter_made`, `keep_counter_disp` | the same |
 | `check-after-inside-values` | the block after one entered in its middle entered by its ways only, in the check's values | `keep_counter_next` | `keep_counter_next` |
 | `check-bits-after-inside` | the same, in the bits (not roots of the bits) | `keep_counter_next` | `keep_counter_next` |
-| `check-guard-undecided` | a way taken only where the bits make its guard true | `keep_counter_maybe`, `keep_counter_split` | `keep_counter_maybe`, `keep_counter_split` |
+| `check-guard-undecided` | a way taken only where the bits make its guard true | `keep_counter_maybe`, `keep_counter_split`, `keep_counter_sum` | the same |
 | `check-unreached-first` | a store that no way reaches left out before a reference into its block | `keep_counter_within` | `keep_counter_within` |
 | `check-every-way` | every way taken (a rule of precision) | none; `opaque_counter_side` not patched | the same |
 | `check-cut-off` | in a later pass, the code that the patches before cut off scanned as code not analysed (a rule of precision) | none; `opaque_counter_later` not patched | the same |
@@ -1768,11 +1766,11 @@ on all eight:
   memory, on the `libdata.so`, `data_exec` and `libcounters.so` of both
   instruction sets, with the assumption. The unmutated run patches no
   `keep_*` branch: 4 `opaque_*` branches in each `libdata.so`, 1 in each
-  `data_exec`, and in each `libcounters.so` the eleven of the table
-  above and the jump of `opaque_counter_later` threaded (12).
+  `data_exec`, and in each `libcounters.so` the twelve of the table
+  above and the jump of `opaque_counter_later` threaded (13).
   Each rule of the counters shows on both `libcounters.so` (run again
-  with the cut-off and the sums): `counter-all-bits` (every bit kept,
-  without the solver) gets 19 of the 20 `keep_counter_*` cases patched
+  with the numbers' cases, at `78b2c27`): `counter-all-bits` (every bit
+  kept, without the solver) gets 21 of the 22 `keep_counter_*` cases patched
   (all but `keep_counter_loop`, whose register changes round a loop),
   `counter-byte-offset` (each byte of a store taken from its value's
   first) `keep_counter_wide`, `counter-loads-any` (a load from outside
@@ -1784,13 +1782,13 @@ on all eight:
   holds it) `keep_counter_far`, `_high`, `_init`, `_twice` and `_wide`,
   and `counter-one-symbol` (one symbol for every load of a byte)
   `keep_counter_twice`. `data-store-slots` (a store into an object not
-  counted) gets the same 19 patched, `data-exported`
+  counted) gets the same 21 patched, `data-exported`
   `keep_counter_exported`, `rom-writable` `keep_counter_twice`
   (writable bytes read as one symbol), and `memory-any` and
-  `jump-table-writable` the 14 whose counter is dropped
-  (`keep_counter_call`, `_chain`, `_exported`, `_inside`, `_lsda`,
-  `_maybe`, `_next`, `_odd`, `_pad`, `_rootloop`, `_split`, `_sum`,
-  `_unknown` and `_within`). On x86-64 `counter-all-bits`,
+  `jump-table-writable` the 16 whose counter is dropped
+  (`keep_counter_call`, `_chain`, `_disp`, `_exported`, `_inside`,
+  `_lsda`, `_made`, `_maybe`, `_next`, `_odd`, `_pad`, `_rootloop`,
+  `_split`, `_sum`, `_unknown` and `_within`). On x86-64 `counter-all-bits`,
   `data-store-slots`, `counter-byte-offset` and `counter-settle` also
   thread a jump of `keep_bits_flags`. `data-relocated`, `data-pic`,
   `written-runtime`, `written-copy` and `rom-address` change neither
