@@ -563,6 +563,7 @@ DATA_CASES = {
                "opaque_counter_low", "opaque_counter_byte",
                "opaque_counter_across", "opaque_counter_saved",
                "opaque_counter_loop", "opaque_counter_side",
+               "opaque_counter_double",
                # Its branch on cnt_side's first bit too.
                "set_side",
                # In the second pass, past code the first cut off
@@ -575,7 +576,8 @@ DATA_CASES = {
             "cnt_even": None, "cnt_a": None, "cnt_b": None,
             "cnt_byte": None, "cnt_pair": None, "cnt_init": None,
             "cnt_across": None, "cnt_saved": None, "cnt_side": None,
-            "cnt_later": None,
+            "cnt_later": None, "cnt_double": None,
+            "cnt_sum": "^stored into at ",
             "cnt_odd": "^stored into at ", "cnt_arg": "^stored into at ",
             "cnt_c": "^stored into at ", "cnt_d": "^stored into at ",
             "cnt_from": "^stored into at ", "cnt_split": "^stored into at ",
@@ -1366,7 +1368,8 @@ class KnownBitsTest(unittest.TestCase):
 
     OPS = ("add", "sub", "mul", "and", "or", "xor", "not", "neg", "shl",
            "lshr", "ashr", "rol", "ror", "extract", "zext", "sext", "if",
-           "urem", "srem", "udiv", "concat", "reverse")
+           "urem", "srem", "udiv", "concat", "reverse", "twice", "thrice",
+           "sum")
 
     def expression(self, rng, vs, depth):
         from angr import claripy
@@ -1396,6 +1399,10 @@ class KnownBitsTest(unittest.TestCase):
             "udiv": lambda: a // two,
             "concat": lambda: claripy.Concat(a[3:0], b[3:0]),
             "reverse": lambda: claripy.Concat(a, b).reversed[11:4],
+            # Terms that a sum holds more than once (claripy flattens
+            # (a + b) + (a + b) into a + b + a + b).
+            "twice": lambda: (a + b) + (a + b), "thrice": lambda: a + b + a + a,
+            "sum": lambda: a + b + vs[0] + vs[1] + vs[0],
         }[op]()
 
     def test_random(self):

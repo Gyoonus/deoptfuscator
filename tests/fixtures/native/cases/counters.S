@@ -23,6 +23,8 @@
 //   byte of cnt_byte, which leaves its first byte as the file holds it.
 // - opaque_counter_later: a branch on cnt_later that the second pass
 //   proves, past code that the first pass cut off (opaque_counter_cut).
+// - opaque_counter_double: bump_double stores into cnt_double, in the
+//   block after, a sum that holds a term twice, which is even.
 //
 // Each keep_* branch tests a bit that is not kept, each by one rule
 // (experiments/native_bcf/mutate.py), so no keep_* branch is patched
@@ -42,6 +44,8 @@
 // - keep_counter_exported: set_from stores counter_src, which is
 //   exported (another file may write it), into cnt_from (a load keeps
 //   only the bits of an object of private data).
+// - keep_counter_sum: bump_sum stores into cnt_sum, in the block after,
+//   the sum of a load and an argument (two terms that may differ).
 // - keep_counter_twice: two loads of cnt_even, one after the other, need
 //   not read the same value (another thread may store between them):
 //   each load reads a symbol of its own.
@@ -322,6 +326,43 @@ func bump_split
 2:      str     w9, [x8]
         ret
 endfunc bump_split
+
+// bump_double stores into cnt_double, in the next block, a sum that
+// holds a term twice (x + x is even whatever x is: bits.py, as LLVM's
+// InstCombine writes it, x << 1). bump_sum stores the sum of two values
+// that may differ, which is not twice either.
+func opaque_counter_double
+        address cnt_double
+        ldr     w9, [x8]
+        clear   0
+endfunc opaque_counter_double
+
+func bump_double
+        address cnt_double
+        ldr     w9, [x8]
+        add     w9, w9, w0
+        add     w9, w9, w9
+        cbz     w1, 2f
+        add     w9, w9, #2
+2:      str     w9, [x8]
+        ret
+endfunc bump_double
+
+func keep_counter_sum
+        address cnt_sum
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_sum
+
+func bump_sum
+        address cnt_sum
+        ldr     w9, [x8]
+        add     w9, w9, w0
+        cbz     w1, 2f
+        add     w9, w9, #2
+2:      str     w9, [x8]
+        ret
+endfunc bump_sum
 
 // A call keeps only the callee-saved registers: set_saved keeps cnt_saved
 // in w19 across a call, set_call keeps cnt_call in w9, which one_x9
@@ -660,6 +701,14 @@ cnt_across:
 cnt_split:
         .word   0
         .size   cnt_split, 4
+        .type   cnt_double, %object
+cnt_double:
+        .word   0
+        .size   cnt_double, 4
+        .type   cnt_sum, %object
+cnt_sum:
+        .word   0
+        .size   cnt_sum, 4
         .type   cnt_saved, %object
 cnt_saved:
         .word   0

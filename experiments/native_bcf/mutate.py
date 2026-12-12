@@ -155,7 +155,7 @@ TABLES = ("libtables.so", *(f"libtables_{c}.so" for c in (
 # Run with the assumption on private data (private_data).
 DATA = ("libdata.so", "data_exec", "libcounters.so")
 # Executed in this order: a module takes names from the ones before it.
-MODULES = ("libc", "arch", "common", "jumps", "stack", "liveness",
+MODULES = ("libc", "arch", "common", "bits", "jumps", "stack", "liveness",
            "propagate", "paths", "bcf", "relations", "deflat", "private")
 
 # name -> [(module, old source text, new)] or [("attr", class, name, added)]
@@ -1521,6 +1521,13 @@ MUTATIONS = {
     "bits-thunk": [("propagate",
                     "kb = (kbits.NONE if v is TOP or r.name in THUNK",
                     "kb = (kbits.NONE if v is TOP")],
+    # A sum that holds a term twice is twice that term (x + x, bits.py):
+    # any two terms taken as the same, or every term on its own.
+    "bits-add-same": [("bits", "            if same(t[0], x):",
+                       "            if True:")],
+    # Each term of a sum on its own (a rule of precision).
+    "bits-add-terms": [("bits", "            for x, c in _terms(args):",
+                        "            for x, c in [(x, 1) for x in args]:")],
     "bits-load-all": [("jumps",
                        "        return kept if kept is not None and kept[0] "
                        "else None\n",
@@ -1770,6 +1777,7 @@ def run_one(name, lib, out):
     from deopt.native import (
         arch,
         bcf,
+        bits,
         common,
         deflat,
         jumps,
@@ -1782,7 +1790,8 @@ def run_one(name, lib, out):
         stack,
     )
 
-    modules = {"libc": libc, "arch": arch, "common": common, "jumps": jumps,
+    modules = {"libc": libc, "arch": arch, "common": common, "bits": bits,
+               "jumps": jumps,
                "liveness": liveness,
                "stack": stack, "propagate": propagate, "paths": paths,
                "bcf": bcf, "relations": relations, "deflat": deflat,

@@ -262,6 +262,39 @@ func bump_split
         ret
 endfunc bump_split
 
+// bump_double stores into cnt_double, in the next block, a sum that
+// holds a term twice; bump_sum the sum of two values that may differ.
+func opaque_counter_double
+        mov     ecx, dword ptr [rip + cnt_double]
+        clear   1
+endfunc opaque_counter_double
+
+func bump_double
+        mov     ecx, dword ptr [rip + cnt_double]
+        add     ecx, edi
+        add     ecx, ecx
+        test    esi, esi
+        jz      2f
+        add     ecx, 2
+2:      mov     dword ptr [rip + cnt_double], ecx
+        ret
+endfunc bump_double
+
+func keep_counter_sum
+        mov     ecx, dword ptr [rip + cnt_sum]
+        clear   1
+endfunc keep_counter_sum
+
+func bump_sum
+        mov     ecx, dword ptr [rip + cnt_sum]
+        add     ecx, edi
+        test    esi, esi
+        jz      2f
+        add     ecx, 2
+2:      mov     dword ptr [rip + cnt_sum], ecx
+        ret
+endfunc bump_sum
+
 // A call keeps only the callee-saved registers: set_saved keeps cnt_saved
 // in ebx across a call, set_call keeps cnt_call in ecx, which one_rcx
 // writes.
@@ -561,6 +594,14 @@ cnt_across:
 cnt_split:
         .long   0
         .size   cnt_split, 4
+        .type   cnt_double, @object
+cnt_double:
+        .long   0
+        .size   cnt_double, 4
+        .type   cnt_sum, @object
+cnt_sum:
+        .long   0
+        .size   cnt_sum, 4
         .type   cnt_saved, @object
 cnt_saved:
         .long   0

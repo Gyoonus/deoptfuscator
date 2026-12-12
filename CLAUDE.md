@@ -407,7 +407,8 @@ and kept candidates must have a reason.
   (`StaticMemory.value`): two loads need not read the same value.
   A register holds, at a block's entry, the bits it holds on every way
   in (`bits.py`, LLVM's known bits, each rule checked against the solver
-  in `KnownBitsTest`): in the propagation, from the phis it names and
+  in `KnownBitsTest`; a sum that holds a term twice is twice it,
+  `opaque_counter_double`, mutation `bits-add-same`): in the propagation, from the phis it names and
   the loads of bytes that keep some bits, not for the flags' thunk, and
   its queries assume them (`Propagator.assumptions`); in the check of
   the stores, for the word registers (`Check.register_bits`), none at a

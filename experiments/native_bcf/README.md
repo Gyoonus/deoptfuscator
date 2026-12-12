@@ -1360,7 +1360,10 @@ knows nothing. Both now carry known bits across blocks, as LLVM's
 
 - a value's known bits are a mask and the bits under it. The rules are
   LLVM's: an add or a sub from both operands' bits and the carry
-  (`KnownBits::computeForAddCarry`), a product its trailing zeros and
+  (`KnownBits::computeForAddCarry`), where a term that a sum holds c
+  times is c times that term (a shift left where c is a power of two,
+  as LLVM's InstCombine writes `x + x`; claripy flattens `(x + y) +
+  (x + y)` into `x + y + x + y`), a product its trailing zeros and
   the low bits both operands know, the bitwise operations bit by bit,
   shifts and rotates by a known amount, extracts, concatenations,
   extensions and byte reversals, a remainder or a quotient by a power of
@@ -1497,8 +1500,10 @@ The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
 | `keep_counter_within` | `set_within` is `set_side` with a reference (in `inside_at`) into the side never taken, before its store | not patched; `cnt_within` dropped |
 | `opaque_counter_later` | loads `cnt_later` (0), keeps its first bit in w9 (eax) and goes round a loop that the first pass threads (`deflat.py`); in the second only the entry's way is left, with w9 0 | patched in the second pass |
 | `opaque_counter_cut` | `cnt_later` is 0: its branch skips a store of 0 into it, whose `adrp` (offset from `rip`) the patch cuts off | patched; `cnt_later` kept |
+| `opaque_counter_double` | `bump_double` stores into `cnt_double`, in the block after, a sum that holds a term twice (`add w9, w9, w9`, `add ecx, ecx`) | patched; `cnt_double` keeps bit 0 |
+| `keep_counter_sum` | `bump_sum` stores, in the block after, the sum of a load and an argument | not patched; `cnt_sum` dropped |
 
-With the assumption, both `libcounters.so` get all ten `opaque_*`
+With the assumption, both `libcounters.so` get all eleven `opaque_*`
 branches patched and no `keep_*` one; without it, none. The mutations
 (each on both `libcounters.so`, with the assumption; the unmutated run
 patches no `keep_*` function):
@@ -1507,6 +1512,8 @@ patches no `keep_*` function):
 |---|---|---|---|
 | `bits-first-way` | the join (the bits of the first way in) | `keep_counter_loop` | `keep_counter_loop` |
 | `bits-thunk` | the flags' thunk left out | none | `keep_bits_flags` (and a jump of it threaded) |
+| `bits-add-same` | any two terms of a sum taken as the same | TODO | TODO |
+| `bits-add-terms` | each term of a sum on its own (a rule of precision) | TODO | TODO |
 | `bits-load-all` | a load of a counter read with all its bits | `keep_counter_far` | `keep_counter_far` (and a jump of `keep_bits_flags` threaded) |
 | `check-bits-first-way` | the check's join | `keep_counter_split` | `keep_counter_split` |
 | `check-bits-call` | every register kept across a call | `keep_counter_call` | `keep_counter_call` |

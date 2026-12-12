@@ -11,9 +11,11 @@ may take:
 - a constant: all; and, or, xor, not: bit by bit (an and with a known 0
   is 0, an or with a known 1 is 1, whatever the other operand);
 - a sum, a difference and a negation: LLVM's computeForAddCarry (the
-  bits where both operands and the carry into the bit are known); a
-  product: its trailing zeros and the low bits that both operands know
-  (arithmetic modulo 2**k is exact);
+  bits where both operands and the carry into the bit are known), where
+  a term that a sum holds c times (claripy writes (x + y) + (x + y) as
+  x + y + x + y) is c * x, a shift left by k where c is 2**k (as LLVM's
+  InstCombine writes x + x); a product: its trailing zeros and the low
+  bits that both operands know (arithmetic modulo 2**k is exact);
 - shifts and rotations by a known amount, extract, concat, zero and
   sign extension, byte reversal: the bits move;
 - an unsigned remainder by 2**k: the low k bits of the dividend, the
@@ -32,6 +34,8 @@ data the bits of each register on every way into a store's block
 (private.py)."""
 
 from angr import claripy
+
+from .common import same
 
 DEPTH = 400  # deeper expressions: no bit known (a limit of time)
 
@@ -133,6 +137,26 @@ def _rotate(a, s, n):
     return (rot(a[0]), rot(a[1]))
 
 
+def _terms(args):
+    """The terms of a sum, each with the number of times it holds it."""
+    out = []
+    for x in args:
+        for t in out:
+            if same(t[0], x):
+                t[1] += 1
+                break
+        else:
+            out.append([x, 1])
+    return out
+
+
+def _times(a, c, n):
+    """c * a, for a constant c > 0."""
+    if c & (c - 1) == 0:
+        return _shift_left(a, c.bit_length() - 1, n)
+    return _mul(a, const(c, n), n)
+
+
 def _amount(kb, n):
     """A shift amount known in full, else None."""
     return kb[1] if kb[0] == full(n) else None
@@ -172,14 +196,17 @@ class Known:
         if op == "BVS":
             got = self.env.get(args[0])
             return got if got is not None else NONE
-        if op in ("__add__", "__sub__", "__mul__", "__and__", "__or__",
-                  "__xor__"):
+        if op == "__add__":
+            out = None
+            for x, c in _terms(args):
+                k = _times(self.bits(x), c, n)
+                out = k if out is None else _add(out, k, n)
+            return out
+        if op in ("__sub__", "__mul__", "__and__", "__or__", "__xor__"):
             ks = [self.bits(x) for x in args]
             out = ks[0]
             for k in ks[1:]:
-                if op == "__add__":
-                    out = _add(out, k, n)
-                elif op == "__sub__":
+                if op == "__sub__":
                     out = _add(out, _not(k, n), n, False, True)
                 elif op == "__mul__":
                     out = _mul(out, k, n)
