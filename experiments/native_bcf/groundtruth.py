@@ -13,7 +13,10 @@ of the binary, independently of the provers in src/deopt/native:
   block angr cannot run, 2 depends on x/y; merging takes the highest) and,
   when every way in agrees, the address of one of the globals (so that a
   GOT load hoisted out of a loop is still followed) or an offset from the
-  stack pointer at the function's start;
+  stack pointer at the function's start; with --constants, any constant
+  (so that an ARM64 adrp of a global's page hoisted out of the block
+  that loads from it is still followed, as LLVM does at -O2 when one
+  function loads several globals of a page);
 - so does each stack slot (memory at such an offset): a store there sets
   its level, a load from it gives the highest level of the slots it reads
   (a slot not stored on some way in counts as clean there); stores
@@ -36,7 +39,7 @@ level of the flags where they stand. That is the level of all the flags
 reads one flag is labelled by the others too. A tainted select is not
 always constant: `cset w8, lt` of `y < 10` is half of a predicate.
 
-Usage: groundtruth.py LIB.so [--json OUT] [--globals REGEX]
+Usage: groundtruth.py LIB.so [--json OUT] [--globals REGEX] [--constants]
 """
 
 import argparse
@@ -80,7 +83,8 @@ def function_starts(obj):
 
 
 class Taint:
-    def __init__(self, path, pattern=GLOBAL):
+    def __init__(self, path, pattern=GLOBAL, constants=False):
+        self.constants = constants
         self.proj = angr.Project(path, auto_load_libs=False,
                                  main_opts={"base_addr": 0})
         self.obj = self.proj.loader.main_object
@@ -122,7 +126,7 @@ class Taint:
             if r == "cc_op":
                 v = claripy.BVV(0, 64)  # COPY: the flags are cc_dep1
             elif isinstance(addr, int):
-                v = claripy.BVV(addr, 64)
+                v = claripy.BVV(addr, self._size(r))
             elif addr is not None:
                 v = frame + addr[1]
             else:
@@ -226,7 +230,8 @@ class Taint:
         for r in self.regs:
             v = s.registers.load(r)
             addr = (v.concrete_value if not v.symbolic
-                    and v.concrete_value in self.glob else None)
+                    and (self.constants or v.concrete_value in self.glob)
+                    else None)
             off = self._frame_offset(v)
             if off is not None:
                 addr = ("frame", off)
@@ -380,8 +385,11 @@ def main():
     ap.add_argument("--json")
     ap.add_argument("--globals", default=GLOBAL.pattern,
                     help="regex of the obfuscator's global names")
+    ap.add_argument("--constants", action="store_true",
+                    help="follow every constant across blocks, not only "
+                    "the globals' addresses")
     a = ap.parse_args()
-    t = Taint(a.lib, re.compile(a.globals))
+    t = Taint(a.lib, re.compile(a.globals), a.constants)
     br = t.branches()
     c = collections.Counter(br.values())
     print(f"{a.lib}: {len(t.glob)} globals, {len(t.got)} GOT slots; "

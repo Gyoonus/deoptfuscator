@@ -16,6 +16,7 @@ where each stands. A patched select is not one any more, so "still
 reachable" means still a select in the output.
 
 Usage: evaluate.py IN.so OUT.so REPORT.json [--globals REGEX] [--json OUT]
+                   [--constants]
 """
 
 import argparse
@@ -55,8 +56,9 @@ def _rows(rows):
             for (k, o, b), n in sorted(rows.items())]
 
 
-def evaluate(inp, out, report, pattern=GLOBAL):
-    t_in, t_out = Taint(inp, pattern), Taint(out, pattern)
+def evaluate(inp, out, report, pattern=GLOBAL, constants=False):
+    t_in = Taint(inp, pattern, constants)
+    t_out = Taint(out, pattern, constants)
     before, after = t_in.branches(), t_out.branches()
     patched = {int(p["addr"], 16): p["by"] for p in report["patched"]}
     rows, missed = _split(before, after, patched)
@@ -86,10 +88,12 @@ def main():
     ap.add_argument("report")
     ap.add_argument("--globals", default=GLOBAL.pattern)
     ap.add_argument("--json")
+    ap.add_argument("--constants", action="store_true",
+                    help="as groundtruth.py's")
     a = ap.parse_args()
     with open(a.report) as f:
         report = json.load(f)
-    r = evaluate(a.inp, a.out, report, re.compile(a.globals))
+    r = evaluate(a.inp, a.out, report, re.compile(a.globals), a.constants)
     for row in r["rows"]:
         print(f"{row['n']:6} {row['kind']:8} {row['outcome']:18} {row['by']}")
     print(f"obfuscator-made branches: {r['tainted']}, still reachable: "
