@@ -386,8 +386,8 @@ func set_inside
         ret
 endfunc set_inside
 
-// The same, but the store is in the next block: a block entered in its
-// middle passes no bit on.
+// The same, but the store is in the next block: the blocks that a block
+// entered in its middle leads to are entered with no bit known.
 func keep_counter_next
         mov     ecx, dword ptr [rip + cnt_next]
         clear   1
@@ -402,6 +402,60 @@ func set_next
 2:      mov     dword ptr [rip + cnt_next], esi
         ret
 endfunc set_next
+
+// set_side adds 1 to cnt_side only on the side of a branch that its
+// first bit, 0, never takes (counters.S).
+func opaque_counter_side
+        mov     ecx, dword ptr [rip + cnt_side]
+        clear   1
+endfunc opaque_counter_side
+
+func set_side
+        mov     ecx, dword ptr [rip + cnt_side]
+        test    ecx, 1
+        jz      1f
+        add     ecx, 1
+        mov     dword ptr [rip + cnt_side], ecx
+        ret
+1:      add     ecx, 2
+        mov     dword ptr [rip + cnt_side], ecx
+        ret
+endfunc set_side
+
+// set_maybe adds 1 to cnt_maybe where its argument is 0.
+func keep_counter_maybe
+        mov     ecx, dword ptr [rip + cnt_maybe]
+        clear   1
+endfunc keep_counter_maybe
+
+func set_maybe
+        mov     ecx, dword ptr [rip + cnt_maybe]
+        test    edi, edi
+        jnz     1f
+        add     ecx, 1
+        mov     dword ptr [rip + cnt_maybe], ecx
+1:      ret
+endfunc set_maybe
+
+// set_within is set_side with a reference into the side the parity never
+// takes, before its store.
+func keep_counter_within
+        mov     ecx, dword ptr [rip + cnt_within]
+        clear   1
+endfunc keep_counter_within
+
+func set_within
+        mov     ecx, dword ptr [rip + cnt_within]
+        test    ecx, 1
+        jz      1f
+        add     ecx, 1
+.Lwithin_entry:
+        mov     dword ptr [rip + cnt_within], ecx
+        ret
+1:      add     ecx, 2
+        mov     dword ptr [rip + cnt_within], ecx
+        ret
+endfunc set_within
 
 func counter_sink
         ret
@@ -514,6 +568,18 @@ cnt_inside:
 cnt_next:
         .long   0
         .size   cnt_next, 4
+        .type   cnt_side, @object
+cnt_side:
+        .long   0
+        .size   cnt_side, 4
+        .type   cnt_maybe, @object
+cnt_maybe:
+        .long   0
+        .size   cnt_maybe, 4
+        .type   cnt_within, @object
+cnt_within:
+        .long   0
+        .size   cnt_within, 4
         .globl  counter_src
         .protected counter_src
         .type   counter_src, @object
@@ -532,7 +598,8 @@ rootloop_at:
 inside_at:
         .quad   .Linside_entry
         .quad   .Lnext_entry
-        .size   inside_at, 16
+        .quad   .Lwithin_entry
+        .size   inside_at, 24
         .hidden DW.ref.counter_personality
         .type   DW.ref.counter_personality, @object
 DW.ref.counter_personality:

@@ -413,7 +413,10 @@ and kept candidates must have a reason.
   instruction of a function whose LSDA it cannot read
   (`unwinder_entries`), and a store past a reference into the middle of
   its block may store anything, and the blocks after it are entered as
-  roots too (`Check._entered`).
+  roots too (`Check._entered`). It takes no way whose guard the
+  bits of its block make false (`Known.boolean`), and leaves out the
+  stores of a block that no way reaches, but one past a reference into
+  it.
   Each rule needs a case (`cases/data.S`,
   `cases/data_x86_64.S`; `data_exec`, the same built as an executable
   linked where it runs, copies an object of `libdata_lib.so`; counters

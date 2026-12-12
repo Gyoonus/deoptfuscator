@@ -1391,6 +1391,22 @@ root (a block that code outside the file may enter) and a block that a
 block angr cannot run leads to know none. The bits are computed again
 at each step of the fixed point of the stores, from the bits left.
 
+The check also takes no way that the bits kept make impossible, as the
+propagation takes no edge whose guard is false: where the bits of a
+block's registers and loads make the guard of one of its exits false
+(an equality or its negation that a known bit decides,
+`Known.boolean`), nothing passes along it, and a store in a block that
+no way reaches and that is not a root is left out (but a store past a
+reference into its block, which may store anything). LLVM needs this
+on the cJSON build below. At `-O2` it copies a counter's update into
+the side of a predicate that the counter's parity never takes, and
+writes it there for that parity: at 0x17a6c on ARM64, where `w8` holds
+`ctr.1`, odd, the side where it is even adds `ctr.1 + 1` to `ctr.2` as
+`orr w8, w8, #1` and stores an odd `ctr.2` at 0x17a7c. With the known
+bits but without this, that store was the one that took the last bit of
+`ctr.2` (a run of the check alone that names every store that takes a
+bit).
+
 Code may also be entered where the graph shows no way, and the check
 takes three such ways from the file (`Check._entered`):
 
@@ -1427,6 +1443,9 @@ block computed from what it was entered with and what it loaded, and a
 load of a kept byte read the bits kept, as every store that ran wrote
 them again. A register's bits hold for every value it may hold, so,
 unlike the propagation's values, they need no store to take them away.
+And while every store that ran kept the bits, an exit whose guard the
+bits make false is not taken: the first store that would change them
+cannot be in a block that only such exits reach.
 
 The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
 (`libcounters.so`, in `DATA_CASES`):
@@ -1446,8 +1465,11 @@ The cases are in `cases/counters.S` and `cases/counters_x86_64.S`
 | `keep_counter_lsda` | `set_lsda` stores 2 in a function whose LSDA has an LPStart of its own | not patched; `cnt_lsda` dropped |
 | `keep_counter_inside` | `set_inside` stores 2, and a word of data (`inside_at`) holds the address of the store, in the middle of its block | not patched; `cnt_inside` dropped |
 | `keep_counter_next` | the same, with the store in the next block | not patched; `cnt_next` dropped |
+| `opaque_counter_side` | `set_side` adds 1 to `cnt_side` only on the side of a branch that its bit 0, 0, never takes, and 2 on the other | patched; `cnt_side` keeps bit 0 (`set_side`'s branch is patched too) |
+| `keep_counter_maybe` | `set_maybe` adds 1 to `cnt_maybe` where its argument is 0 | not patched; `cnt_maybe` dropped |
+| `keep_counter_within` | `set_within` is `set_side` with a reference (in `inside_at`) into the side never taken, before its store | not patched; `cnt_within` dropped |
 
-With the assumption, both `libcounters.so` get all seven `opaque_*`
+With the assumption, both `libcounters.so` get all eight `opaque_*`
 branches patched and no `keep_*` one; without it, none. The mutations
 (each on both `libcounters.so`, with the assumption; the unmutated run
 patches no `keep_*` function):
@@ -1459,13 +1481,16 @@ patches no `keep_*` function):
 | `bits-load-all` | a load of a counter read with all its bits | `keep_counter_far` | `keep_counter_far` (and a jump of `keep_bits_flags` threaded) |
 | `check-bits-first-way` | the check's join | `keep_counter_split` | `keep_counter_split` |
 | `check-bits-call` | every register kept across a call | `keep_counter_call` | `keep_counter_call` |
-| `check-bits-roots` | the roots that a way of the graph also enters know the bits of that way | `keep_counter_rootloop`, `keep_counter_pad` | `keep_counter_rootloop`, `keep_counter_pad` |
+| `check-bits-roots` | the roots that a way of the graph also enters know the bits of that way | `keep_counter_rootloop`, `keep_counter_pad`, `keep_counter_next` | `keep_counter_rootloop`, `keep_counter_pad`, `keep_counter_next` |
 | `check-entered-values` | a landing pad entered by its ways only, in the check's values | `keep_counter_pad` | `keep_counter_pad` |
 | `check-bits-entered` | the same, in the bits | `keep_counter_pad` | `keep_counter_pad` |
 | `check-bits-lsda` | a function whose LSDA is not read resumed at no pad | `keep_counter_lsda` | `keep_counter_lsda` |
 | `check-bits-inside` | a store past a reference into its block storing what the block computed | `keep_counter_inside`, `keep_counter_lsda` | `keep_counter_inside`, `keep_counter_lsda` |
 | `check-after-inside-values` | the block after one entered in its middle entered by its ways only, in the check's values | `keep_counter_next` | `keep_counter_next` |
-| `check-bits-inside-flows` | the same, in the bits | `keep_counter_next` | `keep_counter_next` |
+| `check-bits-after-inside` | the same, in the bits (not roots of the bits) | `keep_counter_next` | `keep_counter_next` |
+| `check-guard-undecided` | a way taken only where the bits make its guard true | `keep_counter_maybe`, `keep_counter_split` | `keep_counter_maybe`, `keep_counter_split` |
+| `check-unreached-first` | a store that no way reaches left out before a reference into its block | `keep_counter_within` | `keep_counter_within` |
+| `check-every-way` | every way taken (a rule of precision) | none; `opaque_counter_side` not patched (7 of 8) | the same |
 
 `bits-thunk` changes nothing in ARM64's `libcounters.so`; on ARM64 it
 gets `keep_set_flags` of `libedges.so` patched (in the run of the other

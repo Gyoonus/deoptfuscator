@@ -1544,7 +1544,7 @@ MUTATIONS = {
                           "        entry = {a: {} for a in roots}\n"
                           "        work = list(roots)\n",
                           "        entered = {d for fl in self.flows.values()"
-                          " for d, _ in fl}\n"
+                          " for d, _, _ in fl}\n"
                           "        entry = {a: {} for a in roots\n"
                           "                 if a not in entered}\n"
                           "        work = list(entry)\n")],
@@ -1562,8 +1562,9 @@ MUTATIONS = {
                               "n.addr not in g.roots")],
     "check-bits-entered": [("private",
                             "        roots = self.root_blocks | "
-                            "self.entered_roots\n",
-                            "        roots = set(self.root_blocks)\n")],
+                            "self.entered_roots | self.after_inside\n",
+                            "        roots = self.root_blocks | "
+                            "self.after_inside\n")],
     "check-bits-lsda": [("private",
                          "        pads, ranges = unwinder_entries(self.proj)\n",
                          "        pads, ranges = unwinder_entries(self.proj)"
@@ -1575,10 +1576,36 @@ MUTATIONS = {
                                    "\n                        and n.addr not "
                                    "in self.after_inside)",
                                    ")")],
-    "check-bits-inside-flows": [("private",
-                                 "for r, e in (() if a in self.inside else "
-                                 "exprs.items()):",
-                                 "for r, e in exprs.items():")],
+    "check-bits-after-inside": [("private",
+                                 "self.entered_roots | self.after_inside\n",
+                                 "self.entered_roots\n")],
+    # Ways that the bits kept make impossible (Check.register_bits): taken
+    # where the bits do not decide their guard (keep_counter_maybe); a
+    # store that no way reaches skipped before a reference into its
+    # block (keep_counter_within); and, a rule of precision, every way
+    # taken (opaque_counter_side kept).
+    "check-guard-undecided": [("private",
+                               "if guard is not None and k.boolean(guard) "
+                               "is False:",
+                               "if guard is not None and k.boolean(guard) "
+                               "is not True:")],
+    "check-unreached-first": [("private",
+                               "                if self.inside.get(block, "
+                               "insn + 1) <= insn:\n"
+                               "                    data = claripy.BVS("
+                               "\"inside\", n * 8)\n"
+                               "                elif block not in regs:\n"
+                               "                    continue\n",
+                               "                if block not in regs:\n"
+                               "                    continue\n"
+                               "                if self.inside.get(block, "
+                               "insn + 1) <= insn:\n"
+                               "                    data = claripy.BVS("
+                               "\"inside\", n * 8)\n")],
+    "check-every-way": [("private",
+                         "if guard is not None and k.boolean(guard) "
+                         "is False:",
+                         "if False:")],
     # Private tables: targets of a quiet table that code outside may enter
     # taken as entered by its jumps only, where another relocation points
     # to them (keep_table_entry_reloc), angr saw code refer to them

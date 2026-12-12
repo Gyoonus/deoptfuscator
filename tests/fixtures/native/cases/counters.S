@@ -461,8 +461,8 @@ func set_inside
         ret
 endfunc set_inside
 
-// The same, but the store is in the next block: a block entered in its
-// middle passes no bit on.
+// The same, but the store is in the next block: the blocks that a block
+// entered in its middle leads to are entered with no bit known.
 func keep_counter_next
         address cnt_next
         ldr     w9, [x8]
@@ -478,6 +478,71 @@ func set_next
         str     w1, [x8]
         ret
 endfunc set_next
+
+// set_side adds 1 to cnt_side only on the side of a branch that its
+// first bit, 0, never takes. The check takes no way whose guard the bits
+// kept make false, and no store in a block that no other way reaches
+// (Check.register_bits), as the propagation takes no such edge: LLVM
+// writes such stores where it copies a counter's update into the side
+// of a predicate that the counter's parity never takes
+// (experiments/native_bcf/counterpass on cJSON at -O2).
+func opaque_counter_side
+        address cnt_side
+        ldr     w9, [x8]
+        clear   0
+endfunc opaque_counter_side
+
+func set_side
+        address cnt_side
+        ldr     w9, [x8]
+        tbz     w9, #0, 1f
+        add     w9, w9, #1
+        str     w9, [x8]
+        ret
+1:      add     w9, w9, #2
+        str     w9, [x8]
+        ret
+endfunc set_side
+
+// set_maybe adds 1 to cnt_maybe where its argument is 0: a guard that
+// the bits do not decide may hold.
+func keep_counter_maybe
+        address cnt_maybe
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_maybe
+
+func set_maybe
+        address cnt_maybe
+        ldr     w9, [x8]
+        cbnz    w0, 1f
+        add     w9, w9, #1
+        str     w9, [x8]
+1:      ret
+endfunc set_maybe
+
+// set_within is set_side with a reference into the side the parity never
+// takes, before its store: code outside the file may run the store with
+// any w9, whether a way in reaches its block or not.
+func keep_counter_within
+        address cnt_within
+        ldr     w9, [x8]
+        clear   0
+endfunc keep_counter_within
+
+func set_within
+        address cnt_within
+        ldr     w9, [x8]
+        tbz     w9, #0, 1f
+        add     w9, w9, #1
+.Lwithin_entry:
+        address cnt_within
+        str     w9, [x8]
+        ret
+1:      add     w9, w9, #2
+        str     w9, [x8]
+        ret
+endfunc set_within
 
 func counter_sink
         ret
@@ -590,6 +655,18 @@ cnt_inside:
 cnt_next:
         .word   0
         .size   cnt_next, 4
+        .type   cnt_side, %object
+cnt_side:
+        .word   0
+        .size   cnt_side, 4
+        .type   cnt_maybe, %object
+cnt_maybe:
+        .word   0
+        .size   cnt_maybe, 4
+        .type   cnt_within, %object
+cnt_within:
+        .word   0
+        .size   cnt_within, 4
         .globl  counter_src
         .protected counter_src
         .type   counter_src, %object
@@ -608,7 +685,8 @@ rootloop_at:
 inside_at:
         .xword  .Linside_entry
         .xword  .Lnext_entry
-        .size   inside_at, 16
+        .xword  .Lwithin_entry
+        .size   inside_at, 24
         .hidden DW.ref.counter_personality
         .type   DW.ref.counter_personality, %object
 DW.ref.counter_personality:

@@ -562,21 +562,25 @@ DATA_CASES = {
         True: {"opaque_counter_even", "opaque_counter_chain",
                "opaque_counter_low", "opaque_counter_byte",
                "opaque_counter_across", "opaque_counter_saved",
-               "opaque_counter_loop"},
+               "opaque_counter_loop", "opaque_counter_side",
+               # Its branch on cnt_side's first bit too.
+               "set_side"},
         # Proven by the propagation (its known bits at the loop's head),
         # the others by the path prover.
         "by": {"opaque_counter_loop": "propagation"},
         "objects": {
             "cnt_even": None, "cnt_a": None, "cnt_b": None,
             "cnt_byte": None, "cnt_pair": None, "cnt_init": None,
-            "cnt_across": None, "cnt_saved": None,
+            "cnt_across": None, "cnt_saved": None, "cnt_side": None,
             "cnt_odd": "^stored into at ", "cnt_arg": "^stored into at ",
             "cnt_c": "^stored into at ", "cnt_d": "^stored into at ",
             "cnt_from": "^stored into at ", "cnt_split": "^stored into at ",
             "cnt_call": "^stored into at ", "cnt_root": "^stored into at ",
             "cnt_pad": "^stored into at ", "cnt_lsda": "^stored into at ",
             "cnt_inside": "^stored into at ",
-            "cnt_next": "^stored into at "},
+            "cnt_next": "^stored into at ",
+            "cnt_maybe": "^stored into at ",
+            "cnt_within": "^stored into at "},
         "bits": {
             # + 2: the first bit, of the first byte; carries reach the
             # others.
@@ -593,7 +597,10 @@ DATA_CASES = {
             "cnt_init": {"cnt_init": 0xfe},
             # + 2 on one way into the store's block.
             "cnt_across": {"cnt_across": 1, "cnt_across+1": 0,
-                           "cnt_across+2": 0, "cnt_across+3": 0}}},
+                           "cnt_across+2": 0, "cnt_across+3": 0},
+            # + 2 where its first bit is 0, the only side it takes.
+            "cnt_side": {"cnt_side": 1, "cnt_side+1": 0, "cnt_side+2": 0,
+                         "cnt_side+3": 0}}},
 }
 # Where data.S and data_x86_64.S read the dynamic section (DYN_INIT_ARRAY).
 DYN_INIT_ARRAY = 13

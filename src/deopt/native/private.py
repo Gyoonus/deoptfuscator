@@ -850,9 +850,14 @@ class Check:
                 else:
                     continue
                 # A store that code may reach by entering its block after
-                # the start (_entered) may store anything.
+                # the start (_entered) may store anything; one in a block
+                # that no way reaches while the objects keep their bits
+                # does not run before a store that changes them
+                # (register_bits).
                 if self.inside.get(block, insn + 1) <= insn:
                     data = claripy.BVS("inside", n * 8)
+                elif block not in regs:
+                    continue
                 # A register the block is entered with holds its known
                 # bits, any value in the others.
                 for r, (mask, value) in regs.get(block, {}).items():
@@ -1014,7 +1019,7 @@ class Check:
                 # angr cannot run passes nothing known.
                 self.flows[addr] = []
                 if succs is None:
-                    self.flows[addr] = [(m.addr, {}) for m in
+                    self.flows[addr] = [(m.addr, {}, None) for m in
                                         model.graph.successors(node)]
                     self.drop(self.tainted(regs, slots),
                               f"in a block angr cannot run, {addr:#x}")
@@ -1168,10 +1173,11 @@ class Check:
         or any instruction of a function whose pads are not known). One
         entered at its start is in entered_roots, one entered after its
         start in inside, with the first such address, and the blocks it
-        leads to in after_inside: solve enters them as it enters a root
-        (with no value known), besides their ways in, and register_bits
-        takes the first as roots and the second as passing no bit on.
-        (Graph.roots has the blocks that a reference goes to the start
+        leads to in after_inside: solve enters those and the first as it
+        enters a root (with no value known), besides their ways in, and
+        register_bits takes them as roots (with no bit known); kept_bits
+        takes a store in an inside block, at or after its first such
+        address, to store anything. (Graph.roots has the blocks that a reference goes to the start
         of.)"""
         pads, ranges = unwinder_entries(self.proj)
         points = sorted(set(self.g.referenced) | pads)
@@ -1212,10 +1218,11 @@ class Check:
 
     def _flow(self, node, dest, s, keep=None):
         """Record that node, by its successor s, enters dest with the
-        values of its word registers (but those not in keep)."""
+        values of its word registers (but those not in keep), under the
+        guard of that exit."""
         self.flows[node.addr].append((dest, {
             r: s.registers.load(r) for r in self.words
-            if keep is None or r in keep}))
+            if keep is None or r in keep}, s.scratch.guard))
 
     def register_bits(self, known):
         """The known bits of the word registers on every way into each
@@ -1225,10 +1232,15 @@ class Check:
         the blocks' last runs (flows); a block entered in another way (a
         root: code outside the file, a jump whose targets are not
         listed, a return elsewhere; a reference into the code or a
-        landing pad, _entered), by a block angr cannot run or by one that
-        may be entered after its start has none, and a call's return
-        only those of the callee-saved registers."""
-        roots = self.root_blocks | self.entered_roots
+        landing pad, _entered; a block that one entered after its start
+        leads to, as it may take any exit with any value) or by a block
+        angr cannot run has none, and a call's return only those of the
+        callee-saved registers. A way whose guard the
+        bits of its block make false passes nothing (as the propagation's
+        exits, but decided by the bits alone): while the objects keep
+        their bits, no execution takes it. A block that no way reaches
+        is not in the result, and none of its code runs while they do."""
+        roots = self.root_blocks | self.entered_roots | self.after_inside
         entry = {a: {} for a in roots}
         work = list(roots)
         while work:
@@ -1239,11 +1251,11 @@ class Check:
                 if kb[0]:
                     env[sym] = kb
             k = kbits.Known(env)
-            for dest, exprs in self.flows.get(a, ()):
+            for dest, exprs, guard in self.flows.get(a, ()):
+                if guard is not None and k.boolean(guard) is False:
+                    continue
                 out = {}
-                # Entered after its start too: its ways out may hold
-                # anything.
-                for r, e in (() if a in self.inside else exprs.items()):
+                for r, e in exprs.items():
                     kb = k(e)
                     if kb[0]:
                         out[r] = kb

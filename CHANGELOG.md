@@ -881,7 +881,18 @@ All notable changes to this project are documented here. The format follows
   got the new `keep_counter_pad`, `_lsda`, `_inside` and `_next` patched
   on both instruction sets; mutations `check-entered-values`,
   `check-bits-entered`, `check-bits-lsda`, `check-bits-inside`,
-  `check-after-inside-values` and `check-bits-inside-flows`.
+  `check-after-inside-values` and `check-bits-after-inside`.
+  The check also takes no way whose guard the bits of its block make
+  false, and leaves out the stores of a block that no way reaches (but
+  one past a reference into its block): while every store keeps the
+  bits, no execution takes such a way. LLVM at `-O2` copies a counter's
+  update into the side of a predicate that the counter's parity never
+  takes, written for that parity (`ctr.2` of the cJSON counter build on
+  ARM64 kept no bit without this). Cases `opaque_counter_side`,
+  `keep_counter_maybe` and `keep_counter_within`, mutations
+  `check-guard-undecided`, `check-unreached-first` and `check-every-way`.
+  An object that keeps no bit is reported with the store that took its
+  last bit, not its first.
   `experiments/native_bcf/counterpass/` holds an LLVM 18 pass plugin of
   our own that adds opaque predicates on four internal counters to every
   block, to measure the counters on a whole library (cJSON; results in
