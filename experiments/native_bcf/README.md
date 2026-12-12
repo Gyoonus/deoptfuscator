@@ -1512,8 +1512,8 @@ patches no `keep_*` function):
 |---|---|---|---|
 | `bits-first-way` | the join (the bits of the first way in) | `keep_counter_loop` | `keep_counter_loop` |
 | `bits-thunk` | the flags' thunk left out | none | `keep_bits_flags` (and a jump of it threaded) |
-| `bits-add-same` | any two terms of a sum taken as the same | TODO | TODO |
-| `bits-add-terms` | each term of a sum on its own (a rule of precision) | TODO | TODO |
+| `bits-add-same` | any two terms of a sum taken as the same | `keep_counter_sum`, `keep_counter_loop`, `keep_counter_split` | the same |
+| `bits-add-terms` | each term of a sum on its own (a rule of precision) | none; `opaque_counter_double` not patched | the same |
 | `bits-load-all` | a load of a counter read with all its bits | `keep_counter_far` | `keep_counter_far` (and a jump of `keep_bits_flags` threaded) |
 | `check-bits-first-way` | the check's join | `keep_counter_split` | `keep_counter_split` |
 | `check-bits-call` | every register kept across a call | `keep_counter_call` | `keep_counter_call` |
@@ -1530,9 +1530,9 @@ patches no `keep_*` function):
 | `check-cut-off` | in a later pass, the code that the patches before cut off scanned as code not analysed (a rule of precision) | none; `opaque_counter_later` not patched | the same |
 | `check-cut-off-reached` | the code that the check of the pass before ran left out of the scan even where a block that a way reaches holds it | none | none |
 
-`bits-thunk` changes nothing in ARM64's `libcounters.so`; on ARM64 it
-gets `keep_set_flags` of `libedges.so` patched (in the run of the other
-case files, TODO: results below when the run ends).
+`bits-thunk` changes nothing in ARM64's `libcounters.so`; it gets
+`keep_set_flags` of `libedges.so` patched on both instruction sets (in
+the run of the other case files, "Mutation tests" below).
 A block that a block angr cannot run leads to has no case (TODO: no
 case file has such a block; it knows no bit, as a root). Frame slots do
 not carry bits (TODO): a counter spilled to the stack in one block and
@@ -1728,47 +1728,93 @@ on all eight:
   trial.
 - Private data (`--assume-private-data`) and what the file fixes about
   memory, on the `libdata.so`, `data_exec` and `libcounters.so` of both
-  instruction sets, with the assumption, run again with the counters
-  (above): the unmutated run patches no `keep_*` branch (4 `opaque_*`
-  branches in each `libdata.so` and each `libcounters.so`, 1 in each
-  `data_exec`). Each rule of the counters shows on both
-  `libcounters.so`: `counter-all-bits` (every bit kept, without the
-  solver) gets all eight `keep_counter_*` cases patched (and
-  `keep_data_store` in both `libdata.so`), `counter-byte-offset` (each
-  byte of a store taken from its value's first) `keep_counter_wide`,
-  `counter-loads-any` (a load from outside the objects reads the file's
-  bits) `keep_counter_exported`, `counter-init-zero` (the file's bits
-  taken as 0) `keep_counter_init` (and `opaque_counter_chain` is no
-  longer patched), `counter-settle` (the graph not settled again with
-  the bits kept) and `counter-reads-all` (a byte that keeps some bits
-  read as the file holds it) `keep_counter_high`, `_init`, `_twice` and
-  `_wide` (and `keep_data_store` in both `libdata.so`), and
-  `counter-one-symbol` (one symbol for every load of a byte)
-  `keep_counter_twice`. None of them changes `data_exec`, which has no
-  object of private data. `data-store-slots` (a store into an object
-  not counted) gets all eight `keep_counter_*` cases and
-  `keep_data_store` patched, `data-exported` `keep_counter_exported` and
-  `keep_data_exported`, `data-relocated` `keep_data_reloc` and
-  `keep_data_dynamic` (and `keep_data_pltgot` on ARM64),
-  `written-runtime` `keep_data_dynamic` (and `keep_data_pltgot` on
-  ARM64: on x86-64 the words at DT_PLTGOT are in writable memory),
-  `data-pic` `keep_data_index`, `keep_data_reloc` and `keep_data_store`
-  in both `data_exec`, `written-copy` `keep_data_copy`, and
-  `rom-writable` `keep_counter_twice` (writable bytes read as one
-  symbol). `memory-any` gets `keep_data_copy`, `_exported`, `_index`,
-  `_reloc` and `_store` patched in both `data_exec`, `keep_data_dynamic`,
-  `_exported`, `_index`, `_passed`, `_pltgot` and `_reloc` in both
-  `libdata.so`, and `keep_counter_chain`, `_exported`, `_odd` and
-  `_unknown` (the counters dropped) in both `libcounters.so`;
-  `jump-table-writable` gets `keep_data_exported`, `_index`, `_reloc` and
-  `_store` in both `data_exec`, `keep_data_exported`, `_index` and
-  `_passed` in both `libdata.so`, and the same four counters. These two
-  no longer get `keep_data_store` patched in `libdata.so`: its object now
-  keeps two of its bytes, and `StaticMemory.constant` turns away a load
-  of bytes that keep only some bits before the rules the two mutations
-  remove (the counter mutations above show that object). `rom-address`
-  changes none of these files (it shows on `libedges.so`). None of these
-  was run on the other case files (TODO).
+  instruction sets, with the assumption. The unmutated run patches no
+  `keep_*` branch: 4 `opaque_*` branches in each `libdata.so`, 1 in each
+  `data_exec`, and in each `libcounters.so` the eleven of the table
+  above and the jump of `opaque_counter_later` threaded (12).
+  Each rule of the counters shows on both `libcounters.so` (run again
+  with the cut-off and the sums): `counter-all-bits` (every bit kept,
+  without the solver) gets 19 of the 20 `keep_counter_*` cases patched
+  (all but `keep_counter_loop`, whose register changes round a loop),
+  `counter-byte-offset` (each byte of a store taken from its value's
+  first) `keep_counter_wide`, `counter-loads-any` (a load from outside
+  the objects reads the file's bits) `keep_counter_exported`,
+  `counter-init-zero` (the file's bits taken as 0) `keep_counter_init`
+  (and `opaque_counter_chain` is no longer patched), `counter-settle`
+  (the graph not settled again with the bits kept) and
+  `counter-reads-all` (a byte that keeps some bits read as the file
+  holds it) `keep_counter_far`, `_high`, `_init`, `_twice` and `_wide`,
+  and `counter-one-symbol` (one symbol for every load of a byte)
+  `keep_counter_twice`. `data-store-slots` (a store into an object not
+  counted) gets the same 19 patched, `data-exported`
+  `keep_counter_exported`, `rom-writable` `keep_counter_twice`
+  (writable bytes read as one symbol), and `memory-any` and
+  `jump-table-writable` the 14 whose counter is dropped
+  (`keep_counter_call`, `_chain`, `_exported`, `_inside`, `_lsda`,
+  `_maybe`, `_next`, `_odd`, `_pad`, `_rootloop`, `_split`, `_sum`,
+  `_unknown` and `_within`). On x86-64 `counter-all-bits`,
+  `data-store-slots`, `counter-byte-offset` and `counter-settle` also
+  thread a jump of `keep_bits_flags`. `data-relocated`, `data-pic`,
+  `written-runtime`, `written-copy` and `rom-address` change neither
+  `libcounters.so`. The rules of the known bits and of the check of the
+  stores are in the table of "Known bits across blocks".
+  On `libdata.so` and `data_exec`, run before the cut-off and the sums
+  (at `9ed5baf`): `counter-all-bits`, `counter-settle`,
+  `counter-reads-all` and `data-store-slots` get `keep_data_store`
+  patched in both `libdata.so`, `data-exported` `keep_data_exported`,
+  `data-relocated` `keep_data_reloc` and `keep_data_dynamic` (and
+  `keep_data_pltgot` on ARM64), `written-runtime` `keep_data_dynamic`
+  (and `keep_data_pltgot` on ARM64: on x86-64 the words at DT_PLTGOT are
+  in writable memory), `data-pic` `keep_data_index`, `keep_data_reloc`
+  and `keep_data_store` in both `data_exec`, and `written-copy`
+  `keep_data_copy`. `memory-any` gets `keep_data_copy`, `_exported`,
+  `_index`, `_reloc` and `_store` patched in both `data_exec`, and
+  `keep_data_dynamic`, `_exported`, `_index`, `_passed`, `_pltgot` and
+  `_reloc` in both `libdata.so`; `jump-table-writable` gets
+  `keep_data_exported`, `_index`, `_reloc` and `_store` in both
+  `data_exec`, and `keep_data_exported`, `_index` and `_passed` in both
+  `libdata.so`. These two do not get `keep_data_store` patched in
+  `libdata.so`: its object keeps two of its bytes, and
+  `StaticMemory.constant` turns away a load of bytes that keep only some
+  bits before the rules the two mutations remove (the counter mutations
+  above show that object). The other mutations change none of these
+  four files. With the current code, the unmutated run, `check-cut-off`,
+  `check-cut-off-reached`, `bits-add-same` and `bits-add-terms` patch
+  the same branches of the four as above and no `keep_*` one.
+- The same mutations on the other 44 case files (`libpaths.so`,
+  `libdeflat.so`, `libedges.so`, `libindirect.so`, `libbase.so`,
+  `libtimeout.so`, `libassume.so`, `libfold.so`, `libjumps.so`,
+  `libselect.so`, `libstack.so` and the 11 `libtables*.so`, on each
+  instruction set), at `9ed5baf`: those of what the file fixes about
+  memory and of the propagation's bits on all 44, those of private data,
+  of the counters and of the check's bits on the 22 `libtables*.so` (run
+  with the assumption on private tables). The unmutated run patches no
+  `keep_*` function in any of them. `bits-first-way` gets 23 `keep_*`
+  functions of `libdeflat.so` patched or threaded on ARM64 and 24 on
+  x86-64 (among them `keep_thread_live`, `keep_fork_dead` and
+  `keep_root_later`: a state register's bits taken from the first way
+  into a dispatcher), `keep_edges_late`, `keep_edges_same_target`,
+  `keep_set_both_exits`, `keep_set_bound`, `keep_set_union` and
+  `keep_set_unknown` in both `libedges.so`, `keep_jump_mid_block`,
+  `keep_jump_table_chain`, `_deep` and `_split` in both `libjumps.so`,
+  and `keep_select_one_way` in both `libselect.so`; `bits-thunk` gets
+  `keep_set_flags` (`libedges.so`) on both. `memory-any` gets
+  `keep_rom_other` and `keep_rom_writable` (`libedges.so`) and
+  `keep_select_after_jump` (`libselect.so`) on both,
+  `keep_jump_table_writable` (`libjumps.so`) on both and
+  `keep_jump_into_block` on ARM64, and threads
+  `keep_jump_to_code_after_return` (`libfold.so`) on ARM64; with it
+  every `libtables*.so` loses all its patches (the tables are no longer
+  read). `jump-table-writable` gets the same `libjumps.so`, `libselect.so`
+  and `libfold.so` functions. `rom-address` gets `keep_rom_other` and
+  `rom-writable` `keep_rom_writable` (`libedges.so`) on both.
+  `written-copy`, `written-runtime`, `bits-load-all` and the mutations of
+  private data, of the counters and of the check change none of these
+  files (the check's twelve were run on the 22 `libtables*.so` only).
+  With the current code, the unmutated run, `bits-add-same` and
+  `bits-add-terms` were run on all 44, and `check-cut-off` and
+  `check-cut-off-reached` on the 22 `libtables*.so` (TODO: results when
+  the run ends).
 
 The full chain (`mutate.py`: 194 mutations then, without the two
 above; 22 case files on each instruction set, `libpaths.so`,
