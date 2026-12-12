@@ -1380,7 +1380,14 @@ execution of the load the symbol names, it read them), joined over the
 ways in, a greatest fixed point like the values. The flags' thunk has
 none: a merge rebuilds it, and its bits would be those of another
 operation. The queries at a block assume the bits that its registers'
-expressions do not give by themselves (`Propagator.assumptions`).
+expressions do not give by themselves (`Propagator.assumptions`). The
+sets of values on a block's exits (`_narrow`) are still listed only for
+the registers whose symbols the sets at its entry name: a symbol that
+only bits constrain has far more values than a set holds, and listing
+them anyway, at every exit of every block that a counter flows through,
+was most of the time of a run on the cJSON counter build: 85 of 120
+samples of the stack (one every 5 s) in the first 10 minutes on ARM64
+at `-O2`, 21 of 108 once left out (TODO: the times of whole runs).
 
 In the check of the stores (`Check.register_bits` in `private.py`), a
 word register at the start of a store's block holds the bits it holds

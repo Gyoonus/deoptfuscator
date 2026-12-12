@@ -309,19 +309,30 @@ class Propagator:
                 out.append(kbits.condition(kb, v))
         return out
 
+    def _finite(self, addr):
+        """The symbols of the registers that the sets at the entry of the
+        block at addr list (each holds one of a few values there)."""
+        entry, sets = self.entry.get(addr), self.sets.get(addr)
+        out = set()
+        for name, vs in (sets or {}).items():
+            if vs is not None and entry is not None:
+                out |= entry[name].variables
+        return out
+
     def known_bits(self, v):
         """The known bits of v, an expression at a block entry or exit:
         those of the phis it names at their blocks (bits.py)."""
         return kbits.known(v, _PhiBits(self))
 
-    def _narrow(self, vals, assume, guard):
+    def _narrow(self, vals, assume, guard, finite):
         """The set of each register's values on an exit whose guard is
-        guard, from a block whose sets say assume: {register: frozenset,
-        or None if not listed}. A register with one value is made that
-        constant in vals."""
-        known = set()
-        for c in assume:
-            known |= c.variables
+        guard, from a block whose sets and bits say assume: {register:
+        frozenset, or None if not listed}. Only a register whose symbols
+        the sets name (finite: their symbols) is listed: the bits leave
+        too many values to list, and the solver would list them at every
+        exit of every block a counter flows through. A register with one
+        value is made that constant in vals."""
+        known = finite
         solver, sets = None, {}
         for name, v in vals.items():
             if v.concrete:
@@ -504,6 +515,7 @@ class Propagator:
             # not taken either.
             never, guards, reads = set(), {}, {}
             assume = self.assumptions(n.addr)
+            finite = self._finite(n.addr)
             if succs is not None:
                 exits = succs.all_successors
                 for s in exits:
@@ -535,7 +547,8 @@ class Propagator:
             for t, gs in guards.items():
                 vals, slots, escaped = out[t]
                 c = gs[0] if len(gs) == 1 else claripy.Or(*gs)
-                out[t] = (vals, slots, escaped, self._narrow(vals, assume, c))
+                out[t] = (vals, slots, escaped,
+                          self._narrow(vals, assume, c, finite))
             top = {r.name: TOP for r in self.regs}
             for m, kind in g.cfg.model.get_successors_and_jumpkinds(
                     n, excluding_fakeret=False):

@@ -893,6 +893,11 @@ All notable changes to this project are documented here. The format follows
   `check-guard-undecided`, `check-unreached-first` and `check-every-way`.
   An object that keeps no bit is reported with the store that took its
   last bit, not its first.
+  The propagation lists the values on a block's exits only for the
+  registers whose symbols the sets at its entry name, as before the
+  bits: with them it listed every register computed from a counter, at
+  every exit, which was most of the time of a run on the cJSON counter
+  build.
   `experiments/native_bcf/counterpass/` holds an LLVM 18 pass plugin of
   our own that adds opaque predicates on four internal counters to every
   block, to measure the counters on a whole library (cJSON; results in
