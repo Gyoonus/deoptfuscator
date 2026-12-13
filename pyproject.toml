@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "deoptfuscator"
 dynamic = ["version", "readme"]
-description = "Undo counter-based control-flow obfuscation in Android apps and read their code: a CLI and an MCP server for agents"
+description = "Sound deobfuscation for AI agents: undo counter-based control-flow obfuscation in Android apps and read their code, with a CLI and an MCP server. Native libraries are next"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Gyoosik Kim" }]
-keywords = ["android", "apk", "dex", "deobfuscation", "reverse-engineering", "mcp", "redex"]
+keywords = ["deobfuscation", "deobfuscator", "obfuscation", "opaque-predicates", "android", "apk", "dex", "reverse-engineering", "static-analysis", "mcp", "mcp-server", "ai-agents", "redex"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -31,6 +31,9 @@ dependencies = [
 # deobfuscate-so (native code). angr's API changes between majors; the
 # provers use state.inspect.attrs, which 10.x has.
 native = ["angr>=10.0,<11"]
+# suggest-names asks the Claude API (pip install 'deoptfuscator[llm]'); 2.18
+# is the release it was written and tested against.
+llm = ["anthropic>=2.18"]
 
 [project.urls]
 Homepage = "https://github.com/Gyoonus/deoptfuscator"

@@ -12,11 +12,9 @@ after proving, with a parity (mod 2) analysis over the whole program, that the
 rewrite preserves the app's behaviour. Redex's constant propagation and dead
 code elimination then fold the predicates.
 
-Native libraries (research prototype): `deoptfuscator deobfuscate-so` removes
-O-LLVM-style bogus control flow from ARM64 and x86-64 ELF files (not 32-bit
-x86). It patches only the
-conditional branches that symbolic execution (angr) proves constant for
-every input ([src/deopt/native/](src/deopt/native/)).
+Native code (ARM64 and x86-64 `.so`) is the project's next target:
+`deobfuscate-so`, a research prototype on `research/native`, removes
+O-LLVM-style bogus control flow under the same rule.
 
 The original ART-based implementation described in the IEEE Access 2022 paper
 is kept at tag `v1`. Do not reintroduce its dependencies (AOSP build, prebuilt
@@ -24,15 +22,18 @@ ART libraries, Git LFS).
 
 | Path | Contents |
 |---|---|
-| `redex-pass/` | `DeoptfuscatorPass` (C++), compiled into `redex-all` |
+| `redex-pass/` | `DeoptfuscatorPass`, and `DeoptfuscatorDeadValuesPass`, the dead-value cleanup the driver runs in place of `LocalDcePass` on code that uses dex 037 to 039 features (C++, compiled into `redex-all`) |
 | `deoptfuscator.py` | Driver: swaps the dex files of an APK, runs `redex-all`, zipaligns and signs (`deobfuscate()` for callers) |
-| `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store |
+| `src/deopt/` | Agent tools: MCP server (`deoptfuscator mcp`) and CLI over an androguard model of the dex files, recovered-names store, name suggestions from the Claude API (`suggest-names`, in `suggest.py`; on Deoptfuscator's output only) |
 | `src/deopt/native/` | `deobfuscate-so`: path prover and propagation prover over angr, folds of equivalent sides (`liveness.py`), stack slots (`stack.py`), where indirect jumps go (`jumps.py`), jumps threaded past a flattening dispatcher (`deflat.py`), relations between registers on every way into a block (`relations.py`), the bits an expression holds for every value of its inputs (`bits.py`), what depends on the instruction set and calling convention (`arch.py`), prototypes of standard C functions (`libc.py`), tables of addresses and private data the file only reads (`private.py`), branch patcher, `check-branch` for one branch with facts the caller assumes and `check-block` for whether a block can run (`query.py`) (`[native]` extra) |
 | `experiments/native_bcf/` | Ground truth (taint from the obfuscator's globals), scorer for native runs, mutation tests of the rules of the fold, of the stack slots, of the indirect jumps, of the selects, of the threading, of what the file fixes about memory and of the check of tables and of private data (`mutate.py`), builds of other libraries and of harder variants (`build_more.sh`) |
 | `pyproject.toml` | Python package `deoptfuscator` (packs the driver as `deopt/driver.py`) |
+| `.claude-plugin/`, `plugin/` | Claude Code marketplace and plugin: the MCP server (`uvx deoptfuscator mcp`, from PyPI) and the `analyze-apk` skill |
+| `jadx-plugin/` | jadx plugin (Java 11, Gradle): runs the `deoptfuscator` command on each APK before jadx loads it, and in jadx-gui adds "Suggest names with Claude" (`deoptfuscator suggest-names`) to the code's context menu; its jar is attached to releases (`release.yml`) |
 | `config/` | Redex configs (`default.json`, `aggressive.json`) and keep rules (`keep-all.pro`) |
-| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball), `make_demo.py` (README's `docs/demo.gif`), `make_native_fixtures.sh` (native fixtures) |
-| `tests/` | `dexmetrics.py`, `elfmetrics.py`, `test_golden.py`, `test_agent.py`, `test_native.py`, `smoke_package.py` (installed wheel), fixtures |
+| `site/` | Project page on GitHub Pages (`pages` workflow): `index.html`, `og.png` (social preview), `logo.png` (400 × 400 logo, for directories that list the MCP server), `cfg-data.js` (made by `scripts/make_cfg.py`) and `cfg-native.js` (made by `scripts/make_cfg_native.py`) |
+| `scripts/` | `build_redex.sh` (build), `package_release.sh` (release tarball; the Windows zip in MSYS2), `make_demo.py` (README's `docs/demo.gif`), `make_cfg.py` (the project page's control-flow graphs), `make_cfg_native.py` (its native study's shrinking graphs, from `research/native`'s `deobfuscate-so` output), `make_dex039_fixture.py` (the dex 039 fixture, with smali), `make_native_fixtures.sh` (native fixtures) |
+| `tests/` | `dexmetrics.py`, `elfmetrics.py`, `test_golden.py`, `test_agent.py`, `test_native.py`, `smoke_package.py` (installed wheel), `jadx_e2e.py` (the jadx plugin in a real jadx-cli), fixtures |
 | `REDEX_COMMIT` | Pinned Redex commit |
 
 ## Scope of work
@@ -80,11 +81,6 @@ Development and research run in separate sessions, on separate branches.
   goes to it as a note, not a commit: for example, experiment numbers in the
   README that a code change affects, or a tool feature an experiment needs.
 - Links from `main` to research work use the `research/` branch names.
-- Native code is part of the tool's scope, not a side project: every
-  document's introduction says that Deoptfuscator also deobfuscates native
-  libraries (ARM64 and x86-64 `.so`). The development session writes those
-  introductions on `main`; a research session does not rewrite them, and
-  keeps what it writes consistent with this.
 
 ## Build
 
@@ -106,6 +102,11 @@ export REDEX=$PWD/build/redex-build/redex-all
 
 Docker builds the same thing: `docker build -t deoptfuscator .`
 
+On Windows, the script runs in an MSYS2 MINGW64 shell (Redex calls this
+build experimental, and links `redex-all.exe` statically). The `windows`
+workflow builds, packages and tests it there; nobody has built it on a
+Windows PC yet.
+
 ## Test
 
 ```sh
@@ -118,7 +119,15 @@ python3 tests/test_golden.py
   compares it with the obfuscated input and with v1's 2020 output, using
   `tests/dexmetrics.py` (static `dexdump` disassembly; nothing is executed).
 - Expected: all opaque branches and counter updates removed, no methods lost
-  with the default config, outputs signed.
+  with the default config, outputs signed. It also runs the same APK with
+  its dex magic changed to 039, which must give the same output (its code
+  uses no dex 037 to 039 feature, so every pass runs).
+- Also runs v2 on `tests/fixtures/dex039/obfuscated.apk`: counter
+  predicates in our own smali, assembled as dex 039 next to default
+  methods, call sites and a method handle that names a counter (which must
+  be kept). It also checks that `DeoptfuscatorDeadValuesPass` removes the
+  predicates' dead constant loads. Regenerate it with
+  `scripts/make_dex039_fixture.py`.
 - Also runs v2 on the Obfuscapk fixtures in `tests/fixtures/obfuscapk/`
   (open-source apps; see `tests/fixtures/README.md`). It checks them against
   the metrics recorded in each `expected.json`.
@@ -127,9 +136,27 @@ python3 tests/test_golden.py
 - Inside the image: `docker run --rm --entrypoint python3 deoptfuscator
   /opt/deoptfuscator/tests/test_golden.py`
 - Agent tools: `python3 tests/test_agent.py` (needs `androguard` and `mcp`,
-  e.g. `pip install -e .`; its deobfuscate test needs `redex-all`). It
+  e.g. `pip install -e .`; its deobfuscate tests need `redex-all`). It
   parses the 2buntu fixture, checks renaming rules and drives the MCP server
-  over stdio.
+  over stdio. It tests `suggest-names` with a stand-in for the Claude API,
+  and the request the `anthropic` package builds over a mock transport
+  (`pip install -e '.[llm]'`; skipped without it): nothing is sent.
+- `suggest-names` accuracy: `python3 tests/eval_suggest.py --model MODEL`
+  scores its suggestions against `tests/fixtures/2buntu/expected-names.json`
+  (178 library identifiers). It sends requests to the Claude API and costs
+  money: run it with `--dry-run` first, and only with the maintainer's
+  go-ahead. Never in CI.
+- Plugin: `claude plugin validate .` (the missing `version` is deliberate:
+  the plugin and its skill follow the default branch's commits; the MCP
+  server it starts is the `deoptfuscator` package from PyPI).
+- jadx plugin: `gradle -p jadx-plugin build` (Gradle 8, JDK 11 or later; no
+  wrapper is committed). Its tests use a stand-in for the `deoptfuscator`
+  command, so they need neither `redex-all` nor Python. The jar's version is
+  `__version__` from `src/deopt/__init__.py`. They do not run on Windows,
+  where the `windows` workflow runs `tests/jadx_e2e.py` instead: jadx-cli
+  with the plugin, the real `deoptfuscator` command and `redex-all`
+  (`python3 tests/jadx_e2e.py --jadx JADX/bin/jadx --plugin-jar JAR` runs
+  it anywhere).
 
 - Native: `python3 tests/test_native.py` (needs angr: `pip install -e
   '.[native]'`). It runs on the ARM64 fixtures and on the x86-64 ones (in
@@ -145,14 +172,29 @@ python3 tests/test_golden.py
   the `keep_*` functions that get a branch or a select patched without
   it.
 
-When changing the pass, also check its report (`--keep-workdir`, then
-`out/meta/deoptfuscator-report.json`): every removed field must be justified,
-and kept candidates must have a reason.
+When changing the pass, also check its report (`--report FILE`, or
+`--keep-workdir` and then `out/meta/deoptfuscator-report.json`): every
+removed field must be justified, and kept candidates must have a reason.
 
 ## Conventions
 
 - Commit messages: imperative subject, wrapped body explaining why.
-- Keep the README's results table in sync with `tests/test_golden.py`.
+- Every introduction presents the project as covering Android apps and
+  native code: the README, the project page, `docs/`, release notes, the
+  PyPI, plugin and MCP Registry descriptions, the Homebrew tap's README
+  ([Gyoonus/homebrew-tap](https://github.com/Gyoonus/homebrew-tap)), the
+  repository's description, directory listings and this file. Until
+  native support is on `main`, say what it is: a research prototype on
+  `research/native`, linked with that branch name.
+  Text that tells users or agents what the released tool does (the skill,
+  MCP tool descriptions, `--help`) describes only that.
+- Keep the README's results table in sync with `tests/test_golden.py`, and
+  the project page (`site/index.html`) in sync with the README's numbers.
+  After a change to the pass, re-run `scripts/make_cfg.py`. The page's
+  research section quotes the write-ups on the `research/` branches: when
+  their numbers change, the research session sends a note and the page is
+  updated on `main`, with `scripts/make_cfg_native.py` re-run when
+  `deobfuscate-so`'s output changes.
 - The DeoptfuscatorPass must stay sound: never rewrite a field the analysis
   cannot prove safe. Prefer leaving a predicate in place over guessing.
 - The same holds for the native provers: patch a branch only when every

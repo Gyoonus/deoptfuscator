@@ -11,6 +11,11 @@ lists related variants and, for each one:
 The examples are written by hand to illustrate each shape; they are not taken
 from real samples. Priorities are at the end.
 
+Native libraries are the project's other direction. Their bogus control flow
+is handled by `deobfuscate-so`, a research prototype on
+[`research/native`](https://github.com/Gyoonus/deoptfuscator/tree/research/native#native-libraries-research-prototype),
+and is not covered here.
+
 ## What the current pass proves
 
 From [redex-pass/DeoptfuscatorPass.cpp](../redex-pass/DeoptfuscatorPass.cpp),

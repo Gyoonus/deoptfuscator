@@ -109,11 +109,25 @@ class Names:
         entry = self.data[member.kind + "s"].get(member.key)
         return entry.get("note", "") if entry else ""
 
+    def source(self, member):
+        """The model that suggested a member's name ("" if a person or an
+        agent gave it)."""
+        entry = self.data[member.kind + "s"].get(member.key)
+        return entry.get("source", "") if entry else ""
+
+    def named(self, x):
+        """Whether a class (descriptor) or Member has a recorded name."""
+        if isinstance(x, str):
+            return x in self.data["classes"]
+        return x.key in self.data[x.kind + "s"]
+
     # ---- renaming --------------------------------------------------------
 
-    def rename_class(self, program, k, new, note=""):
+    def rename_class(self, program, k, new, note="", source=""):
         """Rename a class. `new` is a simple name ("Foo": the package stays)
-        or a qualified one ("com.x.Foo"); "" removes the name."""
+        or a qualified one ("com.x.Foo"); "" removes the name. `source` is
+        the model that suggested the name, if one did; a suggestion's note
+        does not outlive it."""
         if not new:
             self.data["classes"].pop(k.name, None)
             return f"{k.id}: name removed, shown as {self.cls(k.name)}"
@@ -140,8 +154,10 @@ class Names:
             entry["package"] = pkg
         elif before and "package" in before:  # a simple name keeps the
             entry["package"] = before["package"]  # package given earlier
-        if note or before and before.get("note"):
+        if note or before and before.get("note") and not before.get("source"):
             entry["note"] = note or before["note"]
+        if source:
+            entry["source"] = source
         self.data["classes"][k.name] = entry
         shown = self.cls(k.name, program.classes)
         clash = [c for c in program.classes
@@ -155,9 +171,9 @@ class Names:
             raise RenameError(f"{shown} is already a class ({other})")
         return f"{k.id}: {k.name} is now shown as {shown}"
 
-    def rename_member(self, program, m, new, note=""):
+    def rename_member(self, program, m, new, note="", source=""):
         """Rename a method (with the methods it must share a name with) or
-        a field; "" removes the name."""
+        a field; "" removes the name. `source` as for rename_class."""
         kind = m.kind
         table = self.data[kind + "s"]
         if kind == "method":
@@ -186,8 +202,11 @@ class Names:
                         + ("" if kind == "field" else
                            " with the same descriptor"))
         for g in group:
-            note_g = note or table.get(g.key, {}).get("note", "")
-            table[g.key] = {"name": new, **({"note": note_g} if note_g else {})}
+            old = table.get(g.key, {})
+            note_g = note or ("" if old.get("source") else old.get("note", ""))
+            table[g.key] = {"name": new,
+                            **({"note": note_g} if note_g else {}),
+                            **({"source": source} if source else {})}
         ids = ", ".join(sorted((g.id for g in group), key=_id_number))
         what = f"{kind} {m.id}" if len(group) == 1 else \
             f"{len(group)} methods that override one another ({ids})"

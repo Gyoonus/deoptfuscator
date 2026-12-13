@@ -10,6 +10,7 @@ libraries), never executed.
 |---|---|
 | `obfuscated.apk` | The 2buntu Android app (`com.nsr.story`, version 1.1.7), protected with counter-based control-flow obfuscation |
 | `v1-deobfuscated.apk` | Output of Deoptfuscator v1 (ART-based) for that APK, 2020-04-06 |
+| `expected-names.json` | Original names of 178 Universal Image Loader classes, methods and fields in the app (36, 73, 69), keyed by their descriptors in Deoptfuscator v2's output |
 
 - Source: provided by the maintainer from the 2020 Deoptfuscator
   experiments. The app is
@@ -23,6 +24,44 @@ libraries), never executed.
   the APK and from which commit, the Commons IO version, the font licence
   text).
 - Used by `GoldenTest` in [../test_golden.py](../test_golden.py).
+- `expected-names.json` comes from the research branch's symbol recovery
+  experiment: `experiments/symbol_recovery/libnames.py` matched the app's
+  copy of Universal Image Loader with the library's source
+  (`results/libnames_v2.pairs.json` on
+  [research/experiments](https://github.com/Gyoonus/deoptfuscator/tree/research/experiments/experiments/symbol_recovery)).
+  It keeps the identifiers `llmnames.py` scores: no merged class, no
+  anonymous class, no constructor, no `access$` method, no name with a
+  `$`, no name the obfuscator left unchanged, and method names without
+  the library build's `$xxxxxxxx` suffix. Used by
+  [../eval_suggest.py](../eval_suggest.py), which measures
+  `suggest-names`. The matching was not checked by hand. One entry looks
+  doubtful: `Lo/ˎ;->ˋ()I`, expected to be `getMaxFileCount`, is a static
+  synthetic method that returns the constant 1 (TODO: check the
+  matching). It is kept, so that the set is the experiment's.
+
+## `dex039/`: counter-based predicates in a dex 039 file
+
+| File | What it is |
+|---|---|
+| `src/org/deoptfuscator/fixture/*.smali` | The sources: four small classes written for this fixture |
+| `obfuscated.apk` | `classes.dex` (dex 039) assembled from them, and a binary `AndroidManifest.xml` (`minSdkVersion` 28); not signed |
+
+- Source: our own code, under this repository's MIT license. Nothing in it
+  comes from an app or an obfuscator: the counters and parity tests are
+  written in the technique's shape (`x = (y + k) % 128`, then a test of
+  `x % 2`), as in the 2buntu fixture.
+- What it holds, besides the predicates: what the dex format allows only
+  from dex 037 (an interface method with code, `Shape.describe()`, and an
+  `invoke-super` of it), dex 038 (`invoke-custom`, `invoke-polymorphic`)
+  and dex 039 (`const-method-handle`, `const-method-type`). The method
+  handle names the counter `Handles.c`, which Deoptfuscator must keep:
+  a field handle reads its field without a field instruction.
+- Made by [scripts/make_dex039_fixture.py](../../scripts/make_dex039_fixture.py)
+  with smali 2.5.2 (`--api 28`, which writes dex 039); the script's
+  docstring says how to fetch smali from Maven Central. The same sources
+  and smali version give the same APK.
+- Used by `Dex039FixtureTest` in [../test_golden.py](../test_golden.py) and
+  `Dex039Test` in [../test_agent.py](../test_agent.py).
 
 ## `obfuscapk/`: Obfuscapk control-flow obfuscation
 
@@ -80,7 +119,8 @@ Full commit hashes are in `apps.tsv`.
   dead code elimination, goto cleanup) remove them, and
   `DeoptfuscatorPass` resolves no predicates here ("counter predicates" is 0
   in the results). These fixtures guard v2's cleanup pipeline. The
-  counter-based technique is covered by `2buntu/`.
+  counter-based technique is covered by `2buntu/` (and, in dex 039, by
+  `dex039/`).
 - With Python ≥ 3.12, Obfuscapk's pinned Yapsy 1.12.2 needs `imp` and
   `distutils`. `make_fixtures.sh` adds minimal shims for exactly what it
   uses (`scripts/fixtures/compat/`), plus a placeholder for

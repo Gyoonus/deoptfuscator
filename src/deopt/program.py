@@ -22,6 +22,8 @@ except ImportError:  # pragma: no cover
 
 from androguard.core.dex import DEX
 
+from . import dexrefs
+
 from .platform import Platform
 
 DEX_NAME = re.compile(r"classes\d*\.dex")
@@ -105,9 +107,12 @@ class Program:
         self.platform = platform or Platform()
         self.classes = {}
         self.dex_files = []
+        self._refs = {}  # dex name -> DexRefs
         for dex_name, data in _read_dex(self.path):
             self.dex_files.append(dex_name)
-            for c in DEX(data).get_classes():
+            dex = DEX(data)
+            self._refs[dex_name] = dexrefs.DexRefs(data, dex.CM)
+            for c in dex.get_classes():
                 name = c.get_name()
                 if name in self.classes:  # the first definition wins, as
                     continue  # in the runtime
@@ -143,6 +148,17 @@ class Program:
         self._families = None
         self._children = None
         self._lock = threading.Lock()  # for the lazily built tables
+
+    def output(self, m, ins):
+        """The operands of instruction `ins` of method `m`, as androguard
+        writes them, with those of the dex 038 and 039 instructions read
+        from the dex file (see dexrefs)."""
+        return dexrefs.output(self._refs.get(self.classes[m.cls].dex), ins)
+
+    def reference(self, m, ins):
+        """(kind, reference) of the member that a dex 038 or 039
+        instruction of `m` names, or None (see dexrefs.reference)."""
+        return dexrefs.reference(self._refs.get(self.classes[m.cls].dex), ins)
 
     # ---- hierarchy -------------------------------------------------------
 
@@ -291,7 +307,24 @@ class Program:
                     continue
                 for ins in m.encoded.get_instructions():
                     op = ins.get_name()
-                    if op.startswith("invoke"):
+                    new = self.reference(m, ins)
+                    if new is not None:
+                        # A method handle reads, writes or calls its target
+                        # when it is invoked; a call site calls its
+                        # bootstrap method.
+                        kind, ref = new
+                        if kind.startswith("invoke"):
+                            owner, name, desc = split_method_ref(ref)
+                            target = self.resolve_method(owner, name, desc)
+                            side = ix.callers
+                        else:
+                            owner, name, desc = split_field_ref(ref)
+                            target = self.resolve_field(owner, name, desc)
+                            side = ix.writers if "put" in kind else ix.readers
+                        ix.type_users[owner].add(m)
+                        if target is not None:
+                            side[target].add(m)
+                    elif op.startswith("invoke"):
                         owner, name, desc = split_method_ref(
                             ins.get_output().split(", ")[-1])
                         ix.type_users[owner].add(m)

@@ -8,6 +8,7 @@
 
 #include <string>
 
+#include "DexVersion.h"
 #include "Pass.h"
 
 /*
@@ -27,8 +28,10 @@
  *  - values written to it are computed only from constants and counters;
  *  - every write keeps the parity of the value <clinit> initializes it with
  *    (checked by evaluating the written expression over parities), if its
- *    parity can reach a parity test; and
- *  - it cannot be read before <clinit> has initialized it.
+ *    parity can reach a parity test;
+ *  - it cannot be read before <clinit> has initialized it; and
+ *  - no method handle names it (a field handle reads or writes a field
+ *    without a field instruction, so the analysis would not see it).
  * Then the counter's parity is the same at every read, so every read is
  * replaced by the initial value and every write is deleted, together with the
  * field. Constant propagation and dead code elimination, run as later passes,
@@ -47,6 +50,14 @@ class DeoptfuscatorPass : public Pass {
            "counters are replaced by their <clinit> values and writes are "
            "deleted; run ConstantPropagationPass and LocalDcePass afterwards "
            "to fold the predicates and remove the dead code.";
+  }
+
+  // Every dex version Redex reads: the pass only rewrites sget and sput of
+  // its own candidates, and keeps any candidate that a method handle names
+  // (see DexMethodHandle.h). Values that reach other instructions, call
+  // sites included, keep their field.
+  int pass_support_dex_version() override {
+    return dex_version::kConstMethodHandles;
   }
 
   redex_properties::PropertyInteractions get_property_interactions()

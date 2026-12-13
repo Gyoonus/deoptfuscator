@@ -22,6 +22,7 @@ import json
 import os
 import statistics
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -50,8 +51,8 @@ def dex_files(path, tmpdir):
 
 def method_bodies(dex):
     listing = subprocess.run(
-        ["dexdump", "-d", dex], check=True, capture_output=True, text=True,
-        errors="replace").stdout
+        [shutil.which("dexdump") or "dexdump", "-d", dex], check=True,
+        capture_output=True, text=True, errors="replace").stdout
     name, body = None, []
     for line in listing.splitlines():
         m = METHOD_RE.search(line)

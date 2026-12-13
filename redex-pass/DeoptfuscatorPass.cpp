@@ -731,6 +731,15 @@ void DeoptfuscatorPass::run_pass(DexStoresVector& stores,
     }
   }
 
+  // A field handle reads or writes its field without a field instruction,
+  // which the analysis below would miss. Keep every candidate one names.
+  auto pins = method::gather_method_handle_pins(scope);
+  for (auto& [field, facts] : fields) {
+    if (pins.contains(field)) {
+      drop(facts, "named by a method handle");
+    }
+  }
+
   std::vector<DexMethod*> writers;
   walk::code(scope, [&](DexMethod* method, IRCode& code) {
     if (!code.cfg_built()) {

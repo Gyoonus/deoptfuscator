@@ -32,7 +32,8 @@ def command():
 
 
 def run(cmd, *args):
-    out = subprocess.run([cmd, *args], capture_output=True, text=True,
+    # The command writes UTF-8 (obfuscated names), whatever the locale.
+    out = subprocess.run([cmd, *args], capture_output=True, encoding="utf-8",
                          check=False)
     if out.returncode:
         sys.exit(f"deoptfuscator {' '.join(args)} failed "
@@ -74,6 +75,9 @@ def main():
         run(cmd, "rename", apk, HELPER, "com.twobuntu.db.ArticleHelper")
         expect(run(cmd, "show", apk, HELPER, "--outline"),
                "Lcom/twobuntu/db/ArticleHelper;", "rename")
+        # The wheel has suggest-names (sending needs deoptfuscator[llm]).
+        expect(run(cmd, "suggest-names", "--help"), "--dry-run",
+               "suggest-names --help")
         tools, text = asyncio.run(mcp_session(cmd, apk))
         expect(" ".join(sorted(tools)), "deobfuscate_so", "mcp: tools listed")
         expect(text, "CREATE TABLE article", "mcp: show")
