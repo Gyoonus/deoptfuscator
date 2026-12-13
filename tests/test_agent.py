@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -170,6 +171,37 @@ class ToolsTest(unittest.TestCase):
             f.write(b"PK\x03\x04 not really a zip")
         with self.assertRaisesRegex(ToolError, "bad.apk"):
             self.ws.overview(bad)
+
+    def test_native_tools_without_angr(self):
+        # Without the [native] extra each native tool says how to get it,
+        # although the modules that do the work import angr when loaded.
+        # A child process, with angr made unimportable, keeps this one's
+        # modules as they are.
+        code = (
+            "import sys\n"
+            "sys.modules['angr'] = None\n"
+            "sys.path.insert(0, sys.argv[2])\n"
+            "from deopt.tools import ToolError, Workspace\n"
+            "ws = Workspace()\n"
+            "lib, out = sys.argv[1], sys.argv[3]\n"
+            "for call in (lambda: ws.deobfuscate_so(lib, out),\n"
+            "             lambda: ws.check_branch(lib, '0x0'),\n"
+            "             lambda: ws.check_block(lib, '0x0')):\n"
+            "    try:\n"
+            "        call()\n"
+            "    except ToolError as e:\n"
+            "        print(e)\n")
+        lib = os.path.join(HERE, "fixtures", "native", "cases",
+                           "libcases.O2.so")
+        out = os.path.join(self.tmp, "lib_deobfuscated.so")
+        r = subprocess.run([sys.executable, "-c", code, lib,
+                            os.path.join(ROOT, "src"), out],
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines(),
+                         ["native support needs angr: pip install "
+                          "'deoptfuscator[native]'"] * 3)
+        self.assertFalse(os.path.exists(out))
 
     def test_export_proguard(self):
         self.ws.rename(self.apk, HELPER, "com.twobuntu.db.ArticleHelper")

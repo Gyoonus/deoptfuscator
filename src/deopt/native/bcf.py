@@ -35,6 +35,7 @@ import os
 import time
 import types
 
+from .errors import NEEDS_ANGR, NativeError
 from .private import relocation_values
 from .jumps import (
     StaticMemory,
@@ -213,17 +214,11 @@ def numbers(cfg, targets):
     return {t for t in targets if number(t)}
 
 
-class NativeError(Exception):
-    """The file cannot be deobfuscated (message for the user)."""
-
-
 def _import_angr():
     try:
         import angr  # noqa: F401
     except ImportError:
-        raise NativeError(
-            "native support needs angr: pip install 'deoptfuscator[native]'"
-        ) from None
+        raise NativeError(NEEDS_ANGR) from None
 
 
 class Graph:
