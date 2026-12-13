@@ -1660,8 +1660,8 @@ What is left:
   decides (`test al, 1` at 0x501d in `cJSON_ParseWithLengthOpts`, `test
   r15b, 1` at 0x82e9 in `print_value`), and a `test dl, dl` at 0xff7e
   in `parse_string` (TODO: read why; in 0x501d's block `eax ^ edi` is
-  even for every value the counters keep, computed over five blocks
-  with a signed remainder by 128 in a `cmovns`).
+  odd for every value the counters keep, `ctr.2` being even, computed
+  over five blocks with a signed remainder by 128 in a `cmovns`).
 
 The conditional selects that the ground truth marks (395 of 426 on
 ARM64, 374 of 374 on x86-64) are left: they compute the counters'
@@ -1672,9 +1672,10 @@ Without the assumption the code of `78b2c27` still patches 28 (ARM64)
 and 22 (x86-64) predicates, more than the code before with it: LLVM
 keeps a counter that a function stored in a register for the next
 update in the same function, and the propagation knows that register's
-bits across blocks (`tbnz w26, #0` at 0x14674 in `parse_value`: w26 is
-the remainder of `ctr0 + 15`, where `ctr0` is twice a sum, kept in w23
-across a call to `strncmp`).
+bits across blocks (`tbnz w26, #0` at 0x14674 in `parse_value`: w26,
+kept across a call to `strncmp`, is the remainder by 128 of `w23 + 15`,
+where w23 is twice a sum, the value that an update in a block before
+stored into `ctr.0`).
 
 ### Parity before the solver (measured, not used)
 
