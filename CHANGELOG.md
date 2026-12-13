@@ -925,8 +925,13 @@ All notable changes to this project are documented here. The format follows
   `adrp` hoisted out of the block that loads), off by default.
   `experiments/native_bcf/counterpass/` holds an LLVM 18 pass plugin of
   our own that adds opaque predicates on four internal counters to every
-  block, to measure the counters on a whole library (cJSON; results in
-  experiments/native_bcf/README.md, "Known bits across blocks").
+  block, to measure the counters on a whole library. On cJSON at `-O2`
+  with `--assume-private-data`, 2 of its 962 predicates are left on
+  ARM64 (952 before the known bits) and 13 of 875 on x86-64 (870
+  before), of which 8 are cJSON's own branches that the ground truth
+  marks through a byte register; the runs take 10,461 s and 11,991 s.
+  Without the assumption 934 and 853 are left (results in
+  experiments/native_bcf/README.md, "A counter pass on cJSON").
 - experiments/native_bcf/parity.py: the parity of a condition, as the
   pass takes the parity of its counters (the low bits of its variables,
   over every assignment of them at once), and parity_shadow.py, which

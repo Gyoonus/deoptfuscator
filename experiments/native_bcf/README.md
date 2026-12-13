@@ -1390,7 +1390,9 @@ only bits constrain has far more values than a set holds, and listing
 them anyway, at every exit of every block that a counter flows through,
 was most of the time of a run on the cJSON counter build: 85 of 120
 samples of the stack (one every 5 s) in the first 10 minutes on ARM64
-at `-O2`, 21 of 108 once left out (TODO: the times of whole runs).
+at `-O2`, 21 of 108 once left out. With the limit a whole run takes
+10,461 s on ARM64 and 11,991 s on x86-64 (results below); no run
+without it was let finish.
 
 In the check of the stores (`Check.register_bits` in `private.py`), a
 word register at the start of a store's block holds the bits it holds
@@ -1605,8 +1607,74 @@ $(llvm-config-18 --cxxflags) CounterBCF.cpp -o CounterBCF.so`), the
 pass adds 1,104 predicates in cJSON's 112 functions at `-O0` and 1,123
 at `-O2`. At `-O2` GlobalOpt removes `ctr.3`, which is only stored.
 
-TODO: results (cJSON counter builds, with and without the assumption,
-before and after the known bits).
+The results at `-O2` (scored with `evaluate.py --globals
+'^ctr\.[0-3]$' --constants`, and in parentheses without
+`--constants`: on ARM64 the ground truth then misses an `adrp` of the
+counters' page that LLVM hoisted out of the block that loads, and finds
+575 predicates instead of 962; on x86-64 both find 875). The runs of
+`78b2c27` and the ARM64 one of `f2c4779` run the same code on these
+files: `numbers` finds no number in the ARM64 build.
+
+| Build | Code | `--assume-private-data` | Predicates left | Recall | Patched | Threaded | Passes run | Time |
+|---|---|---|---|---|---|---|---|---|
+| ARM64 | before the known bits (`aa9f3ce`) | yes | 952 of 962 (568 of 575) | 0.0104 (0.0122) | 12 | 4 | 1 | 3,702 s |
+| ARM64 | `f2c4779` | yes | 2 of 962 (2 of 575) | 0.9979 (0.9965) | 953 | 119 | 4 | 10,461 s |
+| ARM64 | `78b2c27` | no | 934 of 962 (551 of 575) | 0.0291 (0.0417) | 30 | 4 | 2 | 3,569 s |
+| x86-64 | before the known bits (`aa9f3ce`) | yes | 870 of 875 | 0.0057 | 7 | 0 | 1 | 3,404 s |
+| x86-64 | `78b2c27` | yes | 13 of 875 | 0.9851 | 903 | 97 | 2 | 11,991 s |
+| x86-64 | `78b2c27` | no | 853 of 875 | 0.0251 | 25 | 0 | 1 | 3,204 s |
+
+With the assumption, `ctr.0`, `ctr.1` and `ctr.2` keep bit 0 on both
+instruction sets (0x40368, 0x40248 and 0x4024c on ARM64, 0x14000,
+0x13ee8 and 0x13eec on x86-64); `ctr_sink` is dropped (stored into at
+0x1e124 and 0xf9d0, with a value that keeps no bit). Before `numbers`
+the x86-64 check dropped `ctr.1` and `ctr.2` (above). Of the branches the
+ground truth does not mark (with `--constants`), the propagation
+patches 3 on ARM64 and 2 on x86-64, which test a register that the ways
+in set to a constant: `mov w5, #1` (`mov ebx, 1`) before the `cbnz`
+(`jne`) at 0x1d1a8 (0xe932) in `cJSON_Minify`, `mov w10, #1` (`xor
+edx, edx`) before the `cbz` (`je`) at 0x1ea00 (0x109ea) in
+`parse_string`, and `mov w9, wzr` before the `tbnz` at 0x1e6b4 in
+`parse_string` (in the fourth pass). Without `--constants` the ARM64
+ground truth leaves 383 more of the patched predicates unmarked.
+The ARM64 output has two conditional branches where the input has
+none: selects of cJSON's own conditions (`cset w10, lo` at 0x1c408 in
+`cJSON_CreateStringArray`, `cset w10, ne` at 0x1daac in
+`cJSON_Compare`) that the threading turned into a branch past the
+counters' blocks.
+
+What is left:
+
+- in `cJSON_malloc` and `cJSON_free` (0x1e114 and 0x13d2c on ARM64,
+  0xf9c9 and 0x4e09 on x86-64), one predicate each: the functions end
+  in a jump through `global_hooks`, a pointer the program writes
+  (`cJSON_InitHooks`), whose targets cannot be listed, so every
+  instruction of the function may be entered from anywhere;
+- on x86-64, eight branches that test a byte (`test sil, sil`) that a
+  `setcc` (or `mov sil, 1`) writes on one way in and an `xor` clears on
+  the other: cJSON's own `a && b` conditions (get_array_item's loop at
+  0x94eb, for one), which the ground truth marks because it follows a
+  whole register, whose other bytes hold a counter's value (0x45d7,
+  0x94eb, 0x9ac4, 0xd1db, 0xd563, 0xd92a, 0xf4b8, 0xfc78);
+- on x86-64, two predicates on a counter's parity that no prover
+  decides (`test al, 1` at 0x501d in `cJSON_ParseWithLengthOpts`, `test
+  r15b, 1` at 0x82e9 in `print_value`), and a `test dl, dl` at 0xff7e
+  in `parse_string` (TODO: read why; in 0x501d's block `eax ^ edi` is
+  even for every value the counters keep, computed over five blocks
+  with a signed remainder by 128 in a `cmovns`).
+
+The conditional selects that the ground truth marks (395 of 426 on
+ARM64, 374 of 374 on x86-64) are left: they compute the counters'
+signed remainders by 128 (`csneg`, `cmovns`), whose values are not
+constant, and are no predicates.
+
+Without the assumption the code of `78b2c27` still patches 28 (ARM64)
+and 22 (x86-64) predicates, more than the code before with it: LLVM
+keeps a counter that a function stored in a register for the next
+update in the same function, and the propagation knows that register's
+bits across blocks (`tbnz w26, #0` at 0x14674 in `parse_value`: w26 is
+the remainder of `ctr0 + 15`, where `ctr0` is twice a sum, kept in w23
+across a call to `strncmp`).
 
 ### Parity before the solver (measured, not used)
 
