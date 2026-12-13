@@ -1677,6 +1677,42 @@ kept across a call to `strncmp`, is the remainder by 128 of `w23 + 15`,
 where w23 is twice a sum, the value that an update in a block before
 stored into `ctr.0`).
 
+At `-O0` (code `78b2c27`; the ground truth finds the pass's 1,104
+predicates, with and without `--constants`):
+
+| Build | `--assume-private-data` | Predicates left | Recall | Patched | Threaded | Passes run | Time |
+|---|---|---|---|---|---|---|---|
+| ARM64 | yes | 0 of 1,104 | 1.0 | 1,106 | 2 | 2 | 3,020 s |
+| ARM64 | no | 1,104 of 1,104 | 0.0 | 2 | 2 | 2 | 3,012 s |
+| x86-64 | yes | 79 of 1,104 | 0.9284 | 1,027 | 1 | 2 | 2,411 s |
+| x86-64 | no | 1,104 of 1,104 | 0.0 | 2 | 1 | 2 | 1,441 s |
+
+Each run also patches the branches of `deregister_tm_clones` and
+`register_tm_clones`, as every build does. With the assumption all four
+counters keep bit 0 (`ctr.3` too, which GlobalOpt does not remove at
+`-O0`: `ctr.1 ^ ctr.2` is odd, as its 3 is), and the path prover proves
+the predicates (1,104 on ARM64, 1,025 on x86-64): at `-O0` each update
+loads its counters and stores them back in its own block, so a path
+needs only the bits they keep. Without it none is proven: no counter
+stays in a register from one update to the next. On x86-64, 79 are
+left, all in the eight functions that take an address in their frame
+(`lea rdi, [rbp - 0x60]`; no other function has a `lea` from `rbp`):
+
+- 42 in `parse_string`, whose `switch` on an escaped character jumps
+  through a table (`jmp rax` at 0x141d6) with an index it loads again
+  from a frame slot after the bound check: its targets are not listed,
+  so nothing in the function is proven (ARM64 lists them);
+- 37 `step` updates, which store `t` into a frame slot and load it again
+  for `t % 2`, in `cJSON_ParseWithLengthOpts`, `print`, `print_number`,
+  `parse_number`, `cJSON_Minify`, `cJSON_PrintBuffered` and
+  `cJSON_PrintPreallocated`. The 12 other `step` updates of these
+  functions are proven, and so are the other 307 `step` updates and
+  every `half` and `mix` update, which load nothing back from the frame.
+
+A frame may change once an address in it leaves the function (ENTRY),
+and a load from it then reads any value, which would explain both
+(TODO: confirm with `check-branch` on 0x583c and on the table's jump).
+
 ### Parity before the solver (measured, not used)
 
 The pass decides its branches by evaluating parities, not with a

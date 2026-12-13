@@ -930,8 +930,11 @@ All notable changes to this project are documented here. The format follows
   ARM64 (952 before the known bits) and 13 of 875 on x86-64 (870
   before), of which 8 are cJSON's own branches that the ground truth
   marks through a byte register; the runs take 10,461 s and 11,991 s.
-  Without the assumption 934 and 853 are left (results in
-  experiments/native_bcf/README.md, "A counter pass on cJSON").
+  Without the assumption 934 and 853 are left. At `-O0`, with it, none
+  of the 1,104 is left on ARM64 and 79 on x86-64, all in functions
+  that take an address in their frame; without it, all of them
+  (results in experiments/native_bcf/README.md, "A counter pass on
+  cJSON").
 - experiments/native_bcf/parity.py: the parity of a condition, as the
   pass takes the parity of its counters (the low bits of its variables,
   over every assignment of them at once), and parity_shadow.py, which
