@@ -164,8 +164,9 @@ python3 tests/test_golden.py
   `tests/fixtures/native/cases/` must never have a `keep_*` branch patched
   (but by a later pass, past a jump an earlier one threaded, where the
   test lists it in `LATER_BRANCHES`, checked by hand).
-  The cJSON fixtures take about 50 minutes; `DEOPT_NATIVE_QUICK=1` skips
-  them. Regenerate the fixtures with `scripts/make_native_fixtures.sh`
+  The cJSON fixtures take about 2 hours on 4 cores (`test_bcf` 86
+  minutes, `test_plain` 43, run apart; the rest 31);
+  `DEOPT_NATIVE_QUICK=1` skips them. Regenerate the fixtures with `scripts/make_native_fixtures.sh`
   (`--fetch` first).
 - Fold, stack, jump and select rules: `python3
   experiments/native_bcf/mutate.py` removes each rule in turn and lists

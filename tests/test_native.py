@@ -52,7 +52,8 @@ subdirectories).
   again are patched, and each object keeps the bits listed.
 - cjson: cJSON with O-LLVM bogus control flow on every block, against the
   same source built without it. Checked against expected.json with
-  tests/elfmetrics.py (static; nothing is executed). Takes minutes; set
+  tests/elfmetrics.py (static; nothing is executed). Takes about 2 hours
+  on 4 cores (test_bcf 86 minutes, test_plain 43); set
   DEOPT_NATIVE_QUICK=1 to skip it.
 
 Needs angr (pip install -e '.[native]'); skipped without it.
