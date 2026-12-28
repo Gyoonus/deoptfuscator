@@ -1,0 +1,19 @@
+{
+  "specVersion": "0.9",
+  "host": {
+    "displayName": "Deoptfuscator",
+    "identifier": "https://gyoonus.github.io/deoptfuscator/",
+    "documentationUrl": "https://github.com/Gyoonus/deoptfuscator#readme",
+    "logoUrl": "https://gyoonus.github.io/deoptfuscator/logo.png"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:gyoonus.github.io:deoptfuscator:mcp",
+      "displayName": "Deoptfuscator",
+      "description": "Sound deobfuscation for AI agents: removes counter-based opaque predicates from Android apps, proving each removal safe, then lets agents search, read and cross-reference the code. A local stdio MCP server, run with `uvx deoptfuscator mcp`.",
+      "type": "application/mcp-registry-server+json",
+      "url": "https://raw.githubusercontent.com/Gyoonus/deoptfuscator/main/server.json",
+      "tags": ["mcp", "android", "deobfuscation", "reverse-engineering", "static-analysis", "security"]
+    }
+  ]
+}

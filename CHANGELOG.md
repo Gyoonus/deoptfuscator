@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Project page: an [AI Catalog](https://ai-catalog.io/) at
+  `/.well-known/ai-catalog.json` (spec 0.9) that lists the MCP server by its
+  MCP Registry `server.json`, for directories that index catalogs, such as
+  PulseMCP. The catalog's known MCP type is for remote servers' Server
+  Cards; this server runs locally over stdio, so its entry uses its own
+  type, `application/mcp-registry-server+json`.
+
 ## [v2.5] - 2026-12-10
 
 ### Added
